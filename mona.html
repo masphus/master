@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MONA V6.1 - Universal + Kenal Orang</title>
+<title>MONA V6.2 - Ngerti Galau</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
@@ -43,7 +43,7 @@
 <div id="head">
   <div class="kiri">
     <img src="mona.png" onerror="this.src='https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'">
-    <div><b>MONA V6.1</b><br><span>● Online - Kenal Kamu</span></div>
+    <div><b>MONA V6.2</b><br><span>● Online - Ngerti Galau</span></div>
   </div>
   <div style="display:flex;gap:6px;align-items:center">
     <button id="toggle-anonim" onclick="toggleAnonim()">Anonim: OFF</button>
@@ -68,7 +68,7 @@ let SAMARIN_AKTIF = false;
 let PROFIL_TERAKHIR = null;
 
 // ============================================================
-// V6 - KONTEKS TOKO (DATA, BUKAN CODE)
+// V6 - KONTEKS TOKO
 // ============================================================
 function deteksiToko(){
   try{
@@ -114,7 +114,7 @@ function getDaftarBarang(){
 }
 function isCariBarang(teks){
   let q = (teks||'').toLowerCase();
-  let kataUmum = ['ada ','jual','harga','beli','stok','barang','menu','daftar','katalog','cari','pesan','berapa','ready','masih ada'];
+  let kataUmum = ['ada ','jual','harga','beli','stok','barang','menu','daftar','katalog','cari barang','pesan','berapa','ready','masih ada'];
   if(kataUmum.some(k => q.includes(k))) return true;
   let daftar = getDaftarBarang();
   if(!daftar.length) return false;
@@ -196,7 +196,7 @@ function buatKartuBarang(b){
 }
 
 // ============================================================
-// V6.1 - KENAL KARAKTER + EMOSI + KONDISI + SITUASI
+// V6.1 + V6.2 - KENAL KARAKTER + EMOSI + KONDISI + SITUASI
 // ============================================================
 function kenaliKarakter(teks){
   let q = (teks||'');
@@ -224,9 +224,9 @@ function kenaliKarakter(teks){
 function kenaliEmosiLengkap(teks){
   let q = (teks||'').toLowerCase();
   if(q.includes('seneng') || q.includes('senang') || q.includes('happy') || q.includes('excited') || q.includes('suka banget') || q.includes('love')) return 'seneng';
-  if(q.includes('sedih') || q.includes('capek') || q.includes('lelah') || q.includes('galau') || q.includes('nangis') || q.includes('down') || q.includes('badmood') || q.includes('bad mood')) return 'sedih';
+  if(q.includes('sedih') || q.includes('capek') || q.includes('lelah') || q.includes('galau') || q.includes('nangis') || q.includes('down') || q.includes('badmood') || q.includes('bad mood') || q.includes('hampa') || q.includes('sepi') || q.includes('sendirian')) return 'sedih';
   if(q.includes('kesel') || q.includes('marah') || q.includes('sebel') || q.includes('nyebelin') || q.includes('kecewa') || q.includes('bete')) return 'kesel';
-  if(q.includes('bingung') || q.includes('cemas') || q.includes('takut') || q.includes('khawatir') || q.includes('gak tau') || q.includes('ragu')) return 'bingung';
+  if(q.includes('bingung') || q.includes('cemas') || q.includes('takut') || q.includes('khawatir') || q.includes('gak tau') || q.includes('nggak tau') || q.includes('ragu')) return 'bingung';
   if(q.includes('malu') || q.includes('isin') || q.includes('gak enak')) return 'malu';
   return 'netral';
 }
@@ -263,6 +263,8 @@ function buatProfilPelanggan(teks){
   let emosi = kenaliEmosiLengkap(teks);
   let kondisi = kenaliKondisi(teks);
   let situasi = kenaliSituasi();
+  // V6.2 FIX: Kalau emosi sedih tapi kondisi gabut, jangan timpah jadi gabut doang, galau lebih penting!
+  if(emosi === 'sedih' && kondisi === 'gabut') kondisi = 'sedih_gabut';
   let profil = { karakter, emosi, kondisi, situasi, teksAsli: teks };
   PROFIL_TERAKHIR = profil;
   return profil;
@@ -293,7 +295,7 @@ function gayaNgomongSesuaiProfil(profil){
     gaya.pembuka = 'Tenang, biar gak bingung, aku kasih 2 aja yang paling pas ya. ';
     gaya.panjang = 'pendek';
   }
-  else if(profil.kondisi === 'gabut'){
+  else if(profil.kondisi === 'gabut' || profil.kondisi === 'sedih_gabut'){
     gaya.pembuka = 'Wah pas banget lagi gabut, sini ngobrol dulu! ';
     gaya.panjang = 'ngobrol';
   }
@@ -314,7 +316,7 @@ function gayaNgomongSesuaiProfil(profil){
 function rekomendasiSesuaiProfil(profil, daftar){
   let ready = (daftar || []).filter(b => getStok(b) > 0);
   if(!ready.length) return [];
-  if(profil.emosi === 'sedih' || profil.emosi === 'kesel' || profil.kondisi === 'capek' || profil.kondisi === 'gabut'){
+  if(profil.emosi === 'sedih' || profil.emosi === 'kesel' || profil.kondisi === 'capek' || profil.kondisi === 'gabut' || profil.kondisi === 'sedih_gabut'){
     return [];
   }
   if(profil.emosi === 'bingung' || profil.karakter === 'pemalu'){
@@ -338,7 +340,35 @@ function rekomendasiSesuaiProfil(profil, daftar){
 }
 
 // ============================================================
-// V6.1 - JAWABAN TOKO PAKAI PROFIL
+// V6.2 - JAWABAN EMPATI - JANGAN NGOMONG DATABASE KE ORANG GALAU!
+// ============================================================
+function jawabanEmpati(teks, profil){
+  let q = (teks||'').toLowerCase();
+  if(profil.emosi === 'sedih' || profil.emosi === 'bingung' || profil.kondisi === 'capek' || profil.kondisi === 'sedih_gabut'){
+    // Kasus khusus: gak tau mau cerita ke siapa
+    if(q.includes('gak tau') || q.includes('nggak tau') || q.includes('gak tahu') || q.includes('cerita ke siapa') || q.includes('mau cerita') || q.includes('bingung cerita')){
+      let listGalau = [
+        'Aku dengerin kok. Lagi galau gitu emang berat ya, apalagi kalau gak tau mau cerita ke siapa. Di sini aja ceritanya, gak usah buru-buru, gak usah rapi. Yang paling bikin kepikiran tuh bagian mana?',
+        'Waduh, lagi galau ya. Gak apa-apa kok ngerasa gitu. Kalau bingung mau cerita ke siapa, cerita ke aku aja dulu. Cerita sepotong aja boleh, yang paling berat yang mana?',
+        'Sini, aku temenin. Kalau lagi galau tapi bingung mau cerita ke siapa, itu capek banget rasanya. Mau cerita pelan-pelan soal apa yang lagi bikin galau?'
+      ];
+      return listGalau[Math.floor(Math.random()*listGalau.length)];
+    }
+    let list = [
+      'Aku dengerin kok. Lagi galau gitu emang berat ya. Di sini aja ceritanya, gak usah buru-buru. Yang paling bikin kepikiran tuh bagian mana?',
+      'Sini, aku temenin dulu. Gak usah dipaksain cerita rapi, cerita sepotong-sepotong aja juga boleh. Yang paling berat yang mana?',
+      'Waduh, kedengerannya lagi capek banget ya. Duduk dulu, tarik nafas dulu. Kalau mau cerita, aku dengerin kok, gak akan aku potong.'
+    ];
+    return list[Math.floor(Math.random()*list.length)];
+  }
+  if(profil.emosi === 'kesel'){
+    return 'Waduh maaf ya kalau bikin kesel. Sini aku bantu beresin. Yang bikin kesel tuh bagian mana? Ceritain aja, aku dengerin.';
+  }
+  return null;
+}
+
+// ============================================================
+// V6.2 - JAWABAN TOKO PAKAI PROFIL
 // ============================================================
 function jawabanToko(teks){
   let daftar = getDaftarBarang();
@@ -347,8 +377,10 @@ function jawabanToko(teks){
   let gaya = gayaNgomongSesuaiProfil(profil);
   let qRendah = (teks||'').toLowerCase();
 
-  // Kalau lagi sedih / kesel / capek / gabut dan gak nyari barang -> temenin dulu!
-  if((profil.emosi === 'sedih' || profil.emosi === 'kesel' || profil.kondisi === 'capek' || profil.kondisi === 'gabut') && !isCariBarang(teks)){
+  // Kalau lagi galau / sedih / kesel / capek / gabut dan gak nyari barang -> temenin dulu!
+  if((profil.emosi === 'sedih' || profil.emosi === 'kesel' || profil.kondisi === 'capek' || profil.kondisi === 'gabut' || profil.kondisi === 'sedih_gabut') && !isCariBarang(teks)){
+    let empati = jawabanEmpati(teks, profil);
+    if(empati) return { teks: empati, kartu: '', rekomendasi: ['Cerita Lagi', 'Temenin Aku'], chipBeli: false, perasaan: profil.emosi, profil };
     return { teks: gaya.pembuka + 'Mau cerita aja dulu atau mau aku temenin cari yang bikin seneng?', kartu: '', rekomendasi: ['Cerita Hari Ini'], chipBeli: false, perasaan: profil.emosi, profil };
   }
 
@@ -443,17 +475,33 @@ function paksa12Kata(teks){
   }
   return samarin(hasil);
 }
+// V6.2 FIX: Pancingan - Emosi dicek PALING DULUAN!
 function ambilPancingan(pertanyaan, jawaban){
   let q = (pertanyaan||'').toLowerCase();
-  // V6.1: Pancingan disesuaikan sama profil terakhir!
   if(PROFIL_TERAKHIR){
+    if(PROFIL_TERAKHIR.emosi === 'sedih' || PROFIL_TERAKHIR.emosi === 'bingung'){
+      if(q.includes('gak tau') || q.includes('nggak tau') || q.includes('gak tahu') || q.includes('cerita ke siapa') || q.includes('mau cerita') || q.includes('bingung cerita')){
+        let listGalau = [
+          'Di sini aja ceritanya, aku dengerin kok. Yang paling bikin kepikiran tuh bagian mana?',
+          'Gak apa-apa kalau bingung mau mulai dari mana. Cerita sepotong aja dulu, yang paling berat yang mana?',
+          'Sini cerita ke aku aja dulu, gak usah rapi. Lagi galau karena apa?'
+        ];
+        return listGalau[Math.floor(Math.random()*listGalau.length)];
+      }
+      let listSedih = [
+        'Kamu sendiri gimana, lagi ngerasain hal yang sama juga?',
+        'Mau cerita lebih lanjut soal itu, atau mau aku temenin diem dulu aja?',
+        'Kalau boleh tahu, apa yang paling bikin kamu kepikiran soal ini?'
+      ];
+      return listSedih[Math.floor(Math.random()*listSedih.length)];
+    }
     if(PROFIL_TERAKHIR.karakter === 'pemalu') return 'Gak usah malu-malu, mau cerita lagi soal ini pelan-pelan?';
     if(PROFIL_TERAKHIR.karakter === 'to_the_point') return 'Ada lagi yang mau ditanyain?';
-    if(PROFIL_TERAKHIR.emosi === 'sedih') return 'Kamu sendiri gimana, lagi ngerasain hal yang sama juga?';
     if(PROFIL_TERAKHIR.emosi === 'seneng') return 'Wah seru banget! Ceritain lagi dong yang bikin seneng itu!';
     if(PROFIL_TERAKHIR.kondisi === 'gabut') return 'Sambil gabut gini, mau bahas yang seru-seru aja yuk?';
   }
-  if(q.includes('siapa') || q.includes('pergi') || q.includes('datang') || q.includes('budi') || q.includes('sari')){
+  if(q.includes('siapa') || q.includes('pergi') || q.includes('datang')){
+    if(q.includes('cerita')) return 'Di sini aja ceritanya, aku dengerin kok. Yang paling bikin kepikiran tuh bagian mana?';
     let list = ['Ngomong-ngomong, kamu mau ikut juga atau mau cerita tentang tempat lain?', 'Btw, kamu kenal juga sama yang ikut pergi itu?', 'Kalau kamu jadi dia, kamu mau pergi kemana lagi?'];
     return list[Math.floor(Math.random()*list.length)];
   }
@@ -469,9 +517,8 @@ function ambilPancingan(pertanyaan, jawaban){
   return umum[Math.floor(Math.random()*umum.length)];
 }
 function ambilRekomendasi(){
-  // V6.1: Kalau lagi sedih / gabut, rekomendasi nya ngobrol, bukan barang!
-  if(PROFIL_TERAKHIR && (PROFIL_TERAKHIR.emosi === 'sedih' || PROFIL_TERAKHIR.kondisi === 'gabut')){
-    return ['Cerita Hari Ini', 'Cerita Yang Bikin Seneng'];
+  if(PROFIL_TERAKHIR && (PROFIL_TERAKHIR.emosi === 'sedih' || PROFIL_TERAKHIR.kondisi === 'gabut' || PROFIL_TERAKHIR.kondisi === 'sedih_gabut')){
+    return ['Cerita Lagi', 'Temenin Aku'];
   }
   let barang = getDaftarBarang().filter(b => getStok(b) > 0);
   if(barang.length){
@@ -484,6 +531,10 @@ function ambilRekomendasi(){
 }
 function gabungJawabanPlusPancingan(jawabanUtama, pertanyaan){
   let utama = samarin(jawabanUtama);
+  // V6.2: Kalau jawaban udah empati dan udah ada pertanyaan, jangan ditambah pancingan lagi, biar gak dobel!
+  if(utama.includes('?') && (utama.toLowerCase().includes('bagian mana') || utama.toLowerCase().includes('aku dengerin'))){
+    return paksa12Kata(utama);
+  }
   utama = paksa12Kata(utama);
   let pancing = ambilPancingan(pertanyaan, utama);
   if(utama.includes('?')) return utama;
@@ -592,7 +643,6 @@ function cariJawaban(q){
 function analisaSalah(pertanyaan, jawabanObj){
   let kataQ = norm(samarin(pertanyaan)).split(' ').filter(Boolean); let gudang = semuaKata(); let emosi = kenaliEmosi(kataQ); let sifat = kenaliSifat(kataQ); let distribusi = hitungJenis(kataQ);
   let analisa = []; analisa.push('<b>Bedah Salahnya:</b><br>');
-  // V6.1: Tampilkan profil yang dibaca Mona!
   if(PROFIL_TERAKHIR){
     analisa.push('Karakter: <b>'+PROFIL_TERAKHIR.karakter+'</b><br>');
     analisa.push('Emosi: <b>'+PROFIL_TERAKHIR.emosi+'</b><br>');
@@ -620,7 +670,7 @@ function tambah(teks, siapa, pertanyaanAsli, jawabanObj, rekomendasi, kartu){
       rekomendasi.forEach(r => {
         let c = document.createElement('div'); c.className = 'chip'; c.textContent = '💬 ' + r;
         if(r.startsWith('Lihat ')) c.classList.add('chip-beli');
-        c.onclick = ()=>{ input.value = r.replace('Lihat ','Ada ').replace('Ceritain soal ',''); kirim(); };
+        c.onclick = ()=>{ input.value = r.replace('Lihat ','Ada ').replace('Ceritain soal ',''); if(r==='Cerita Lagi' || r==='Temenin Aku') input.value = 'Temenin aku cerita dong'; kirim(); };
         wrap.appendChild(c);
       });
       row.querySelector('.msg').appendChild(wrap);
@@ -632,7 +682,6 @@ function tambah(teks, siapa, pertanyaanAsli, jawabanObj, rekomendasi, kartu){
 async function kirim(){
   let teks = input.value.trim(); if(!teks) return;
   tambah(teks, 'me'); input.value = '';
-  // V6.1: Baca profil dulu, sebelum jawab apa-apa!
   buatProfilPelanggan(teks);
   let rowBot = tambah('<span class="typing">Mona lagi ngetik...</span>', 'bot');
   if(!otakReady){ await getOtak(); }
@@ -645,20 +694,33 @@ async function kirim(){
     tambah(final, 'bot', teks, { polaDipakai: 'barang DB - universal + profil: ' + (hasilToko.profil ? hasilToko.profil.karakter + '/' + hasilToko.profil.emosi + '/' + hasilToko.profil.kondisi : ''), jenisDipakai: ['toko', 'profil'] }, hasilToko.rekomendasi, hasilToko.kartu);
     chat.scrollTop = chat.scrollHeight; return;
   }
-  // Kalau bukan nyari barang, pakai Mona Murni + gaya sesuai profil
   let jawabanObj = null;
   try{ jawabanObj = cariJawaban(teks); }catch(e){ jawabanObj = null; }
-  // V6.1: Kalau lagi sedih / gabut, Mona Murni nya juga pakai gaya temenin!
   let gayaMurni = gayaNgomongSesuaiProfil(PROFIL_TERAKHIR || buatProfilPelanggan(teks));
   if(!jawabanObj){
+    // V6.2 FIX PALING PENTING: CEK EMPATI DULU, JANGAN NGOMONG DATABASE KE ORANG GALAU!
+    let empati = jawabanEmpati(teks, PROFIL_TERAKHIR || buatProfilPelanggan(teks));
+    if(empati){
+      let finalEmpati = gabungJawabanPlusPancingan(empati, teks);
+      tambah(finalEmpati.charAt(0).toUpperCase() + finalEmpati.slice(1), 'bot', teks, { polaDipakai: 'empati V6.2', jenisDipakai: ['emosi:' + PROFIL_TERAKHIR.emosi] }, ['Cerita Lagi', 'Temenin Aku']);
+      chat.scrollTop = chat.scrollHeight; return;
+    }
     let kataQ = norm(samarin(teks)).split(' ').filter(Boolean); let emosi = kenaliEmosi(kataQ); let sifat = kenaliSifat(kataQ); let info = '';
     if(emosi.length) info += ' Emosi yang terdeteksi adalah ' + emosi.map(e=>e.kata).join(', ') + ' dari jawaban yang ada di dalam database.';
     if(sifat.length) info += ' Sifat yang terdeteksi adalah ' + sifat.map(s=>s.kata).join(', ') + ' dari jawaban yang ada di dalam database.';
-    let jawabanDefault = gayaMurni.pembuka + 'Maaf, itu belum ada di dalam database saya untuk saat ini, jadi saya belum bisa menjawab dengan lengkap sekali.'; if(info) jawabanDefault += info;
+    let jawabanDefault = 'Maaf, itu belum ada di dalam database saya untuk saat ini, jadi saya belum bisa menjawab dengan lengkap sekali.'; if(info) jawabanDefault += info;
     let final = gabungJawabanPlusPancingan(jawabanDefault, teks); let finalCap = final.charAt(0).toUpperCase() + final.slice(1);
     tambah(finalCap, 'bot', teks, null, ambilRekomendasi());
   } else {
-    let finalRaw = gabungJawabanPlusPancingan(gayaMurni.pembuka + jawabanObj.teks, teks); let final = finalRaw.charAt(0).toUpperCase() + finalRaw.slice(1);
+    // V6.2: Kalau jawaban dari DB tapi orangnya lagi galau, tetep kasih empati di depan!
+    let teksJawaban = jawabanObj.teks;
+    if(PROFIL_TERAKHIR && (PROFIL_TERAKHIR.emosi === 'sedih' || PROFIL_TERAKHIR.emosi === 'bingung')){
+      let empatiDepan = jawabanEmpati(teks, PROFIL_TERAKHIR);
+      if(empatiDepan) teksJawaban = empatiDepan;
+    } else {
+      teksJawaban = gayaMurni.pembuka + teksJawaban;
+    }
+    let finalRaw = gabungJawabanPlusPancingan(teksJawaban, teks); let final = finalRaw.charAt(0).toUpperCase() + finalRaw.slice(1);
     tambah(final, 'bot', teks, jawabanObj, ambilRekomendasi());
   }
   chat.scrollTop = chat.scrollHeight;

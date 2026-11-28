@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MONA V6.2 - Ngerti Galau</title>
+<title>MONA V6.3 - Waktu Bener, Kata Rapi</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
@@ -43,7 +43,7 @@
 <div id="head">
   <div class="kiri">
     <img src="mona.png" onerror="this.src='https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'">
-    <div><b>MONA V6.2</b><br><span>● Online - Ngerti Galau</span></div>
+    <div><b>MONA V6.3</b><br><span>● Online - Waktu Bener</span></div>
   </div>
   <div style="display:flex;gap:6px;align-items:center">
     <button id="toggle-anonim" onclick="toggleAnonim()">Anonim: OFF</button>
@@ -196,7 +196,7 @@ function buatKartuBarang(b){
 }
 
 // ============================================================
-// V6.1 + V6.2 - KENAL KARAKTER + EMOSI + KONDISI + SITUASI
+// V6.3 - KENAL KARAKTER + EMOSI + KONDISI + SITUASI (WAKTU BENER!)
 // ============================================================
 function kenaliKarakter(teks){
   let q = (teks||'');
@@ -240,13 +240,22 @@ function kenaliKondisi(teks){
   if(q.includes('lagi di jalan') || q.includes('di jalan') || q.includes('otw') || q.includes('di luar')) return 'di_jalan';
   return 'normal';
 }
+// V6.3 FIX 1: WAKTU PAKAI JAKARTA!
 function kenaliSituasi(){
-  let jam = new Date().getHours();
+  let jamJakarta = 0;
+  try{
+    let formatter = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', hour: 'numeric', hour12: false });
+    jamJakarta = parseInt(formatter.format(new Date()));
+  }catch(e){
+    let d = new Date();
+    jamJakarta = (d.getUTCHours() + 7) % 24;
+  }
   let situasi = {};
-  if(jam >= 5 && jam < 10) situasi.waktu = 'pagi';
-  else if(jam >= 10 && jam < 15) situasi.waktu = 'siang';
-  else if(jam >= 15 && jam < 18) situasi.waktu = 'sore';
-  else if(jam >= 18 && jam < 22) situasi.waktu = 'malam';
+  situasi.jam = jamJakarta;
+  if(jamJakarta >= 5 && jamJakarta < 10) situasi.waktu = 'pagi';
+  else if(jamJakarta >= 10 && jamJakarta < 15) situasi.waktu = 'siang';
+  else if(jamJakarta >= 15 && jamJakarta < 18) situasi.waktu = 'sore';
+  else if(jamJakarta >= 18 && jamJakarta < 22) situasi.waktu = 'malam';
   else situasi.waktu = 'tengah_malam';
   let hari = new Date().getDay();
   situasi.akhir_pekan = (hari === 0 || hari === 6);
@@ -258,12 +267,37 @@ function kenaliSituasi(){
   else situasi.toko = 'rame';
   return situasi;
 }
+function cekWaktuVsOmongan(teks, situasi){
+  let q = (teks||'').toLowerCase();
+  let bilangPagi = q.includes('pagi ini') || q.includes('selamat pagi') || q.includes('pagi ini');
+  let bilangMalam = q.includes('malam ini') || q.includes('selamat malam');
+  let bilangSiang = q.includes('siang ini') || q.includes('selamat siang');
+  let bilangSore = q.includes('sore ini') || q.includes('selamat sore');
+  if(bilangPagi && situasi.waktu === 'tengah_malam'){
+    return 'Eh, ini udah tengah malam loh, jam ' + situasi.jam + ' malam. Kamu belum tidur? ';
+  }
+  if(bilangPagi && situasi.waktu === 'malam'){
+    return 'Eh, ini udah malam loh, bukan pagi lagi. Masih melek nih? ';
+  }
+  if(bilangPagi && situasi.waktu === 'siang'){
+    return 'Eh, ini udah siang loh, bukan pagi lagi. ';
+  }
+  if(bilangMalam && situasi.waktu === 'pagi'){
+    return 'Eh, ini masih pagi loh. Kamu kebangun kepagian ya? ';
+  }
+  if(bilangSiang && situasi.waktu === 'tengah_malam'){
+    return 'Eh, ini udah tengah malam loh, bukan siang lagi. ';
+  }
+  if(bilangSore && situasi.waktu === 'tengah_malam'){
+    return 'Eh, ini udah tengah malam loh, bukan sore lagi. ';
+  }
+  return '';
+}
 function buatProfilPelanggan(teks){
   let karakter = kenaliKarakter(teks);
   let emosi = kenaliEmosiLengkap(teks);
   let kondisi = kenaliKondisi(teks);
   let situasi = kenaliSituasi();
-  // V6.2 FIX: Kalau emosi sedih tapi kondisi gabut, jangan timpah jadi gabut doang, galau lebih penting!
   if(emosi === 'sedih' && kondisi === 'gabut') kondisi = 'sedih_gabut';
   let profil = { karakter, emosi, kondisi, situasi, teksAsli: teks };
   PROFIL_TERAKHIR = profil;
@@ -340,12 +374,11 @@ function rekomendasiSesuaiProfil(profil, daftar){
 }
 
 // ============================================================
-// V6.2 - JAWABAN EMPATI - JANGAN NGOMONG DATABASE KE ORANG GALAU!
+// V6.2 - JAWABAN EMPATI
 // ============================================================
 function jawabanEmpati(teks, profil){
   let q = (teks||'').toLowerCase();
   if(profil.emosi === 'sedih' || profil.emosi === 'bingung' || profil.kondisi === 'capek' || profil.kondisi === 'sedih_gabut'){
-    // Kasus khusus: gak tau mau cerita ke siapa
     if(q.includes('gak tau') || q.includes('nggak tau') || q.includes('gak tahu') || q.includes('cerita ke siapa') || q.includes('mau cerita') || q.includes('bingung cerita')){
       let listGalau = [
         'Aku dengerin kok. Lagi galau gitu emang berat ya, apalagi kalau gak tau mau cerita ke siapa. Di sini aja ceritanya, gak usah buru-buru, gak usah rapi. Yang paling bikin kepikiran tuh bagian mana?',
@@ -368,7 +401,7 @@ function jawabanEmpati(teks, profil){
 }
 
 // ============================================================
-// V6.2 - JAWABAN TOKO PAKAI PROFIL
+// V6.3 - JAWABAN TOKO PAKAI PROFIL
 // ============================================================
 function jawabanToko(teks){
   let daftar = getDaftarBarang();
@@ -376,15 +409,11 @@ function jawabanToko(teks){
   let profil = buatProfilPelanggan(teks);
   let gaya = gayaNgomongSesuaiProfil(profil);
   let qRendah = (teks||'').toLowerCase();
-
-  // Kalau lagi galau / sedih / kesel / capek / gabut dan gak nyari barang -> temenin dulu!
   if((profil.emosi === 'sedih' || profil.emosi === 'kesel' || profil.kondisi === 'capek' || profil.kondisi === 'gabut' || profil.kondisi === 'sedih_gabut') && !isCariBarang(teks)){
     let empati = jawabanEmpati(teks, profil);
     if(empati) return { teks: empati, kartu: '', rekomendasi: ['Cerita Lagi', 'Temenin Aku'], chipBeli: false, perasaan: profil.emosi, profil };
     return { teks: gaya.pembuka + 'Mau cerita aja dulu atau mau aku temenin cari yang bikin seneng?', kartu: '', rekomendasi: ['Cerita Hari Ini'], chipBeli: false, perasaan: profil.emosi, profil };
   }
-
-  // A. Minta daftar
   if(qRendah.includes('daftar') || qRendah.includes('katalog') || qRendah.includes('menu') || qRendah.includes('semua barang') || qRendah.includes('apa aja') || qRendah.includes('lihat semua')){
     let ready = daftar.filter(b => getStok(b) > 0);
     if(!ready.length) return null;
@@ -396,8 +425,6 @@ function jawabanToko(teks){
     let rekomendasi = pilihan.map(b => 'Lihat ' + getNama(b));
     return { teks: teksDaftar + ' Kamu mau yang mana nih?', kartu, rekomendasi, chipBeli: true, perasaan: profil.emosi, profil };
   }
-
-  // B. Barang ketemu
   let hasil = cariBarang(teks);
   if(hasil.ketemu.length){
     let utama = hasil.ketemu[0];
@@ -431,8 +458,6 @@ function jawabanToko(teks){
       return { teks, kartu, rekomendasi, chipBeli: true, perasaan: profil.emosi, profil };
     }
   }
-
-  // C. Gak ketemu
   if(isCariBarang(teks)){
     if(profil.emosi === 'sedih' || profil.emosi === 'kesel'){
       return { teks: gaya.pembuka + ' Kalau udah enakan, baru kita cari bareng ya, mau cari yang kayak gimana?', kartu: '', rekomendasi: ['Lihat Daftar'], chipBeli: false, perasaan: profil.emosi, profil };
@@ -463,19 +488,17 @@ function samarin(teks){
 }
 function cekBocor(teks){ if(!SAMARIN_AKTIF) return false; let rendah = (teks||'').toLowerCase(); return PETA_ANONIM.some(p => rendah.includes(p.asli)); }
 function hitungKata(teks){ return (teks||'').trim().split(/\s+/).filter(Boolean).length; }
+// V6.3 FIX 2: JANGAN PAKSA 12 KATA SAMPAI HANCUR!
 function paksa12Kata(teks){
   let hasil = samarin(teks);
-  let cadangan = ['dengan baik','hari ini','bersama teman','dengan senang hati','untuk kita semua','di waktu yang tepat'];
-  let i = 0;
-  while(hitungKata(hasil) < 12 && i < 10){
-    let pemanisDB = (DB.mona_kata || []).filter(r => normalisasiJenis(r.jenis||'')==='kata pemanis').map(r=>getKata(r)).filter(Boolean);
-    if(pemanisDB.length){ let p = pemanisDB[Math.floor(Math.random()*pemanisDB.length)]; if(p && !hasil.toLowerCase().includes(p)) hasil += ' ' + p; else hasil += ' ' + cadangan[i % cadangan.length]; }
-    else { hasil += ' ' + cadangan[i % cadangan.length]; }
-    i++;
+  let jumlah = hitungKata(hasil);
+  if(jumlah >= 8) return samarin(hasil);
+  if(jumlah < 8){
+    let penutup = [' Aku temenin ngobrol di sini ya.', ' Ceritain lagi dong soal itu.', ' Gimana menurut kamu soal itu?'];
+    hasil += penutup[Math.floor(Math.random()*penutup.length)];
   }
   return samarin(hasil);
 }
-// V6.2 FIX: Pancingan - Emosi dicek PALING DULUAN!
 function ambilPancingan(pertanyaan, jawaban){
   let q = (pertanyaan||'').toLowerCase();
   if(PROFIL_TERAKHIR){
@@ -499,6 +522,10 @@ function ambilPancingan(pertanyaan, jawaban){
     if(PROFIL_TERAKHIR.karakter === 'to_the_point') return 'Ada lagi yang mau ditanyain?';
     if(PROFIL_TERAKHIR.emosi === 'seneng') return 'Wah seru banget! Ceritain lagi dong yang bikin seneng itu!';
     if(PROFIL_TERAKHIR.kondisi === 'gabut') return 'Sambil gabut gini, mau bahas yang seru-seru aja yuk?';
+  }
+  // V6.3: Kalau topiknya cuaca / pagi / hujan, jangan pindah topik!
+  if(q.includes('cuaca') || q.includes('hujan') || q.includes('pagi') || q.includes('malam')){
+    return 'Kamu lagi di luar atau lagi di rumah nih?';
   }
   if(q.includes('siapa') || q.includes('pergi') || q.includes('datang')){
     if(q.includes('cerita')) return 'Di sini aja ceritanya, aku dengerin kok. Yang paling bikin kepikiran tuh bagian mana?';
@@ -529,13 +556,17 @@ function ambilRekomendasi(){
   if(topikDB.length){ let acak = [...topikDB].sort(()=>Math.random()-0.5).slice(0,2); return acak; }
   return ['Lihat Daftar', 'Cerita Hari Ini'];
 }
+// V6.3 FIX 3: JANGAN BURU-BURU PINDAH TOPIK!
 function gabungJawabanPlusPancingan(jawabanUtama, pertanyaan){
   let utama = samarin(jawabanUtama);
-  // V6.2: Kalau jawaban udah empati dan udah ada pertanyaan, jangan ditambah pancingan lagi, biar gak dobel!
-  if(utama.includes('?') && (utama.toLowerCase().includes('bagian mana') || utama.toLowerCase().includes('aku dengerin'))){
-    return paksa12Kata(utama);
-  }
   utama = paksa12Kata(utama);
+  let q = (pertanyaan||'').toLowerCase();
+  let topikBaruMulai = q.includes('cuaca') || q.includes('pagi') || q.includes('malam') || q.includes('hujan') || q.includes('bagus') || q.includes('sepertinya');
+  if(topikBaruMulai){
+    if(utama.includes('?')) return utama;
+    let ikutNgobrol = [' Iya ya, cuacanya enak banget buat jalan-jalan. Kamu lagi di mana sekarang?', ' Iya nih, enak banget cuacanya. Kamu lagi mau kemana?'];
+    return utama + ikutNgobrol[Math.floor(Math.random()*ikutNgobrol.length)];
+  }
   let pancing = ambilPancingan(pertanyaan, utama);
   if(utama.includes('?')) return utama;
   return utama + ' ' + pancing;
@@ -609,6 +640,7 @@ function cariAturanTerbaik(kataPertanyaan){
 function hitungJenis(kataPertanyaan){ let gudang = semuaKata(); let map = {}; for(let k of kataPertanyaan){ let ketemu = gudang.find(g=>g.kata===k); if(ketemu){ map[ketemu.jenis] = (map[ketemu.jenis]||0)+1; } } return map; }
 function kenaliEmosi(kataPertanyaan){ let gudang = semuaKata(); let daftarPerasaan = (DB.perasaan||[]).map(r=>getKata(r)).filter(Boolean); let emosi = []; for(let k of kataPertanyaan){ let ketemu = gudang.find(g=>g.kata===k); let diPerasaan = daftarPerasaan.includes(k); if(diPerasaan) emosi.push({kata:k, jenis: ketemu?ketemu.jenis:'', sumber:'perasaan'}); } return emosi; }
 function kenaliSifat(kataPertanyaan){ let gudang = semuaKata(); let sifat = []; for(let k of kataPertanyaan){ let ketemu = gudang.find(g=>g.kata===k); if(ketemu && ketemu.jenis==='kata sifat') sifat.push({kata:k, jenis:ketemu.jenis, sumber:ketemu.sumber}); } return sifat; }
+// V6.3: rangkaiDariPola - kalau hasil nya hancur, mending null!
 function rangkaiDariPola(pola, pertanyaan){
   if(!pola) return null;
   let jenisList = pola.split('+').map(x=>normalisasiJenis(x)).filter(x=>x);
@@ -623,6 +655,8 @@ function rangkaiDariPola(pola, pertanyaan){
     if(calon.length){ let pilih = calon[Math.floor(Math.random()*calon.length)]; if(!cekBocor(pilih.kata)) hasil.push(pilih.kata); }
   }
   if(!hasil.length) return null;
+  // V6.3: Validasi - kalau hasil cuma 1-2 kata, jangan dipaksa jadi kalimat, mending null!
+  if(hasil.length < 3) return null;
   return { teks: paksa12Kata(hasil.join(' ')), polaDipakai: pola, jenisDipakai: jenisList };
 }
 function cariJawaban(q){
@@ -647,7 +681,7 @@ function analisaSalah(pertanyaan, jawabanObj){
     analisa.push('Karakter: <b>'+PROFIL_TERAKHIR.karakter+'</b><br>');
     analisa.push('Emosi: <b>'+PROFIL_TERAKHIR.emosi+'</b><br>');
     analisa.push('Kondisi: <b>'+PROFIL_TERAKHIR.kondisi+'</b><br>');
-    analisa.push('Situasi: <b>'+PROFIL_TERAKHIR.situasi.waktu+' / '+PROFIL_TERAKHIR.situasi.toko+(PROFIL_TERAKHIR.situasi.akhir_pekan ? ' / akhir pekan' : '')+'</b><br>');
+    analisa.push('Situasi: <b>'+PROFIL_TERAKHIR.situasi.waktu+' jam '+PROFIL_TERAKHIR.situasi.jam+' / '+PROFIL_TERAKHIR.situasi.toko+(PROFIL_TERAKHIR.situasi.akhir_pekan ? ' / akhir pekan' : '')+'</b><br>');
   }
   analisa.push('Distribusi jenis: <b>'+JSON.stringify(distribusi)+'</b><br>');
   if(emosi.length) analisa.push('Emosi DB: <b>'+emosi.map(e=>e.kata).join(', ')+'</b><br>'); if(sifat.length) analisa.push('Sifat: <b>'+sifat.map(s=>s.kata).join(', ')+'</b><br>');
@@ -670,7 +704,7 @@ function tambah(teks, siapa, pertanyaanAsli, jawabanObj, rekomendasi, kartu){
       rekomendasi.forEach(r => {
         let c = document.createElement('div'); c.className = 'chip'; c.textContent = '💬 ' + r;
         if(r.startsWith('Lihat ')) c.classList.add('chip-beli');
-        c.onclick = ()=>{ input.value = r.replace('Lihat ','Ada ').replace('Ceritain soal ',''); if(r==='Cerita Lagi' || r==='Temenin Aku') input.value = 'Temenin aku cerita dong'; kirim(); };
+        c.onclick = ()=>{ input.value = r.replace('Lihat ','Ada ').replace('Ceritain soal ',''); if(r==='Cerita Lagi' || r==='Temenin Aku') input.value = 'Temenin aku cerita dong'; if(r==='Masih di Luar' || r==='Udah di Rumah') input.value = r; kirim(); };
         wrap.appendChild(c);
       });
       row.querySelector('.msg').appendChild(wrap);
@@ -687,6 +721,12 @@ async function kirim(){
   if(!otakReady){ await getOtak(); }
   await new Promise(r => setTimeout(r, 600));
   rowBot.remove();
+  // V6.3 FIX 1: CEK WAKTU DULU!
+  let koreksiWaktu = cekWaktuVsOmongan(teks, PROFIL_TERAKHIR.situasi);
+  if(koreksiWaktu){
+    tambah(koreksiWaktu + 'Sepertinya cuacanya bagus ya, tapi udah malam gini masih di luar? Ceritain dong lagi ngapain.', 'bot', teks, { polaDipakai: 'koreksi waktu V6.3', jenisDipakai: ['situasi:' + PROFIL_TERAKHIR.situasi.waktu + ' jam ' + PROFIL_TERAKHIR.situasi.jam] }, ['Masih di Luar', 'Udah di Rumah']);
+    chat.scrollTop = chat.scrollHeight; return;
+  }
   let hasilToko = null;
   try{ if(isCariBarang(teks)) hasilToko = jawabanToko(teks); }catch(e){ hasilToko = null; }
   if(hasilToko){
@@ -698,11 +738,18 @@ async function kirim(){
   try{ jawabanObj = cariJawaban(teks); }catch(e){ jawabanObj = null; }
   let gayaMurni = gayaNgomongSesuaiProfil(PROFIL_TERAKHIR || buatProfilPelanggan(teks));
   if(!jawabanObj){
-    // V6.2 FIX PALING PENTING: CEK EMPATI DULU, JANGAN NGOMONG DATABASE KE ORANG GALAU!
     let empati = jawabanEmpati(teks, PROFIL_TERAKHIR || buatProfilPelanggan(teks));
     if(empati){
       let finalEmpati = gabungJawabanPlusPancingan(empati, teks);
       tambah(finalEmpati.charAt(0).toUpperCase() + finalEmpati.slice(1), 'bot', teks, { polaDipakai: 'empati V6.2', jenisDipakai: ['emosi:' + PROFIL_TERAKHIR.emosi] }, ['Cerita Lagi', 'Temenin Aku']);
+      chat.scrollTop = chat.scrollHeight; return;
+    }
+    // V6.3: Kalau topiknya cuaca / pagi, jangan ngomong database! Jawab nyambung!
+    let qRendah = teks.toLowerCase();
+    if(qRendah.includes('cuaca') || qRendah.includes('pagi') || qRendah.includes('hujan') || qRendah.includes('bagus')){
+      let teksCuaca = 'Iya ya, cuacanya enak banget. Kamu lagi di mana sekarang? Lagi di luar atau lagi di rumah?';
+      if(PROFIL_TERAKHIR.situasi.waktu === 'tengah_malam') teksCuaca = 'Iya ya, walaupun udah tengah malam, cuacanya masih enak. Kamu masih di luar atau udah di rumah?';
+      tambah(teksCuaca, 'bot', teks, { polaDipakai: 'obrolan cuaca V6.3', jenisDipakai: ['situasi:' + PROFIL_TERAKHIR.situasi.waktu] }, ['Masih di Luar', 'Udah di Rumah']);
       chat.scrollTop = chat.scrollHeight; return;
     }
     let kataQ = norm(samarin(teks)).split(' ').filter(Boolean); let emosi = kenaliEmosi(kataQ); let sifat = kenaliSifat(kataQ); let info = '';
@@ -712,7 +759,6 @@ async function kirim(){
     let final = gabungJawabanPlusPancingan(jawabanDefault, teks); let finalCap = final.charAt(0).toUpperCase() + final.slice(1);
     tambah(finalCap, 'bot', teks, null, ambilRekomendasi());
   } else {
-    // V6.2: Kalau jawaban dari DB tapi orangnya lagi galau, tetep kasih empati di depan!
     let teksJawaban = jawabanObj.teks;
     if(PROFIL_TERAKHIR && (PROFIL_TERAKHIR.emosi === 'sedih' || PROFIL_TERAKHIR.emosi === 'bingung')){
       let empatiDepan = jawabanEmpati(teks, PROFIL_TERAKHIR);
@@ -735,6 +781,7 @@ async function sapaanAwal(){
   let pembukaSituasi = '';
   if(situasiAwal.waktu === 'pagi') pembukaSituasi = 'Selamat pagi! ';
   else if(situasiAwal.waktu === 'tengah_malam') pembukaSituasi = 'Wah masih melek jam segini? ';
+  else if(situasiAwal.waktu === 'malam') pembukaSituasi = 'Selamat malam! ';
   let sapaan = teksSapa ? gabungJawabanPlusPancingan(pembukaSituasi + teksSapa, 'halo') : pembukaSituasi + 'Halo, saya Mona dan saya siap membantu menjawab pertanyaan dengan kata yang aman dari database.';
   if(barangReady) sapaan += ' Hari ini ada ' + barangReady + ' yang ready, mau lihat daftar nya?';
   else sapaan += ' Ngomong-ngomong, mau mulai dari cerita siapa?';

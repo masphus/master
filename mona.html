@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MONA V6.3 - Waktu Bener, Kata Rapi</title>
+<title>MONA V6.7 - Top 3 + Asal Kata</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
@@ -34,6 +34,8 @@
   .kartu{margin-top:8px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:13px;line-height:1.5}
   .kartu b{font-size:14px}
   .harga{color:#16a34a;font-weight:bold}
+  .top3{margin-top:10px;padding:10px;background:#f0f9ff;border:1px solid #bae6fd;border-radius:12px;font-size:12px;line-height:1.5}
+  .top3 b{font-size:13px}
   #box{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #ddd;z-index:99}
   #pesan{flex:1;padding:14px;border-radius:20px;border:1px solid #ddd;outline:none;font-size:15px;min-width:0}
   button{padding:12px 18px;border:none;border-radius:20px;background:#111;color:#fff;font-weight:bold;cursor:pointer;flex-shrink:0}
@@ -43,7 +45,7 @@
 <div id="head">
   <div class="kiri">
     <img src="mona.png" onerror="this.src='https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'">
-    <div><b>MONA V6.3</b><br><span>● Online - Waktu Bener</span></div>
+    <div><b>MONA V6.7</b><br><span>● Online - Top 3 + Asal Kata</span></div>
   </div>
   <div style="display:flex;gap:6px;align-items:center">
     <button id="toggle-anonim" onclick="toggleAnonim()">Anonim: OFF</button>
@@ -66,10 +68,6 @@ let DB = {};
 let otakReady = false;
 let SAMARIN_AKTIF = false;
 let PROFIL_TERAKHIR = null;
-
-// ============================================================
-// V6 - KONTEKS TOKO
-// ============================================================
 function deteksiToko(){
   try{
     let params = new URLSearchParams(window.location.search);
@@ -93,10 +91,6 @@ function toggleAnonim(){
   btn.style.background = SAMARIN_AKTIF ? '#1D9BF0' : '#333';
   tambah(SAMARIN_AKTIF ? 'Oke, mulai sekarang aku samarin nama jadi Fulan ya.' : 'Oke, mulai sekarang aku pakai nama beneran lagi biar nyambung.', 'bot');
 }
-
-// ============================================================
-// V6 - BARANG GENERIC
-// ============================================================
 function formatRupiah(n){ if(n==null) return 'Rp 0'; return 'Rp ' + Number(n).toLocaleString('id-ID'); }
 function getNama(row){ return row.nama || row.nama_barang || row.title || row.name || ''; }
 function getHarga(row){ return row.harga ?? row.price ?? 0; }
@@ -194,10 +188,6 @@ function buatKartuBarang(b){
   if(getCocok(b)) extra += '<br>🎯 Cocok untuk: ' + getCocok(b);
   return '<div class="kartu"><b>' + getNama(b) + '</b><br>💰 <span class="harga">' + formatRupiah(getHarga(b)) + '</span> &nbsp; 📦 Stok: ' + getStok(b) + '<br>📝 ' + getDesk(b) + extra + '</div>';
 }
-
-// ============================================================
-// V6.3 - KENAL KARAKTER + EMOSI + KONDISI + SITUASI (WAKTU BENER!)
-// ============================================================
 function kenaliKarakter(teks){
   let q = (teks||'');
   let rendah = q.toLowerCase();
@@ -240,7 +230,6 @@ function kenaliKondisi(teks){
   if(q.includes('lagi di jalan') || q.includes('di jalan') || q.includes('otw') || q.includes('di luar')) return 'di_jalan';
   return 'normal';
 }
-// V6.3 FIX 1: WAKTU PAKAI JAKARTA!
 function kenaliSituasi(){
   let jamJakarta = 0;
   try{
@@ -269,7 +258,7 @@ function kenaliSituasi(){
 }
 function cekWaktuVsOmongan(teks, situasi){
   let q = (teks||'').toLowerCase();
-  let bilangPagi = q.includes('pagi ini') || q.includes('selamat pagi') || q.includes('pagi ini');
+  let bilangPagi = q.includes('pagi ini') || q.includes('selamat pagi');
   let bilangMalam = q.includes('malam ini') || q.includes('selamat malam');
   let bilangSiang = q.includes('siang ini') || q.includes('selamat siang');
   let bilangSore = q.includes('sore ini') || q.includes('selamat sore');
@@ -333,14 +322,6 @@ function gayaNgomongSesuaiProfil(profil){
     gaya.pembuka = 'Wah pas banget lagi gabut, sini ngobrol dulu! ';
     gaya.panjang = 'ngobrol';
   }
-  else if(profil.situasi.waktu === 'tengah_malam'){
-    gaya.pembuka = 'Wah masih melek jam segini? ';
-    gaya.panjang = 'pendek';
-  }
-  else if(profil.situasi.waktu === 'pagi'){
-    gaya.pembuka = 'Selamat pagi! Semangat ya hari ini! ';
-    gaya.panjang = 'normal';
-  }
   else {
     gaya.pembuka = '';
     gaya.panjang = 'normal';
@@ -372,10 +353,6 @@ function rekomendasiSesuaiProfil(profil, daftar){
   }
   return ready.slice(0,2);
 }
-
-// ============================================================
-// V6.2 - JAWABAN EMPATI
-// ============================================================
 function jawabanEmpati(teks, profil){
   let q = (teks||'').toLowerCase();
   if(profil.emosi === 'sedih' || profil.emosi === 'bingung' || profil.kondisi === 'capek' || profil.kondisi === 'sedih_gabut'){
@@ -399,10 +376,6 @@ function jawabanEmpati(teks, profil){
   }
   return null;
 }
-
-// ============================================================
-// V6.3 - JAWABAN TOKO PAKAI PROFIL
-// ============================================================
 function jawabanToko(teks){
   let daftar = getDaftarBarang();
   if(!daftar.length) return null;
@@ -475,10 +448,6 @@ function jawabanToko(teks){
   }
   return null;
 }
-
-// ============================================================
-// MONA MURNI - INTI NGOBROL
-// ============================================================
 const PETA_ANONIM = [{ asli: 'budi', samaran: 'Fulan' }, { asli: 'andi', samaran: 'Fulan' }, { asli: 'sari', samaran: 'Fulanah' }];
 function samarin(teks){
   if(!SAMARIN_AKTIF) return teks;
@@ -488,60 +457,12 @@ function samarin(teks){
 }
 function cekBocor(teks){ if(!SAMARIN_AKTIF) return false; let rendah = (teks||'').toLowerCase(); return PETA_ANONIM.some(p => rendah.includes(p.asli)); }
 function hitungKata(teks){ return (teks||'').trim().split(/\s+/).filter(Boolean).length; }
-// V6.3 FIX 2: JANGAN PAKSA 12 KATA SAMPAI HANCUR!
-function paksa12Kata(teks){
-  let hasil = samarin(teks);
-  let jumlah = hitungKata(hasil);
-  if(jumlah >= 8) return samarin(hasil);
-  if(jumlah < 8){
-    let penutup = [' Aku temenin ngobrol di sini ya.', ' Ceritain lagi dong soal itu.', ' Gimana menurut kamu soal itu?'];
-    hasil += penutup[Math.floor(Math.random()*penutup.length)];
-  }
-  return samarin(hasil);
-}
-function ambilPancingan(pertanyaan, jawaban){
-  let q = (pertanyaan||'').toLowerCase();
-  if(PROFIL_TERAKHIR){
-    if(PROFIL_TERAKHIR.emosi === 'sedih' || PROFIL_TERAKHIR.emosi === 'bingung'){
-      if(q.includes('gak tau') || q.includes('nggak tau') || q.includes('gak tahu') || q.includes('cerita ke siapa') || q.includes('mau cerita') || q.includes('bingung cerita')){
-        let listGalau = [
-          'Di sini aja ceritanya, aku dengerin kok. Yang paling bikin kepikiran tuh bagian mana?',
-          'Gak apa-apa kalau bingung mau mulai dari mana. Cerita sepotong aja dulu, yang paling berat yang mana?',
-          'Sini cerita ke aku aja dulu, gak usah rapi. Lagi galau karena apa?'
-        ];
-        return listGalau[Math.floor(Math.random()*listGalau.length)];
-      }
-      let listSedih = [
-        'Kamu sendiri gimana, lagi ngerasain hal yang sama juga?',
-        'Mau cerita lebih lanjut soal itu, atau mau aku temenin diem dulu aja?',
-        'Kalau boleh tahu, apa yang paling bikin kamu kepikiran soal ini?'
-      ];
-      return listSedih[Math.floor(Math.random()*listSedih.length)];
-    }
-    if(PROFIL_TERAKHIR.karakter === 'pemalu') return 'Gak usah malu-malu, mau cerita lagi soal ini pelan-pelan?';
-    if(PROFIL_TERAKHIR.karakter === 'to_the_point') return 'Ada lagi yang mau ditanyain?';
-    if(PROFIL_TERAKHIR.emosi === 'seneng') return 'Wah seru banget! Ceritain lagi dong yang bikin seneng itu!';
-    if(PROFIL_TERAKHIR.kondisi === 'gabut') return 'Sambil gabut gini, mau bahas yang seru-seru aja yuk?';
-  }
-  // V6.3: Kalau topiknya cuaca / pagi / hujan, jangan pindah topik!
-  if(q.includes('cuaca') || q.includes('hujan') || q.includes('pagi') || q.includes('malam')){
-    return 'Kamu lagi di luar atau lagi di rumah nih?';
-  }
-  if(q.includes('siapa') || q.includes('pergi') || q.includes('datang')){
-    if(q.includes('cerita')) return 'Di sini aja ceritanya, aku dengerin kok. Yang paling bikin kepikiran tuh bagian mana?';
-    let list = ['Ngomong-ngomong, kamu mau ikut juga atau mau cerita tentang tempat lain?', 'Btw, kamu kenal juga sama yang ikut pergi itu?', 'Kalau kamu jadi dia, kamu mau pergi kemana lagi?'];
-    return list[Math.floor(Math.random()*list.length)];
-  }
-  if(q.includes('sedih') || q.includes('senang') || q.includes('capek') || q.includes('marah') || q.includes('kenapa')){
-    let list = ['Kamu sendiri gimana, lagi ngerasain hal yang sama juga?', 'Mau cerita lebih lanjut soal itu, atau mau aku alihin ke yang bikin senang?', 'Kalau boleh tahu, apa yang paling bikin kamu kepikiran soal ini?'];
-    return list[Math.floor(Math.random()*list.length)];
-  }
-  if(!jawaban || jawaban.toLowerCase().includes('belum ada di dalam database')){
-    let list = ['Btw, kalau bosan bahas itu, kita bahas yang lain yuk, mau bahas siapa?', 'Ngomong-ngomong, daripada stuck di situ, mau aku ceritain hal lain yang seru?', 'Sambil nunggu itu, mau coba tanya aku soal yang kemarin?'];
-    return list[Math.floor(Math.random()*list.length)];
-  }
-  let umum = ['Ngomong-ngomong, mau aku ceritain juga yang lain?', 'Kamu mau lanjut bahas ini, atau mau aku rekomendasiin topik lain?', 'Btw, ada lagi yang mau kamu tanyain soal ini?'];
-  return umum[Math.floor(Math.random()*umum.length)];
+function paksa12Kata(teks){ return samarin(teks); }
+function ambilPancingan(pertanyaan, jawaban){ return ''; }
+function gabungJawabanPlusPancingan(jawabanUtama, pertanyaan){
+  let utama = samarin(jawabanUtama);
+  utama = paksa12Kata(utama);
+  return utama;
 }
 function ambilRekomendasi(){
   if(PROFIL_TERAKHIR && (PROFIL_TERAKHIR.emosi === 'sedih' || PROFIL_TERAKHIR.kondisi === 'gabut' || PROFIL_TERAKHIR.kondisi === 'sedih_gabut')){
@@ -556,23 +477,6 @@ function ambilRekomendasi(){
   if(topikDB.length){ let acak = [...topikDB].sort(()=>Math.random()-0.5).slice(0,2); return acak; }
   return ['Lihat Daftar', 'Cerita Hari Ini'];
 }
-// V6.3 FIX 3: JANGAN BURU-BURU PINDAH TOPIK!
-function gabungJawabanPlusPancingan(jawabanUtama, pertanyaan){
-  let utama = samarin(jawabanUtama);
-  utama = paksa12Kata(utama);
-  let q = (pertanyaan||'').toLowerCase();
-  let topikBaruMulai = q.includes('cuaca') || q.includes('pagi') || q.includes('malam') || q.includes('hujan') || q.includes('bagus') || q.includes('sepertinya');
-  if(topikBaruMulai){
-    if(utama.includes('?')) return utama;
-    let ikutNgobrol = [' Iya ya, cuacanya enak banget buat jalan-jalan. Kamu lagi di mana sekarang?', ' Iya nih, enak banget cuacanya. Kamu lagi mau kemana?'];
-    return utama + ikutNgobrol[Math.floor(Math.random()*ikutNgobrol.length)];
-  }
-  let pancing = ambilPancingan(pertanyaan, utama);
-  if(utama.includes('?')) return utama;
-  return utama + ' ' + pancing;
-}
-
-// === NORMALISASI ===
 function norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 function getKata(row){ return norm(row.kata || row.kata_utama || row.topik || ''); }
 function normalisasiJenis(j){
@@ -602,8 +506,6 @@ function normalisasiJenis(j){
   return j;
 }
 function getJenis(row){ return normalisasiJenis(row.jenis || row.kategori || ''); }
-
-// === BACA DB ===
 async function bacaTabel(nama){
   try{ let res = await supabaseClient.from(nama).select('*').limit(1000); if(!res.error) return res.data || []; }catch(e){}
   try{ let r2 = await fetch(SUPABASE_URL + '/rest/v1/' + nama + '?select=*&limit=1000', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }); if(!r2.ok) return []; return await r2.json(); }catch(e2){ return []; }
@@ -640,24 +542,139 @@ function cariAturanTerbaik(kataPertanyaan){
 function hitungJenis(kataPertanyaan){ let gudang = semuaKata(); let map = {}; for(let k of kataPertanyaan){ let ketemu = gudang.find(g=>g.kata===k); if(ketemu){ map[ketemu.jenis] = (map[ketemu.jenis]||0)+1; } } return map; }
 function kenaliEmosi(kataPertanyaan){ let gudang = semuaKata(); let daftarPerasaan = (DB.perasaan||[]).map(r=>getKata(r)).filter(Boolean); let emosi = []; for(let k of kataPertanyaan){ let ketemu = gudang.find(g=>g.kata===k); let diPerasaan = daftarPerasaan.includes(k); if(diPerasaan) emosi.push({kata:k, jenis: ketemu?ketemu.jenis:'', sumber:'perasaan'}); } return emosi; }
 function kenaliSifat(kataPertanyaan){ let gudang = semuaKata(); let sifat = []; for(let k of kataPertanyaan){ let ketemu = gudang.find(g=>g.kata===k); if(ketemu && ketemu.jenis==='kata sifat') sifat.push({kata:k, jenis:ketemu.jenis, sumber:ketemu.sumber}); } return sifat; }
-// V6.3: rangkaiDariPola - kalau hasil nya hancur, mending null!
-function rangkaiDariPola(pola, pertanyaan){
-  if(!pola) return null;
+// ===== V6.7 - ACAK 20-30x + TOP 3 + ASAL KATA =====
+function hitungKemungkinanSalah(kataPertanyaan, totalSkor, jumlahKataHasil, laporanSkor){
+  let kataTidakDiDB = 0;
+  let gudang = semuaKata();
+  for(let k of kataPertanyaan){
+    if(!gudang.find(x=>x.kata===k)) kataTidakDiDB++;
+  }
+  let persenKataHilang = kataPertanyaan.length ? (kataTidakDiDB / kataPertanyaan.length) * 40 : 0;
+  let skorRataRata = jumlahKataHasil ? totalSkor / jumlahKataHasil : 0;
+  let persenSkorRendah = 0;
+  if(skorRataRata < 10) persenSkorRendah = 40;
+  else if(skorRataRata < 30) persenSkorRendah = 20;
+  else if(skorRataRata < 50) persenSkorRendah = 10;
+  let persenTerlaluPendek = jumlahKataHasil < 3 ? 10 : 0;
+  let total = Math.min(95, Math.round(persenKataHilang + persenSkorRendah + persenTerlaluPendek));
+  let level = total >= 70 ? 'BAHAYA - Hampir pasti salah' : total >= 40 ? 'WASPADA - Bisa salah' : total >= 20 ? 'AMAN TAPI GAK YAKIN' : 'AMAN - Skor gede, nyambung';
+  return { persen: total, level: level, detail: { kataTidakDiDB, skorRataRata } };
+}
+function buatSatuKandidatAcak(pola, pertanyaan){
   let jenisList = pola.split('+').map(x=>normalisasiJenis(x)).filter(x=>x);
   while(jenisList.length && (jenisList[jenisList.length-1]==='kata sambung' || jenisList[jenisList.length-1]==='kata pemanis')) jenisList.pop();
-  if(!jenisList.length) return null;
-  let gudang = semuaKata(); let pertanyaanAman = samarin(pertanyaan); let kataPertanyaan = norm(pertanyaanAman).split(' ').filter(x=>x); let hasil = [];
+  if(!jenisList.length) return '';
+  let gudang = semuaKata();
+  let kataPertanyaan = norm(samarin(pertanyaan)).split(' ').filter(x=>x);
+  let hasil = [];
   for(let jenis of jenisList){
-    if(jenis === 'kata tempat'){ let dariTanya = kataPertanyaan.find(k => { let g = gudang.find(x=>x.kata===k); return g && g.jenis==='kata tempat'; }); if(dariTanya && !hasil.includes(dariTanya)) { hasil.push(dariTanya); continue; } let calonTempat = gudang.filter(k=>k.jenis==='kata tempat' && !hasil.includes(k.kata)); if(calonTempat.length){ hasil.push(calonTempat[Math.floor(Math.random()*calonTempat.length)].kata); continue; } continue; }
-    if(jenis === 'kata orang'){ let dariTanya = kataPertanyaan.find(k => { let g = gudang.find(x=>x.kata===k); return g && g.jenis==='kata orang'; }); if(dariTanya && !hasil.includes(dariTanya)) { hasil.push(dariTanya); continue; } let calonOrang = gudang.filter(k=>k.jenis==='kata orang' && !hasil.includes(k.kata)); if(calonOrang.length){ hasil.push(calonOrang[Math.floor(Math.random()*calonOrang.length)].kata); continue; } continue; }
-    let calon = gudang.filter(k=>k.jenis===jenis && !kataPertanyaan.includes(k.kata) && !hasil.includes(k.kata));
-    if(!calon.length) calon = gudang.filter(k=>k.jenis===jenis && !hasil.includes(k.kata));
-    if(calon.length){ let pilih = calon[Math.floor(Math.random()*calon.length)]; if(!cekBocor(pilih.kata)) hasil.push(pilih.kata); }
+    let dariTanya = kataPertanyaan.find(k => { let g = gudang.find(x=>x.kata===k); return g && g.jenis===jenis && !hasil.includes(k); });
+    if(dariTanya){ hasil.push(dariTanya); continue; }
+    let calon = gudang.filter(k=>k.jenis===jenis && !hasil.includes(k.kata) && !cekBocor(k.kata));
+    if(!calon.length) continue;
+    let pilih = calon[Math.floor(Math.random()*calon.length)];
+    hasil.push(pilih.kata);
   }
-  if(!hasil.length) return null;
-  // V6.3: Validasi - kalau hasil cuma 1-2 kata, jangan dipaksa jadi kalimat, mending null!
-  if(hasil.length < 3) return null;
-  return { teks: paksa12Kata(hasil.join(' ')), polaDipakai: pola, jenisDipakai: jenisList };
+  return hasil.join(' ');
+}
+function skorKandidatJawaban(teksKandidat, pertanyaan){
+  let kataQ = norm(pertanyaan).split(' ').filter(x=>x);
+  let kataKandidat = norm(teksKandidat).split(' ').filter(x=>x);
+  let gudang = semuaKata();
+  let distribusiQ = hitungJenis(kataQ);
+  let skor = 0;
+  let rincian = [];
+  for(let k of kataKandidat){
+    let g = gudang.find(x=>x.kata===k);
+    if(kataQ.includes(k)){ skor += 50; rincian.push(k+':+50 (ada di pertanyaan)'); continue; }
+    if(g && distribusiQ[g.jenis]){ skor += distribusiQ[g.jenis] * 30; rincian.push(k+':+'+(distribusiQ[g.jenis]*30)+' (jenis nyambung)'); continue; }
+    if(g && ['kata waktu','kata sapa','kata pemanis'].includes(g.jenis)){ skor -= 20; rincian.push(k+':-20 (kata waktu/sapa)'); continue; }
+    rincian.push(k+':+0 (gak nyambung)');
+  }
+  return { teks: teksKandidat, skor, rincian };
+}
+function pilihJawabanFinal(pola, pertanyaan){
+  let JUMLAH_AWAL = 20;
+  let JUMLAH_MAKSIMAL = 30;
+  let calonList = [];
+  for(let i=0; i<JUMLAH_AWAL; i++){
+    let teks = buatSatuKandidatAcak(pola, pertanyaan);
+    if(teks) calonList.push(teks);
+  }
+  if(!calonList.length) return null;
+  let yangSudahDiSkor = calonList.map(c => skorKandidatJawaban(c, pertanyaan));
+  yangSudahDiSkor.sort((a,b)=> b.skor - a.skor);
+  let pemenangSementara = yangSudahDiSkor[0];
+  if(pemenangSementara.skor < 50){
+    for(let i=JUMLAH_AWAL; i<JUMLAH_MAKSIMAL; i++){
+      let teksBaru = buatSatuKandidatAcak(pola, pertanyaan);
+      if(!teksBaru) continue;
+      let skorBaru = skorKandidatJawaban(teksBaru, pertanyaan);
+      yangSudahDiSkor.push(skorBaru);
+    }
+    yangSudahDiSkor.sort((a,b)=> b.skor - a.skor);
+    pemenangSementara = yangSudahDiSkor[0];
+  }
+  let pemenang = pemenangSementara;
+  let runnerUp = yangSudahDiSkor[1] || {skor:0};
+  if(pemenang.skor <= 0) return null;
+  let kemungkinanSalah = hitungKemungkinanSalah(norm(pertanyaan).split(' ').filter(x=>x), pemenang.skor, pemenang.teks.split(' ').length, []);
+  return {
+    teks: paksa12Kata(pemenang.teks),
+    polaDipakai: pola,
+    jenisDipakai: pola.split('+').map(x=>normalisasiJenis(x)).filter(x=>x),
+    totalSkor: pemenang.skor,
+    laporanSkor: pemenang.rincian,
+    semuaCalon: yangSudahDiSkor,
+    jumlahCalonDiacak: yangSudahDiSkor.length,
+    selisihDenganRunnerUp: pemenang.skor - runnerUp.skor,
+    kemungkinanSalah: kemungkinanSalah
+  };
+}
+function rangkaiDariPola(pola, pertanyaan){
+  if(!pola) return null;
+  let hasilFinal = pilihJawabanFinal(pola, pertanyaan);
+  if(!hasilFinal) return null;
+  if(hasilFinal.teks.split(' ').filter(Boolean).length < 2) return null;
+  return hasilFinal;
+}
+// --- V6.7 BARU: KETERANGAN ASAL KATA + TOP 3 ---
+function keteranganAsalKata(kata){
+  let gudang = semuaKata();
+  let g = gudang.find(x=>x.kata===kata);
+  if(!g) return kata + ' = ??? (gak ada di DB)';
+  return kata + ' = ' + g.jenis + ' (kolom ' + g.sumber + ')';
+}
+function polaDariTeks(teks){
+  let gudang = semuaKata();
+  return teks.split(' ').filter(Boolean).map(k=>{
+    let g = gudang.find(x=>x.kata===k);
+    return g ? g.jenis : '???';
+  }).join(' + ');
+}
+function buatTeksTop3(yangSudahDiSkor){
+  if(!yangSudahDiSkor || !yangSudahDiSkor.length) return '';
+  // Ambil 3 teks yang beda, biar gak kembar
+  let unik = [];
+  let sudah = new Set();
+  for(let c of yangSudahDiSkor){
+    let kunci = norm(c.teks);
+    if(sudah.has(kunci)) continue;
+    sudah.add(kunci);
+    unik.push(c);
+    if(unik.length >= 3) break;
+  }
+  let medali = ['🥇 Jawaban 1','🥈 Jawaban 2','🥉 Jawaban 3'];
+  let html = '<div class="top3"><b>🏆 TOP 3 Jawaban Dengan Skor Terbanyak (dari ' + yangSudahDiSkor.length + ' calon yang diacak):</b>';
+  unik.forEach((c, i)=>{
+    html += '<br><br><b>' + medali[i] + ' (Skor ' + c.skor + ')</b><br>';
+    html += '"' + c.teks + '"<br>';
+    html += '📍 Diambil dari: ' + c.teks.split(' ').filter(Boolean).map(k=>keteranganAsalKata(k)).join(' | ');
+    html += '<br>📐 Pola: ' + polaDariTeks(c.teks);
+    html += '<br>📊 Rincian Skor: ' + (c.rincian||[]).join(', ');
+  });
+  html += '</div>';
+  return html;
 }
 function cariJawaban(q){
   let qAman = samarin(q); let kataQ = norm(qAman).split(' ').filter(x=>x); let nq = ' ' + kataQ.join(' ') + ' ';
@@ -668,7 +685,7 @@ function cariJawaban(q){
   if(hasilAturan && hasilAturan.aturan && hasilAturan.aturan.pola){
     let jwbLangsung = (DB.mona_jawaban||[]).find(j=>norm(j.pola||'')===norm(hasilAturan.aturan.pola) || norm(j.pola||'')===norm(hasilAturan.aturan.arah_pertanyaan||''));
     if(jwbLangsung) return { teks: paksa12Kata(jwbLangsung.kalimat || jwbLangsung.teks || jwbLangsung.jawaban), polaDipakai: hasilAturan.aturan.pola, jenisDipakai: Object.keys(hitungJenis(kataQ)) };
-    let rangkai = rangkaiDariPola(hasilAturan.aturan.pola, qAman); if(rangkai) return { teks: rangkai.teks, polaDipakai: rangkai.polaDipakai, jenisDipakai: rangkai.jenisDipakai };
+    let rangkai = rangkaiDariPola(hasilAturan.aturan.pola, qAman); if(rangkai) return { teks: rangkai.teks, polaDipakai: rangkai.polaDipakai, jenisDipakai: rangkai.jenisDipakai, totalSkor: rangkai.totalSkor, laporanSkor: rangkai.laporanSkor, jumlahCalonDiacak: rangkai.jumlahCalonDiacak, kemungkinanSalah: rangkai.kemungkinanSalah, semuaCalon: rangkai.semuaCalon };
   }
   for(let t of (DB.topik_obrolan||[])){ let topik = norm(t.topik); if(topik && nq.includes(topik)){ let teksTopik = t.kata || t.kalimat || t.teks || topik; return { teks: paksa12Kata(teksTopik), polaDipakai: 'topik_obrolan DB: '+topik, jenisDipakai: Object.keys(hitungJenis(kataQ)) }; } }
   if(DB.kalimat_hasil && DB.kalimat_hasil.length){ for(let kh of DB.kalimat_hasil){ let kal = norm(kh.kalimat || kh.teks || ''); if(kal && kataQ.some(w=>w.length>2 && kal.includes(w))) return { teks: paksa12Kata(kh.kalimat || kh.teks), polaDipakai: 'kalimat_hasil DB', jenisDipakai: Object.keys(hitungJenis(kataQ)) }; } }
@@ -685,19 +702,32 @@ function analisaSalah(pertanyaan, jawabanObj){
   }
   analisa.push('Distribusi jenis: <b>'+JSON.stringify(distribusi)+'</b><br>');
   if(emosi.length) analisa.push('Emosi DB: <b>'+emosi.map(e=>e.kata).join(', ')+'</b><br>'); if(sifat.length) analisa.push('Sifat: <b>'+sifat.map(s=>s.kata).join(', ')+'</b><br>');
-  if(jawabanObj && jawabanObj.polaDipakai){ analisa.push('Pola: <b>'+jawabanObj.polaDipakai+'</b><br>'); analisa.push('Jenis: <b>'+(jawabanObj.jenisDipakai||[]).join(' + ')+'</b><br>'); for(let k of kataQ){ let diDB = gudang.find(x=>x.kata===k); if(diDB) analisa.push('- Kata <b>'+k+'</b> jenis: <b>'+diDB.jenis+'</b> (dari '+diDB.sumber+')<br>'); else analisa.push('- Kata <b>'+k+'</b> GAK ADA di DB.<br>'); } }
-  else { analisa.push('Tidak ada pola yang cocok di DB.<br>Tambah kata ke mona_kata dan pola ke mona_aturan.'); }
+  if(jawabanObj && jawabanObj.polaDipakai){
+    analisa.push('Pola: <b>'+jawabanObj.polaDipakai+'</b><br>');
+    analisa.push('Jenis: <b>'+(jawabanObj.jenisDipakai||[]).join(' + ')+'</b><br>');
+    if(jawabanObj.jumlahCalonDiacak !== undefined) analisa.push('Jumlah Calon Diacak: <b>'+jawabanObj.jumlahCalonDiacak+' jawaban (20 awal + 10 cadangan kalau skor kecil)</b><br>');
+    if(jawabanObj.totalSkor !== undefined) analisa.push('Total Skor Pemenang: <b>'+jawabanObj.totalSkor+'</b><br>');
+    if(jawabanObj.laporanSkor) analisa.push('Laporan Skor: <b>'+jawabanObj.laporanSkor.join(' | ')+'</b><br>');
+    if(jawabanObj.kemungkinanSalah) analisa.push('Kemungkinan Salah Berikutnya: <b>'+jawabanObj.kemungkinanSalah.persen+'% - '+jawabanObj.kemungkinanSalah.level+'</b><br>');
+    if(jawabanObj.semuaCalon) analisa.push('Top 3 Calon: <br>' + jawabanObj.semuaCalon.slice(0,3).map((c,i)=> (i+1)+'. '+c.teks+' (skor '+c.skor+')').join('<br>') + '<br>');
+    for(let k of kataQ){ let diDB = gudang.find(x=>x.kata===k); if(diDB) analisa.push('- Kata <b>'+k+'</b> jenis: <b>'+diDB.jenis+'</b> (dari '+diDB.sumber+')<br>'); else analisa.push('- Kata <b>'+k+'</b> GAK ADA di DB.<br>'); }
+  }
+  else {
+    let ks = hitungKemungkinanSalah(kataQ, 0, 0, []);
+    analisa.push('Tidak ada pola yang cocok di DB.<br>Kemungkinan Salah Berikutnya: <b>'+ks.persen+'% - '+ks.level+'</b><br>Tambah kata ke mona_kata dan pola ke mona_aturan.');
+  }
   return analisa.join('');
 }
 function tandaiSalah(btn, pertanyaan, jawabanObj, jawabanTeks){
   let box = btn.parentElement.querySelector('.analisa'); if(box){ box.remove(); btn.textContent = '❌ Salah - Cari Salahnya'; return; }
   let div = document.createElement('div'); div.className = 'analisa'; div.innerHTML = analisaSalah(pertanyaan, jawabanObj); btn.parentElement.appendChild(div); btn.textContent = 'Tutup Analisa';
 }
-function tambah(teks, siapa, pertanyaanAsli, jawabanObj, rekomendasi, kartu){
+function tambah(teks, siapa, pertanyaanAsli, jawabanObj, rekomendasi, kartu, htmlTop3){
   let row = document.createElement('div'); row.className = 'row ' + (siapa==='me'?'me':'');
   if(siapa==='bot'){
     row.innerHTML = '<img src="mona.png" class="avatar" onerror="this.src=\'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100\'"><div class="msg bot"></div>';
     row.querySelector('.msg').innerHTML = teks;
+    if(htmlTop3) row.querySelector('.msg').innerHTML += htmlTop3;
     if(kartu) row.querySelector('.msg').innerHTML += kartu;
     if(rekomendasi && rekomendasi.length){
       let wrap = document.createElement('div'); wrap.className = 'chip-wrap';
@@ -721,10 +751,9 @@ async function kirim(){
   if(!otakReady){ await getOtak(); }
   await new Promise(r => setTimeout(r, 600));
   rowBot.remove();
-  // V6.3 FIX 1: CEK WAKTU DULU!
   let koreksiWaktu = cekWaktuVsOmongan(teks, PROFIL_TERAKHIR.situasi);
   if(koreksiWaktu){
-    tambah(koreksiWaktu + 'Sepertinya cuacanya bagus ya, tapi udah malam gini masih di luar? Ceritain dong lagi ngapain.', 'bot', teks, { polaDipakai: 'koreksi waktu V6.3', jenisDipakai: ['situasi:' + PROFIL_TERAKHIR.situasi.waktu + ' jam ' + PROFIL_TERAKHIR.situasi.jam] }, ['Masih di Luar', 'Udah di Rumah']);
+    tambah(koreksiWaktu + 'Sepertinya cuacanya bagus ya, tapi udah malam gini masih di luar? Ceritain dong lagi ngapain.', 'bot', teks, { polaDipakai: 'koreksi waktu', jenisDipakai: ['situasi:' + PROFIL_TERAKHIR.situasi.waktu + ' jam ' + PROFIL_TERAKHIR.situasi.jam] }, ['Masih di Luar', 'Udah di Rumah']);
     chat.scrollTop = chat.scrollHeight; return;
   }
   let hasilToko = null;
@@ -744,12 +773,11 @@ async function kirim(){
       tambah(finalEmpati.charAt(0).toUpperCase() + finalEmpati.slice(1), 'bot', teks, { polaDipakai: 'empati V6.2', jenisDipakai: ['emosi:' + PROFIL_TERAKHIR.emosi] }, ['Cerita Lagi', 'Temenin Aku']);
       chat.scrollTop = chat.scrollHeight; return;
     }
-    // V6.3: Kalau topiknya cuaca / pagi, jangan ngomong database! Jawab nyambung!
     let qRendah = teks.toLowerCase();
     if(qRendah.includes('cuaca') || qRendah.includes('pagi') || qRendah.includes('hujan') || qRendah.includes('bagus')){
       let teksCuaca = 'Iya ya, cuacanya enak banget. Kamu lagi di mana sekarang? Lagi di luar atau lagi di rumah?';
       if(PROFIL_TERAKHIR.situasi.waktu === 'tengah_malam') teksCuaca = 'Iya ya, walaupun udah tengah malam, cuacanya masih enak. Kamu masih di luar atau udah di rumah?';
-      tambah(teksCuaca, 'bot', teks, { polaDipakai: 'obrolan cuaca V6.3', jenisDipakai: ['situasi:' + PROFIL_TERAKHIR.situasi.waktu] }, ['Masih di Luar', 'Udah di Rumah']);
+      tambah(teksCuaca, 'bot', teks, { polaDipakai: 'obrolan cuaca', jenisDipakai: ['situasi:' + PROFIL_TERAKHIR.situasi.waktu] }, ['Masih di Luar', 'Udah di Rumah']);
       chat.scrollTop = chat.scrollHeight; return;
     }
     let kataQ = norm(samarin(teks)).split(' ').filter(Boolean); let emosi = kenaliEmosi(kataQ); let sifat = kenaliSifat(kataQ); let info = '';
@@ -767,7 +795,12 @@ async function kirim(){
       teksJawaban = gayaMurni.pembuka + teksJawaban;
     }
     let finalRaw = gabungJawabanPlusPancingan(teksJawaban, teks); let final = finalRaw.charAt(0).toUpperCase() + finalRaw.slice(1);
-    tambah(final, 'bot', teks, jawabanObj, ambilRekomendasi());
+    // V6.7: Tampilkan TOP 3 di bawah jawaban utama, kalau ada semuaCalon
+    let htmlTop3 = '';
+    if(jawabanObj.semuaCalon && jawabanObj.semuaCalon.length >= 2){
+      htmlTop3 = buatTeksTop3(jawabanObj.semuaCalon);
+    }
+    tambah(final, 'bot', teks, jawabanObj, ambilRekomendasi(), '', htmlTop3);
   }
   chat.scrollTop = chat.scrollHeight;
 }
@@ -780,7 +813,6 @@ async function sapaanAwal(){
   let situasiAwal = kenaliSituasi();
   let pembukaSituasi = '';
   if(situasiAwal.waktu === 'pagi') pembukaSituasi = 'Selamat pagi! ';
-  else if(situasiAwal.waktu === 'tengah_malam') pembukaSituasi = 'Wah masih melek jam segini? ';
   else if(situasiAwal.waktu === 'malam') pembukaSituasi = 'Selamat malam! ';
   let sapaan = teksSapa ? gabungJawabanPlusPancingan(pembukaSituasi + teksSapa, 'halo') : pembukaSituasi + 'Halo, saya Mona dan saya siap membantu menjawab pertanyaan dengan kata yang aman dari database.';
   if(barangReady) sapaan += ' Hari ini ada ' + barangReady + ' yang ready, mau lihat daftar nya?';

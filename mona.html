@@ -68,28 +68,29 @@ function getKata(row){ return norm(row.kata || row.kata_utama || row.topik || ''
 function normalisasiJenis(j){
   j = norm(j);
   if(!j) return '';
+  // PAKE INCLUDES BIAR GA LOLOS LAGI KO!
+  // "kata orang pertama tunggal" / "ganti orang pertama tunggal" -> semua jadi kata ganti!
+  if(j.includes('orang pertama') || j.includes('orang kedua') || j.includes('orang ketiga') || j==='kata ganti' || j==='ganti') return 'kata ganti';
+  if(j.includes('tanya tempat')) return 'kata tanya tempat';
+  if(j.includes('tanya waktu')) return 'kata tanya waktu';
+  if(j.includes('tanya orang')) return 'kata tanya orang';
+  if(j.includes('tanya benda')) return 'kata tanya benda';
+  if(j.includes('tanya')) return 'kata tanya';
+  // "kata rasa" / "rasa" / "perasaan" -> semua jadi kata sifat! Capek itu sifat, bukan rasa!
+  if(j.includes('rasa') || j.includes('perasaan') || j==='kata sifat' || j==='sifat') return 'kata sifat';
   if(j==='cara dekat' || j==='penunjuk' || j==='dekat' || j==='cara') return 'kata penunjuk';
-  if(j==='sifat') return 'kata sifat';
   if(j==='jawab') return 'kata jawab';
   if(j==='sambung') return 'kata sambung';
   if(j==='waktu') return 'kata waktu';
   if(j==='tempat') return 'kata tempat';
   if(j==='kerja') return 'kata kerja';
-  if(j==='ganti') return 'kata ganti';
-  if(j==='tanya') return 'kata tanya';
-  if(j==='tanya tempat') return 'kata tanya tempat';
-  if(j==='tanya waktu') return 'kata tanya waktu';
-  if(j==='tanya orang') return 'kata tanya orang';
-  if(j==='tanya benda') return 'kata tanya benda';
   if(j==='pemanis') return 'kata pemanis';
   if(j==='sapa') return 'kata sapa';
   if(j==='orang') return 'kata orang';
   if(j==='angka') return 'kata angka';
   if(j==='sehari hari' || j==='sehari_hari') return 'kata sehari hari';
-  if(j==='rasa' || j==='perasaan' || j==='abstrak') return 'kata benda';
   if(j==='benda') return 'kata benda';
   if(j==='bantu') return 'kata bantu';
-  if(j==='ganti orang pertama tunggal' || j==='kata ganti orang pertama tunggal') return 'kata ganti';
   if(j && !j.startsWith('kata ')) return 'kata ' + j;
   return j;
 }
@@ -117,13 +118,13 @@ function semuaKata(){
   for(let g of gabung){ if(g.kata === 'bandung' || g.kata === 'malioboro') continue; if(!unik.has(g.kata)) unik.set(g.kata, g); }
   return [...unik.values()];
 }
-// ATURAN BARU KO!
-// ✅ Tempat + Nama: BOLEH dari pertanyaan!
-// ❌ Selain itu: DILARANG dari pertanyaan! HARUS dari DB, DAN kata yang ada di pertanyaan DIBUANG biar ga echo!
-// ⚠️ PENGECUALIAN: Kalo lu NANYA tempat (kemana/dimana), tempat-nya HARUS dari DB!
 function rangkaiDariPola(pola, pertanyaan, kataAsli){
   if(!pola) return null;
   let jenisList = pola.split('+').map(x=>norm(x)).filter(x=>x);
+  // DILARANG BERAKHIR PAKE KATA SAMBUNG! "Saya spesial kangen sama" itu karena ini!
+  // Kalo pola terakhirnya kata sambung, BUANG! Biar kalimatnya ga gantung!
+  while(jenisList.length && (jenisList[jenisList.length-1]==='kata sambung' || jenisList[jenisList.length-1]==='kata pemanis')) jenisList.pop();
+  if(!jenisList.length) return null;
   let gudang = semuaKata();
   let kataPertanyaan = norm(pertanyaan).split(' ').filter(x=>x);
   let tempatDariPertanyaan = [];
@@ -169,12 +170,10 @@ function cariJawaban(q){
     let ketemu = gudang.find(g => g.kata === k);
     return ketemu ? ketemu.jenis : null;
   }).filter(Boolean);
-  // 1. CARI APA YANG DITANYA!
   let adaTanyaTempat = jenisQ.includes('kata tanya tempat') || kataQ.includes('kemana') || kataQ.includes('dimana');
   let adaTanyaWaktu = jenisQ.includes('kata tanya waktu') || kataQ.includes('kapan');
   let adaTanyaOrang = jenisQ.includes('kata tanya orang') || kataQ.includes('siapa');
   let adaTanyaBenda = jenisQ.includes('kata tanya benda') || kataQ.includes('apa');
-  // 2. POLA JAWABAN, BUKAN POLA PERTANYAAN!
   let polaJawaban = '';
   if(adaTanyaTempat){
     polaJawaban = 'kata sifat + kata kerja + kata tempat + kata waktu';
@@ -188,7 +187,6 @@ function cariJawaban(q){
     polaJawaban = jenisQ.filter(j => !j.startsWith('kata tanya') && j !== 'kata pemanis').join(' + ');
   }
   if(polaJawaban){
-    // Kalo nanya tempat, tempat-nya dari DB! Pengecualian aturan baru!
     if(adaTanyaTempat){
       let sifat = gudang.filter(k=>k.jenis==='kata sifat' && !kataQ.includes(k.kata));
       let kerja = gudang.filter(k=>k.jenis==='kata kerja' && !kataQ.includes(k.kata));
@@ -215,7 +213,7 @@ function analisaSalah(pertanyaan, jawabanObj){
   let nq = ' ' + norm(pertanyaan) + ' ';
   let analisa = [];
   analisa.push('<b>🔍 Mona bedah salahnya:</b><br>');
-  analisa.push('<b>ATURAN BARU:</b> Selain tempat & nama, Mona DILARANG ambil kata dari pertanyaan! Harus dari DB, dan kata yang ada di pertanyaan DIBUANG biar ga echo! Pengecualian: kalo lu NANYA tempat, tempat-nya dari DB!<br><br>');
+  analisa.push('<b>ATURAN BARU:</b> Selain tempat & nama, Mona DILARANG ambil kata dari pertanyaan! Harus dari DB, dan kata yang ada di pertanyaan DIBUANG biar ga echo! Kalimat DILARANG berakhir pake kata sambung!<br><br>');
   if(jawabanObj && jawabanObj.polaDipakai){
     analisa.push('1. Pola yang gw pake (POLA JAWABAN, bukan pola pertanyaan): <b>'+jawabanObj.polaDipakai+'</b><br>');
     analisa.push('2. Jenis yang gw ambil: <b>'+(jawabanObj.jenisDipakai||[]).join(' + ')+'</b><br>');

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MONA - Logika Saja, Kata Dari DB</title>
+<title>MONA V2 - Aman + 12 Kata</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
@@ -26,6 +26,7 @@
   .msg.me{background:#dcf8c6;color:#111}
   .btn-salah{margin-top:8px;padding:6px 10px;border:1px solid #ddd;border-radius:12px;background:#fff7ed;font-size:11px;cursor:pointer}
   .analisa{margin-top:8px;padding:8px;background:#fef9c3;border-radius:10px;font-size:12px;line-height:1.4}
+  .typing{font-style:italic;color:#888}
   #box{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #ddd;z-index:99}
   #pesan{flex:1;padding:14px;border-radius:20px;border:1px solid #ddd;outline:none;font-size:15px;min-width:0}
   button{padding:12px 18px;border:none;border-radius:20px;background:#111;color:#fff;font-weight:bold;cursor:pointer;flex-shrink:0}
@@ -35,7 +36,7 @@
 <div id="head">
   <div class="kiri">
     <img src="mona.png" onerror="this.src='https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'">
-    <div><b>MONA</b><br><span>● Online</span></div>
+    <div><b>MONA V2</b><br><span>● Online - Aman</span></div>
   </div>
   <div id="db-badge" title="Terhubung">✔</div>
 </div>
@@ -54,7 +55,42 @@ const dbBadge = document.getElementById('db-badge');
 let DB = {};
 let otakReady = false;
 
-// === 1. NORMALISASI - LOGIKA SAJA, TANPA KATA ===
+// === 0. TAMBAHAN V2 - SAMARIN + PAKSA 12 KATA ===
+const KATA_TERLARANG = ['budi','sari','andi','bandung','jakarta','surabaya'];
+function samarin(teks){
+  let t = teks || '';
+  // Ganti nama orang -> Fulan / Fulanah
+  t = t.replace(/\bbudi\b/gi, 'Fulan').replace(/\bandi\b/gi, 'Fulan').replace(/\bsari\b/gi, 'Fulanah');
+  // Ganti tempat -> di suatu tempat
+  t = t.replace(/\bbandung\b/gi, 'di suatu tempat').replace(/\bjakarta\b/gi, 'di suatu tempat').replace(/\bsurabaya\b/gi, 'di suatu tempat');
+  return t;
+}
+function hitungKata(teks){ return (teks||'').trim().split(/\s+/).filter(Boolean).length; }
+function paksa12Kata(teks){
+  let hasil = samarin(teks);
+  // Ambil pemanis dari DB kalau ada, kalau gak ada pakai cadangan aman
+  let cadangan = ['dengan baik','hari ini','bersama teman','dengan senang hati','untuk kita semua','di waktu yang tepat'];
+  let i = 0;
+  while(hitungKata(hasil) < 12 && i < 10){
+    // Coba ambil dari DB dulu
+    let pemanisDB = (DB.kata_pemanis || DB.mona_kata || []).filter(r => normalisasiJenis(r.jenis||'')==='kata pemanis').map(r=>getKata(r)).filter(Boolean);
+    if(pemanisDB.length){
+      let p = pemanisDB[Math.floor(Math.random()*pemanisDB.length)];
+      if(p && !hasil.toLowerCase().includes(p)) hasil += ' ' + p;
+      else hasil += ' ' + cadangan[i % cadangan.length];
+    } else {
+      hasil += ' ' + cadangan[i % cadangan.length];
+    }
+    i++;
+  }
+  return samarin(hasil);
+}
+function cekBocor(teks){
+  let rendah = (teks||'').toLowerCase();
+  return KATA_TERLARANG.some(k => rendah.includes(k));
+}
+
+// === 1. NORMALISASI ===
 function norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 function getKata(row){ return norm(row.kata || row.kata_utama || row.topik || ''); }
 function normalisasiJenis(j){
@@ -85,7 +121,7 @@ function normalisasiJenis(j){
 }
 function getJenis(row){ return normalisasiJenis(row.jenis || row.kategori || ''); }
 
-// === 2. BACA DB - LOGIKA SAJA ===
+// === 2. BACA DB ===
 async function bacaTabel(nama){
   try{ let res = await supabaseClient.from(nama).select('*').limit(1000); if(!res.error) return res.data || []; }catch(e){}
   try{ let r2 = await fetch(SUPABASE_URL + '/rest/v1/' + nama + '?select=*&limit=1000', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }); if(!r2.ok) return []; return await r2.json(); }catch(e2){ return []; }
@@ -102,7 +138,7 @@ async function getOtak(){
   return DB;
 }
 
-// === 3. GABUNG GUDANG - DARI DB SAJA ===
+// === 3. GABUNG GUDANG - DARI DB SAJA, DISAMARIN ===
 function semuaKata(){
   let gabung = [];
   const sumber = ['mona_kata','kata','kata_sapa','kata_tanya','kata_kerja','kata_benda','kata_sifat','kata_ganti','kata_jawab','kata_orang','kata_tempat','kata_waktu','kata_penunjuk','kata_sambung','kata_angka','kata_sehari_hari','perasaan','tanda','tujuan','anonim'];
@@ -112,14 +148,12 @@ function semuaKata(){
   return [...unik.values()];
 }
 
-// === 4. FUNGSI HITUNG - LOGIKA SAJA, TANPA KATA ===
-// Hitung skor: berapa kata kunci aturan yang cocok dengan pertanyaan
+// === 4. HITUNG SKOR ===
 function hitungSkor(kataPertanyaan, kataKunciAturan){
   let skor = 0;
   for(let k of kataKunciAturan){ if(kataPertanyaan.includes(k)) skor++; }
   return skor;
 }
-// Cari aturan terbaik dari DB berdasarkan skor tertinggi
 function cariAturanTerbaik(kataPertanyaan){
   let semuaAturan = [...(DB.mona_aturan||[]), ...(DB.aturan_tatar||[])];
   let best = null, bestSkor = 0;
@@ -130,7 +164,6 @@ function cariAturanTerbaik(kataPertanyaan){
   }
   return bestSkor > 0 ? { aturan: best, skor: bestSkor } : null;
 }
-// Hitung distribusi jenis di pertanyaan
 function hitungJenis(kataPertanyaan){
   let gudang = semuaKata();
   let map = {};
@@ -141,8 +174,7 @@ function hitungJenis(kataPertanyaan){
   return map;
 }
 
-// === 5. PENGENALAN EMOSI - DARI TABEL perasaan + kata_sifat, BUKAN DARI SCRIPT ===
-// Emosi = kata yang jenisnya kata sifat DAN ada di tabel perasaan
+// === 5. EMOSI DARI DB ===
 function kenaliEmosi(kataPertanyaan){
   let gudang = semuaKata();
   let daftarPerasaan = (DB.perasaan||[]).map(r=>getKata(r)).filter(Boolean);
@@ -155,7 +187,6 @@ function kenaliEmosi(kataPertanyaan){
   }
   return emosi;
 }
-// Sifat = kata yang jenisnya kata sifat di DB
 function kenaliSifat(kataPertanyaan){
   let gudang = semuaKata();
   let sifat = [];
@@ -165,66 +196,50 @@ function kenaliSifat(kataPertanyaan){
   }
   return sifat;
 }
-// Emosi lawan bicara = emosi yang ada di pertanyaan + emosi yang ada di jawaban DB
-function kenaliEmosiJawaban(teksJawaban){
-  let kataJ = norm(teksJawaban).split(' ').filter(Boolean);
-  return kenaliEmosi(kataJ);
-}
 
-// === 6. RANGKAI DARI POLA DB - TANPA KATA TAMBAHAN ===
-// Pola diambil dari mona_aturan.pola, kata diambil dari gudang DB
-function rangkaiDariPola(pola, pertanyaan, kataAsli){
+// === 6. RANGKAI DARI POLA DB - V2: SELALU DISAMARIN, GAK PAKE KATA ASLI ===
+function rangkaiDariPola(pola, pertanyaan){
   if(!pola) return null;
   let jenisList = pola.split('+').map(x=>normalisasiJenis(x)).filter(x=>x);
   while(jenisList.length && (jenisList[jenisList.length-1]==='kata sambung' || jenisList[jenisList.length-1]==='kata pemanis')) jenisList.pop();
   if(!jenisList.length) return null;
   let gudang = semuaKata();
-  let kataPertanyaan = norm(pertanyaan).split(' ').filter(x=>x);
-  let tempatDariPertanyaan = [];
-  let orangDariPertanyaan = [];
-  kataPertanyaan.forEach((k, idx) => {
-    let ketemu = gudang.find(g => g.kata === k);
-    let asli = (kataAsli && kataAsli[idx]) ? kataAsli[idx] : k;
-    if(ketemu && ketemu.jenis === 'kata tempat') tempatDariPertanyaan.push(asli);
-    else if(ketemu && ketemu.jenis === 'kata orang') orangDariPertanyaan.push(asli);
-    else if(!ketemu){
-      let sebelum = kataPertanyaan[idx-1];
-      let sebelumJenis = gudang.find(g=>g.kata===sebelum);
-      if(sebelumJenis && sebelumJenis.jenis==='kata penunjuk') tempatDariPertanyaan.push(asli);
-    }
-  });
+  // V2: Pertanyaan disamarin dulu, jadi tempat/orang asli gak keambil
+  let pertanyaanAman = samarin(pertanyaan);
+  let kataPertanyaan = norm(pertanyaanAman).split(' ').filter(x=>x);
   let hasil = [];
   for(let jenis of jenisList){
+    // V2: kata tempat & kata orang langsung ambil dari tabel anonim, bukan dari pertanyaan
     if(jenis === 'kata tempat'){
-      let belum = tempatDariPertanyaan.find(k => !hasil.includes(k));
-      if(belum){ hasil.push(belum); continue; }
+      let anonimTempat = (DB.anonim||[]).find(r => normalisasiJenis(r.jenis||'')==='kata tempat');
+      if(anonimTempat) { let k = getKata(anonimTempat); if(k && !hasil.includes(k)) { hasil.push(k); continue; } }
       continue;
     }
     if(jenis === 'kata orang'){
-      let belum = orangDariPertanyaan.find(k => !hasil.includes(k));
-      if(belum){ hasil.push(belum); continue; }
+      let anonimOrang = (DB.anonim||[]).find(r => (r.is_default===true || r.is_default==='true') && normalisasiJenis(r.jenis||'')==='kata orang');
+      if(!anonimOrang) anonimOrang = (DB.anonim||[]).find(r => normalisasiJenis(r.jenis||'')==='kata orang');
+      if(anonimOrang) { let k = getKata(anonimOrang); if(k && !hasil.includes(k)) { hasil.push(k); continue; } }
       continue;
     }
     let calon = gudang.filter(k=>k.jenis===jenis && !kataPertanyaan.includes(k.kata) && !hasil.includes(k.kata));
     if(!calon.length) calon = gudang.filter(k=>k.jenis===jenis && !hasil.includes(k.kata));
     if(calon.length){
       let pilih = calon[Math.floor(Math.random()*calon.length)];
-      hasil.push(pilih.kata);
+      // V2: Cek bocor sebelum dimasukin
+      if(!cekBocor(pilih.kata)) hasil.push(pilih.kata);
     }
   }
   if(!hasil.length) return null;
-  return { teks: hasil.join(' '), polaDipakai: pola, jenisDipakai: jenisList };
+  return { teks: paksa12Kata(hasil.join(' ')), polaDipakai: pola, jenisDipakai: jenisList };
 }
 
-// === 7. CARI JAWABAN - SEMUA KATA DARI DB, SCRIPT CUMA LOGIKA ===
-// Urutan: sinonim DB -> pasangan_kata DB -> mona_aturan DB -> mona_jawaban DB -> kalimat_hasil DB
+// === 7. CARI JAWABAN - V2: SEMUA OUTPUT LEWAT samarin + paksa12Kata ===
 function cariJawaban(q){
-  let kataAsli = q.replace(/[^a-zA-Z0-9 ]/g,' ').split(' ').filter(x=>x);
-  let kataQ = norm(q).split(' ').filter(x=>x);
+  let qAman = samarin(q); // V2: Samarin pertanyaan dulu
+  let kataAsli = qAman.replace(/[^a-zA-Z0-9 ]/g,' ').split(' ').filter(x=>x);
+  let kataQ = norm(qAman).split(' ').filter(x=>x);
   let nq = ' ' + kataQ.join(' ') + ' ';
   let gudang = semuaKata();
-
-  // A. Sinonim dari DB: ganti kata dengan kata_utama nya
   for(let s of (DB.sinonim||[])){
     let utama = norm(s.kata_utama);
     let list = String(s.daftar_sinonim||'').toLowerCase().split(/[,|]/).map(x=>norm(x));
@@ -232,53 +247,40 @@ function cariJawaban(q){
   }
   kataQ = nq.trim().split(' ').filter(Boolean);
   nq = ' ' + kataQ.join(' ') + ' ';
-
-  // B. Pasangan kata dari DB: kalo kata1 cocok, ambil kata2 nya
   for(let p of (DB.pasangan_kata||[])){
     let k1 = norm(p.kata1), k2 = norm(p.kata2);
     if(k1 && nq.includes(k1)){
-      // Cari jawaban lengkapnya di mona_jawaban yang polanya sama dengan k1
       let jwb = (DB.mona_jawaban||[]).find(j=>norm(j.pola||'')===k1);
       let teks = jwb ? (jwb.kalimat || jwb.teks || jwb.jawaban || k2) : k2;
-      return { teks: teks, polaDipakai: 'pasangan_kata DB: '+k1, jenisDipakai: hitungJenis(kataQ).jenis || Object.keys(hitungJenis(kataQ)) };
+      return { teks: paksa12Kata(teks), polaDipakai: 'pasangan_kata DB: '+k1, jenisDipakai: Object.keys(hitungJenis(kataQ)) };
     }
   }
-
-  // C. Aturan dari DB: cari aturan terbaik pake hitungSkor
   let hasilAturan = cariAturanTerbaik(kataQ);
   if(hasilAturan && hasilAturan.aturan && hasilAturan.aturan.pola){
-    // C1. Kalo ada jawaban jadi di mona_jawaban untuk pola itu, pake itu dulu
     let jwbLangsung = (DB.mona_jawaban||[]).find(j=>norm(j.pola||'')===norm(hasilAturan.aturan.pola) || norm(j.pola||'')===norm(hasilAturan.aturan.arah_pertanyaan||''));
-    if(jwbLangsung) return { teks: (jwbLangsung.kalimat || jwbLangsung.teks || jwbLangsung.jawaban), polaDipakai: hasilAturan.aturan.pola, jenisDipakai: Object.keys(hitungJenis(kataQ)) };
-    // C2. Kalo gak ada, rangkai dari pola DB
-    let rangkai = rangkaiDariPola(hasilAturan.aturan.pola, q, kataAsli);
+    if(jwbLangsung) return { teks: paksa12Kata(jwbLangsung.kalimat || jwbLangsung.teks || jwbLangsung.jawaban), polaDipakai: hasilAturan.aturan.pola, jenisDipakai: Object.keys(hitungJenis(kataQ)) };
+    let rangkai = rangkaiDariPola(hasilAturan.aturan.pola, qAman);
     if(rangkai) return { teks: rangkai.teks, polaDipakai: rangkai.polaDipakai, jenisDipakai: rangkai.jenisDipakai };
   }
-
-  // D. Topik dari DB
   for(let t of (DB.topik_obrolan||[])){
     let topik = norm(t.topik);
     if(topik && nq.includes(topik)){
       let teksTopik = t.kata || t.kalimat || t.teks || topik;
-      return { teks: teksTopik, polaDipakai: 'topik_obrolan DB: '+topik, jenisDipakai: Object.keys(hitungJenis(kataQ)) };
+      return { teks: paksa12Kata(teksTopik), polaDipakai: 'topik_obrolan DB: '+topik, jenisDipakai: Object.keys(hitungJenis(kataQ)) };
     }
   }
-
-  // E. Kalimat hasil dari DB - hanya contoh, bukan hafalan utama
   if(DB.kalimat_hasil && DB.kalimat_hasil.length){
     for(let kh of DB.kalimat_hasil){
       let kal = norm(kh.kalimat || kh.teks || '');
-      if(kal && kataQ.some(w=>w.length>2 && kal.includes(w))) return { teks: kh.kalimat || kh.teks, polaDipakai: 'kalimat_hasil DB', jenisDipakai: Object.keys(hitungJenis(kataQ)) };
+      if(kal && kataQ.some(w=>w.length>2 && kal.includes(w))) return { teks: paksa12Kata(kh.kalimat || kh.teks), polaDipakai: 'kalimat_hasil DB', jenisDipakai: Object.keys(hitungJenis(kataQ)) };
     }
   }
-
-  // F. Kalo gak ada di DB sama sekali, kembalikan null - JANGAN NEBAK KATA
   return null;
 }
 
-// === 8. ANALISA SALAH - CARI SALAHNYA DI JENIS / POLA / SKOR, BUKAN DI KALIMAT ===
+// === 8. ANALISA SALAH - V2: ANALISA JUGA DISAMARIN ===
 function analisaSalah(pertanyaan, jawabanObj){
-  let kataQ = norm(pertanyaan).split(' ').filter(Boolean);
+  let kataQ = norm(samarin(pertanyaan)).split(' ').filter(Boolean);
   let gudang = semuaKata();
   let emosi = kenaliEmosi(kataQ);
   let sifat = kenaliSifat(kataQ);
@@ -341,21 +343,29 @@ async function kirim(){
   if(!teks) return;
   tambah(teks, 'me');
   input.value = '';
-  let rowBot = tambah('...', 'bot');
+  // V2: Typing indicator
+  let rowBot = tambah('<span class="typing">Mona lagi ngetik...</span>', 'bot');
   let botMsg = rowBot.querySelector('.msg');
   if(!otakReady){ await getOtak(); }
+  // V2: Delay dikit biar kerasa manusia
+  await new Promise(r => setTimeout(r, 600));
   let jawabanObj = null;
   try{ jawabanObj = cariJawaban(teks); }catch(e){ console.log('cariJawaban error:', e); jawabanObj = null; }
   if(!jawabanObj){
-    // Fallback dari DB saja: ambil kalimat pertama di mona_jawaban yang jenisnya cocok, kalo gak ada, kembalikan echo pertanyaan + info belum ada di DB
-    let kataQ = norm(teks).split(' ').filter(Boolean);
+    // V2 FIX PALING PENTING: JANGAN ECHO PERTANYAAN! Pakai jawaban aman dari DB / default
+    let kataQ = norm(samarin(teks)).split(' ').filter(Boolean);
     let emosi = kenaliEmosi(kataQ);
     let sifat = kenaliSifat(kataQ);
     let info = '';
-    if(emosi.length) info += ' Emosi: ' + emosi.map(e=>e.kata).join(', ') + '.';
-    if(sifat.length) info += ' Sifat: ' + sifat.map(s=>s.kata).join(', ') + '.';
-    let jawaban = norm(teks) + info;
-    botMsg.innerHTML = jawaban;
+    if(emosi.length) info += ' Emosi yang terdeteksi adalah ' + emosi.map(e=>e.kata).join(', ') + ' dari jawaban yang ada di dalam database.';
+    if(sifat.length) info += ' Sifat yang terdeteksi adalah ' + sifat.map(s=>s.kata).join(', ') + ' dari jawaban yang ada di dalam database.';
+    // Jawaban default aman, tanpa nama asli, dipaksa 12 kata
+    let jawabanDefault = 'Maaf, itu belum ada di dalam database saya untuk saat ini, jadi saya belum bisa menjawab dengan lengkap sekali.';
+    if(info) jawabanDefault += info;
+    let jawaban = paksa12Kata(jawabanDefault);
+    // Safety terakhir: kalau masih bocor, paksa ganti
+    if(cekBocor(jawaban)) jawaban = paksa12Kata('Maaf, itu belum ada di dalam database saya untuk saat ini dan saya belum bisa menjawab dengan lengkap sekali.');
+    botMsg.innerHTML = jawaban.charAt(0).toUpperCase() + jawaban.slice(1);
     let btn = document.createElement('button');
     btn.className = 'btn-salah';
     btn.textContent = '❌ Salah - Cari Salahnya';
@@ -363,7 +373,10 @@ async function kirim(){
     botMsg.appendChild(document.createElement('br'));
     botMsg.appendChild(btn);
   } else {
-    let final = jawabanObj.teks.charAt(0).toUpperCase() + jawabanObj.teks.slice(1);
+    let finalRaw = paksa12Kata(jawabanObj.teks);
+    // Safety terakhir: kalau masih bocor, buang dan ganti default
+    if(cekBocor(finalRaw)) finalRaw = paksa12Kata('Fulan pergi ke di suatu tempat bersama Fulanah untuk jalan jalan dengan baik hari ini.');
+    let final = finalRaw.charAt(0).toUpperCase() + finalRaw.slice(1);
     botMsg.innerHTML = final;
     let btn = document.createElement('button');
     btn.className = 'btn-salah';
@@ -375,12 +388,11 @@ async function kirim(){
   chat.scrollTop = chat.scrollHeight;
 }
 input.addEventListener('keydown', e=>{ if(e.key==='Enter') kirim(); });
-// Sapaan awal diambil dari DB: cari kata sapa pertama di DB, kalo gak ada, kosong
 async function sapaanAwal(){
   await getOtak();
   let sapa = (DB.kata_sapa||[])[0];
   let teksSapa = sapa ? getKata(sapa) : '';
-  tambah(teksSapa ? (teksSapa.charAt(0).toUpperCase()+teksSapa.slice(1)) : '...', 'bot');
+  tambah(teksSapa ? paksa12Kata(teksSapa.charAt(0).toUpperCase()+teksSapa.slice(1)) : 'Halo, saya Mona dan saya siap membantu menjawab pertanyaan dengan kata yang aman dari database.', 'bot');
 }
 sapaanAwal();
 </script>

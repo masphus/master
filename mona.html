@@ -85,20 +85,14 @@ function normalisasiJenis(j){
   if(j==='rasa' || j==='perasaan' || j==='abstrak') return 'kata benda';
   if(j==='benda') return 'kata benda';
   if(j==='bantu') return 'kata bantu';
+  if(j==='ganti orang pertama tunggal' || j==='kata ganti orang pertama tunggal') return 'kata ganti';
   if(j && !j.startsWith('kata ')) return 'kata ' + j;
   return j;
 }
 function getJenis(row){ return normalisasiJenis(row.jenis || row.kategori || ''); }
 async function bacaTabel(nama){
-  try{
-    let res = await supabaseClient.from(nama).select('*').limit(500);
-    if(!res.error) return res.data || [];
-  }catch(e){}
-  try{
-    let r2 = await fetch(SUPABASE_URL + '/rest/v1/' + nama + '?select=*&limit=500', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } });
-    if(!r2.ok) return [];
-    return await r2.json();
-  }catch(e2){ return []; }
+  try{ let res = await supabaseClient.from(nama).select('*').limit(500); if(!res.error) return res.data || []; }catch(e){}
+  try{ let r2 = await fetch(SUPABASE_URL + '/rest/v1/' + nama + '?select=*&limit=500', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }); if(!r2.ok) return []; return await r2.json(); }catch(e2){ return []; }
 }
 async function getOtak(){
   if(otakReady) return DB;
@@ -114,29 +108,19 @@ async function getOtak(){
 function semuaKata(){
   let gabung = [];
   const sumber = ['mona_kata','kata','kata_sapa','kata_tanya','kata_kerja','kata_benda','kata_sifat','kata_ganti','kata_orang','kata_tempat','kata_waktu','kata_penunjuk','kata_sambung','kata_angka','kata_sehari_hari','perasaan','tanda','tujuan','anonim'];
-  for(let s of sumber){
-    for(let r of (DB[s]||[])){
-      let k = getKata(r);
-      let j = getJenis(r) || normalisasiJenis(s.replace('kata_','').replace('kata',''));
-      if(k && j) gabung.push({kata:k, jenis:j, sumber:s});
-    }
-  }
+  for(let s of sumber){ for(let r of (DB[s]||[])){ let k = getKata(r); let j = getJenis(r) || normalisasiJenis(s.replace('kata_','').replace('kata','')); if(k && j) gabung.push({kata:k, jenis:j, sumber:s}); } }
   let unik = new Map();
-  for(let g of gabung){
-    if(g.kata === 'bandung' || g.kata === 'malioboro') continue;
-    if(!unik.has(g.kata)) unik.set(g.kata, g);
-  }
+  for(let g of gabung){ if(g.kata === 'bandung' || g.kata === 'malioboro') continue; if(!unik.has(g.kata)) unik.set(g.kata, g); }
   return [...unik.values()];
 }
-// === ATURAN BARU KO! ===
-// ✅ BOLEH AMBIL DARI PERTANYAAN: HANYA kata tempat + kata orang (nama)!
-// ❌ SELAIN ITU: DILARANG AMBIL DARI PERTANYAAN! HARUS DARI DB!
+// ATURAN BARU + ANTI ECHO!
+// ✅ Tempat + Nama: BOLEH dari pertanyaan!
+// ❌ Selain itu: DILARANG dari pertanyaan! HARUS dari DB, DAN kata yang ada di pertanyaan DIBUANG!
 function rangkaiDariPola(pola, pertanyaan, kataAsli){
   if(!pola) return null;
   let jenisList = pola.split('+').map(x=>norm(x)).filter(x=>x);
   let gudang = semuaKata();
   let kataPertanyaan = norm(pertanyaan).split(' ').filter(x=>x);
-  // KATA TEMPAT & NAMA DARI PERTANYAAN - PAKE HURUF ASLI BIAR "Bandung" TETEP KAPITAL!
   let tempatDariPertanyaan = [];
   let orangDariPertanyaan = [];
   kataPertanyaan.forEach((k, idx) => {
@@ -152,25 +136,24 @@ function rangkaiDariPola(pola, pertanyaan, kataAsli){
   });
   let hasil = [];
   for(let jenis of jenisList){
-    // 1. KALO JENIS-NYA TEMPAT / ORANG -> BOLEH AMBIL DARI PERTANYAAN!
     if(jenis === 'kata tempat'){
       let belum = tempatDariPertanyaan.find(k => !hasil.includes(k));
       if(belum){ hasil.push(belum); continue; }
-      // Kalo di pertanyaan ga ada tempat, SKIP! Jangan maksa ngambil acak dari DB! Biar ga ada Malioboro tiba-tiba!
       continue;
     }
     if(jenis === 'kata orang'){
       let belum = orangDariPertanyaan.find(k => !hasil.includes(k));
       if(belum){ hasil.push(belum); continue; }
-      // Kalo di pertanyaan ga ada nama, SKIP! Jangan maksa!
       continue;
     }
-    // 2. SELAIN TEMPAT & NAMA -> DILARANG AMBIL DARI PERTANYAAN! HARUS DARI DB!
-    // Ini yang bikin tadi Mona ngecho! Sekarang dikunci!
-    let calon = gudang.filter(k=>k.jenis===jenis);
+    // SELAIN TEMPAT & NAMA: AMBIL DARI DB, TAPI BUANG KATA YANG ADA DI PERTANYAAN!
+    // INI YANG BIKIN GA ECHO LAGI! Kalo di pertanyaan ada "sudah", jangan ambil "sudah" lagi dari DB!
+    let calon = gudang.filter(k=>k.jenis===jenis && !kataPertanyaan.includes(k.kata) && !hasil.includes(k.kata));
+    // Kalo setelah dibuang habis (misal DB cuma punya 1 kata), baru boleh pake kata yang sama, biar ga kosong!
+    if(!calon.length) calon = gudang.filter(k=>k.jenis===jenis && !hasil.includes(k.kata));
     if(calon.length){
       let pilih = calon[Math.floor(Math.random()*calon.length)];
-      if(!hasil.includes(pilih.kata)) hasil.push(pilih.kata);
+      hasil.push(pilih.kata);
     }
   }
   if(!hasil.length) return null;
@@ -180,8 +163,6 @@ function cariJawaban(q){
   let gudang = semuaKata();
   let kataAsli = q.replace(/[^a-zA-Z0-9 ]/g,' ').split(' ').filter(x=>x);
   let kataQ = norm(q).split(' ').filter(x=>x);
-  // BIKIN POLA DARI PERTANYAAN, TAPI HANYA PAKE JENIS DARI DB!
-  // Kalo kata-nya ga ada di DB dan bukan tempat/orang, BUANG! Jangan masuk pola!
   let jenisQ = [];
   kataQ.forEach((k, idx) => {
     let ketemu = gudang.find(g => g.kata === k);
@@ -190,8 +171,6 @@ function cariJawaban(q){
       let sebelum = kataQ[idx-1];
       if(sebelum === 'ke' || sebelum === 'di' || sebelum === 'dari') jenisQ.push('kata tempat');
       else if(sebelum === 'dengan' || sebelum === 'bersama') jenisQ.push('kata orang');
-      // SELAIN ITU, KALO GA ADA DI DB, BUANG! JANGAN MASUK POLA!
-      // BIAR MONA GA NGECHO KATA YANG GA DIKENAL!
     }
   });
   let polaDariPertanyaan = jenisQ.join(' + ');
@@ -208,7 +187,7 @@ function analisaSalah(pertanyaan, jawabanObj){
   let nq = ' ' + norm(pertanyaan) + ' ';
   let analisa = [];
   analisa.push('<b>🔍 Mona bedah salahnya:</b><br>');
-  analisa.push('<b>ATURAN BARU:</b> Selain tempat & nama, Mona DILARANG ambil kata dari pertanyaan! Harus dari DB!<br><br>');
+  analisa.push('<b>ATURAN BARU:</b> Selain tempat & nama, Mona DILARANG ambil kata dari pertanyaan! Harus dari DB, dan kata yang ada di pertanyaan DIBUANG biar ga echo!<br><br>');
   if(jawabanObj && jawabanObj.polaDipakai){
     analisa.push('1. Pola yang gw pake: <b>'+jawabanObj.polaDipakai+'</b><br>');
     analisa.push('2. Jenis yang gw ambil: <b>'+(jawabanObj.jenisDipakai||[]).join(' + ')+'</b><br>');
@@ -216,8 +195,8 @@ function analisaSalah(pertanyaan, jawabanObj){
     let gudang = semuaKata();
     for(let k of kataDiPertanyaan){
       let diDB = gudang.find(x=>x.kata===k);
-      if(diDB) analisa.push('- Kata <b>'+k+'</b> di DB jenisnya: <b>'+diDB.jenis+'</b> (dari '+diDB.sumber+').<br>');
-      else analisa.push('- Kata <b>'+k+'</b> GAK ADA di DB. Kalo bukan tempat/nama, gw BUANG, ga gw pake.<br>');
+      if(diDB) analisa.push('- Kata <b>'+k+'</b> di DB jenisnya: <b>'+diDB.jenis+'</b> (dari '+diDB.sumber+'). Bener gak Ko?<br>');
+      else analisa.push('- Kata <b>'+k+'</b> GAK ADA di DB. Kalo bukan tempat/nama, gw BUANG.<br>');
     }
     analisa.push('<br>3. Jadi salah gw BUKAN di kalimatnya, tapi di <b>jenis</b> di atas.<br>');
     analisa.push('Ko cukup bilang: "jenis ini salah" - jangan kasih kalimat benernya.');

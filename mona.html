@@ -9,18 +9,17 @@
   *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
   html,body{height:100%;height:100dvh;overflow:hidden}
   body{background:#ece5dd;display:flex;flex-direction:column;height:100dvh}
-  /* HEADER DITIPISIN - biar chat naik full */
-  #head{background:#111;padding:8px 12px;color:#fff;display:flex;align-items:center;gap:8px;flex-shrink:0}
-  #head img{width:32px;height:32px;border-radius:50%;object-fit:cover}
-  #head b{font-size:14px}
-  #head span{font-size:10px;color:#25d366}
-  /* POP-UP CENTANG BIRU - muncul bentar, terus ilang */
-  #db-popup{position:fixed;top:60px;left:50%;transform:translateX(-50%) translateY(-20px);background:#1D9BF0;color:#fff;padding:8px 14px;border-radius:20px;font-size:12px;font-weight:bold;display:flex;align-items:center;gap:6px;z-index:999;opacity:0;pointer-events:none;transition:all .4s;box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap}
-  #db-popup.show{opacity:1;transform:translateX(-50%) translateY(0)}
-  #db-popup.error{background:#ff3b30}
-  #db-popup .cek{width:18px;height:18px;border-radius:50%;background:#fff;color:#1D9BF0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:bold}
-  #db-popup.error .cek{color:#ff3b30}
-  /* STATUS LAMA DISEMBUNYIKAN TOTAL */
+  /* HEADER HITAM - CENTANG BIRU DI KANAN ATAS */
+  #head{background:#111;padding:10px 14px;color:#fff;display:flex;align-items:center;gap:10px;flex-shrink:0;justify-content:space-between}
+  #head .kiri{display:flex;align-items:center;gap:10px}
+  #head img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+  #head b{font-size:16px}
+  #head span{font-size:11px;color:#25d366}
+  /* CENTANG BIRU DALAM KOTAK HITAM - KANAN ATAS */
+  #db-badge{width:28px;height:28px;min-width:28px;border-radius:50%;background:#1D9BF0;color:#fff;font-size:15px;font-weight:bold;display:none;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 0 0 2px #1D9BF0}
+  #db-badge.show{display:flex}
+  #db-badge.error{background:#ff3b30;box-shadow:0 0 0 2px #ff3b30}
+  /* STATUS LAMA DIHAPUS TOTAL DARI LAYAR */
   #status{display:none !important}
   #chat{flex:1;overflow-y:auto;padding:14px;padding-bottom:90px;display:flex;flex-direction:column;gap:10px}
   .row{display:flex;gap:8px;max-width:90%}
@@ -38,13 +37,13 @@
 </head>
 <body>
 <div id="head">
-  <img src="mona.png" onerror="this.src='https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'">
-  <div><b>MONA</b><br><span>● Online - Tabel Asli Ko</span></div>
+  <div class="kiri">
+    <img src="mona.png" onerror="this.src='https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'">
+    <div><b>MONA</b><br><span>● Online - Tabel Asli Ko</span></div>
+  </div>
+  <!-- CENTANG BIRU DI KOTAK HITAM - KANAN ATAS -->
+  <div id="db-badge" title="Terhubung ke Database">✔</div>
 </div>
-
-<!-- POP-UP CENTANG BIRU - BUKAN DI HEADER LAGI -->
-<div id="db-popup"><span class="cek">✔</span><span id="db-popup-teks">Terhubung ke Database</span></div>
-
 <div id="status">Memuat bahan ajar asli Ko...</div>
 <div id="chat"></div>
 <div id="box">
@@ -58,10 +57,18 @@ const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const chat = document.getElementById('chat');
 const input = document.getElementById('pesan');
 const statusEl = document.getElementById('status');
-const dbPopup = document.getElementById('db-popup');
-const dbPopupTeks = document.getElementById('db-popup-teks');
+const dbBadge = document.getElementById('db-badge');
 let DB = {};
 let otakReady = false;
+
+// === SAPAAN OTOMATIS LIAT WAKTU ===
+function sapaanWaktu(){
+  let jam = new Date().getHours();
+  if(jam >= 4 && jam < 11) return 'Selamat pagi';
+  if(jam >= 11 && jam < 15) return 'Selamat siang';
+  if(jam >= 15 && jam < 18) return 'Selamat sore';
+  return 'Selamat malam';
+}
 function norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 function getKata(row){ return norm(row.kata || row.kata_utama || row.topik || row.kalimat || row.teks || ''); }
 function getJenis(row){ return norm(row.jenis || row.jenis_jawaban || row.kategori || ''); }
@@ -76,36 +83,24 @@ async function bacaTabel(nama){
     return await r2.json();
   }catch(e2){ return []; }
 }
-function tampilPopupDB(sukses, detail){
-  if(sukses){
-    dbPopup.classList.remove('error');
-    dbPopup.querySelector('.cek').textContent = '✔';
-    dbPopupTeks.textContent = 'Terhubung ke Database ✔';
-    dbPopup.title = detail;
-  } else {
-    dbPopup.classList.add('error');
-    dbPopup.querySelector('.cek').textContent = '!';
-    dbPopupTeks.textContent = 'Gagal terhubung ke Database';
-    dbPopup.title = 'Gagal - Cek Console (F12)';
-  }
-  dbPopup.classList.add('show');
-  // ILANG SENDIRI SETELAH 3 DETIK - BIAR CHAT FULL!
-  setTimeout(()=>{ dbPopup.classList.remove('show'); }, 3000);
-}
 async function getOtak(){
   if(otakReady) return DB;
-  statusEl.textContent = 'Menghubungi Supabase...';
   const daftarTabel = ['kata','kata_angka','kata_benda','kata_ganti','kata_jawab','kata_kerja','kata_orang','kata_penunjuk','kata_sambung','kata_sapa','kata_sehari_hari','kata_sifat','kata_tanya','kata_tempat','kata_waktu','mona_aturan','mona_jawaban','mona_kata','pasangan_kata','perasaan','sinonim','tanda','topik_obrolan','tujuan','anonim','kalimat_hasil','aturan_tatar'];
   for(let t of daftarTabel){ DB[t] = await bacaTabel(t); }
   otakReady = true;
   let total = 0; for(let t of daftarTabel) total += (DB[t]?.length||0);
   if(total===0){
-    statusEl.textContent = 'Semua tabel gagal dibaca, cek RLS / nama tabel ⚠️ Tapi chat tetep jalan - Cek Console (F12) buat liat error aslinya';
-    tampilPopupDB(false, '');
+    statusEl.textContent = 'Gagal';
+    dbBadge.textContent = '!';
+    dbBadge.classList.add('show','error');
+    dbBadge.title = 'Gagal terhubung ke Database - Cek Console (F12)';
   } else {
     let detail = 'Ke-load ✅ Total '+total+' baris • MonaKata '+(DB.mona_kata?.length||0)+' • Aturan '+(DB.mona_aturan?.length||0)+' • KataSapa '+(DB.kata_sapa?.length||0)+' • KataKerja '+(DB.kata_kerja?.length||0)+' • Pasangan '+(DB.pasangan_kata?.length||0);
     statusEl.textContent = detail;
-    tampilPopupDB(true, detail);
+    dbBadge.textContent = '✔';
+    dbBadge.classList.add('show');
+    dbBadge.classList.remove('error');
+    dbBadge.title = detail + ' - Terhubung ke Database';
   }
   return DB;
 }
@@ -353,7 +348,8 @@ async function kirim(){
   chat.scrollTop = chat.scrollHeight;
 }
 input.addEventListener('keydown', e=>{ if(e.key==='Enter') kirim(); });
-tambah('Halo kak, aku Mona 🙏<br>Ada yang bisa aku bantu?', 'bot');
+// === SAPAAN BARU - LIAT WAKTU ===
+tambah(sapaanWaktu() + '. Saya Mona siap menemani kakak.', 'bot');
 getOtak();
 </script>
 </body>

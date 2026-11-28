@@ -67,7 +67,6 @@ function norm(s){ return (s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replac
 function getKata(row){ return norm(row.kata || row.kata_utama || row.topik || ''); }
 function getJenis(row){
   let j = norm(row.jenis || row.kategori || '');
-  // SAMAIN JENIS YANG MASIH ACAK-ACAKAN DI DB - BIAR GA SALAH POLA!
   if(j==='cara dekat' || j==='penunjuk' || j==='dekat' || j==='cara') return 'kata penunjuk';
   if(j==='sifat') return 'kata sifat';
   if(j==='jawab') return 'kata jawab';
@@ -94,7 +93,9 @@ async function bacaTabel(nama){
 async function getOtak(){
   if(otakReady) return DB;
   const daftarTabel = ['mona_kata','kata','kata_sapa','kata_tanya','kata_kerja','kata_benda','kata_sifat','kata_ganti','kata_orang','kata_tempat','kata_waktu','kata_penunjuk','kata_sambung','kata_angka','kata_sehari_hari','perasaan','tanda','tujuan','anonim'];
-  for(let t of daftarTabel){ DB[t] = await bacaTabel(t); }
+  // NGEBUT: AMBIL BARENG-BARENG, GA ANTRI!
+  let hasil = await Promise.all(daftarTabel.map(t => bacaTabel(t)));
+  daftarTabel.forEach((t, i) => DB[t] = hasil[i]);
   otakReady = true;
   let total = 0; for(let t of daftarTabel) total += (DB[t]?.length||0);
   if(total===0){
@@ -110,11 +111,15 @@ function semuaKata(){
   const sumber = ['mona_kata','kata','kata_sapa','kata_tanya','kata_kerja','kata_benda','kata_sifat','kata_ganti','kata_orang','kata_tempat','kata_waktu','kata_penunjuk','kata_sambung','kata_angka','kata_sehari_hari','perasaan','tanda','tujuan','anonim'];
   for(let s of sumber){ for(let r of (DB[s]||[])){ let k = getKata(r); let j = getJenis(r) || s.replace('kata_',''); if(k && j) gabung.push({kata:k, jenis:j, sumber:s}); } }
   // HILANGIN DUPLIKAT - AMBIL YANG DARI mona_kata DULUAN!
+  // + BUANG BANDUNG & MALIOBORO KALO MASIH NYANGKUT DI DB LAMA!
   let unik = new Map();
-  for(let g of gabung){ if(!unik.has(g.kata)) unik.set(g.kata, g); }
+  for(let g of gabung){
+    if(g.kata === 'bandung' || g.kata === 'malioboro') continue;
+    if(!unik.has(g.kata)) unik.set(g.kata, g);
+  }
   return [...unik.values()];
 }
-// === OTAK UTAMA: POLA DIBIKIN DARI PERTANYAAN, BUKAN DARI KALIMAT DI DB ===
+// === OTAK UTAMA: AMBIL DARI PERTANYAAN, JANGAN DARI DB ACAK! ===
 function rangkaiDariPola(pola, pertanyaan){
   if(!pola) return null;
   let jenisList = pola.split('+').map(x=>norm(x)).filter(x=>x);
@@ -124,48 +129,50 @@ function rangkaiDariPola(pola, pertanyaan){
   for(let k of kataPertanyaan){
     let ketemu = gudang.find(g => g.kata === k);
     if(ketemu) jenisDariPertanyaan[k] = ketemu.jenis;
+    else if(k.length > 2) jenisDariPertanyaan[k] = 'kata dari pertanyaan';
   }
   let hasil = [];
   for(let jenis of jenisList){
-    // 1. UTAMA: PAKAI KATA DARI PERTANYAAN LU SENDIRI KALO JENIS-NYA COCOK!
+    // 1. UTAMA: AMBIL DARI PERTANYAAN LU!
     let dariPertanyaan = kataPertanyaan.filter(k => jenisDariPertanyaan[k] === jenis);
     let belumKepake = dariPertanyaan.find(k => !hasil.includes(k));
     if(belumKepake){ hasil.push(belumKepake); continue; }
-    // 2. KALO DI PERTANYAAN GA ADA, BARU AMBIL DARI DB YANG JENIS-NYA SAMA!
+    // 2. KALO JENIS-NYA KATA TEMPAT / KATA ORANG / KATA DARI PERTANYAAN, JANGAN NGAMBIL ACAK DARI DB!
+    // INI YANG BIKIN MALIOBORO SELALU NONGOL! KALO DI PERTANYAAN GA ADA, SKIP AJA!
+    if(jenis === 'kata tempat' || jenis === 'kata orang' || jenis === 'kata dari pertanyaan'){
+      continue;
+    }
+    // 3. BARU KALO JENIS GENERIC (kerja, sifat, waktu, dll), BOLEH AMBIL DARI DB!
     let calon = gudang.filter(k=>k.jenis===jenis);
     if(calon.length){
       let pilih = calon[Math.floor(Math.random()*calon.length)];
       if(!hasil.includes(pilih.kata)) hasil.push(pilih.kata);
-      else {
-        let lain = calon.find(c=>!hasil.includes(c.kata));
-        if(lain) hasil.push(lain.kata);
-      }
     }
   }
   if(!hasil.length) return null;
   return { teks: hasil.join(' '), polaDipakai: pola, jenisDipakai: jenisList };
 }
 function cariJawaban(q){
-  // LANGKAH 1: BIKIN POLA DARI JENIS KATA PERTANYAAN LU SENDIRI!
-  // Contoh: Kayaknya(malay jawab) + malam(kata waktu) + ini(kata penunjuk) + akan(kata bantu) + turun(kata kerja) + hujan(kata benda)
-  // Jadi pola = kata jawab + kata waktu + kata penunjuk + kata bantu + kata kerja + kata benda
-  // BUKAN DARI KALIMAT DI mona_aturan!
   let gudang = semuaKata();
   let kataQ = norm(q).split(' ').filter(x=>x);
-  let polaDariPertanyaan = kataQ.map(k => {
+  // BIKIN POLA DARI PERTANYAAN LU SENDIRI!
+  // Kalo kata-nya ga ada di DB (misal: Bandung, Malioboro), jangan dibuang!
+  // Tebak dari kata sebelumnya: kalo sebelumnya "ke" / "di" / "dari", berarti tempat!
+  let polaDariPertanyaan = kataQ.map((k, idx) => {
     let ketemu = gudang.find(g => g.kata === k);
-    return ketemu ? ketemu.jenis : null;
-  }).filter(x=>x).join(' + ');
+    if(ketemu) return ketemu.jenis;
+    let sebelum = kataQ[idx-1];
+    if(sebelum === 'ke' || sebelum === 'di' || sebelum === 'dari') return 'kata tempat';
+    return 'kata dari pertanyaan';
+  }).join(' + ');
   if(polaDariPertanyaan){
     let rangkai = rangkaiDariPola(polaDariPertanyaan, q);
     if(rangkai){
       let final = rangkai.teks.charAt(0).toUpperCase() + rangkai.teks.slice(1);
-      // TANPA TEMPELAN APA-APA! MURNI RANGKAI!
       return { teks: final, polaDipakai: rangkai.polaDipakai, jenisDipakai: rangkai.jenisDipakai };
     }
   }
-  // FALLBACK: KALO ADA KATA YANG GA ADA DI DB, BALIKIN KATA PERTANYAAN APA ADANYA!
-  return { teks: kataQ.join(' '), polaDipakai: 'fallback-rangkai-pertanyaan (ada kata yang belum ada jenisnya di mona_kata)', jenisDipakai: ['kata pertanyaan'] };
+  return { teks: kataQ.join(' '), polaDipakai: 'fallback-rangkai-pertanyaan', jenisDipakai: ['kata pertanyaan'] };
 }
 function analisaSalah(pertanyaan, jawabanObj){
   let nq = ' ' + norm(pertanyaan) + ' ';
@@ -179,7 +186,7 @@ function analisaSalah(pertanyaan, jawabanObj){
     for(let k of kataDiPertanyaan){
       let diDB = gudang.find(x=>x.kata===k);
       if(diDB) analisa.push('- Kata <b>'+k+'</b> di DB jenisnya: <b>'+diDB.jenis+'</b> (dari '+diDB.sumber+'). Bener gak Ko?<br>');
-      else if(k.length>2) analisa.push('- Kata <b>'+k+'</b> GAK ADA di gudang kata. Berarti gw nebak.<br>');
+      else if(k.length>2) analisa.push('- Kata <b>'+k+'</b> GAK ADA di DB, gw ambil langsung dari pertanyaan lu, ga gw simpen.<br>');
     }
     analisa.push('<br>3. Jadi salah gw BUKAN di kalimatnya, tapi di <b>jenis</b> di atas.<br>');
     analisa.push('Ko cukup bilang: "jenis ini salah" - jangan kasih kalimat benernya.');

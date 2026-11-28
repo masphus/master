@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>MONA V5 - Mode Toko</title>
+<title>MONA - Murni</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
@@ -30,10 +30,6 @@
   .typing{font-style:italic;color:#888}
   .chip-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
   .chip{padding:6px 10px;border-radius:14px;background:#eef2ff;border:1px solid #c7d2fe;font-size:12px;cursor:pointer}
-  .chip-beli{background:#dcfce7;border-color:#86efac}
-  .kartu-barang{margin-top:8px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:13px;line-height:1.5}
-  .kartu-barang b{font-size:14px}
-  .harga{color:#16a34a;font-weight:bold}
   #box{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid #ddd;z-index:99}
   #pesan{flex:1;padding:14px;border-radius:20px;border:1px solid #ddd;outline:none;font-size:15px;min-width:0}
   button{padding:12px 18px;border:none;border-radius:20px;background:#111;color:#fff;font-weight:bold;cursor:pointer;flex-shrink:0}
@@ -43,7 +39,7 @@
 <div id="head">
   <div class="kiri">
     <img src="mona.png" onerror="this.src='https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100'">
-    <div><b>MONA V5 - Toko</b><br><span>● Online - Bisa Jualan</span></div>
+    <div><b>MONA</b><br><span>● Online</span></div>
   </div>
   <div style="display:flex;gap:6px;align-items:center">
     <button id="toggle-anonim" onclick="toggleAnonim()">Anonim: OFF</button>
@@ -52,7 +48,7 @@
 </div>
 <div id="chat"></div>
 <div id="box">
-  <input id="pesan" placeholder="Cari barang... contoh: ada kopi susu gak?" autocomplete="off">
+  <input id="pesan" placeholder="Ketik pesan..." autocomplete="off">
   <button onclick="kirim()">Kirim</button>
 </div>
 <script>
@@ -73,133 +69,7 @@ function toggleAnonim(){
   tambah(SAMARIN_AKTIF ? 'Oke, mulai sekarang aku samarin nama jadi Fulan ya.' : 'Oke, mulai sekarang aku pakai nama beneran lagi biar nyambung.', 'bot');
 }
 
-// === V5 BARU: MODE TOKO - TELUSUR DB BARANG ===
-function formatRupiah(n){
-  if(n==null) return 'Rp 0';
-  return 'Rp ' + Number(n).toLocaleString('id-ID');
-}
-function getNamaBarang(row){ return row.nama || row.nama_barang || row.title || ''; }
-function getHargaBarang(row){ return row.harga ?? row.price ?? 0; }
-function getStokBarang(row){ return row.stok ?? row.stock ?? row.jumlah ?? 0; }
-function getDeskripsiBarang(row){ return row.deskripsi || row.description || row.keterangan || ''; }
-function getKategoriBarang(row){ return (row.kategori || row.category || row.jenis || '').toLowerCase(); }
-
-// Cek apakah user lagi nyari barang
-function isCariBarang(teks){
-  let q = (teks||'').toLowerCase();
-  let kataToko = ['ada ','jual','harga','beli','stok','barang','menu','daftar','katalog','cari','pesan','kopi','teh','roti','makanan','minuman','berapa'];
-  return kataToko.some(k => q.includes(k)) || (DB.barang && DB.barang.length > 0 && DB.barang.some(b => q.includes(getNamaBarang(b).toLowerCase().split(' ')[0])));
-}
-function cariBarang(teks){
-  let daftar = DB.barang || DB.produk || DB.menu || [];
-  if(!daftar.length) return { ketemu: [], semua: [] };
-  let q = norm(teks);
-  let kataQ = q.split(' ').filter(w => w.length > 2 && !['ada','gak','nggak','yang','apa','berapa','harga','jual','beli','dong','sih','kah'].includes(w));
-  // Skor: berapa kata yang cocok sama nama / kategori / deskripsi barang
-  let hasil = daftar.map(b => {
-    let nama = norm(getNamaBarang(b));
-    let kat = getKategoriBarang(b);
-    let desk = norm(getDeskripsiBarang(b));
-    let skor = 0;
-    for(let k of kataQ){ if(nama.includes(k)) skor += 3; if(kat.includes(k)) skor += 2; if(desk.includes(k)) skor += 1; }
-    // Kalau nama barang nya persis ada di pertanyaan, skor gede
-    if(nama && q.includes(nama)) skor += 10;
-    return { barang: b, skor };
-  }).filter(x => x.skor > 0).sort((a,b) => b.skor - a.skor);
-  return { ketemu: hasil.map(x=>x.barang), semua: daftar, skorTertinggi: hasil[0]?.skor || 0 };
-}
-function cariAlternatif(barangCari, teks){
-  let daftar = DB.barang || [];
-  if(!daftar.length) return [];
-  let katCari = getKategoriBarang(barangCari || {});
-  // Kalau barang nya gak ketemu, tebak kategori dari pertanyaan
-  if(!katCari){
-    let q = (teks||'').toLowerCase();
-    if(q.includes('kopi')) katCari = 'kopi';
-    else if(q.includes('teh')) katCari = 'teh';
-    else if(q.includes('roti') || q.includes('makan')) katCari = 'makanan';
-  }
-  // Alternatif = kategori sama, stok > 0, harga mirip, bukan barang yang sama
-  let namaCari = barangCari ? getNamaBarang(barangCari).toLowerCase() : '';
-  let alt = daftar.filter(b => {
-    if(getNamaBarang(b).toLowerCase() === namaCari) return false;
-    if(getStokBarang(b) <= 0) return false;
-    if(katCari && getKategoriBarang(b) !== katCari) return false;
-    return true;
-  }).sort((a,b) => Math.abs(getHargaBarang(a) - (barangCari ? getHargaBarang(barangCari) : 20000)) - Math.abs(getHargaBarang(b) - (barangCari ? getHargaBarang(barangCari) : 20000)));
-  if(!alt.length){
-    // Kalau kategori sama gak ada, ambil yang stok nya ada aja
-    alt = daftar.filter(b => getStokBarang(b) > 0 && getNamaBarang(b).toLowerCase() !== namaCari).slice(0,2);
-  }
-  return alt.slice(0,2);
-}
-function buatTeksBarang(b){
-  let nama = getNamaBarang(b);
-  let harga = formatRupiah(getHargaBarang(b));
-  let stok = getStokBarang(b);
-  let desk = getDeskripsiBarang(b);
-  let statusStok = stok > 0 ? 'stok masih ada ' + stok : 'stok lagi habis';
-  let teks = nama + ' harganya ' + harga + ', ' + desk + ', dan ' + statusStok + ' untuk saat ini.';
-  return teks;
-}
-function buatKartuBarang(b){
-  return '<div class="kartu-barang"><b>' + getNamaBarang(b) + '</b><br>💰 <span class="harga">' + formatRupiah(getHargaBarang(b)) + '</span> &nbsp; 📦 Stok: ' + getStokBarang(b) + '<br>📝 ' + getDeskripsiBarang(b) + '</div>';
-}
-function jawabanToko(teks){
-  let hasil = cariBarang(teks);
-  let qRendah = (teks||'').toLowerCase();
-  // A. User minta daftar / katalog
-  if(qRendah.includes('daftar') || qRendah.includes('katalog') || qRendah.includes('menu') || qRendah.includes('semua barang') || qRendah.includes('apa aja')){
-    let daftar = hasil.semua.filter(b => getStokBarang(b) > 0);
-    if(!daftar.length) return null;
-    let teksDaftar = 'Ini daftar barang yang masih ready di toko kita untuk saat ini, ada ' + daftar.length + ' macam barang yang bisa kamu pilih dengan harga yang lengkap.';
-    let kartu = daftar.map(b => buatKartuBarang(b)).join('');
-    let rekomendasi = daftar.slice(0,2).map(b => 'Beli ' + getNamaBarang(b));
-    return { teks: teksDaftar + ' Ngomong-ngomong, kamu mau yang mana nih?', kartu, rekomendasi, chipBeli: true };
-  }
-  // B. Barang ketemu + stok ada -> jelasin + rekomendasi sejenis
-  if(hasil.ketemu.length){
-    let utama = hasil.ketemu[0];
-    if(getStokBarang(utama) > 0){
-      let teks = 'Ada dong! ' + buatTeksBarang(utama) + ' Ngomong-ngomong, kamu mau yang dingin atau yang panas, atau mau langsung pesan yang ini?';
-      let alt = cariAlternatif(utama, teks);
-      let kartu = buatKartuBarang(utama);
-      if(alt.length) kartu += '<div style="margin-top:8px;font-size:12px;color:#555">Kamu juga mungkin suka:</div>' + alt.map(b=>buatKartuBarang(b)).join('');
-      let rekomendasi = ['Beli ' + getNamaBarang(utama)];
-      alt.forEach(a => rekomendasi.push('Lihat ' + getNamaBarang(a)));
-      return { teks, kartu, rekomendasi, chipBeli: true };
-    } else {
-      // C. Barang ketemu tapi stok habis -> kasih alternatif!
-      let alt = cariAlternatif(utama, teks);
-      let teks = 'Waduh, ' + getNamaBarang(utama) + ' nya lagi kosong nih untuk saat ini, stok nya lagi habis. Tapi tenang, ada alternatif nya loh yang rasa nya mirip dan harga nya juga mirip.';
-      let kartu = buatKartuBarang(utama);
-      if(alt.length){
-        teks += ' Kamu mau coba ' + alt.map(a => getNamaBarang(a) + ' harganya ' + formatRupiah(getHargaBarang(a))).join(' atau ') + ' aja? Itu juga enak banget loh.';
-        kartu += '<div style="margin-top:8px;font-size:12px;color:#555">Alternatif yang ready:</div>' + alt.map(b=>buatKartuBarang(b)).join('');
-      } else {
-        teks += ' Ngomong-ngomong, mau aku kasih lihat daftar barang lain yang masih ready?';
-      }
-      let rekomendasi = alt.map(a => 'Beli ' + getNamaBarang(a));
-      if(!rekomendasi.length) rekomendasi = ['Lihat Daftar Barang'];
-      return { teks, kartu, rekomendasi, chipBeli: true };
-    }
-  }
-  // D. Barang gak ketemu sama sekali -> jangan bilang gak ada doang, kasih alternatif!
-  if(isCariBarang(teks)){
-    let alt = cariAlternatif(null, teks);
-    if(alt.length){
-      let teks = 'Maaf, barang yang kamu cari itu belum ada di database kita untuk saat ini, jadi belum bisa aku kasih yang persis sama. Tapi ada alternatif nya loh yang mungkin kamu suka.';
-      teks += ' Ada ' + alt.map(a => getNamaBarang(a) + ' harganya ' + formatRupiah(getHargaBarang(a))).join(' dan ') + ', itu juga enak dan masih ready. Mau coba yang mana?';
-      let kartu = alt.map(b=>buatKartuBarang(b)).join('');
-      let rekomendasi = alt.map(a => 'Beli ' + getNamaBarang(a));
-      rekomendasi.push('Lihat Daftar Barang');
-      return { teks, kartu, rekomendasi, chipBeli: true };
-    }
-  }
-  return null;
-}
-
-// === SAMARIN + 12 KATA ===
+// === MURNI: GAK ADA TOKO, GAK ADA BARANG, GAK ADA JUALAN ===
 const PETA_ANONIM = [{ asli: 'budi', samaran: 'Fulan' }, { asli: 'andi', samaran: 'Fulan' }, { asli: 'sari', samaran: 'Fulanah' }];
 function samarin(teks){
   if(!SAMARIN_AKTIF) return teks;
@@ -221,6 +91,8 @@ function paksa12Kata(teks){
   }
   return samarin(hasil);
 }
+
+// === PANCINGAN + ALIHIN + REKOMENDASI - MURNI NGOBROL ===
 function ambilPancingan(pertanyaan, jawaban){
   let q = (pertanyaan||'').toLowerCase();
   if(q.includes('siapa') || q.includes('pergi') || q.includes('datang') || q.includes('budi') || q.includes('sari')){
@@ -239,15 +111,9 @@ function ambilPancingan(pertanyaan, jawaban){
   return umum[Math.floor(Math.random()*umum.length)];
 }
 function ambilRekomendasi(){
-  // V5: Rekomendasi utamanya dari barang, bukan topik lagi
-  let barang = (DB.barang || []).filter(b => getStokBarang(b) > 0);
-  if(barang.length){
-    let acak = [...barang].sort(()=>Math.random()-0.5).slice(0,2);
-    return acak.map(b => 'Lihat ' + getNamaBarang(b));
-  }
   let topikDB = (DB.topik_obrolan||[]).map(r=> (r.topik||r.kata||'')).filter(Boolean);
   if(topikDB.length){ let acak = [...topikDB].sort(()=>Math.random()-0.5).slice(0,2); return acak; }
-  return ['Lihat Daftar Barang', 'Cari Kopi'];
+  return ['Cerita Budi', 'Cerita Sari'];
 }
 function gabungJawabanPlusPancingan(jawabanUtama, pertanyaan){
   let utama = samarin(jawabanUtama);
@@ -288,19 +154,16 @@ function normalisasiJenis(j){
 }
 function getJenis(row){ return normalisasiJenis(row.jenis || row.kategori || ''); }
 
-// === BACA DB - V5: TAMBAH barang, produk, menu ===
+// === BACA DB - MURNI: GAK ADA barang, produk, menu, toko_config ===
 async function bacaTabel(nama){
   try{ let res = await supabaseClient.from(nama).select('*').limit(1000); if(!res.error) return res.data || []; }catch(e){}
   try{ let r2 = await fetch(SUPABASE_URL + '/rest/v1/' + nama + '?select=*&limit=1000', { headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY } }); if(!r2.ok) return []; return await r2.json(); }catch(e2){ return []; }
 }
 async function getOtak(){
   if(otakReady) return DB;
-  const daftarTabel = ['mona_kata','mona_aturan','mona_jawaban','kata','kata_sapa','kata_tanya','kata_kerja','kata_benda','kata_sifat','kata_ganti','kata_jawab','kata_orang','kata_tempat','kata_waktu','kata_penunjuk','kata_sambung','kata_angka','kata_sehari_hari','perasaan','tanda','tujuan','anonim','pasangan_kata','sinonim','topik_obrolan','kalimat_hasil','aturan_tatar','barang','produk','menu'];
+  const daftarTabel = ['mona_kata','mona_aturan','mona_jawaban','kata','kata_sapa','kata_tanya','kata_kerja','kata_benda','kata_sifat','kata_ganti','kata_jawab','kata_orang','kata_tempat','kata_waktu','kata_penunjuk','kata_sambung','kata_angka','kata_sehari_hari','perasaan','tanda','tujuan','anonim','pasangan_kata','sinonim','topik_obrolan','kalimat_hasil','aturan_tatar'];
   let hasil = await Promise.all(daftarTabel.map(t => bacaTabel(t)));
   daftarTabel.forEach((t, i) => DB[t] = hasil[i]);
-  // Gabung barang dari 3 tabel jadi 1
-  if(!DB.barang.length && DB.produk.length) DB.barang = DB.produk;
-  if(!DB.barang.length && DB.menu.length) DB.barang = DB.menu;
   otakReady = true;
   let total = 0; for(let t of daftarTabel) total += (DB[t]?.length||0);
   if(total===0){ dbBadge.textContent = '!'; dbBadge.classList.add('show','error'); }
@@ -368,18 +231,16 @@ function tandaiSalah(btn, pertanyaan, jawabanObj, jawabanTeks){
   let box = btn.parentElement.querySelector('.analisa'); if(box){ box.remove(); btn.textContent = '❌ Salah - Cari Salahnya'; return; }
   let div = document.createElement('div'); div.className = 'analisa'; div.innerHTML = analisaSalah(pertanyaan, jawabanObj); btn.parentElement.appendChild(div); btn.textContent = 'Tutup Analisa';
 }
-function tambah(teks, siapa, pertanyaanAsli, jawabanObj, rekomendasi, kartu){
+function tambah(teks, siapa, pertanyaanAsli, jawabanObj, rekomendasi){
   let row = document.createElement('div'); row.className = 'row ' + (siapa==='me'?'me':'');
   if(siapa==='bot'){
     row.innerHTML = '<img src="mona.png" class="avatar" onerror="this.src=\'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=100\'"><div class="msg bot"></div>';
     row.querySelector('.msg').innerHTML = teks;
-    if(kartu) row.querySelector('.msg').innerHTML += kartu;
     if(rekomendasi && rekomendasi.length){
       let wrap = document.createElement('div'); wrap.className = 'chip-wrap';
       rekomendasi.forEach(r => {
         let c = document.createElement('div'); c.className = 'chip'; c.textContent = '💬 ' + r;
-        if(r.startsWith('Beli ')) c.classList.add('chip-beli');
-        c.onclick = ()=>{ input.value = r.replace('Beli ','Mau beli ').replace('Lihat ','Ada ').replace('Ceritain soal ',''); kirim(); };
+        c.onclick = ()=>{ input.value = 'Ceritain soal ' + r; kirim(); };
         wrap.appendChild(c);
       });
       row.querySelector('.msg').appendChild(wrap);
@@ -395,15 +256,6 @@ async function kirim(){
   if(!otakReady){ await getOtak(); }
   await new Promise(r => setTimeout(r, 600));
   rowBot.remove();
-  // V5: CEK TOKO DULU! Kalau user nyari barang, jawab pakai DB barang, jangan pakai obrolan biasa
-  let hasilToko = null;
-  try{ if(isCariBarang(teks)) hasilToko = jawabanToko(teks); }catch(e){ hasilToko = null; }
-  if(hasilToko){
-    let final = hasilToko.teks.charAt(0).toUpperCase() + hasilToko.teks.slice(1);
-    tambah(final, 'bot', teks, { polaDipakai: 'barang DB', jenisDipakai: ['toko'] }, hasilToko.rekomendasi, hasilToko.kartu);
-    chat.scrollTop = chat.scrollHeight; return;
-  }
-  // Kalau bukan nyari barang, pakai obrolan biasa (V4)
   let jawabanObj = null;
   try{ jawabanObj = cariJawaban(teks); }catch(e){ jawabanObj = null; }
   if(!jawabanObj){
@@ -424,10 +276,7 @@ async function sapaanAwal(){
   await getOtak();
   let sapa = (DB.kata_sapa||[])[0];
   let teksSapa = sapa ? getKata(sapa) : '';
-  let barangReady = (DB.barang||[]).filter(b => getStokBarang(b) > 0).length;
-  let sapaan = teksSapa ? gabungJawabanPlusPancingan(teksSapa, 'halo') : 'Halo, saya Mona dan saya siap membantu menjawab pertanyaan dengan kata yang aman dari database.';
-  if(barangReady) sapaan += ' Hari ini ada ' + barangReady + ' barang yang ready di toko kita, mau lihat daftar nya?';
-  tambah(sapaan, 'bot', null, null, ['Lihat Daftar Barang', 'Cari Kopi Susu']);
+  tambah(teksSapa ? gabungJawabanPlusPancingan(teksSapa, 'halo') : 'Halo, saya Mona dan saya siap membantu menjawab pertanyaan dengan kata yang aman dari database. Ngomong-ngomong, mau mulai dari cerita siapa?', 'bot', null, ambilRekomendasi());
 }
 sapaanAwal();
 </script>

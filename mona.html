@@ -33,7 +33,7 @@ async function loadOtak(){
   try{
     let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc&limit=1000',{headers:H});
     POLA=await r.json();
-    let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&limit=1000',{headers:H});
+    let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&limit=2000',{headers:H});
     KATA=await rk.json();
     let rt=await fetch(SB_URL+'/rest/v1/mona_topik?select=*&limit=1000',{headers:H});
     TOPIK=await rt.json();

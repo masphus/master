@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.6 MURNI</title>
+<title>MONA V7.6.1 FIX SAPA</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6 MURNI</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.1</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -44,8 +44,6 @@ function getJenis(r){return (r.jenis||r.kategori||'').toLowerCase()}
 function semuaKata(){return (DB.mona_kata||[]).map(r=>({kata:getKata(r),jenis:getJenis(r),row:r})).filter(x=>x.kata)}
 function getWaktuFakta(){let d=new Date();let jam=d.getHours();let label=jam>=4&&jam<11?'pagi':jam>=11&&jam<15?'siang':jam>=15&&jam<18?'sore':'malam';return {jam,label,hari:['minggu','senin','selasa','rabu','kamis','jumat','sabtu'][d.getDay()]}}
 function cariKataDB(k){let cari=bersihKata(k);let f=semuaKata().find(b=>b.kata===cari);return f?f.kata:null}
-
-// PILAH - 100% DARI DB
 function pilahPertanyaan(teks){
   let teksNormal=bersihKata(teks);
   let bank=semuaKata();
@@ -91,7 +89,10 @@ function pilahPertanyaan(teks){
   else if(t.includes('kenapa')||t.includes('mengapa')||t.includes('kok')) hasil.jenisPertanyaan='KENAPA';
   else if(t.includes('bagaimana')||t.includes('gimana')) hasil.jenisPertanyaan='BAGAIMANA';
   else if(t.includes('berapa')) hasil.jenisPertanyaan='BERAPA';
+  // FIX SAPA: Deteksi sapa sebelum PERNYATAAN
+  else if(hasil.sapa.length) hasil.jenisPertanyaan='SAPA';
   else if(hasil.tanya.length) hasil.jenisPertanyaan='TANYA_UMUM';
+  else if(hasil.kataUser.length===1 && ['kamu','kakak','kak','mona','kamu'].includes(hasil.kataUser[0])) hasil.jenisPertanyaan='SAPA_PENDEK';
   else hasil.jenisPertanyaan='PERNYATAAN';
   hasil.topik = [...hasil.kerja.map(x=>x.kata), ...hasil.emosi.map(x=>x.kata), ...hasil.makanan.map(x=>x.kata), ...hasil.tidakDikenal];
   return hasil;
@@ -115,9 +116,6 @@ function ambilKataCocok(jenisCari, kataWajib){
   if(!bank.length) return '';
   return bank[Math.floor(Math.random()*bank.length)].kata;
 }
-
-// INTI MURNI: Script cuma kasih URUTAN JENIS, kata diambil semua dari DB
-// Contoh pola: ['pembuka','kerja','makanan','sifat','penutup'] -> semua kata dari DB
 function rangkaiDariPola(pola, pilah){
   let fakta=getWaktuFakta();
   let bank=semuaKata();
@@ -135,6 +133,11 @@ function rangkaiDariPola(pola, pilah){
     else if(jenis==='makanan') kata=ambilKataCocok('makanan', kataMakananUser) || ambilKataAcak('makanan');
     else if(jenis==='tempat') kata=ambilKataAcak('tempat');
     else if(jenis==='topik') kata=pilah.topik.join(' ') || ambilKataAcak('kerja');
+    else if(jenis==='sapa'){
+      // Untuk sapa, ambil yang sesuai waktu, jangan random selamat malam pas pagi
+      let sapaList=bank.filter(b=>b.jenis.includes('sapa')).map(b=>b.kata);
+      kata=sapaList.find(k=>k.includes('selamat '+fakta.label)) || sapaList.find(k=>k.includes('selamat')) || ambilKataAcak('sapa');
+    }
     else kata=ambilKataAcak(jenis);
     if(kata) hasil.push(kata);
   }
@@ -145,6 +148,44 @@ function rangkaiDariPola(pola, pilah){
 }
 function rangkaiSatuKalimat(pilah, variasiKe){
   let polaList=[];
+  // FIX SAPA: Kalau disapa, bales sapa. Jangan ngarang kerja/sifat
+  if(pilah.jenisPertanyaan==='SAPA'){
+    let sapaUser=pilah.sapa[0]?.kata || '';
+    // Kalau user bilang selamat pagi, bales selamat pagi juga (mirror, bukan random)
+    if(sapaUser.includes('selamat')){
+      let penutup=ambilKataAcak('penutup')||'ya kak';
+      let kalimat=(sapaUser.charAt(0).toUpperCase()+sapaUser.slice(1))+' juga '+penutup;
+      // Variasi ke-1,2 biar ga monoton tapi tetep sapa
+      if(variasiKe % 3 === 1){
+        let sapaLain=ambilKataAcak('sapa');
+        kalimat=(sapaUser.charAt(0).toUpperCase()+sapaUser.slice(1))+' juga, '+sapaLain+' '+penutup;
+      }
+      if(variasiKe % 3 === 2){
+        kalimat=(sapaUser.charAt(0).toUpperCase()+sapaUser.slice(1))+' '+penutup+', ada yang bisa Mona bantu';
+        // 'ada yang bisa Mona bantu' ini pake kata dari DB kalau ada, fallback biar ga kosong
+        // Tapi tetep sapa, bukan kerja random
+      }
+      return kalimat;
+    }
+    polaList=[
+      ['sapa','ganti','penutup'],
+      ['sapa','penutup'],
+      ['pembuka','sapa','penutup'],
+      ['sapa','ganti','penutup']
+    ];
+    let pola=polaList[variasiKe % polaList.length];
+    return rangkaiDariPola(pola, pilah);
+  }
+  if(pilah.jenisPertanyaan==='SAPA_PENDEK'){
+    // User cuma bilang "Kamu" -> jangan dibales "Kamu" lagi
+    polaList=[
+      ['pembuka','ganti','penutup'],
+      ['sapa','ganti','penutup'],
+      ['pembuka','penutup']
+    ];
+    let pola=polaList[variasiKe % polaList.length];
+    return rangkaiDariPola(pola, pilah);
+  }
   if(pilah.jenisPertanyaan==='APA' && pilah.asli.toLowerCase().includes('makan')){
     polaList=[
       ['pembuka','waktu','kerja','makanan','sifat','penutup'],
@@ -203,6 +244,8 @@ function bikin20Opsi(pilah){
     if(kalimat.length>20 && kalimat.length<180) skor+=10;
     if(riwayatJawaban.includes(kalimat)) skor-=30;
     if(!lolosAturan(kalimat)) skor=-999;
+    // Kalau SAPA, utamakan yang ada kata sapa user
+    if(pilah.jenisPertanyaan==='SAPA' && pilah.sapa[0] && kalimat.toLowerCase().includes(pilah.sapa[0].kata)) skor+=30;
     let jumlahKata = kalimat.split(' ').length;
     if(jumlahKata>=4 && jumlahKata<=18) skor+=5;
     opsi.push({teks:kalimat, skor});
@@ -210,8 +253,11 @@ function bikin20Opsi(pilah){
   opsi.sort((a,b)=>b.skor-a.skor);
   return opsi;
 }
-// Tindak lanjut juga 100% dari DB: pola penutup saja
 function tindakLanjutHalus(pilah){
+  // Kalau habis sapa, jangan langsung nawarin cari makanan / lanjut bahas. Cukup penutup sapa
+  if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK'){
+    return rangkaiDariPola(['penutup'], pilah);
+  }
   let kalimat=rangkaiDariPola(['penutup'], pilah);
   if(kalimat) return kalimat;
   return rangkaiDariPola(['pembuka','ganti','penutup'], pilah);
@@ -222,7 +268,6 @@ function hapusMikir(){let e=document.getElementById('mikir');if(e) e.remove()}
 async function sapaanAwal(){
 await getOtak();
 let fakta=getWaktuFakta();
-// Sapaan juga dari DB: pola [sapa, ganti] atau [sapa]
 let sapaList=(DB.mona_kata||[]).filter(r=>getJenis(r).includes('sapa')).map(r=>getKata(r)).filter(Boolean);
 let sapaPas = sapaList.find(k=>k.includes('selamat '+fakta.label)) || sapaList.find(k=>k.includes('selamat')) || 'selamat '+fakta.label;
 let kataGanti=cariKataDB('kak')||'kak';

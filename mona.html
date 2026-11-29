@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V8.0.1</title>
+<title>MONA V8.1.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#fff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center}
@@ -19,10 +19,11 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.0.1</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.1.0</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
+const VERSI="V8.1.0";
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
@@ -34,7 +35,7 @@ async function loadOtak(){
   let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&cocok_untuk=eq.pacar&limit=100',{headers:H});
   KATA=await rk.json();
   document.getElementById('indikator').innerHTML='✔️ Tersambung';
-  document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola + '+KATA.length+' kata';
+  document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola + '+KATA.length+' kata | '+VERSI;
   let w=waktuAsli(); let W=w.charAt(0).toUpperCase()+w.slice(1);
   tambah(W+' bisa Mona bantu kak 🙏','bot');
 }
@@ -58,6 +59,9 @@ function rangkaiMona(konteks, rasa){
 }
 async function jawab(teks){
   let t=teks.toLowerCase();
+  if(t.includes('versi') || t.includes('kamu versi berapa')){
+    return 'Mona sekarang '+VERSI+', kak 😁';
+  }
   let waktuUser='';
   if(t.includes('selamat pagi')) waktuUser='pagi';
   else if(t.includes('selamat siang')) waktuUser='siang';

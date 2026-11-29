@@ -33,8 +33,12 @@ async function loadOtak(){
   try{
     let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc&limit=1000',{headers:H});
     POLA=await r.json();
-    let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&limit=2000',{headers:H});
-    KATA=await rk.json();
+    // FIX V9.2.1: Supabase mentok 1000 per tarik, jadi tarik 2x pake offset
+    let k1=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&limit=1000&offset=0',{headers:H});
+    let k1j=await k1.json();
+    let k2=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&limit=1000&offset=1000',{headers:H});
+    let k2j=await k2.json();
+    KATA=[...k1j, ...k2j];
     let rt=await fetch(SB_URL+'/rest/v1/mona_topik?select=*&limit=1000',{headers:H});
     TOPIK=await rt.json();
     document.getElementById('indikator').innerHTML='✔️ Tersambung';

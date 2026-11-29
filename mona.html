@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.6.7</title>
+<title>MONA V7.6.8</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.7</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.8</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -85,7 +85,7 @@ function pilahPertanyaan(teks){
   });
   let t=hasil.tanya.map(x=>x.kata).join(' ');
   let teksBawah=teks.toLowerCase();
-  let isTanyaSaran = teksBawah.includes('ngapain') || teksBawah.includes('enaknya') || teksBawah.includes('enak') && teksBawah.includes('ngapain') || teksBawah.includes('enaknya ngapain');
+  let isTanyaSaran = teksBawah.includes('ngapain') || teksBawah.includes('enaknya') || teksBawah.includes('enaknya ngapain');
   let isCuacaKata = teksBawah.includes('cuaca')||teksBawah.includes('cerah')||teksBawah.includes('hujan')||teksBawah.includes('mendung')||teksBawah.includes('panas')||teksBawah.includes('dingin')||teksBawah.includes('berawan');
   if(teksBawah.includes('kabar')) hasil.jenisPertanyaan='KABAR';
   else if(isTanyaSaran) hasil.jenisPertanyaan='SARAN_CUACA';
@@ -225,14 +225,27 @@ function rangkaiSatuKalimat(pilah, variasiKe){
   }
   if(pilah.jenisPertanyaan==='SAPA'){
     let teksBawah = pilah.asli.toLowerCase();
-    let sapaUtuh = '';
-    if(teksBawah.includes('selamat pagi')) sapaUtuh = 'selamat pagi';
-    else if(teksBawah.includes('selamat siang')) sapaUtuh = 'selamat siang';
-    else if(teksBawah.includes('selamat sore')) sapaUtuh = 'selamat sore';
-    else if(teksBawah.includes('selamat malam')) sapaUtuh = 'selamat malam';
+    let fakta=getWaktuFakta();
+    let waktuAsli=fakta.label;
+    let waktuUser='';
+    let sapaUtuh='';
+    if(teksBawah.includes('selamat pagi')){ sapaUtuh='selamat pagi'; waktuUser='pagi'; }
+    else if(teksBawah.includes('selamat siang')){ sapaUtuh='selamat siang'; waktuUser='siang'; }
+    else if(teksBawah.includes('selamat sore')){ sapaUtuh='selamat sore'; waktuUser='sore'; }
+    else if(teksBawah.includes('selamat malam')){ sapaUtuh='selamat malam'; waktuUser='malam'; }
     else sapaUtuh = pilah.sapa[0]?.kata || '';
     let sapaUser = sapaUtuh;
     if(sapaUser.includes('selamat')){
+      // FIX WAKTU: Kalau user bilang pagi padahal udah siang, jangan ikut-ikutan, koreksi!
+      if(waktuUser && waktuUser!==waktuAsli){
+        let waktuBener = waktuAsli.charAt(0).toUpperCase()+waktuAsli.slice(1);
+        let listSalah=[
+          'Selamat '+waktuAsli+' kak, maaf ini sudah '+waktuAsli+' lo kak 😁',
+          'Selamat '+waktuAsli+' kak, ini udah '+waktuAsli+' lo kak 😁',
+          'Selamat '+waktuAsli+' kak, maaf ini sudah '+waktuAsli+' ya kak 😁'
+        ];
+        return listSalah[variasiKe % listSalah.length];
+      }
       let kalimat=(sapaUser.charAt(0).toUpperCase()+sapaUser.slice(1))+' juga, kak';
       return kalimat;
     }
@@ -325,6 +338,8 @@ function bikin20Opsi(pilah){
     if(pilah.jenisPertanyaan==='KELUARGA' && kalimat.toLowerCase().includes('sendiri')) skor+=30;
     if(pilah.jenisPertanyaan==='CUACA' && kalimat.toLowerCase().includes('cuaca')) skor+=30;
     if(pilah.jenisPertanyaan==='SARAN_CUACA' && kalimat.toLowerCase().includes('enaknya')) skor+=30;
+    // Kalau sapa salah waktu, utamakan jawaban koreksi
+    if(pilah.jenisPertanyaan==='SAPA' && kalimat.toLowerCase().includes('maaf ini sudah')) skor+=40;
     let jumlahKata = kalimat.split(' ').length;
     if(jumlahKata>=4 && jumlahKata<=18) skor+=5;
     opsi.push({teks:kalimat, skor});

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V8.1.2</title>
+<title>MONA V8.2.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#fff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center}
@@ -19,27 +19,36 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.1.2</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.2.0</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
-const VERSI="V8.1.2";
+const VERSI="V8.2.0";
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
-let POLA=[]; let KATA=[]; let riwayat=[]; let topikTerakhir='';
+let POLA=[]; let KATA=[]; let KONTEKS=[]; let riwayat=[]; let topikTerakhir='';
 function waktuAsli(){let j=new Date().getHours();return j>=4&&j<11?'pagi':j>=11&&j<15?'siang':j>=15&&j<18?'sore':'malam';}
 async function loadOtak(){
   let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc',{headers:H});
   POLA=await r.json();
   let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&cocok_untuk=eq.pacar&limit=100',{headers:H});
   KATA=await rk.json();
+  // BARU V8.2.0: load jawaban follow-up dari DB, bukan dari script lagi
+  let rc=await fetch(SB_URL+'/rest/v1/mona_konteks?select=*&limit=200',{headers:H});
+  KONTEKS=await rc.json();
   document.getElementById('indikator').innerHTML='✔️ Tersambung';
-  document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola + '+KATA.length+' kata | '+VERSI;
+  document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola + '+KATA.length+' kata + '+KONTEKS.length+' konteks | '+VERSI;
   let w=waktuAsli(); let W=w.charAt(0).toUpperCase()+w.slice(1);
   tambah(W+' bisa Mona bantu kak 🙏','bot');
 }
 function cocok(teks, kunci){
+  let t=teks.toLowerCase();
+  if(kunci==='__') return true;
+  let parts=kunci.toLowerCase().split('|');
+  return parts.some(p=>t.includes(p.trim()));
+}
+function cocokSemua(teks, kunci){
   let t=teks.toLowerCase();
   if(kunci==='__') return true;
   let parts=kunci.toLowerCase().split('|');
@@ -57,6 +66,14 @@ function rangkaiMona(konteks, rasa){
   if(!subjek || !predikat || !objek) return null;
   return `${subjek} ${predikat} ${objek}, kak`;
 }
+function deteksiTopik(t){
+  if(t.includes('pacar')) return 'pacar';
+  if(t.includes('makan') || t.includes('kuliner') || t.includes('lapar') || t.includes('sarapan') || t.includes('seger') || t.includes('segar') || t.includes('es ') || t.includes('jus') || t.includes('minum') || t.includes('haus') || t.includes('pedes') || t.includes('pedas') || t.includes('manis') || t.includes('ngemil') || t.includes('jajan')) return 'makan';
+  if(t.includes('wisata') || t.includes('liburan') || t.includes('jalan-jalan') || t.includes('jalan jalan')) return 'wisata';
+  if(t.includes('hotel') || t.includes('penginapan') || t.includes('nginap')) return 'hotel';
+  if(t.includes('cuaca') || t.includes('hujan') || t.includes('mendung') || t.includes('panas')) return 'cuaca';
+  return null;
+}
 async function jawab(teks){
   let t=teks.toLowerCase();
   if(t.includes('versi') || t.includes('kamu versi berapa')){
@@ -73,24 +90,24 @@ async function jawab(teks){
     let W=waktuUser.charAt(0).toUpperCase()+waktuUser.slice(1);
     return W+' juga, kak';
   }
-  // --- BARU V8.1.2: inget topik apa aja ---
-  if(t.includes('makan') || t.includes('kuliner') || t.includes('lapar') || t.includes('sarapan') || t.includes('makan malam') || t.includes('makan siang')) topikTerakhir='makan';
-  else if(t.includes('pacar')) topikTerakhir='pacar';
-  else if(t.includes('wisata') || t.includes('liburan') || t.includes('jalan-jalan') || t.includes('jalan jalan')) topikTerakhir='wisata';
-  else if(t.includes('hotel') || t.includes('penginapan') || t.includes('nginap')) topikTerakhir='hotel';
-  else if(t.includes('cuaca') || t.includes('hujan') || t.includes('mendung') || t.includes('panas')) topikTerakhir='cuaca';
+  // 1. Update topik kalo ada topik baru di chat ini
+  let topikBaru=deteksiTopik(t);
+  if(topikBaru) topikTerakhir=topikBaru;
 
-  // Follow-up: DIMANA -> nyambung ke topik terakhir
-  if(t.trim()==='dimana' || t.trim()==='di mana' || t.includes('dimana ya') || t.includes('di mana ya')){
-    if(topikTerakhir==='makan') return 'Kalo di Bandung malem-malem gini enak di Braga kak, banyak yang anget-anget, soto, bakso, seblak. Kakak mau yang pedes atau yang kuah-kuah?';
-    if(topikTerakhir==='wisata') return 'Mau yang di Bandung kota aja atau yang ke Lembang kak? Biar Mona pilihin yang deket';
-    if(topikTerakhir==='hotel') return 'Di daerah Dago sama Braga banyak yang bagus kak, mau budget berapa kak?';
-    if(topikTerakhir==='pacar') return 'Rahasia dong kak 😁';
-    return 'Dimana mana nya kak? Coba ceritain dulu mau ngapain, biar Mona bantu cariin';
+  // 2. CEK KONTEKS DARI DB DULU - ini yang bikin gak perlu bongkar script lagi
+  // Kalo user bilang "dimana" doang, atau "seger", atau "siapa", cek di tabel mona_konteks
+  if(topikTerakhir){
+    let listKonteks=KONTEKS.filter(k=>k.topik===topikTerakhir && cocok(t,k.kata_kunci));
+    // Biar gak salah: kalo chat-nya panjang kayak "pengen seger enaknya dimana ya", prioritasin yang kata_kunci nya paling spesifik (seger > dimana)
+    listKonteks.sort((a,b)=>b.kata_kunci.length-a.kata_kunci.length);
+    if(listKonteks.length){
+      // Kecuali kalo ini pertanyaan utama pacar yang harus dirangkai, jangan potong
+      if(!(topikTerakhir==='pacar' && t.includes('pacar') && (t.includes('udah') || t.includes('punya') || t.includes('belum')))){
+        return listKonteks[0].jawaban;
+      }
+    }
   }
-  if((t.includes('kenapa') || t.includes('kok ') || t.includes('emang kenapa')) && topikTerakhir==='pacar'){
-    return 'Soalnya Mona malu kak, takut di godain kakak 😅 Nanti kalo udah serius baru Mona kenalin deh';
-  }
+  // 3. Rangkai pacar (tetep dari mona_kata)
   if(t.includes('pacar')){
     let rasa='sedih';
     if(t.includes('udah') || t.includes('sudah') || t.includes('punya')) rasa='seneng';
@@ -98,13 +115,8 @@ async function jawab(teks){
     let hasil=rangkaiMona('pacar', rasa);
     if(hasil) return hasil;
   }
-  if(t.includes('siapa') && topikTerakhir==='pacar'){
-    return 'Rahasia dong kak, nanti kalo udah jadian Mona kenalin 😁';
-  }
-  if(t.includes('siapa') && topikTerakhir===''){
-    return 'Siapa siapa, kak? Mona di sini 🙏';
-  }
-  let kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && p.kata_kunci!=='__' && cocok(teks,p.kata_kunci));
+  // 4. Pola utama dari DB
+  let kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && p.kata_kunci!=='__' && cocokSemua(teks,p.kata_kunci));
   if(!kandidat.length){
     let fb=POLA.filter(p=>p.kata_kunci==='__');
     if(fb.length) return fb[Math.floor(Math.random()*fb.length)].template;

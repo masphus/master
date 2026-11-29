@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V8.0</title>
+<title>MONA V8.0.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#fff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.0</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.0.1</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -40,12 +40,10 @@ function cocok(teks, kunci){
   let t=teks.toLowerCase();
   if(kunci==='__') return true;
   let parts=kunci.toLowerCase().split('|');
-  // Kalau ada | artinya HARUS ada semua (AND), kalau mau OR pake pola terpisah
   return parts.every(p=>t.includes(p.trim()));
 }
 function jawab(teks){
   let t=teks.toLowerCase();
-  // 1. CEK SAPA + WAKTU DULU (paling penting, biar ga salah waktu lagi)
   let waktuUser='';
   if(t.includes('selamat pagi')) waktuUser='pagi';
   else if(t.includes('selamat siang')) waktuUser='siang';
@@ -57,15 +55,21 @@ function jawab(teks){
     let W=waktuUser.charAt(0).toUpperCase()+waktuUser.slice(1);
     return W+' juga, kak';
   }
-  // 2. CARI DI DB, yang prioritas paling tinggi & cocok
-  let kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && cocok(teks,p.kata_kunci));
-  if(!kandidat.length) return 'Maaf kak, Mona belum ngerti, boleh diulang pelan-pelan? 🙏';
-  // Acak biar ga monoton, tapi jangan ngulang yang barusan
-  kandidat=kandidat.filter(k=>!riwayat.includes(k.template));
-  if(!kandidat.length) kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && cocok(teks,p.kata_kunci));
+  // FIX V8.0.1: fallback '__' GA IKUT DIUNDI, cuma dipake kalau bener2 ga ada pola
+  let kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && p.kata_kunci!=='__' && cocok(teks,p.kata_kunci));
+  if(!kandidat.length){
+    let fb=POLA.filter(p=>p.kata_kunci==='__');
+    if(fb.length) return fb[Math.floor(Math.random()*fb.length)].template;
+    return 'Maaf kak, Mona belum ngerti, boleh diulang pelan-pelan? 🙏';
+  }
+  // FIX V8.0.1: cuma ambil prioritas paling tinggi
+  let maxP=Math.max(...kandidat.map(k=>k.prioritas));
+  kandidat=kandidat.filter(k=>k.prioritas===maxP);
+  // Acak di dalam prioritas yang sama, tapi jangan ngulang yang barusan
+  let tanpaUlang=kandidat.filter(k=>!riwayat.includes(k.template));
+  if(tanpaUlang.length) kandidat=tanpaUlang;
   let pilih=kandidat[Math.floor(Math.random()*kandidat.length)];
   let out=pilih.template;
-  // Ganti placeholder {sifat_cuaca}
   if(out.includes('{sifat_cuaca}')){
     let s='cerah';
     if(t.includes('hujan')) s='hujan'; else if(t.includes('mendung')) s='mendung'; else if(t.includes('panas')) s='panas'; else if(t.includes('dingin')) s='dingin';

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.5.0</title>
+<title>MONA V7.5.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.5.0</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.5.1</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -30,7 +30,6 @@ let DB={}; let OTakLoaded=false; let riwayatJawaban=[];
 async function q(tabel){try{let r=await fetch(SB_URL+'/rest/v1/'+tabel+'?select=*&limit=2000',{headers:H});if(!r.ok) throw new Error(r.status);return await r.json()}catch(e){return null}}
 async function getOtak(){
 if(OTakLoaded) return DB;
-// CUMA TABEL YANG ADA - mona_kata ADALAH GUDANG KATA, BUKAN GUDANG KALIMAT
 let tables=['mona_kata','mona_aturan','mona_emosi','mona_gaya','mona_karakter','mona_batasan','topik_obrolan','tujuan','pasangan_kata','sinonim'];
 let berhasil=0;
 for(let t of tables){let d=await q(t);if(d){DB[t]=d;berhasil++}else{DB[t]=[]}}
@@ -39,19 +38,48 @@ if(berhasil>0){ind.innerHTML='✔️ Tersambung';ind.style.color='#d4af37';st.te
 else{ind.innerHTML='❌ Gagal tersambung';ind.style.color='red';st.textContent='Cek Supabase';}
 OTakLoaded=true; return DB;
 }
-function getKata(r){return r.kata||r.nama||r.teks||r.isi||r.kalimat||''}
+// FIX 1: Semua kata dari DB langsung diubah strip -> spasi, biar enak ditampilin dan gampang dicari
+function bersihKata(s){return (s||'').toString().toLowerCase().replace(/-/g,' ').replace(/\s+/g,' ').trim()}
+function getKata(r){return bersihKata(r.kata||r.nama||r.teks||r.isi||r.kalimat||'')}
 function getJenis(r){return (r.jenis||r.kategori||'').toLowerCase()}
-function semuaKata(){return (DB.mona_kata||[]).map(r=>({kata:getKata(r).toLowerCase(),jenis:getJenis(r),row:r})).filter(x=>x.kata)}
+function semuaKata(){return (DB.mona_kata||[]).map(r=>({kata:getKata(r),jenis:getJenis(r),row:r})).filter(x=>x.kata)}
 function getWaktuFakta(){let d=new Date();let jam=d.getHours();let label=jam>=4&&jam<11?'pagi':jam>=11&&jam<15?'siang':jam>=15&&jam<18?'sore':'malam';return {jam,label,hari:['minggu','senin','selasa','rabu','kamis','jumat','sabtu'][d.getDay()]}}
-function cariKataDB(k){let f=semuaKata().find(b=>b.kata===k.toLowerCase());return f?getKata(f.row):null}
+function cariKataDB(k){let cari=bersihKata(k);let f=semuaKata().find(b=>b.kata===cari);return f?f.kata:null}
 
-// 1. PISAHKAN KALIMAT USER - KENALIN JENIS PERTANYAAN
+// 1. PISAHKAN KALIMAT USER - SUDAH BISA KENAL KATA STRIP
 function pilahPertanyaan(teks){
-  let bersih=teks.toLowerCase().replace(/[?!.,]/g,' ').split(/\s+/).filter(Boolean);
+  let teksNormal=bersihKata(teks);
   let bank=semuaKata();
-  let hasil={asli:teks, kataUser:bersih, tanya:[], kerja:[], emosi:[], sifat:[], tempat:[], waktu:[], sapa:[], jawab:[], topik:[], lain:[], tidakDikenal:[]};
+  let hasil={asli:teks, kataUser:[], tanya:[], kerja:[], emosi:[], sifat:[], tempat:[], waktu:[], sapa:[], jawab:[], topik:[], lain:[], tidakDikenal:[]};
   let kataTanyaList=['apa','siapa','dimana','di mana','kapan','kenapa','mengapa','bagaimana','gimana','berapa','yang mana','kok','masa'];
-  bersih.forEach(w=>{ if(kataTanyaList.includes(w)) hasil.tanya.push({kata:w,jenis:'kata tanya'}); });
+  // FIX 2: Cek frasa 2 kata dulu (selamat pagi, terima kasih, di mana, yang mana) baru kata tunggal
+  let sisaTeks=' '+teksNormal+' ';
+  let ketemuFrasa=[];
+  let bankUrut=[...bank].sort((a,b)=>b.kata.length-a.kata.length);
+  for(let b of bankUrut){
+    if(b.kata.includes(' ') && sisaTeks.includes(' '+b.kata+' ')){
+      ketemuFrasa.push(b);
+      sisaTeks=sisaTeks.replace(' '+b.kata+' ',' ');
+    }
+  }
+  let bersih=sisaTeks.trim().split(/\s+/).filter(Boolean);
+  hasil.kataUser=[...ketemuFrasa.map(x=>x.kata), ...bersih];
+  // Cek kata tanya dari frasa + kata tunggal
+  let semuaKataUser=hasil.kataUser;
+  kataTanyaList.forEach(w=>{ if(semuaKataUser.includes(w)) hasil.tanya.push({kata:w,jenis:'kata tanya'}); });
+  // Masukkan frasa yang ketemu ke kategori yang benar
+  ketemuFrasa.forEach(k=>{
+    let j=k.jenis;
+    if(j.includes('tanya')){ if(!hasil.tanya.find(x=>x.kata===k.kata)) hasil.tanya.push(k); }
+    else if(j.includes('kerja')) hasil.kerja.push(k);
+    else if(j.includes('emosi')||j.includes('perasaan')) hasil.emosi.push(k);
+    else if(j.includes('sifat')) hasil.sifat.push(k);
+    else if(j.includes('tempat')||j.includes('depan')) hasil.tempat.push(k);
+    else if(j.includes('waktu')||j.includes('keterangan')) hasil.waktu.push(k);
+    else if(j.includes('sapa')) hasil.sapa.push(k);
+    else if(j.includes('jawab')) hasil.jawab.push(k);
+    else hasil.lain.push(k);
+  });
   bersih.forEach(w=>{
     let ketemu=bank.filter(b=>b.kata===w);
     if(!ketemu.length){ if(!kataTanyaList.includes(w)) hasil.tidakDikenal.push(w); return; }
@@ -82,15 +110,18 @@ function pilahPertanyaan(teks){
   return hasil;
 }
 
-// 2. CEK ATURAN
+// 2. CEK ATURAN - CEK SEMUA NAMA KOLOM YANG MUNGKIN
+function ambilIsiAturan(r){
+  return (r.larang||r.kata_dilarang||r.kata||r.isi||r.teks||r.kalimat||r.aturan||'').toString().toLowerCase();
+}
 function lolosAturan(teks, fakta){
-  let bawah=teks.toLowerCase();
-  for(let a of (DB.mona_aturan||[])){ let larang=(a.larang||a.kata_dilarang||a.isi||'').toLowerCase(); if(larang && bawah.includes(larang)) return false; }
-  for(let b of (DB.mona_batasan||[])){ let larang=(b.larang||b.kata||b.isi||'').toLowerCase(); if(larang && larang.length>2 && bawah.includes(larang)) return false; }
+  let bawah=bersihKata(teks);
+  for(let a of (DB.mona_aturan||[])){ let larang=bersihKata(ambilIsiAturan(a)); if(larang && larang.length>2 && bawah.includes(larang)) return false; }
+  for(let b of (DB.mona_batasan||[])){ let larang=bersihKata(ambilIsiAturan(b)); if(larang && larang.length>2 && bawah.includes(larang)) return false; }
   return true;
 }
 
-// 3. MESIN RANGKAI KATA - MONA NGARANG, BUKAN COPY PASTE
+// 3. MESIN RANGKAI KATA
 function ambilKataAcak(jenisCari, exclude=[]){
   let bank = semuaKata().filter(b => b.jenis.includes(jenisCari) && !exclude.includes(b.kata));
   if(!bank.length) return null;
@@ -98,7 +129,7 @@ function ambilKataAcak(jenisCari, exclude=[]){
 }
 function ambilKataCocok(jenisCari, kataWajib){
   let bank = semuaKata().filter(b => b.jenis.includes(jenisCari));
-  let ketemu = bank.find(b => b.kata === kataWajib);
+  let ketemu = bank.find(b => b.kata === bersihKata(kataWajib));
   if(ketemu) return ketemu.kata;
   if(!bank.length) return null;
   return bank[Math.floor(Math.random()*bank.length)].kata;
@@ -122,9 +153,9 @@ function rangkaiSatuKalimat(pilah, variasiKe){
   let kalimat = '';
 
   if(pilah.jenisPertanyaan === 'APA' && pilah.asli.toLowerCase().includes('makan')){
-    let makanan = ['bubur ayam', 'nasi uduk', 'roti bakar', 'lontong sayur', 'nasi goreng', 'nasi kuning', 'mie rebus', 'pisang goreng'];
-    let makananDB = bank.filter(b=>b.jenis.includes('makanan')||b.jenis.includes('benda')).map(b=>b.kata);
-    if(makananDB.length) makanan = makananDB;
+    // FIX 4: Cuma ambil jenis makanan, JANGAN benda (biar ga jawab stop-kontak)
+    let makananDB = bank.filter(b=>b.jenis.includes('makanan')).map(b=>b.kata);
+    let makanan = makananDB.length ? makananDB : ['bubur ayam', 'nasi uduk', 'roti bakar', 'lontong sayur', 'nasi goreng', 'nasi kuning', 'mie rebus', 'pisang goreng'];
     let pilihMakanan = makanan[variasiKe % makanan.length];
     let sifatMakanan = ambilKataAcak('sifat') || 'hangat';
     let polaMakan = variasiKe % 4;
@@ -171,7 +202,7 @@ function rangkaiSatuKalimat(pilah, variasiKe){
     else if(pola===3) kalimat = `Mona di sini aja ${penutup}, temenin ${kataGanti} ${kataKerja}`;
     else kalimat = `${pembuka} ${kataGanti} lagi ${kataSifat} ya ${penutup}`;
   }
-  kalimat = kalimat.replace(/\s+/g,' ').trim();
+  kalimat = bersihKata(kalimat);
   kalimat = kalimat.charAt(0).toUpperCase() + kalimat.slice(1);
   return kalimat;
 }
@@ -197,7 +228,7 @@ function bikin20Opsi(pilah){
   return opsi;
 }
 
-// 4. TINDAK LANJUT HALUS - HABIS JAWAB, ARAHIN PELAN-PELAN
+// 4. TINDAK LANJUT HALUS
 function tindakLanjutHalus(pilah){
   let pernyataan = [
     `Kalau mau, Mona temenin cari yang paling deket aja.`,
@@ -228,15 +259,15 @@ function hapusMikir(){let e=document.getElementById('mikir');if(e) e.remove()}
 async function sapaanAwal(){
 await getOtak();
 let fakta=getWaktuFakta();
+// FIX 3: Sapaan ngikutin jam, bukan random
 let sapaList=(DB.mona_kata||[]).filter(r=>getJenis(r).includes('sapa')).map(r=>getKata(r)).filter(Boolean);
-let sapaRaw=sapaList.find(k=>k.toLowerCase().includes('selamat'))||sapaList[0]||'selamat';
-let kataSelamat=sapaRaw.replace(/-/g,' ').split(' ')[0]||'selamat';
-kataSelamat=kataSelamat.charAt(0).toUpperCase()+kataSelamat.slice(1);
+let sapaPas = sapaList.find(k=>k.includes('selamat '+fakta.label)) || sapaList.find(k=>k.includes('selamat')) || 'selamat '+fakta.label;
+let sapaan = sapaPas.charAt(0).toUpperCase()+sapaPas.slice(1);
 let kataBisa=cariKataDB('bisa')||'bisa';
 let kataMona=cariKataDB('mona')||'Mona';
 let kataBantu=cariKataDB('bantu')||'bantu';
 let kataKak=cariKataDB('kak')||'kak';
-tambah(kataSelamat+' '+fakta.label+' '+kataBisa+' '+kataMona+' '+kataBantu+' '+kataKak+' 🙏','bot');
+tambah(sapaan+' '+kataBisa+' '+kataMona+' '+kataBantu+' '+kataKak+' 🙏','bot');
 }
 async function kirim(){
 let inp=document.getElementById('inp');let teks=inp.value.trim();if(!teks)return;

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CEK DB MONA - 7 POIN</title>
+<style>body{font-family:system-ui;background:#fff;color:#111;padding:14px}h2{border-bottom:2px solid #000}table{border-collapse:collapse;width:100%;margin-bottom:20px;font-size:13px}td,th{border:1px solid #ccc;padding:6px;text-align:left;word-break:break-all}th{background:#000;color:#d4af37}pre{background:#f0f0f0;padding:10px;white-space:pre-wrap;word-wrap:break-word;font-size:12px}button{background:#000;color:#d4af37;padding:12px 20px;border-radius:999px;font-size:15px;border:none;width:100%;margin:10px 0}</style>
+</head><body>
+<h1>🔍 CEK DB MONA - 7 POIN</h1>
+<button onclick="copySemua()">📋 COPY SEMUA HASIL - Tempel ke WA</button>
+<div id="out">Loading...</div>
+<pre id="jsonOut" style="display:none"></pre>
+<script>
+const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
+const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};
+let HASIL={};
+let tables=[
+{t:'mona_kata',label:'7. KATA - Kata dasar Mona'},
+{t:'kata_sapa',label:'7. KATA - Kata sapa'},
+{t:'kata_waktu',label:'7. KATA - Kata waktu'},
+{t:'kata_sifat',label:'7. KATA - Kata sifat'},
+{t:'kata_tanya',label:'7. KATA - Kata tanya'},
+{t:'kata_kerja',label:'7. KATA - Kata kerja'},
+{t:'kata_tempat',label:'7. KATA - Kata tempat'},
+{t:'kata_emosi',label:'7. KATA - Kata emosi'},
+{t:'mona_barang',label:'2. ISI - Barang / Menu'},
+{t:'mona_aturan',label:'4. ATURAN - Aturan main Mona'},
+{t:'mona_fakta',label:'2. ISI - Fakta'},
+{t:'mona_gaya',label:'6. GAYA - Gaya bahasa'},
+{t:'mona_larangan',label:'5. LARANGAN - Yang dilarang'},
+{t:'mona_fungsi',label:'3. FUNGSI - Fungsi'},
+];
+async function jalan(){
+let out=document.getElementById('out');out.innerHTML='';
+for(let item of tables){
+let t=item.t;
+try{
+let r=await fetch(SB_URL+'/rest/v1/'+t+'?select=*&limit=1000',{headers:H});
+let j=await r.json();
+HASIL[t]={status:r.status,jumlah:Array.isArray(j)?j.length:0,data:j};
+let html='<h2>'+item.label+'<br>📁 TABEL: '+t+' ('+(Array.isArray(j)?j.length:0)+' baris) - Status: '+r.status+'</h2>';
+if(!Array.isArray(j)){html+='<pre>'+JSON.stringify(j,null,2)+'</pre>';}
+else if(j.length===0){html+='<p><b>KOSONG!</b></p>';}
+else{
+let cols=Object.keys(j[0]);
+html+='<p><b>Kolomnya:</b> '+cols.join(' | ')+'</p>';
+html+='<table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
+j.forEach(row=>{html+='<tr>'+cols.map(c=>'<td>'+(row[c]??'')+'</td>').join('')+'</tr>'});
+html+='</table>';
+}
+out.innerHTML+=html;
+}catch(e){HASIL[t]={error:e.message};out.innerHTML+='<h2>'+t+'</h2><p>ERROR: '+e.message+'</p>';}
+}
+document.getElementById('jsonOut').textContent=JSON.stringify(HASIL,null,2);
+out.innerHTML+='<h2>✅ SELESAI! Klik tombol COPY di atas!</h2>';
+}
+function copySemua(){
+let txt=document.getElementById('jsonOut').textContent||JSON.stringify(HASIL);
+navigator.clipboard.writeText(txt).then(()=>alert('UDAH KE-COPY! Tempel ke WA!'));
+}
+jalan();
+</script></body></html>

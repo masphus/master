@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.6.4</title>
+<title>MONA V7.6.5</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.4</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.5</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -47,8 +47,8 @@ function cariKataDB(k){let cari=bersihKata(k);let f=semuaKata().find(b=>b.kata==
 function pilahPertanyaan(teks){
   let teksNormal=bersihKata(teks);
   let bank=semuaKata();
-  let hasil={asli:teks, kataUser:[], tanya:[], kerja:[], emosi:[], sifat:[], tempat:[], waktu:[], sapa:[], jawab:[], topik:[], lain:[], tidakDikenal:[], makanan:[]};
-  let kataTanyaList=['apa','siapa','dimana','di mana','kapan','kenapa','mengapa','bagaimana','gimana','berapa','yang mana','kok','masa'];
+  let hasil={asli:teks, kataUser:[], tanya:[], kerja:[], emosi:[], sifat:[], tempat:[], waktu:[], sapa:[], jawab:[], topik:[], lain:[], tidakDikenal:[], makanan:[], keluarga:[]};
+  let kataTanyaList=['apa','siapa','dimana','di mana','kapan','kenapa','mengapa','bagaimana','gimana','berapa','yang mana','kok','masa','gak','ga','kah','punya','ada'];
   let sisaTeks=' '+teksNormal+' ';
   let ketemuFrasa=[];
   let bankUrut=[...bank].sort((a,b)=>b.kata.length-a.kata.length);
@@ -66,6 +66,7 @@ function pilahPertanyaan(teks){
     let j=k.jenis;
     if(j.includes('tanya')){ if(!hasil.tanya.find(x=>x.kata===k.kata)) hasil.tanya.push(k); }
     else if(j.includes('makanan')) hasil.makanan.push(k);
+    else if(j.includes('keluarga')) hasil.keluarga.push(k);
     else if(j.includes('kerja')) hasil.kerja.push(k);
     else if(j.includes('emosi')||j.includes('perasaan')) hasil.emosi.push(k);
     else if(j.includes('sifat')) hasil.sifat.push(k);
@@ -84,6 +85,7 @@ function pilahPertanyaan(teks){
   let t=hasil.tanya.map(x=>x.kata).join(' ');
   let teksBawah=teks.toLowerCase();
   if(teksBawah.includes('kabar')) hasil.jenisPertanyaan='KABAR';
+  else if(teksBawah.includes('saudara')||teksBawah.includes('keluarga')||teksBawah.includes('punya saudara')||teksBawah.includes('adik')||teksBawah.includes('kakak')) hasil.jenisPertanyaan='KELUARGA';
   else if(t.includes('apa')) hasil.jenisPertanyaan='APA';
   else if(t.includes('siapa')) hasil.jenisPertanyaan='SIAPA';
   else if(t.includes('dimana')||t.includes('di mana')) hasil.jenisPertanyaan='DIMANA';
@@ -95,7 +97,10 @@ function pilahPertanyaan(teks){
   else if(hasil.tanya.length) hasil.jenisPertanyaan='TANYA_UMUM';
   else if(hasil.kataUser.length===1 && ['kamu','kakak','kak','mona','kamu'].includes(hasil.kataUser[0])) hasil.jenisPertanyaan='SAPA_PENDEK';
   else hasil.jenisPertanyaan='PERNYATAAN';
-  hasil.topik = [...hasil.kerja.map(x=>x.kata), ...hasil.emosi.map(x=>x.kata), ...hasil.makanan.map(x=>x.kata), ...hasil.tidakDikenal];
+  // FIX BEO: topik JANGAN dari kata tidak dikenal, biar ga ngulang chat user
+  let topikAman=[...hasil.kerja.map(x=>x.kata), ...hasil.emosi.map(x=>x.kata), ...hasil.makanan.map(x=>x.kata), ...hasil.keluarga.map(x=>x.kata)];
+  hasil.topik=topikAman;
+  hasil.topikMentah=[...topikAman, ...hasil.tidakDikenal];
   return hasil;
 }
 function ambilIsiAturan(r){return (r.larang||r.kata_dilarang||r.kata||r.isi||r.teks||r.kalimat||r.aturan||'').toString().toLowerCase()}
@@ -121,7 +126,7 @@ function rangkaiDariPola(pola, pilah){
   let fakta=getWaktuFakta();
   let bank=semuaKata();
   let kataGanti = bank.find(b=>b.jenis.includes('ganti') && ['kakak','kamu','kak'].includes(b.kata))?.kata || 'kakak';
-  let kataKerjaUser = pilah.kerja[0]?.kata || pilah.topik[0] || '';
+  let kataKerjaUser = pilah.kerja[0]?.kata || '';
   let kataSifatUser = pilah.emosi[0]?.kata || '';
   let kataMakananUser = pilah.makanan[0]?.kata || '';
   let hasil=[];
@@ -133,6 +138,7 @@ function rangkaiDariPola(pola, pilah){
     else if(jenis==='sifat') kata=ambilKataCocok('sifat', kataSifatUser) || ambilKataAcak('sifat');
     else if(jenis==='makanan') kata=ambilKataCocok('makanan', kataMakananUser) || ambilKataAcak('makanan');
     else if(jenis==='tempat') kata=ambilKataAcak('tempat');
+    // FIX BEO: topik jangan ngulang kata user yang asing, pake kata DB aja
     else if(jenis==='topik') kata=pilah.topik.join(' ') || ambilKataAcak('kerja');
     else if(jenis==='sapa'){
       let sapaList=bank.filter(b=>b.jenis.includes('sapa')).map(b=>b.kata);
@@ -148,6 +154,14 @@ function rangkaiDariPola(pola, pilah){
 }
 function rangkaiSatuKalimat(pilah, variasiKe){
   let polaList=[];
+  if(pilah.jenisPertanyaan==='KELUARGA'){
+    let listKeluarga=[
+      'Mona sendiri aja, kak',
+      'Mona sendiri, kakak yang temenin Mona',
+      'Mona ga punya saudara, kak'
+    ];
+    return listKeluarga[variasiKe % listKeluarga.length];
+  }
   if(pilah.jenisPertanyaan==='KABAR'){
     let baik=cariKataDB('baik')||'baik';
     let sehat=cariKataDB('sehat')||'sehat';
@@ -247,8 +261,11 @@ function bikin20Opsi(pilah){
     if(kalimat.length>20 && kalimat.length<180) skor+=10;
     if(riwayatJawaban.includes(kalimat)) skor-=30;
     if(!lolosAturan(kalimat)) skor=-999;
+    // Anti-beo: kalau kalimat sama persis kayak chat user, buang
+    if(bersihKata(kalimat)===bersihKata(pilah.asli)) skor=-999;
     if(pilah.jenisPertanyaan==='SAPA' && pilah.sapa[0] && kalimat.toLowerCase().includes(pilah.sapa[0].kata)) skor+=30;
     if(pilah.jenisPertanyaan==='KABAR' && kalimat.toLowerCase().includes('baik')) skor+=30;
+    if(pilah.jenisPertanyaan==='KELUARGA' && kalimat.toLowerCase().includes('sendiri')) skor+=30;
     let jumlahKata = kalimat.split(' ').length;
     if(jumlahKata>=4 && jumlahKata<=18) skor+=5;
     opsi.push({teks:kalimat, skor});
@@ -257,7 +274,7 @@ function bikin20Opsi(pilah){
   return opsi;
 }
 function tindakLanjutHalus(pilah){
-  if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK' || pilah.jenisPertanyaan==='KABAR'){
+  if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK' || pilah.jenisPertanyaan==='KABAR' || pilah.jenisPertanyaan==='KELUARGA'){
     return '';
   }
   let kalimat=rangkaiDariPola(['penutup'], pilah);

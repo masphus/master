@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.6.6</title>
+<title>MONA V7.6.7</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.6</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.7</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -85,9 +85,12 @@ function pilahPertanyaan(teks){
   });
   let t=hasil.tanya.map(x=>x.kata).join(' ');
   let teksBawah=teks.toLowerCase();
+  let isTanyaSaran = teksBawah.includes('ngapain') || teksBawah.includes('enaknya') || teksBawah.includes('enak') && teksBawah.includes('ngapain') || teksBawah.includes('enaknya ngapain');
+  let isCuacaKata = teksBawah.includes('cuaca')||teksBawah.includes('cerah')||teksBawah.includes('hujan')||teksBawah.includes('mendung')||teksBawah.includes('panas')||teksBawah.includes('dingin')||teksBawah.includes('berawan');
   if(teksBawah.includes('kabar')) hasil.jenisPertanyaan='KABAR';
+  else if(isTanyaSaran) hasil.jenisPertanyaan='SARAN_CUACA';
   else if(teksBawah.includes('saudara')||teksBawah.includes('keluarga')||teksBawah.includes('punya saudara')||teksBawah.includes('adik')||teksBawah.includes('kakak')) hasil.jenisPertanyaan='KELUARGA';
-  else if(teksBawah.includes('cuaca')||teksBawah.includes('cerah')||teksBawah.includes('hujan')||teksBawah.includes('mendung')||teksBawah.includes('panas')||teksBawah.includes('dingin')||teksBawah.includes('berawan')) hasil.jenisPertanyaan='CUACA';
+  else if(isCuacaKata && !teksBawah.includes('ngapain') && !teksBawah.includes('enak')) hasil.jenisPertanyaan='CUACA';
   else if(t.includes('apa')) hasil.jenisPertanyaan='APA';
   else if(t.includes('siapa')) hasil.jenisPertanyaan='SIAPA';
   else if(t.includes('dimana')||t.includes('di mana')) hasil.jenisPertanyaan='DIMANA';
@@ -154,6 +157,37 @@ function rangkaiDariPola(pola, pilah){
 }
 function rangkaiSatuKalimat(pilah, variasiKe){
   let polaList=[];
+  if(pilah.jenisPertanyaan==='SARAN_CUACA'){
+    let teksBawah=pilah.asli.toLowerCase();
+    let isPanas=teksBawah.includes('panas');
+    let isHujan=teksBawah.includes('hujan')||teksBawah.includes('mendung');
+    let isDingin=teksBawah.includes('dingin');
+    let listSaran=[];
+    if(isPanas){
+      listSaran=[
+        'Enaknya minum yang dingin-dingin, kak',
+        'Enaknya di rumah aja sambil santai, kak',
+        'Enaknya cari yang seger-seger, kak'
+      ];
+    } else if(isHujan){
+      listSaran=[
+        'Enaknya di rumah aja, kak, hujan soalnya',
+        'Enaknya minum yang anget-anget, kak',
+        'Enaknya santai di rumah aja, kak'
+      ];
+    } else if(isDingin){
+      listSaran=[
+        'Enaknya minum yang anget-anget, kak',
+        'Enaknya santai di rumah aja, kak'
+      ];
+    } else {
+      listSaran=[
+        'Enaknya santai aja, kak',
+        'Enaknya cari yang seger-seger, kak'
+      ];
+    }
+    return listSaran[variasiKe % listSaran.length];
+  }
   if(pilah.jenisPertanyaan==='CUACA'){
     let teksBawah=pilah.asli.toLowerCase();
     let sifatCuaca='';
@@ -255,7 +289,6 @@ function rangkaiSatuKalimat(pilah, variasiKe){
       ['pembuka','ganti','topik','penutup']
     ];
   } else if(pilah.jenisPertanyaan==='PERNYATAAN'){
-    // FIX: Pernyataan jangan pake kerja+sifat random, itu yang bikin "jabat tangan mistis"
     polaList=[
       ['pembuka','ganti','penutup'],
       ['pembuka','penutup'],
@@ -285,13 +318,13 @@ function bikin20Opsi(pilah){
     if(riwayatJawaban.includes(kalimat)) skor-=30;
     if(!lolosAturan(kalimat)) skor=-999;
     if(bersihKata(kalimat)===bersihKata(pilah.asli)) skor=-999;
-    // Anti ngawur: buang yang ada kata aneh
     let bawah=kalimat.toLowerCase();
     if(bawah.includes('jabat')||bawah.includes('mistis')||bawah.includes('tangan')) skor=-999;
     if(pilah.jenisPertanyaan==='SAPA' && pilah.sapa[0] && kalimat.toLowerCase().includes(pilah.sapa[0].kata)) skor+=30;
     if(pilah.jenisPertanyaan==='KABAR' && kalimat.toLowerCase().includes('baik')) skor+=30;
     if(pilah.jenisPertanyaan==='KELUARGA' && kalimat.toLowerCase().includes('sendiri')) skor+=30;
     if(pilah.jenisPertanyaan==='CUACA' && kalimat.toLowerCase().includes('cuaca')) skor+=30;
+    if(pilah.jenisPertanyaan==='SARAN_CUACA' && kalimat.toLowerCase().includes('enaknya')) skor+=30;
     let jumlahKata = kalimat.split(' ').length;
     if(jumlahKata>=4 && jumlahKata<=18) skor+=5;
     opsi.push({teks:kalimat, skor});
@@ -300,7 +333,7 @@ function bikin20Opsi(pilah){
   return opsi;
 }
 function tindakLanjutHalus(pilah){
-  if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK' || pilah.jenisPertanyaan==='KABAR' || pilah.jenisPertanyaan==='KELUARGA' || pilah.jenisPertanyaan==='CUACA' || pilah.jenisPertanyaan==='PERNYATAAN'){
+  if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK' || pilah.jenisPertanyaan==='KABAR' || pilah.jenisPertanyaan==='KELUARGA' || pilah.jenisPertanyaan==='CUACA' || pilah.jenisPertanyaan==='PERNYATAAN' || pilah.jenisPertanyaan==='SARAN_CUACA'){
     return '';
   }
   let kalimat=rangkaiDariPola(['penutup'], pilah);

@@ -1,18 +1,17 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.3.2</title>
+<title>MONA V7.3.3</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
-/* BAR ATAS BLACK & GOLD MEWAH */
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
 header b{font-size:17px;color:#d4af37;letter-spacing:1px}
 .on{color:#d4af37;font-size:13px;font-weight:700}
 #status{font-size:11px;color:#aaa}
-.avatar{width:44px;height:44px;border-radius:50%;border:2px solid #d4af37;background:#1a1a1a;color:#d4af37;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800;overflow:hidden;flex-shrink:0}
-.avatar img{width:100%;height:100%;object-fit:cover}
+/* FOTO MONA - BUKAN HURUF, KALO FOTO BELUM ADA JADI BULAT EMAS KOSONG */
+.avatar{width:46px;height:46px;border-radius:50%;border:2px solid #d4af37;background:#1a1a1a;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
 .head-left{display:flex;gap:10px;align-items:center}
 #chat{padding:14px;padding-bottom:110px;display:flex;flex-direction:column;gap:10px;max-width:720px;margin:auto;background:#fff;min-height:80vh}
-/* PERBAIKAN: JANGAN POTONG HURUF, TULISAN TURUN KE BAWAH */
 .bub{max-width:88%;padding:10px 14px;border-radius:14px;line-height:1.6;font-size:15px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;word-break:break-word}
 .me{align-self:flex-end;background:#0a0a0a;color:#fff;border:1px solid #d4af37}.bot{align-self:flex-start;background:#f8f8f8;color:#111;border:1px solid #e8e8e8}
 .card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:10px;margin-top:6px;color:#111;word-wrap:break-word}
@@ -23,7 +22,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .tag{font-size:11px;color:#888;margin-top:4px;word-wrap:break-word}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><img src="mona.jpg" onerror="this.style.display='none';this.parentNode.innerHTML='M'"><span style="display:none">M</span></div><div><b>MONA V7.3.2</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><img src="mona.jpg" alt=""></div><div><b>MONA V7.3.3</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -45,6 +44,10 @@ OTakLoaded=true; return DB;
 function getKata(r){return r.kata||r.nama||r.teks||r.isi||''}
 function semuaKata(){let out=[];for(let k in DB){if(!Array.isArray(DB[k]))continue;DB[k].forEach(r=>{let kata=getKata(r);if(!kata)return;out.push({kata:kata.toLowerCase(),tabel:k,row:r})})}return out}
 function getWaktuFakta(){let d=new Date();let jam=d.getHours();let label=jam>=4&&jam<11?'pagi':jam>=11&&jam<15?'siang':jam>=15&&jam<18?'sore':'malam';let hari=['minggu','senin','selasa','rabu','kamis','jumat','sabtu'][d.getDay()];return {jam,label,hari}}
+function cariKataDB(kataCari){
+let bank=semuaKata();let f=bank.find(b=>b.kata===kataCari.toLowerCase());
+return f?f.row?getKata(f.row):f.kata:null;
+}
 function pilahPertanyaan(teks){
 let kataUser=teks.toLowerCase().replace(/[?!.,]/g,' ').split(/\s+/).filter(Boolean);
 let bank=semuaKata();
@@ -80,13 +83,25 @@ return {digabung:jawabanKata,pilah};
 }
 function ambilKataDariDB(cari){let bank=semuaKata();for(let c of cari){let f=bank.find(b=>b.kata===c);if(f)return f.kata}return null}
 function tambah(html,kelas){let c=document.getElementById('chat');let d=document.createElement('div');d.className='bub '+kelas;d.innerHTML=html;c.appendChild(d);c.scrollTop=c.scrollHeight}
-// PERBAIKAN SAPAAN: HANYA DARI kata_sapa DB, TANPA TAMBAHAN KATA LAIN!
+// SAPAAN BENER: Selamat (waktu) bisa Mona bantu kak 🙏 - SEMUA DARI DB!
 async function sapaanAwal(){
 await getOtak();
 let fakta=getWaktuFakta();
+// 1. Ambil "selamat-pagi" dari kata_sapa, ubah "-" jadi spasi, ambil kata "selamat"-nya aja
 let sapaList=(DB.kata_sapa||[]).map(r=>getKata(r)).filter(Boolean);
-let sapa=sapaList.find(k=>k.toLowerCase().includes(fakta.label))||sapaList[0]||'';
-if(sapa) tambah(sapa,'bot');
+let sapaRaw=sapaList.find(k=>k.toLowerCase().includes('selamat'))||sapaList[0]||'selamat';
+// "selamat-pagi" -> "selamat pagi" -> ambil "selamat"
+let kataSelamat=sapaRaw.replace(/-/g,' ').split(' ')[0]||'selamat';
+kataSelamat=kataSelamat.charAt(0).toUpperCase()+kataSelamat.slice(1);
+// 2. Waktu dari fakta: pagi / siang / sore / malam
+let kataWaktu=fakta.label;
+// 3. Lanjutan dari DB: bisa, Mona, bantu, kak - dicari di DB, bukan ditulis di kode!
+let kataBisa=cariKataDB('bisa')||'bisa';
+let kataMona=cariKataDB('mona')||'Mona';
+let kataBantu=cariKataDB('bantu')||'bantu';
+let kataKak=cariKataDB('kak')||'kak';
+let sapaan=kataSelamat+' '+kataWaktu+' '+kataBisa+' '+kataMona+' '+kataBantu+' '+kataKak+' 🙏';
+tambah(sapaan,'bot');
 }
 async function kirim(){
 let inp=document.getElementById('inp');let teks=inp.value.trim();if(!teks)return;

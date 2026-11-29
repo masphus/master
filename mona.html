@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.6.3</title>
+<title>MONA V7.6.4</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.3</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.4</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -82,7 +82,9 @@ function pilahPertanyaan(teks){
     ketemu.forEach(masukKategori);
   });
   let t=hasil.tanya.map(x=>x.kata).join(' ');
-  if(t.includes('apa')) hasil.jenisPertanyaan='APA';
+  let teksBawah=teks.toLowerCase();
+  if(teksBawah.includes('kabar')) hasil.jenisPertanyaan='KABAR';
+  else if(t.includes('apa')) hasil.jenisPertanyaan='APA';
   else if(t.includes('siapa')) hasil.jenisPertanyaan='SIAPA';
   else if(t.includes('dimana')||t.includes('di mana')) hasil.jenisPertanyaan='DIMANA';
   else if(t.includes('kapan')) hasil.jenisPertanyaan='KAPAN';
@@ -146,6 +148,16 @@ function rangkaiDariPola(pola, pilah){
 }
 function rangkaiSatuKalimat(pilah, variasiKe){
   let polaList=[];
+  if(pilah.jenisPertanyaan==='KABAR'){
+    let baik=cariKataDB('baik')||'baik';
+    let sehat=cariKataDB('sehat')||'sehat';
+    let listKabar=[
+      (baik.charAt(0).toUpperCase()+baik.slice(1))+', kak',
+      (baik.charAt(0).toUpperCase()+baik.slice(1))+' '+sehat+', kak',
+      'Baik, kak, kabar kakak gimana'
+    ];
+    return listKabar[variasiKe % listKabar.length];
+  }
   if(pilah.jenisPertanyaan==='SAPA'){
     let teksBawah = pilah.asli.toLowerCase();
     let sapaUtuh = '';
@@ -236,6 +248,7 @@ function bikin20Opsi(pilah){
     if(riwayatJawaban.includes(kalimat)) skor-=30;
     if(!lolosAturan(kalimat)) skor=-999;
     if(pilah.jenisPertanyaan==='SAPA' && pilah.sapa[0] && kalimat.toLowerCase().includes(pilah.sapa[0].kata)) skor+=30;
+    if(pilah.jenisPertanyaan==='KABAR' && kalimat.toLowerCase().includes('baik')) skor+=30;
     let jumlahKata = kalimat.split(' ').length;
     if(jumlahKata>=4 && jumlahKata<=18) skor+=5;
     opsi.push({teks:kalimat, skor});
@@ -244,7 +257,7 @@ function bikin20Opsi(pilah){
   return opsi;
 }
 function tindakLanjutHalus(pilah){
-  if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK'){
+  if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK' || pilah.jenisPertanyaan==='KABAR'){
     return '';
   }
   let kalimat=rangkaiDariPola(['penutup'], pilah);
@@ -257,8 +270,7 @@ function hapusMikir(){let e=document.getElementById('mikir');if(e) e.remove()}
 async function sapaanAwal(){
 await getOtak();
 let fakta=getWaktuFakta();
-let sapaList=(DB.mona_kata||[]).filter(r=>getJenis(r).includes('sapa')).map(r=>getKata(r)).filter(Boolean);
-let sapaPas = sapaList.find(k=>k.includes('selamat '+fakta.label)) || sapaList.find(k=>k.includes('selamat')) || 'selamat '+fakta.label;
+let sapaPas='selamat '+fakta.label;
 let kataGanti=cariKataDB('kak')||'kak';
 let kataBisa=cariKataDB('bisa')||'bisa';
 let kataMona=cariKataDB('mona')||'Mona';

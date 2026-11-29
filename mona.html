@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.6.1 FIX SAPA</title>
+<title>MONA V7.6.2 FIX SAPA UTUH</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
@@ -19,7 +19,7 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.1</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div class="head-left"><div class="avatar"><span>M</span><img src="mona.jpg" alt="MONA" onerror="this.style.display='none'"></div><div><b>MONA V7.6.2</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
@@ -89,7 +89,6 @@ function pilahPertanyaan(teks){
   else if(t.includes('kenapa')||t.includes('mengapa')||t.includes('kok')) hasil.jenisPertanyaan='KENAPA';
   else if(t.includes('bagaimana')||t.includes('gimana')) hasil.jenisPertanyaan='BAGAIMANA';
   else if(t.includes('berapa')) hasil.jenisPertanyaan='BERAPA';
-  // FIX SAPA: Deteksi sapa sebelum PERNYATAAN
   else if(hasil.sapa.length) hasil.jenisPertanyaan='SAPA';
   else if(hasil.tanya.length) hasil.jenisPertanyaan='TANYA_UMUM';
   else if(hasil.kataUser.length===1 && ['kamu','kakak','kak','mona','kamu'].includes(hasil.kataUser[0])) hasil.jenisPertanyaan='SAPA_PENDEK';
@@ -134,7 +133,6 @@ function rangkaiDariPola(pola, pilah){
     else if(jenis==='tempat') kata=ambilKataAcak('tempat');
     else if(jenis==='topik') kata=pilah.topik.join(' ') || ambilKataAcak('kerja');
     else if(jenis==='sapa'){
-      // Untuk sapa, ambil yang sesuai waktu, jangan random selamat malam pas pagi
       let sapaList=bank.filter(b=>b.jenis.includes('sapa')).map(b=>b.kata);
       kata=sapaList.find(k=>k.includes('selamat '+fakta.label)) || sapaList.find(k=>k.includes('selamat')) || ambilKataAcak('sapa');
     }
@@ -148,23 +146,20 @@ function rangkaiDariPola(pola, pilah){
 }
 function rangkaiSatuKalimat(pilah, variasiKe){
   let polaList=[];
-  // FIX SAPA: Kalau disapa, bales sapa. Jangan ngarang kerja/sifat
+  // FIX SAPA UTUH: Jangan pake sapaUser yang kepotong jadi "selamat" doang
   if(pilah.jenisPertanyaan==='SAPA'){
-    let sapaUser=pilah.sapa[0]?.kata || '';
-    // Kalau user bilang selamat pagi, bales selamat pagi juga (mirror, bukan random)
+    let teksBawah = pilah.asli.toLowerCase();
+    let sapaUtuh = '';
+    if(teksBawah.includes('selamat pagi')) sapaUtuh = 'selamat pagi';
+    else if(teksBawah.includes('selamat siang')) sapaUtuh = 'selamat siang';
+    else if(teksBawah.includes('selamat sore')) sapaUtuh = 'selamat sore';
+    else if(teksBawah.includes('selamat malam')) sapaUtuh = 'selamat malam';
+    else sapaUtuh = pilah.sapa[0]?.kata || '';
+    let sapaUser = sapaUtuh;
     if(sapaUser.includes('selamat')){
       let penutup=ambilKataAcak('penutup')||'ya kak';
+      // Semua variasi sekarang mirror utuh, ga ada lagi + sapaLain yang bikin "yuk"
       let kalimat=(sapaUser.charAt(0).toUpperCase()+sapaUser.slice(1))+' juga '+penutup;
-      // Variasi ke-1,2 biar ga monoton tapi tetep sapa
-      if(variasiKe % 3 === 1){
-        let sapaLain=ambilKataAcak('sapa');
-        kalimat=(sapaUser.charAt(0).toUpperCase()+sapaUser.slice(1))+' juga, '+sapaLain+' '+penutup;
-      }
-      if(variasiKe % 3 === 2){
-        kalimat=(sapaUser.charAt(0).toUpperCase()+sapaUser.slice(1))+' '+penutup+', ada yang bisa Mona bantu';
-        // 'ada yang bisa Mona bantu' ini pake kata dari DB kalau ada, fallback biar ga kosong
-        // Tapi tetep sapa, bukan kerja random
-      }
       return kalimat;
     }
     polaList=[
@@ -177,7 +172,6 @@ function rangkaiSatuKalimat(pilah, variasiKe){
     return rangkaiDariPola(pola, pilah);
   }
   if(pilah.jenisPertanyaan==='SAPA_PENDEK'){
-    // User cuma bilang "Kamu" -> jangan dibales "Kamu" lagi
     polaList=[
       ['pembuka','ganti','penutup'],
       ['sapa','ganti','penutup'],
@@ -244,7 +238,6 @@ function bikin20Opsi(pilah){
     if(kalimat.length>20 && kalimat.length<180) skor+=10;
     if(riwayatJawaban.includes(kalimat)) skor-=30;
     if(!lolosAturan(kalimat)) skor=-999;
-    // Kalau SAPA, utamakan yang ada kata sapa user
     if(pilah.jenisPertanyaan==='SAPA' && pilah.sapa[0] && kalimat.toLowerCase().includes(pilah.sapa[0].kata)) skor+=30;
     let jumlahKata = kalimat.split(' ').length;
     if(jumlahKata>=4 && jumlahKata<=18) skor+=5;
@@ -254,7 +247,6 @@ function bikin20Opsi(pilah){
   return opsi;
 }
 function tindakLanjutHalus(pilah){
-  // Kalau habis sapa, jangan langsung nawarin cari makanan / lanjut bahas. Cukup penutup sapa
   if(pilah.jenisPertanyaan==='SAPA' || pilah.jenisPertanyaan==='SAPA_PENDEK'){
     return rangkaiDariPola(['penutup'], pilah);
   }

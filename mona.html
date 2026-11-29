@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V9.1</title>
+<title>MONA V9.2</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#fff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center}
@@ -19,16 +19,16 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V9.1</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V9.2</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
-const VERSI="V9.1";
+const VERSI="V9.2";
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
 let POLA=[]; let KATA=[]; let TOPIK=[]; let riwayat=[]; let topikTerakhir='';
-function waktuAsli(){let j=new Date().getHours();return j>=4&&j<11?'pagi':j>=11&&j<15?'siang':j>=15&&j<18?'sore':'malam';}
+function waktuAsli(){let j=new Date().getHours();return j>=3&&j<5?'subuh':j>=5&&j<11?'pagi':j>=11&&j<15?'siang':j>=15&&j<18?'sore':j>=18&&j<22?'malam':'tengah malam';}
 async function loadOtak(){
   try{
     let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc&limit=1000',{headers:H});
@@ -51,14 +51,10 @@ function cocokSemua(teks, kunci){
   if(kunci==='__') return true;
   return kunci.toLowerCase().split('|').every(p=>t.includes(p.trim()));
 }
-// V9.1: RANGKAI DENGAN FALLBACK 3 LEVEL, JANGAN LANGSUNG NYERAH
 function rangkaiMona(konteks, rasa){
   let ambil=(jenis)=>{
-    // Level 1: rasa yang pas
     let list=KATA.filter(k=>k.cocok_untuk===konteks && k.jenis===jenis && k.rasa===rasa);
-    // Level 2: kalo gak ada, ambil seneng / null
     if(!list.length) list=KATA.filter(k=>k.cocok_untuk===konteks && k.jenis===jenis && (k.rasa==='seneng' || !k.rasa));
-    // Level 3: kalo masih gak ada, ambil apa aja yang jenisnya sama
     if(!list.length) list=KATA.filter(k=>k.cocok_untuk===konteks && k.jenis===jenis);
     if(!list.length) return null;
     return list[Math.floor(Math.random()*list.length)].kata;
@@ -74,9 +70,8 @@ function deteksiTopik(t){
   return ketemu[0].topik;
 }
 function deteksiRasa(t){
-  // V9.1: TANYA dulu, baru SEDIH. 'gak' itu tanya, bukan sedih!
-  if(t.includes('?')||t.includes('apakah')||t.includes('gimana')||t.includes('kenapa')||t.includes('kapan')||t.includes('dimana')||t.includes('enak gak')||t.includes('enak ga')||t.includes('bagus gak')||t.includes('bagus ga')||t.includes('gak?')||t.includes('ga?')) return 'tanya';
-  if(t.includes('belum')||t.includes('jomblo')||t.includes('sedih')||t.includes('capek')||t.includes('pusing')||t.includes('galau')||t.includes('kesel')) return 'sedih';
+  if(t.includes('?')||t.includes('apakah')||t.includes('gimana')||t.includes('kenapa')||t.includes('kapan')||t.includes('dimana')||t.includes('enak gak')||t.includes('enak ga')||t.includes('bagus gak')||t.includes('bagus ga')||t.includes('ngapain')||t.includes('pakai apa')||t.includes('pake apa')||t.includes('gak?')||t.includes('ga?')) return 'tanya';
+  if(t.includes('belum')||t.includes('jomblo')||t.includes('sedih')||t.includes('capek')||t.includes('pusing')||t.includes('galau')||t.includes('kesel')||t.includes('bosen')||t.includes('bosan')) return 'sedih';
   if(t.includes('seneng')||t.includes('suka')||t.includes('happy')||t.includes('enak')||t.includes('bagus')||t.includes('cantik')||t.includes('keren')) return 'seneng';
   return 'seneng';
 }
@@ -84,7 +79,8 @@ async function jawab(teks){
   let t=teks.toLowerCase();
   if(t.includes('versi')) return 'Mona sekarang '+VERSI+', kak 😁';
   let waktuUser='';
-  if(t.includes('selamat pagi')) waktuUser='pagi';
+  if(t.includes('selamat subuh')) waktuUser='subuh';
+  else if(t.includes('selamat pagi')) waktuUser='pagi';
   else if(t.includes('selamat siang')) waktuUser='siang';
   else if(t.includes('selamat sore')) waktuUser='sore';
   else if(t.includes('selamat malam')) waktuUser='malam';
@@ -97,7 +93,6 @@ async function jawab(teks){
   if(topikBaru){
     topikTerakhir=topikBaru;
   } else if(t.length < 12){
-    // V9.1: Kalo chat pendek kayak "iya", "oke", "hahaha", jangan dipaksa pake topik lama
     topikTerakhir='';
   }
   if(topikTerakhir){

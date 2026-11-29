@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V8.2.0</title>
+<title>MONA V9.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#fff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center}
@@ -19,66 +19,55 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.2.0</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V9.0</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
-const VERSI="V8.2.0";
+const VERSI="V9.0";
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
-let POLA=[]; let KATA=[]; let KONTEKS=[]; let riwayat=[]; let topikTerakhir='';
+let POLA=[]; let KATA=[]; let TOPIK=[]; let riwayat=[]; let topikTerakhir='';
 function waktuAsli(){let j=new Date().getHours();return j>=4&&j<11?'pagi':j>=11&&j<15?'siang':j>=15&&j<18?'sore':'malam';}
 async function loadOtak(){
   let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc',{headers:H});
   POLA=await r.json();
-  let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&cocok_untuk=eq.pacar&limit=100',{headers:H});
+  let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&limit=500',{headers:H});
   KATA=await rk.json();
-  // BARU V8.2.0: load jawaban follow-up dari DB, bukan dari script lagi
-  let rc=await fetch(SB_URL+'/rest/v1/mona_konteks?select=*&limit=200',{headers:H});
-  KONTEKS=await rc.json();
+  // BARU: topik juga dari DB, bukan dari script
+  let rt=await fetch(SB_URL+'/rest/v1/mona_topik?select=*&limit=500',{headers:H});
+  TOPIK=await rt.json();
   document.getElementById('indikator').innerHTML='✔️ Tersambung';
-  document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola + '+KATA.length+' kata + '+KONTEKS.length+' konteks | '+VERSI;
+  document.getElementById('status').textContent='Otak: '+POLA.length+' pola + '+KATA.length+' kata + '+TOPIK.length+' pemicu topik | '+VERSI;
   let w=waktuAsli(); let W=w.charAt(0).toUpperCase()+w.slice(1);
   tambah(W+' bisa Mona bantu kak 🙏','bot');
-}
-function cocok(teks, kunci){
-  let t=teks.toLowerCase();
-  if(kunci==='__') return true;
-  let parts=kunci.toLowerCase().split('|');
-  return parts.some(p=>t.includes(p.trim()));
 }
 function cocokSemua(teks, kunci){
   let t=teks.toLowerCase();
   if(kunci==='__') return true;
-  let parts=kunci.toLowerCase().split('|');
-  return parts.every(p=>t.includes(p.trim()));
+  return kunci.toLowerCase().split('|').every(p=>t.includes(p.trim()));
 }
+// Satu-satunya rumus yang boleh ada di script
 function rangkaiMona(konteks, rasa){
-  let ambil=(jenis, rasaFilter)=>{
-    let list=KATA.filter(k=>k.cocok_untuk===konteks && k.jenis===jenis && (!rasaFilter || k.rasa===rasaFilter));
+  let ambil=(jenis)=>{
+    let list=KATA.filter(k=>k.cocok_untuk===konteks && k.jenis===jenis && (!rasa || k.rasa===rasa || !k.rasa));
     if(!list.length) return null;
     return list[Math.floor(Math.random()*list.length)].kata;
   };
-  let subjek=ambil('subjek');
-  let predikat=ambil('kata kerja', rasa);
-  let objek=ambil('kata benda');
-  if(!subjek || !predikat || !objek) return null;
-  return `${subjek} ${predikat} ${objek}, kak`;
+  let s=ambil('subjek'), p=ambil('kata kerja'), o=ambil('kata benda');
+  if(!s||!p||!o) return null;
+  return `${s} ${p} ${o}`;
 }
 function deteksiTopik(t){
-  if(t.includes('pacar')) return 'pacar';
-  if(t.includes('makan') || t.includes('kuliner') || t.includes('lapar') || t.includes('sarapan') || t.includes('seger') || t.includes('segar') || t.includes('es ') || t.includes('jus') || t.includes('minum') || t.includes('haus') || t.includes('pedes') || t.includes('pedas') || t.includes('manis') || t.includes('ngemil') || t.includes('jajan')) return 'makan';
-  if(t.includes('wisata') || t.includes('liburan') || t.includes('jalan-jalan') || t.includes('jalan jalan')) return 'wisata';
-  if(t.includes('hotel') || t.includes('penginapan') || t.includes('nginap')) return 'hotel';
-  if(t.includes('cuaca') || t.includes('hujan') || t.includes('mendung') || t.includes('panas')) return 'cuaca';
-  return null;
+  // Gak ada lagi if hai, if pacar, if makan di sini. Semua dari tabel mona_topik
+  let ketemu=TOPIK.filter(x=>t.includes(x.kata_pemicu.toLowerCase()));
+  if(!ketemu.length) return null;
+  ketemu.sort((a,b)=>b.kata_pemicu.length-a.kata_pemicu.length);
+  return ketemu[0].topik;
 }
 async function jawab(teks){
   let t=teks.toLowerCase();
-  if(t.includes('versi') || t.includes('kamu versi berapa')){
-    return 'Mona sekarang '+VERSI+', kak 😁';
-  }
+  if(t.includes('versi')) return 'Mona sekarang '+VERSI+', kak 😁';
   let waktuUser='';
   if(t.includes('selamat pagi')) waktuUser='pagi';
   else if(t.includes('selamat siang')) waktuUser='siang';
@@ -87,53 +76,27 @@ async function jawab(teks){
   if(waktuUser){
     let w=waktuAsli();
     if(waktuUser!==w) return 'Selamat '+w+' kak, maaf ini sudah '+w+' lo kak 😁';
-    let W=waktuUser.charAt(0).toUpperCase()+waktuUser.slice(1);
-    return W+' juga, kak';
+    return waktuUser.charAt(0).toUpperCase()+waktuUser.slice(1)+' juga, kak';
   }
-  // 1. Update topik kalo ada topik baru di chat ini
   let topikBaru=deteksiTopik(t);
   if(topikBaru) topikTerakhir=topikBaru;
-
-  // 2. CEK KONTEKS DARI DB DULU - ini yang bikin gak perlu bongkar script lagi
-  // Kalo user bilang "dimana" doang, atau "seger", atau "siapa", cek di tabel mona_konteks
   if(topikTerakhir){
-    let listKonteks=KONTEKS.filter(k=>k.topik===topikTerakhir && cocok(t,k.kata_kunci));
-    // Biar gak salah: kalo chat-nya panjang kayak "pengen seger enaknya dimana ya", prioritasin yang kata_kunci nya paling spesifik (seger > dimana)
-    listKonteks.sort((a,b)=>b.kata_kunci.length-a.kata_kunci.length);
-    if(listKonteks.length){
-      // Kecuali kalo ini pertanyaan utama pacar yang harus dirangkai, jangan potong
-      if(!(topikTerakhir==='pacar' && t.includes('pacar') && (t.includes('udah') || t.includes('punya') || t.includes('belum')))){
-        return listKonteks[0].jawaban;
-      }
-    }
-  }
-  // 3. Rangkai pacar (tetep dari mona_kata)
-  if(t.includes('pacar')){
-    let rasa='sedih';
-    if(t.includes('udah') || t.includes('sudah') || t.includes('punya')) rasa='seneng';
-    if(t.includes('belum') || t.includes('jomblo') || t.includes('sendiri') || t.includes('gak punya') || t.includes('ga punya')) rasa='sedih';
-    let hasil=rangkaiMona('pacar', rasa);
+    let rasa='seneng';
+    if(t.includes('belum')||t.includes('jomblo')||t.includes('gak ')||t.includes('ga ')) rasa='sedih';
+    let hasil=rangkaiMona(topikTerakhir, rasa);
     if(hasil) return hasil;
   }
-  // 4. Pola utama dari DB
   let kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && p.kata_kunci!=='__' && cocokSemua(teks,p.kata_kunci));
-  if(!kandidat.length){
-    let fb=POLA.filter(p=>p.kata_kunci==='__');
-    if(fb.length) return fb[Math.floor(Math.random()*fb.length)].template;
-    return 'Maaf kak, Mona belum ngerti, boleh diulang pelan-pelan? 🙏';
+  if(kandidat.length){
+    let maxP=Math.max(...kandidat.map(k=>k.prioritas));
+    kandidat=kandidat.filter(k=>k.prioritas===maxP);
+    let tanpaUlang=kandidat.filter(k=>!riwayat.includes(k.template));
+    if(tanpaUlang.length) kandidat=tanpaUlang;
+    return kandidat[Math.floor(Math.random()*kandidat.length)].template;
   }
-  let maxP=Math.max(...kandidat.map(k=>k.prioritas));
-  kandidat=kandidat.filter(k=>k.prioritas===maxP);
-  let tanpaUlang=kandidat.filter(k=>!riwayat.includes(k.template));
-  if(tanpaUlang.length) kandidat=tanpaUlang;
-  let pilih=kandidat[Math.floor(Math.random()*kandidat.length)];
-  let out=pilih.template;
-  if(out.includes('{sifat_cuaca}')){
-    let s='cerah';
-    if(t.includes('hujan')) s='hujan'; else if(t.includes('mendung')) s='mendung'; else if(t.includes('panas')) s='panas'; else if(t.includes('dingin')) s='dingin';
-    out=out.replace('{sifat_cuaca}',s);
-  }
-  return out;
+  let fb=POLA.filter(p=>p.kata_kunci==='__');
+  if(fb.length) return fb[Math.floor(Math.random()*fb.length)].template;
+  return 'Maaf kak, Mona belum ngerti, boleh diulang pelan-pelan? 🙏';
 }
 function tambah(html,kelas){let c=document.getElementById('chat');let d=document.createElement('div');d.className='bub '+kelas;d.innerHTML=html;c.appendChild(d);c.scrollTop=c.scrollHeight}
 async function kirim(){

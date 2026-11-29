@@ -1,60 +1,102 @@
-<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AUDIT DB - CEK SEBELUM PINDAH</title>
-<style>body{font-family:system-ui;padding:14px;background:#fff;color:#111}h2{border-bottom:2px solid #000}table{border-collapse:collapse;width:100%;font-size:13px;margin-bottom:20px}td,th{border:1px solid #ccc;padding:6px;text-align:left;word-break:break-all}th{background:#000;color:#d4af37}.salah{background:#ffe0e0}.benar{background:#e0ffe0}.ragu{background:#fff3cd}button{background:#000;color:#d4af37;padding:12px;width:100%;border-radius:999px;font-size:15px;border:none}pre{background:#f0f0f0;padding:10px;white-space:pre-wrap;font-size:12px}</style>
-</head><body>
-<h1>🔍 AUDIT DB - CEK SEBELUM PINDAH!</h1><p><b>ATURAN: Alat ini CUMA ngintip, GA mindahin, GA ngehapus apa-apa!</b></p>
-<button onclick="copySemua()">📋 COPY HASIL AUDIT - Tempel ke WA</button>
-<div id="out">Loading...</div><pre id="j" style="display:none"></pre>
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MONA DB EXPLORER - KLIK</title>
+<style>
+*{box-sizing:border-box}body{font-family:system-ui;background:#fff;color:#111;padding:12px;margin:0}
+h1{font-size:20px}h2{font-size:16px;border-bottom:2px solid #000;padding-bottom:6px}
+.breadcrumb{background:#f0f0f0;padding:10px;border-radius:10px;font-size:13px;margin:10px 0;word-break:break-all}
+.item{border:1px solid #ddd;border-radius:12px;padding:12px;margin:8px 0;cursor:pointer;background:#fff}
+.item:active{background:#fff3cd}.item b{font-size:15px}.item small{color:#666;display:block;margin-top:4px;word-break:break-all}
+.item.tabel{border-left:5px solid #000}.item.kolom{border-left:5px solid #d4af37}.item.nilai{border-left:5px solid #2196F3}
+button{background:#000;color:#d4af37;padding:10px 16px;border-radius:999px;border:none;cursor:pointer;margin:4px 4px 4px 0;font-size:14px}
+button.kecil{padding:6px 12px;font-size:12px;background:#f0f0f0;color:#000}
+input{width:100%;padding:12px;border:1px solid #ccc;border-radius:999px;margin:8px 0;font-size:14px}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #ccc;padding:6px;text-align:left;word-break:break-all}th{background:#000;color:#d4af37}
+.halaman{display:flex;gap:8px;align-items:center;margin:10px 0}.kotak{background:#e8f5e9;padding:10px;border-radius:10px;font-size:13px;margin:10px 0}
+</style></head>
+<body>
+<h1>🔍 MONA DB EXPLORER</h1>
+<p style="font-size:13px;color:#666">Klik Tabel -> Klik Kolom -> Klik Isi -> Copy yang kecil! Ga ada lagi copy gede yang error!</p>
+<div class="breadcrumb" id="crumb">📁 Kamu di: DAFTAR TABEL</div>
+<input id="cari" placeholder="🔎 Cari di sini..." oninput="filterCari()">
+<div id="out">Loading...</div>
+<div style="margin-top:20px"><button onclick="keAwal()">🏠 Ke Daftar Tabel</button><button onclick="copyYangDitampilin()">📋 Copy Yang Ditampilin Aja (Kecil!)</button></div>
+<pre id="copyArea" style="display:none"></pre>
 <script>
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};
-let LAPORAN={};
+let TABLES=['mona_kata','kata_sapa','kata_waktu','kata_sifat','kata_tanya','kata_kerja','kata_tempat','mona_aturan','mona_orang','mona_gaya','backup_mona_kata','backup_kata_sifat'];
+let STATE={level:'tabel',tabel:'',kolom:'',nilai:'',data:[],filtered:[],halaman:1};
+let PER_HALAMAN=20;
 async function ambil(t){let r=await fetch(SB_URL+'/rest/v1/'+t+'?select=*&limit=1000',{headers:H});let j=await r.json();return {status:r.status,data:Array.isArray(j)?j:[]};}
-async function jalan(){
-let out=document.getElementById('out');out.innerHTML='';
-let mona=await ambil('mona_kata');
-let sifat=await ambil('kata_sifat');
-let tanya=await ambil('kata_tanya');
-let sapa=await ambil('kata_sapa');
-let waktu=await ambil('kata_waktu');
-let aturan=await ambil('mona_aturan');
-
-// 1. CEK mona_kata: jenis-nya cocok ga sama isinya?
-let auditMona=[];
-mona.data.forEach(r=>{
-let jenis=(r.jenis||'').toLowerCase();
-let kata=r.kata;
-let status='BENAR';let ket='';
-if(jenis.includes('kata sifat')&&!jenis.includes('tanya')){status='RAGU';ket='jenis kata sifat, harusnya cek di kata_sifat - ada dobel ga?';}
-if(jenis.includes('kata kerja')){status='SALAH TEMPAT?';ket='kata kerja, tapi kata_kerja KOSONG! Harusnya pindah ke kata_kerja?';}
-if(jenis.includes('tanya')){status='RAGU';ket='kata tanya, tapi udah ada di kata_tanya juga - dobel?';}
-if(jenis.includes('waktu')){status='SALAH TEMPAT?';ket='kata waktu, harusnya di kata_waktu?';}
-if(jenis.includes('tempat')){status='SALAH TEMPAT?';ket='kata tempat, tapi kata_tempat KOSONG!';}
-auditMona.push({kata,jenis,rasa:r.rasa,status,ket});
-});
-
-// 2. CEK DOBEL: kata yang sama muncul di 2 tabel
-let semuaKata={};
-[...mona.data.map(r=>({kata:r.kata,tabel:'mona_kata'})),...sifat.data.map(r=>({kata:r.kata,tabel:'kata_sifat'})),...tanya.data.map(r=>({kata:r.kata,tabel:'kata_tanya'})),...sapa.data.map(r=>({kata:r.kata,tabel:'kata_sapa'})),...waktu.data.map(r=>({kata:r.kata,tabel:'kata_waktu'}))].forEach(x=>{if(!semuaKata[x.kata])semuaKata[x.kata]=[];semuaKata[x.kata].push(x.tabel);});
-let dobel=Object.entries(semuaKata).filter(([k,v])=>v.length>1).map(([k,v])=>({kata:k,muncul_di:v.join(' + '),jumlah:v.length}));
-
-// 3. CEK kata_sifat: cocok_untuk nya apa aja?
-let cocok={};sifat.data.forEach(r=>{cocok[r.cocok_untuk]=(cocok[r.cocok_untuk]||0)+1;});
-
-// 4. CEK kolom yang beda-beda
-let kolom={mona_kata:mona.data[0]?Object.keys(mona.data[0]):[],kata_sifat:sifat.data[0]?Object.keys(sifat.data[0]):[],kata_tanya:tanya.data[0]?Object.keys(tanya.data[0]):[],kata_sapa:sapa.data[0]?Object.keys(sapa.data[0]):[],kata_waktu:waktu.data[0]?Object.keys(waktu.data[0]):[],mona_aturan:aturan.data[0]?Object.keys(aturan.data[0]):[]};
-
-LAPORAN={auditMona,dobel,cocok,kolom,jumlah:{mona_kata:mona.data.length,kata_sifat:sifat.data.length,kata_tanya:tanya.data.length,kata_sapa:sapa.data.length,kata_waktu:waktu.data.length,mona_aturan:aturan.data.length}};
-document.getElementById('j').textContent=JSON.stringify(LAPORAN,null,2);
-
-let html='';
-html+='<h2>1. KOLOM YANG BEDA-BEDA (Ini biang pusing!)</h2><table><tr><th>Tabel</th><th>Kolomnya</th></tr>'+Object.entries(kolom).map(([t,c])=>'<tr><td>'+t+'</td><td>'+c.join(' | ')+'</td></tr>').join('')+'</table>';
-html+='<h2>2. KATA DOBEL - Muncul di 2 tabel! ('+dobel.length+' kata)</h2><table><tr><th>Kata</th><th>Muncul Di</th></tr>'+dobel.map(d=>'<tr class="ragu"><td>'+d.kata+'</td><td>'+d.muncul_di+'</td></tr>').join('')+'</table>';
-html+='<h2>3. kata_sifat - cocok_untuk nya ('+sifat.data.length+' kata)</h2><table><tr><th>cocok_untuk</th><th>Jumlah</th></tr>'+Object.entries(cocok).map(([k,v])=>'<tr><td>'+k+'</td><td>'+v+'</td></tr>').join('')+'</table>';
-html+='<h2>4. mona_kata - Yang dicurigai ga pada tempatnya ('+auditMona.filter(a=>a.status!=='BENAR').length+' dari '+auditMona.length+')</h2><table><tr><th>Kata</th><th>Jenis</th><th>Rasa</th><th>Status</th><th>Kenapa dicurigai?</th></tr>'+auditMona.filter(a=>a.status!=='BENAR').map(a=>'<tr class="salah"><td>'+a.kata+'</td><td>'+a.jenis+'</td><td>'+(a.rasa||'')+'</td><td>'+a.status+'</td><td>'+a.ket+'</td></tr>').join('')+'</table>';
-html+='<h2>5. mona_kata - Semua isi (buat dicek satu-satu sebelum pindah!)</h2><table><tr><th>Kata</th><th>Jenis</th><th>Rasa</th></tr>'+auditMona.map(a=>'<tr><td>'+a.kata+'</td><td>'+a.jenis+'</td><td>'+(a.rasa||'')+'</td></tr>').join('')+'</table>';
-out.innerHTML=html+'<h2>✅ SELESAI! Klik COPY di atas, tempel ke WA!</h2>';
+function setCrumb(){let c='📁 Kamu di: DAFTAR TABEL';if(STATE.tabel)c+=' > 📁 '+STATE.tabel;if(STATE.kolom)c+=' > 📄 Kolom: '+STATE.kolom;if(STATE.nilai)c+=' > 🔵 Isi: '+STATE.nilai;document.getElementById('crumb').textContent=c;}
+function copyYangDitampilin(){let txt=document.getElementById('copyArea').textContent;if(!txt)txt='Belum ada yang ditampilin';navigator.clipboard.writeText(txt).then(()=>alert('UDAH KE-COPY! Yang kecil ini aja, ga gede! Tempel ke WA!'));}
+function filterCari(){let q=document.getElementById('cari').value.toLowerCase();if(!q){STATE.filtered=STATE.data}else{STATE.filtered=STATE.data.filter(r=>JSON.stringify(r).toLowerCase().includes(q))}STATE.halaman=1;render();}
+function keAwal(){STATE={level:'tabel',tabel:'',kolom:'',nilai:'',data:[],filtered:[],halaman:1};document.getElementById('cari').value='';renderTabel();}
+async function renderTabel(){
+setCrumb();let out=document.getElementById('out');out.innerHTML='<p>👇 Klik salah satu tabel buat liat isinya:</p>';
+for(let t of TABLES){
+let info=await ambil(t);
+let jml=info.data.length;
+let warn=info.status!==200?' ❌ GA ADA / ERROR '+info.status:(jml===0?' ⚠️ KOSONG':' ✅ '+jml+' baris');
+let div=document.createElement('div');div.className='item tabel';div.innerHTML='<b>📁 '+t+'</b><small>'+warn+' - Klik buat liat kolomnya!</small>';
+div.onclick=()=>klikTabel(t);out.appendChild(div);
 }
-function copySemua(){navigator.clipboard.writeText(document.getElementById('j').textContent).then(()=>alert('UDAH KE-COPY!'))}
-jalan();
+document.getElementById('copyArea').textContent=JSON.stringify({tabel:TABLES},null,2);
+}
+async function klikTabel(t){
+STATE.tabel=t;STATE.level='kolom';STATE.kolom='';STATE.nilai='';setCrumb();
+let out=document.getElementById('out');out.innerHTML='Loading '+t+'...';
+let info=await ambil(t);
+if(info.status!==200){out.innerHTML='<p>❌ Tabel '+t+' ga ada! Status '+info.status+'</p>';return}
+if(info.data.length===0){out.innerHTML='<p>⚠️ Tabel '+t+' KOSONG! Ga ada kolom / isi yang bisa diklik!</p>';return}
+STATE.data=info.data;STATE.filtered=info.data;
+let kolom=Object.keys(info.data[0]);
+out.innerHTML='<p>📁 Tabel: <b>'+t+'</b> ('+info.data.length+' baris)<br>👇 Klik salah satu kolom buat liat isinya:</p>';
+kolom.forEach(k=>{
+let unik=new Set(info.data.map(r=>String(r[k]??''))).size;
+let div=document.createElement('div');div.className='item kolom';div.innerHTML='<b>📄 Kolom: '+k+'</b><small>'+unik+' nilai beda - Klik buat liat isi kolom ini!</small>';
+div.onclick=()=>klikKolom(k);out.appendChild(div);
+});
+document.getElementById('copyArea').textContent=JSON.stringify({tabel:t,kolom:kolom,jumlah:info.data.length},null,2);
+}
+function klikKolom(k){
+STATE.kolom=k;STATE.level='nilai';STATE.nilai='';setCrumb();
+let out=document.getElementById('out');
+// Hitung nilai unik di kolom ini + jumlahnya
+let hitung={};STATE.data.forEach(r=>{let v=String(r[k]??'(kosong)');hitung[v]=(hitung[v]||0)+1});
+let entries=Object.entries(hitung).sort((a,b)=>b[1]-a[1]);
+STATE.filtered=entries.map(([v,c])=>({nilai:v,jumlah:c}));
+out.innerHTML='<p>📁 '+STATE.tabel+' > 📄 Kolom: <b>'+k+'</b><br>👇 Klik salah satu isi buat liat barisnya! ('+entries.length+' nilai beda)</p>';
+entries.slice(0,50).forEach(([v,c])=>{
+let div=document.createElement('div');div.className='item nilai';div.innerHTML='<b>🔵 '+v+'</b><small>'+c+' baris - Klik buat liat baris yang isinya ini!</small>';
+div.onclick=()=>klikNilai(v);out.appendChild(div);
+});
+if(entries.length>50)out.innerHTML+='<p>... masih ada '+(entries.length-50)+' nilai lagi, pake cari di atas!</p>';
+document.getElementById('copyArea').textContent=JSON.stringify({tabel:STATE.tabel,kolom:k,nilai_unik:hitung},null,2);
+}
+function klikNilai(v){
+STATE.nilai=v;STATE.level='baris';setCrumb();
+let out=document.getElementById('out');
+let baris=STATE.data.filter(r=>String(r[STATE.kolom]??'(kosong)')===v);
+STATE.filtered=baris;STATE.halaman=1;
+renderBaris();
+}
+function renderBaris(){
+let out=document.getElementById('out');
+let baris=STATE.filtered;
+let totalHal=Math.ceil(baris.length/PER_HALAMAN)||1;
+let mulai=(STATE.halaman-1)*PER_HALAMAN;
+let potong=baris.slice(mulai,mulai+PER_HALAMAN);
+let html='<div class="kotak">📁 '+STATE.tabel+' > 📄 '+STATE.kolom+' = 🔵 <b>'+STATE.nilai+'</b><br>Total: '+baris.length+' baris | Halaman '+STATE.halaman+' dari '+totalHal+' (20 baris per halaman, biar ga error!)</div>';
+html+='<div class="halaman"><button class="kecil" onclick="gantiHal(-1)">◀ Sebelumnya</button><span>Halaman '+STATE.halaman+' / '+totalHal+'</span><button class="kecil" onclick="gantiHal(1)">Berikutnya ▶</button></div>';
+if(potong.length&&potong[0]){let cols=Object.keys(potong[0]);html+='<table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+potong.map(r=>'<tr>'+cols.map(c=>'<td>'+(r[c]??'')+'</td>').join('')+'</tr>').join('')+'</table>';}
+html+='<div class="halaman"><button class="kecil" onclick="gantiHal(-1)">◀ Sebelumnya</button><button class="kecil" onclick="gantiHal(1)">Berikutnya ▶</button></div>';
+html+='<p style="font-size:12px;color:#666">💡 Kalo di dalam kolom ini masih ada kolom lagi (misal jenis masih bisa dipilih lagi), klik nama kolomnya di tabel di atas buat filter lagi!</p>';
+out.innerHTML=html;
+document.getElementById('copyArea').textContent=JSON.stringify({tabel:STATE.tabel,kolom:STATE.kolom,nilai:STATE.nilai,halaman:STATE.halaman,baris:potong},null,2);
+}
+function gantiHal(d){let totalHal=Math.ceil(STATE.filtered.length/PER_HALAMAN)||1;STATE.halaman=Math.max(1,Math.min(totalHal,STATE.halaman+d));if(STATE.level==='baris')renderBaris();}
+function render(){if(STATE.level==='tabel')renderTabel();else if(STATE.level==='baris')renderBaris();}
+renderTabel();
 </script></body></html>

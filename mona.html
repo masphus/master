@@ -26,13 +26,16 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
-let POLA=[]; let riwayat=[];
+let POLA=[]; let KATA=[]; let riwayat=[];
 function waktuAsli(){let j=new Date().getHours();return j>=4&&j<11?'pagi':j>=11&&j<15?'siang':j>=15&&j<18?'sore':'malam';}
 async function loadOtak(){
   let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc',{headers:H});
   POLA=await r.json();
+  // BARU: load kata lepas
+  let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*',{headers:H});
+  KATA=await rk.json();
   document.getElementById('indikator').innerHTML='✔️ Tersambung';
-  document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola';
+  document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola + '+KATA.length+' kata';
   let w=waktuAsli(); let W=w.charAt(0).toUpperCase()+w.slice(1);
   tambah(W+' bisa Mona bantu kak 🙏','bot');
 }
@@ -42,7 +45,20 @@ function cocok(teks, kunci){
   let parts=kunci.toLowerCase().split('|');
   return parts.every(p=>t.includes(p.trim()));
 }
-function jawab(teks){
+// BARU: fungsi merangkai kata, bukan comot template
+function rangkaiMona(konteks, rasa){
+  let ambil=(jenis, rasaFilter)=>{
+    let list=KATA.filter(k=>k.cocok_untuk===konteks && k.jenis===jenis && (!rasaFilter || k.rasa===rasaFilter));
+    if(!list.length) return null;
+    return list[Math.floor(Math.random()*list.length)].kata;
+  };
+  let subjek=ambil('subjek');
+  let predikat=ambil('kata kerja', rasa);
+  let objek=ambil('kata benda');
+  if(!subjek || !predikat || !objek) return null;
+  return `${subjek} ${predikat} ${objek}, kak`;
+}
+async function jawab(teks){
   let t=teks.toLowerCase();
   let waktuUser='';
   if(t.includes('selamat pagi')) waktuUser='pagi';
@@ -55,17 +71,23 @@ function jawab(teks){
     let W=waktuUser.charAt(0).toUpperCase()+waktuUser.slice(1);
     return W+' juga, kak';
   }
-  // FIX V8.0.1: fallback '__' GA IKUT DIUNDI, cuma dipake kalau bener2 ga ada pola
+  // BARU: kalo ngomongin pacar, RANGKAI, jangan ambil template
+  if(t.includes('pacar')){
+    // tentuin rasa dari kata user: kalo ada 'udah punya / punya' -> seneng, kalo 'belum / jomblo / sendiri' -> sedih
+    let rasa='sedih';
+    if(t.includes('udah') || t.includes('sudah') || t.includes('punya')) rasa='seneng';
+    if(t.includes('belum') || t.includes('jomblo') || t.includes('sendiri') || t.includes('gak punya')) rasa='sedih';
+    let hasil=rangkaiMona('pacar', rasa);
+    if(hasil) return hasil;
+  }
   let kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && p.kata_kunci!=='__' && cocok(teks,p.kata_kunci));
   if(!kandidat.length){
     let fb=POLA.filter(p=>p.kata_kunci==='__');
     if(fb.length) return fb[Math.floor(Math.random()*fb.length)].template;
     return 'Maaf kak, Mona belum ngerti, boleh diulang pelan-pelan? 🙏';
   }
-  // FIX V8.0.1: cuma ambil prioritas paling tinggi
   let maxP=Math.max(...kandidat.map(k=>k.prioritas));
   kandidat=kandidat.filter(k=>k.prioritas===maxP);
-  // Acak di dalam prioritas yang sama, tapi jangan ngulang yang barusan
   let tanpaUlang=kandidat.filter(k=>!riwayat.includes(k.template));
   if(tanpaUlang.length) kandidat=tanpaUlang;
   let pilih=kandidat[Math.floor(Math.random()*kandidat.length)];
@@ -83,7 +105,7 @@ async function kirim(){
   tambah(teks,'me');inp.value='';
   let m=document.createElement('div');m.className='bub bot mikir';m.textContent='Mona lagi mikir...';document.getElementById('chat').appendChild(m);
   await new Promise(r=>setTimeout(r,500)); m.remove();
-  let j=jawab(teks); riwayat.push(j); if(riwayat.length>5) riwayat.shift();
+  let j=await jawab(teks); riwayat.push(j); if(riwayat.length>5) riwayat.shift();
   tambah(j,'bot');
 }
 loadOtak();

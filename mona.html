@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V8.1.1</title>
+<title>MONA V8.1.2</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#fff;color:#111}
 header{padding:12px 14px;background:#0a0a0a;border-bottom:2px solid #d4af37;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center}
@@ -19,15 +19,15 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 .mikir{font-size:12px;color:#999;font-style:italic}
 </style></head>
 <body>
-<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.1.1</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
+<header><div style="display:flex;gap:10px;align-items:center"><div class="avatar"><span>M</span><img src="mona.jpg" onerror="this.style.display='none'"></div><div><b>MONA V8.1.2</b><br><span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div></div><div style="color:#d4af37;font-size:22px">✦</div></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
-const VERSI="V8.1.1";
+const VERSI="V8.1.2";
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
-let POLA=[]; let KATA=[]; let riwayat=[]; let topikTerakhir=''; let kalimatTerakhir='';
+let POLA=[]; let KATA=[]; let riwayat=[]; let topikTerakhir='';
 function waktuAsli(){let j=new Date().getHours();return j>=4&&j<11?'pagi':j>=11&&j<15?'siang':j>=15&&j<18?'sore':'malam';}
 async function loadOtak(){
   let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc',{headers:H});
@@ -73,11 +73,25 @@ async function jawab(teks){
     let W=waktuUser.charAt(0).toUpperCase()+waktuUser.slice(1);
     return W+' juga, kak';
   }
+  // --- BARU V8.1.2: inget topik apa aja ---
+  if(t.includes('makan') || t.includes('kuliner') || t.includes('lapar') || t.includes('sarapan') || t.includes('makan malam') || t.includes('makan siang')) topikTerakhir='makan';
+  else if(t.includes('pacar')) topikTerakhir='pacar';
+  else if(t.includes('wisata') || t.includes('liburan') || t.includes('jalan-jalan') || t.includes('jalan jalan')) topikTerakhir='wisata';
+  else if(t.includes('hotel') || t.includes('penginapan') || t.includes('nginap')) topikTerakhir='hotel';
+  else if(t.includes('cuaca') || t.includes('hujan') || t.includes('mendung') || t.includes('panas')) topikTerakhir='cuaca';
+
+  // Follow-up: DIMANA -> nyambung ke topik terakhir
+  if(t.trim()==='dimana' || t.trim()==='di mana' || t.includes('dimana ya') || t.includes('di mana ya')){
+    if(topikTerakhir==='makan') return 'Kalo di Bandung malem-malem gini enak di Braga kak, banyak yang anget-anget, soto, bakso, seblak. Kakak mau yang pedes atau yang kuah-kuah?';
+    if(topikTerakhir==='wisata') return 'Mau yang di Bandung kota aja atau yang ke Lembang kak? Biar Mona pilihin yang deket';
+    if(topikTerakhir==='hotel') return 'Di daerah Dago sama Braga banyak yang bagus kak, mau budget berapa kak?';
+    if(topikTerakhir==='pacar') return 'Rahasia dong kak 😁';
+    return 'Dimana mana nya kak? Coba ceritain dulu mau ngapain, biar Mona bantu cariin';
+  }
   if((t.includes('kenapa') || t.includes('kok ') || t.includes('emang kenapa')) && topikTerakhir==='pacar'){
     return 'Soalnya Mona malu kak, takut di godain kakak 😅 Nanti kalo udah serius baru Mona kenalin deh';
   }
   if(t.includes('pacar')){
-    topikTerakhir='pacar';
     let rasa='sedih';
     if(t.includes('udah') || t.includes('sudah') || t.includes('punya')) rasa='seneng';
     if(t.includes('belum') || t.includes('jomblo') || t.includes('sendiri') || t.includes('gak punya') || t.includes('ga punya')) rasa='sedih';

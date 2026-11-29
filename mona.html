@@ -31,8 +31,8 @@ function waktuAsli(){let j=new Date().getHours();return j>=4&&j<11?'pagi':j>=11&
 async function loadOtak(){
   let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc',{headers:H});
   POLA=await r.json();
-  // BARU: load kata lepas
-  let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*',{headers:H});
+  // FIX: cuma ambil kata pacar aja, biar gak ke-potong 1000
+  let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&cocok_untuk=eq.pacar&limit=100',{headers:H});
   KATA=await rk.json();
   document.getElementById('indikator').innerHTML='✔️ Tersambung';
   document.getElementById('status').textContent='Otak di DB: '+POLA.length+' pola + '+KATA.length+' kata';
@@ -45,7 +45,6 @@ function cocok(teks, kunci){
   let parts=kunci.toLowerCase().split('|');
   return parts.every(p=>t.includes(p.trim()));
 }
-// BARU: fungsi merangkai kata, bukan comot template
 function rangkaiMona(konteks, rasa){
   let ambil=(jenis, rasaFilter)=>{
     let list=KATA.filter(k=>k.cocok_untuk===konteks && k.jenis===jenis && (!rasaFilter || k.rasa===rasaFilter));
@@ -71,12 +70,10 @@ async function jawab(teks){
     let W=waktuUser.charAt(0).toUpperCase()+waktuUser.slice(1);
     return W+' juga, kak';
   }
-  // BARU: kalo ngomongin pacar, RANGKAI, jangan ambil template
   if(t.includes('pacar')){
-    // tentuin rasa dari kata user: kalo ada 'udah punya / punya' -> seneng, kalo 'belum / jomblo / sendiri' -> sedih
     let rasa='sedih';
     if(t.includes('udah') || t.includes('sudah') || t.includes('punya')) rasa='seneng';
-    if(t.includes('belum') || t.includes('jomblo') || t.includes('sendiri') || t.includes('gak punya')) rasa='sedih';
+    if(t.includes('belum') || t.includes('jomblo') || t.includes('sendiri') || t.includes('gak punya') || t.includes('ga punya')) rasa='sedih';
     let hasil=rangkaiMona('pacar', rasa);
     if(hasil) return hasil;
   }

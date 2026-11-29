@@ -1,152 +1,89 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA V7.3</title>
+<title>MONA V7.3.1</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f1115;color:#fff}
-header{padding:12px 14px;background:#151a22;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center}
-header b{font-size:16px}.on{color:#3ddc84;font-size:12px}
-#chat{padding:12px;padding-bottom:110px;display:flex;flex-direction:column;gap:10px;max-width:720px;margin:auto}
-.bub{max-width:85%;padding:10px 12px;border-radius:14px;line-height:1.5;font-size:15px;white-space:pre-wrap}
-.me{align-self:flex-end;background:#2563eb}.bot{align-self:flex-start;background:#1e2430}
-.card{background:#1e2430;border:1px solid #333;border-radius:12px;padding:10px;margin-top:6px}
-.card b{font-size:15px}.card small{color:#aaa}.row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-button{border:0;border-radius:999px;padding:8px 12px;background:#2a3242;color:#fff;cursor:pointer}
-input{flex:1;padding:12px;border-radius:999px;border:1px solid #333;background:#1a1f29;color:#fff;outline:none}
-#bar{position:fixed;bottom:0;left:0;right:0;background:#151a22;padding:10px;display:flex;gap:8px;max-width:720px;margin:auto}
-.tag{font-size:11px;color:#888;margin-top:4px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#ffffff;color:#111}
+header{padding:12px 14px;background:#ffffff;border-bottom:1px solid #ddd;position:sticky;top:0;display:flex;justify-content:space-between;align-items:center;z-index:10}
+header b{font-size:16px;color:#111}.on{color:#2563eb;font-size:13px;font-weight:700}
+#chat{padding:12px;padding-bottom:110px;display:flex;flex-direction:column;gap:10px;max-width:720px;margin:auto;background:#fff;min-height:80vh}
+.bub{max-width:85%;padding:10px 12px;border-radius:14px;line-height:1.5;font-size:15px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:break-word;word-break:break-word;overflow:hidden}
+.me{align-self:flex-end;background:#2563eb;color:#fff}.bot{align-self:flex-start;background:#f0f2f5;color:#111;border:1px solid #e0e0e0}
+.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:10px;margin-top:6px;color:#111;word-wrap:break-word;overflow-wrap:break-word}
+.card b{font-size:15px}.card small{color:#666}
+button{border:1px solid #ddd;border-radius:999px;padding:8px 12px;background:#f0f2f5;color:#111;cursor:pointer}
+input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;background:#fff;color:#111;outline:none;min-width:0}
+#bar{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #ddd;padding:10px;display:flex;gap:8px;max-width:720px;margin:auto}
+.tag{font-size:11px;color:#888;margin-top:4px;word-wrap:break-word;overflow-wrap:break-word}
+#status{font-size:12px;color:#888}
 </style></head>
 <body>
-<header><div><b>MONA V7.3</b> <span class="on">● Online</span></div><button onclick="cekTabel()">🔍 Cek Tabel Database</button></header>
+<header><div><b>MONA V7.3.1</b> <span id="indikator" class="on">⏳ Menghubungkan...</span><div id="status">Belum cek DB</div></div><button onclick="cekTabel()">🔍 Cek Tabel Database</button></header>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Tulis di sini..." onkeydown="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 <script>
-// ===== CONFIG - GANTI SESUAI SUPABASE LU KO =====
-const SB_URL="https://URL_SUPABASE_LU.supabase.co";
-const SB_KEY="KEY_SUPABASE_LU";
+// ===== CONFIG - UDAH DITEMPEL PUNYA LU KO =====
+const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
+const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
-// ===== 0 KATA MONA DI SINI. KODE HANYA LOGIKA =====
 let DB={}; let OTakLoaded=false;
-async function q(tabel){try{let r=await fetch(SB_URL+'/rest/v1/'+tabel+'?select=*&limit=1000',{headers:H});return await r.json()}catch(e){return[]}}
+async function q(tabel){try{let r=await fetch(SB_URL+'/rest/v1/'+tabel+'?select=*&limit=1000',{headers:H});if(!r.ok) throw new Error(r.status);return await r.json()}catch(e){return null}}
 async function getOtak(){
 if(OTakLoaded) return DB;
 let tables=['mona_kata','kata_sapa','kata_waktu','kata_sifat','kata_tanya','kata_kerja','kata_tempat','kata_emosi','mona_barang','mona_aturan','mona_fakta'];
-for(let t of tables){DB[t]=await q(t)}
+let berhasil=0;
+for(let t of tables){let d=await q(t);if(d){DB[t]=d;berhasil++}else{DB[t]=[]}}
+let ind=document.getElementById('indikator');let st=document.getElementById('status');
+if(berhasil>0){ind.innerHTML='✔️ Tersambung';ind.style.color='#2563eb';st.textContent='DB tersambung: '+berhasil+' tabel';}
+else{ind.innerHTML='❌ Gagal tersambung';ind.style.color='red';st.textContent='Cek Supabase - RLS belum on?';}
 OTakLoaded=true; return DB;
 }
 function getKata(r){return r.kata||r.nama||r.teks||r.isi||''}
-function semuaKata(){
-let out=[];
-for(let k in DB){if(!Array.isArray(DB[k]))continue;
-DB[k].forEach(r=>{let kata=getKata(r);if(!kata)return;out.push({kata:kata.toLowerCase(),tabel:k,row:r})})}
-return out;
-}
-function getWaktuFakta(){
-let d=new Date();let jam=d.getHours();
-let label=jam>=4&&jam<11?'pagi':jam>=11&&jam<15?'siang':jam>=15&&jam<18?'sore':'malam';
-let hari=['minggu','senin','selasa','rabu','kamis','jumat','sabtu'][d.getDay()];
-return {jam,label,hari,tanggal:d.getDate(),bulan:d.getMonth()+1,tahun:d.getFullYear(),now:d};
-}
-// ===== INTI V7.3: PILAH PERTANYAAN USER PER KATA =====
+function semuaKata(){let out=[];for(let k in DB){if(!Array.isArray(DB[k]))continue;DB[k].forEach(r=>{let kata=getKata(r);if(!kata)return;out.push({kata:kata.toLowerCase(),tabel:k,row:r})})}return out}
+function getWaktuFakta(){let d=new Date();let jam=d.getHours();let label=jam>=4&&jam<11?'pagi':jam>=11&&jam<15?'siang':jam>=15&&jam<18?'sore':'malam';let hari=['minggu','senin','selasa','rabu','kamis','jumat','sabtu'][d.getDay()];return {jam,label,hari,tanggal:d.getDate(),bulan:d.getMonth()+1,tahun:d.getFullYear(),now:d}}
 function pilahPertanyaan(teks){
 let kataUser=teks.toLowerCase().replace(/[?!.,]/g,' ').split(/\s+/).filter(Boolean);
 let bank=semuaKata();
 let hasil={asli:teks,kataUser,tempat:[],waktu:[],emosi:[],tanya:[],kerja:[],sifat:[],barang:[],lain:[],tidakDikenal:[]};
-// Cari tiap kata user di DB, pilah berdasarkan TABEL-nya
-kataUser.forEach(w=>{
-let ketemu=bank.filter(b=>b.kata===w);
-// Jika kata ada di banyak tabel, ambil semua kategorinya
-if(!ketemu.length){hasil.tidakDikenal.push(w);return}
-ketemu.forEach(k=>{
-if(k.tabel.includes('tempat')) hasil.tempat.push(k);
-else if(k.tabel.includes('waktu')) hasil.waktu.push(k);
-else if(k.tabel.includes('emosi')||k.tabel.includes('sifat')) hasil.emosi.push(k);
-else if(k.tabel.includes('tanya')) hasil.tanya.push(k);
-else if(k.tabel.includes('kerja')) hasil.kerja.push(k);
-else if(k.tabel.includes('barang')) hasil.barang.push(k);
-else if(k.tabel.includes('sifat')) hasil.sifat.push(k);
-else hasil.lain.push(k);
-});
-});
+kataUser.forEach(w=>{let ketemu=bank.filter(b=>b.kata===w);if(!ketemu.length){hasil.tidakDikenal.push(w);return}ketemu.forEach(k=>{if(k.tabel.includes('tempat'))hasil.tempat.push(k);else if(k.tabel.includes('waktu'))hasil.waktu.push(k);else if(k.tabel.includes('emosi')||k.tabel.includes('sifat'))hasil.emosi.push(k);else if(k.tabel.includes('tanya'))hasil.tanya.push(k);else if(k.tabel.includes('kerja'))hasil.kerja.push(k);else if(k.tabel.includes('barang'))hasil.barang.push(k);else if(k.tabel.includes('sifat'))hasil.sifat.push(k);else hasil.lain.push(k)})});
 return hasil;
 }
-// ===== CEK ATURAN DB: KATA BOLEH DIPAKE ATAU TIDAK =====
 function lolosAturan(kataObj,fakta,pilah){
-let kata=kataObj.kata;let tabel=kataObj.tabel;
-// Aturan 1: kata_waktu harus sama dengan fakta sekarang, kecuali user bicara besok/kemarin
-let teksBawah=pilah.asli.toLowerCase();
+let kata=kataObj.kata;let tabel=kataObj.tabel;let teksBawah=pilah.asli.toLowerCase();
 let bicaraMasaDepan=teksBawah.includes('besok')||teksBawah.includes('nanti')||teksBawah.includes('lusa');
 let bicaraMasaLalu=teksBawah.includes('kemarin')||teksBawah.includes('tadi')||teksBawah.includes('dulu');
 if(tabel.includes('waktu')&&!bicaraMasaDepan&&!bicaraMasaLalu){
-// Hanya lolos jika nyambung fakta: hari ini / label waktu / hari ini / sekarang / ini
-if(kata.includes('juni')||kata.includes('sabtu')||kata.includes('kamis')||kata.includes('senin')||kata.includes('selasa')||kata.includes('rabu')||kata.includes('jumat')||kata.includes('minggu')){
-if(kata!==fakta.hari && !kata.includes('hari ini') && !kata.includes('ini')) return false;
+if((kata==='malam'&&fakta.label==='pagi')||(kata==='pagi'&&fakta.label==='malam')||(kata==='siang'&&fakta.label!=='siang')) return false;
 }
-if(kata==='malam'&&fakta.label==='pagi') return false;
-if(kata==='pagi'&&fakta.label==='malam') return false;
-if(kata==='siang'&&fakta.label!=='siang') return false;
-}
-// Aturan 2: dari mona_aturan di DB jika ada
-let aturan=DB.mona_aturan||[];
-for(let a of aturan){
-let larang=(a.larang||a.kata_dilarang||'').toLowerCase();
-if(larang&&kata===larang) return false;
-}
+let aturan=DB.mona_aturan||[];for(let a of aturan){let larang=(a.larang||a.kata_dilarang||'').toLowerCase();if(larang&&kata===larang) return false}
 return true;
 }
-// ===== BANGUN JAWABAN HANYA DARI DB YANG LOLOS ATURAN =====
 function bangunJawaban(pilah){
-let fakta=getWaktuFakta();
-let bank=semuaKata().filter(k=>lolosAturan(k,fakta,pilah));
-// 1. Jika user tanya barang -> jawab dari mona_barang (DB)
-if(pilah.barang.length||pilah.asli.toLowerCase().includes('ada')||pilah.asli.toLowerCase().includes('harga')||pilah.asli.toLowerCase().includes('kopi')||pilah.asli.toLowerCase().includes('menu')){
-let barang=DB.mona_barang||[];
-if(barang.length){
-let list=barang.map(b=>{let nama=b.nama||b.nama_barang||'';let harga=b.harga||b.harga_jual||'';let stok=b.stok||0;return {nama,harga,stok,row:b}}).filter(b=>b.nama);
-return {teks:null,barang:list,pilah};
+let fakta=getWaktuFakta();let bank=semuaKata().filter(k=>lolosAturan(k,fakta,pilah));
+if(pilah.barang.length||pilah.asli.toLowerCase().includes('ada')||pilah.asli.toLowerCase().includes('harga')){
+let barang=DB.mona_barang||[];if(barang.length){let list=barang.map(b=>{return {nama:b.nama||b.nama_barang||'',harga:b.harga||b.harga_jual||'',stok:b.stok||0,row:b}}).filter(b=>b.nama);return {teks:null,barang:list,pilah}}
 }
-}
-// 2. Jika user sebut waktu tapi salah dengan fakta -> koreksi pake kata dari DB yang lolos
 let waktuUser=pilah.waktu.map(w=>w.kata);
 let waktuSalah=waktuUser.find(w=>(w==='malam'&&fakta.label==='pagi')||(w==='pagi'&&fakta.label==='malam')||(w==='siang'&&fakta.label!=='siang'));
-if(waktuSalah){
-// Ambil kata koreksi dari DB: cari kata yang tabelnya mona_kata dan lolos aturan, yang kategorinya koreksi/salah/bukan
-// Kita tidak bikin kata baru, kita ambil kata yang ada di DB yang artinya koreksi
-let kandidat=bank.filter(b=>b.tabel.includes('mona_kata')||b.tabel.includes('sapa'));
-let kataFakta=bank.find(b=>b.kata===fakta.label)||bank.find(b=>b.kata.includes(fakta.label));
-return {teks:null,koreksi:{waktuSalah,waktuBener:fakta.label,kandidat,kataFakta},pilah};
-}
-// 3. Jawaban umum: ambil kata dari DB yang kategorinya SAMA dengan pilahan user
-// Contoh: user emosi=enak, kerja=jalan, tanya=kemana -> cari kata di DB yang tabelnya sama
+if(waktuSalah){let kandidat=bank.filter(b=>b.tabel.includes('mona_kata')||b.tabel.includes('sapa'));let kataFakta=bank.find(b=>b.kata===fakta.label)||bank.find(b=>b.kata.includes(fakta.label));return {teks:null,koreksi:{waktuSalah,waktuBener:fakta.label,kandidat,kataFakta},pilah}}
 let jawabanKata=[];
-if(pilah.emosi.length){let e=bank.find(b=>b.tabel.includes('emosi')&&b.kata===pilah.emosi[0].kata);if(e)jabawanKataPush(jawabanKata,e)}
-if(pilah.kerja.length){let k=bank.find(b=>b.tabel.includes('kerja')&&b.kata===pilah.kerja[0].kata);if(k)jabawanKataPush(jawabanKata,k)}
-if(pilah.tempat.length){let t=bank.find(b=>b.tabel.includes('tempat'));if(t)jabawanKataPush(jawabanKata,t)}
-if(pilah.tanya.length){let t2=bank.find(b=>b.tabel.includes('tanya'));if(t2)jabawanKataPush(jawabanKata,t2)}
-function jabawanKataPush(arr,obj){if(!arr.find(x=>x.kata===obj.kata))arr.push(obj)}
-// Jika tidak ada yang cocok, kembalikan pilah agar UI bilang tidak tahu (dari DB juga, bukan kata baru di kode)
-// UI akan ambil kata "tidak tahu" dari DB
+function push(arr,obj){if(!arr.find(x=>x.kata===obj.kata))arr.push(obj)}
+if(pilah.emosi.length){let e=bank.find(b=>b.tabel.includes('emosi')&&b.kata===pilah.emosi[0].kata);if(e)push(jawabanKata,e)}
+if(pilah.kerja.length){let k=bank.find(b=>b.tabel.includes('kerja')&&b.kata===pilah.kerja[0].kata);if(k)push(jawabanKata,k)}
+if(pilah.tempat.length){let t=bank.find(b=>b.tabel.includes('tempat'));if(t)push(jawabanKata,t)}
+if(pilah.tanya.length){let t2=bank.find(b=>b.tabel.includes('tanya'));if(t2)push(jawabanKata,t2)}
 return {teks:null,digabung:jawabanKata,pilah};
 }
-function ambilKataDariDB(cari){
-let bank=semuaKata();
-for(let c of cari){let f=bank.find(b=>b.kata===c);if(f)return f.kata}
-return null;
-}
+function ambilKataDariDB(cari){let bank=semuaKata();for(let c of cari){let f=bank.find(b=>b.kata===c);if(f)return f.kata}return null}
 function tambah(html,kelas){let c=document.getElementById('chat');let d=document.createElement('div');d.className='bub '+kelas;d.innerHTML=html;c.appendChild(d);c.scrollTop=c.scrollHeight}
-function getDaftarBarang(){return DB.mona_barang||[]}
-function getStok(b){return b.stok||b.stock||0}
 async function sapaanAwal(){
 await getOtak();
 let fakta=getWaktuFakta();
-// SAPAAN: ambil dari kata_sapa DB yang cocok fakta, BUKAN kata di kode
 let sapaList=(DB.kata_sapa||[]).map(r=>getKata(r)).filter(Boolean);
 let sapa=sapaList.find(k=>k.toLowerCase().includes(fakta.label))||sapaList[0]||'';
-// Kata lanjutan juga dari DB: cari di mona_kata yang lolos aturan
 let bank=semuaKata().filter(k=>lolosAturan(k,fakta,{asli:''}));
-// Kita susun sapaan dari kata DB yang ada, urutan: sapa + kata kedua dari DB yang kategorinya mona_kata
 let kata2=bank.find(b=>b.tabel==='mona_kata');
 let sapaan=sapa+(kata2?' '+kata2.kata:'');
-tambah(sapaan,'bot');
+if(sapaan) tambah(sapaan,'bot');
 }
 async function kirim(){
 let inp=document.getElementById('inp');let teks=inp.value.trim();if(!teks)return;
@@ -154,27 +91,11 @@ tambah(teks,'me');inp.value='';
 await getOtak();
 let pilah=pilahPertanyaan(teks);
 let hasil=bangunJawaban(pilah);
-let fakta=getWaktuFakta();
-// DEBUG PILAHAN - biar keliatan Mona mikir per kata
-let debug='<div class="tag">Pilah: tempat:['+pilah.tempat.map(x=>x.kata).join(',')+'] waktu:['+pilah.waktu.map(x=>x.kata).join(',')+'] emosi:['+pilah.emosi.map(x=>x.kata).join(',')+'] tanya:['+pilah.tanya.map(x=>x.kata).join(',')+'] kerja:['+pilah.kerja.map(x=>x.kata).join(',')+']</div>';
-if(hasil.barang){
-let html=hasil.barang.map(b=>'<div class="card"><b>'+b.nama+'</b><br><small>Rp '+b.harga+' • Stok '+b.stok+'</small></div>').join('');
-tambah(html+debug,'bot');return;
-}
-if(hasil.koreksi){
-// Koreksi: kata dari DB, bukan kata baru. Ambil kata fakta dari DB + kata penanda dari DB
-let kataFakta=hasil.koreksi.kataFakta?hasil.koreksi.kataFakta.kata:fakta.label;
-let kataTidakTahu=ambilKataDariDB(['bukan','salah','maaf'])||'';
-tambah(kataTidakTahu+' '+kataFakta+debug,'bot');return;
-}
-if(hasil.digabung&&hasil.digabung.length){
-let teks=hasil.digabung.map(x=>x.kata).join(' ');
-tambah(teks+debug,'bot');return;
-}
-// Jika tidak ada jawaban yang lolos aturan, ambil kata "tidak tahu" dari DB
-let kataGaTau=ambilKataDariDB(['tidak','ga','gak','belum'])||'';
-let kataTau=ambilKataDariDB(['tahu','tau'])||'';
-tambah((kataGaTau+' '+kataTau).trim()+debug,'bot');
+let debug='<div class="tag">Pilah: tempat:['+pilah.tempat.map(x=>x.kata).join(',')+'] waktu:['+pilah.waktu.map(x=>x.kata).join(',')+'] emosi:['+pilah.emosi.map(x=>x.kata).join(',')+'] tanya:['+pilah.tanya.map(x=>x.kata).join(',')+'] kerja:['+pilah.kerja.map(x=>x.kata).join(',')+'] tidak dikenal:['+pilah.tidakDikenal.join(',')+']</div>';
+if(hasil.barang){let html=hasil.barang.map(b=>'<div class="card"><b>'+b.nama+'</b><br><small>Rp '+b.harga+' • Stok '+b.stok+'</small></div>').join('');tambah(html+debug,'bot');return}
+if(hasil.koreksi){let kataFakta=hasil.koreksi.kataFakta?hasil.koreksi.kataFakta.kata:fakta.label;let kataTidakTahu=ambilKataDariDB(['bukan','salah','maaf'])||'';tambah(kataTidakTahu+' '+kataFakta+debug,'bot');return}
+if(hasil.digabung&&hasil.digabung.length){let teks2=hasil.digabung.map(x=>x.kata).join(' ');tambah(teks2+debug,'bot');return}
+let kataGaTau=ambilKataDariDB(['tidak','ga','gak','belum'])||'';let kataTau=ambilKataDariDB(['tahu','tau'])||'';tambah((kataGaTau+' '+kataTau).trim()+debug,'bot');
 }
 async function cekTabel(){
 await getOtak();

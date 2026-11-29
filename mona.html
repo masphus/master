@@ -26,12 +26,11 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #ccc;outline:none
 const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SB_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json'};
-let POLA=[]; let KATA=[]; let riwayat=[];
+let POLA=[]; let KATA=[]; let riwayat=[]; let topikTerakhir='';
 function waktuAsli(){let j=new Date().getHours();return j>=4&&j<11?'pagi':j>=11&&j<15?'siang':j>=15&&j<18?'sore':'malam';}
 async function loadOtak(){
   let r=await fetch(SB_URL+'/rest/v1/mona_pola?select=*&order=prioritas.desc',{headers:H});
   POLA=await r.json();
-  // FIX: cuma ambil kata pacar aja, biar gak ke-potong 1000
   let rk=await fetch(SB_URL+'/rest/v1/mona_kata?select=*&cocok_untuk=eq.pacar&limit=100',{headers:H});
   KATA=await rk.json();
   document.getElementById('indikator').innerHTML='✔️ Tersambung';
@@ -71,11 +70,18 @@ async function jawab(teks){
     return W+' juga, kak';
   }
   if(t.includes('pacar')){
+    topikTerakhir='pacar';
     let rasa='sedih';
     if(t.includes('udah') || t.includes('sudah') || t.includes('punya')) rasa='seneng';
     if(t.includes('belum') || t.includes('jomblo') || t.includes('sendiri') || t.includes('gak punya') || t.includes('ga punya')) rasa='sedih';
     let hasil=rangkaiMona('pacar', rasa);
     if(hasil) return hasil;
+  }
+  if(t.includes('siapa') && topikTerakhir==='pacar'){
+    return 'Rahasia dong kak, nanti kalo udah jadian Mona kenalin 😁';
+  }
+  if(t.includes('siapa') && topikTerakhir===''){
+    return 'Siapa siapa, kak? Mona di sini 🙏';
   }
   let kandidat=POLA.filter(p=>p.template!=='CEK_WAKTU' && p.kata_kunci!=='__' && cocok(teks,p.kata_kunci));
   if(!kandidat.length){

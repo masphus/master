@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V9.9</title>
+<title>MONA V10</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column}
@@ -21,7 +21,7 @@ button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-
 </head>
 <body>
 <header>
-<h1>MONA V9.9</h1>
+<h1>MONA V10</h1>
 <div id="status">⏳ Menghubungkan ke Supabase...</div>
 </header>
 <div id="chat"></div>
@@ -74,6 +74,18 @@ async function loadDB(){
   }
 }
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
+// FIX V10: cari kata yang DITANYA, bukan kata paling panjang yang kebetulan ada
+function cariKataDitanya(ql){
+  // Kalau ada kata "arti / apa itu / maksud", ambil kata SETELAH kata itu
+  const pola = /(?:arti(?:nya| dari)?|apa itu|maksud(?:nya)?)\s+([a-z]+)/;
+  const m = ql.match(pola);
+  if(m && m[1]){
+    const ketemu = kataDB.find(r=> r.kata.toLowerCase() === m[1]);
+    if(ketemu) return ketemu;
+  }
+  // Kalau gak ada pola arti, baru cari kata yang ada di kalimat, dari yang paling panjang
+  return kataDB.find(r=> ql.includes(r.kata.toLowerCase()));
+}
 function racik(q){
   const ql=q.toLowerCase().trim();
   if(ql.includes('kata apa') || ql.includes('yang kamu pelajari') || ql.includes('kamu pelajari')){
@@ -84,13 +96,11 @@ function racik(q){
   if(koreksi && ql.split(' ').some(w=> w.length>3 && koreksi.isi_chat.toLowerCase().includes(w))){
     return koreksi.isi_chat.replace(/benerin:/i,'').trim();
   }
-  let ketemuKata = kataDB.find(r=> ql.includes(r.kata.toLowerCase()));
+  let ketemuKata = cariKataDitanya(ql);
   if(ketemuKata){
-    // FIX TRIGGER: sekarang "arti", "apa itu", "maksud", "artinya", "arti dari" semua ke-detect
     if(ql.includes('apa itu') || ql.includes('arti') || ql.includes('maksud')){
       const artiBersih = (ketemuKata.arti||'').toLowerCase().trim();
       const kataBersih = ketemuKata.kata.toLowerCase().trim();
-      // FIX ANTI MUTER: kalau arti sama kayak kata, jangan jawab "mandi itu mandi"
       if(artiBersih === kataBersih || artiBersih === ''){
         return `Hmm kak, kata ${ketemuKata.kata} udah ada di otak Mona, tapi artinya belum diajarin yang bener. Ajarin dong pakai "benerin: ${ketemuKata.kata} itu ..."`;
       }

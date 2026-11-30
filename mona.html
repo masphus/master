@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V9.8</title>
+<title>MONA V9.9</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column}
@@ -21,7 +21,7 @@ button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-
 </head>
 <body>
 <header>
-<h1>MONA V9.8</h1>
+<h1>MONA V9.9</h1>
 <div id="status">⏳ Menghubungkan ke Supabase...</div>
 </header>
 <div id="chat"></div>
@@ -62,7 +62,6 @@ async function loadDB(){
     setStatus('⏳ Menghubungkan ke Supabase...','#fbbf24');
     const kataData = await fetchAll('mona_kata');
     kataDB = kataData.filter(r=>r.kata).sort((a,b)=> b.kata.length - a.kata.length);
-    // FIX: CUMA AMBIL MEMORI JAWABAN / KOREKSI, BUKAN PERTANYAAN
     const allMemori = await fetchAll('mona_memory');
     memori = allMemori.filter(r=> r.emosi !== 'tanya');
     if(kataDB.length>0){
@@ -87,7 +86,14 @@ function racik(q){
   }
   let ketemuKata = kataDB.find(r=> ql.includes(r.kata.toLowerCase()));
   if(ketemuKata){
-    if(ql.includes('apa itu') || ql.includes('artinya') || ql.includes('apa artinya')){
+    // FIX TRIGGER: sekarang "arti", "apa itu", "maksud", "artinya", "arti dari" semua ke-detect
+    if(ql.includes('apa itu') || ql.includes('arti') || ql.includes('maksud')){
+      const artiBersih = (ketemuKata.arti||'').toLowerCase().trim();
+      const kataBersih = ketemuKata.kata.toLowerCase().trim();
+      // FIX ANTI MUTER: kalau arti sama kayak kata, jangan jawab "mandi itu mandi"
+      if(artiBersih === kataBersih || artiBersih === ''){
+        return `Hmm kak, kata ${ketemuKata.kata} udah ada di otak Mona, tapi artinya belum diajarin yang bener. Ajarin dong pakai "benerin: ${ketemuKata.kata} itu ..."`;
+      }
       return `${ketemuKata.kata} itu ${ketemuKata.arti} kak.`;
     }
   }
@@ -95,7 +101,6 @@ function racik(q){
   memori.forEach(r=>{
     const isi=(r.isi_chat||'').toLowerCase();
     if(isi.startsWith('benerin:')) return;
-    // FIX: JANGAN JAWAB PAKE PERTANYAAN SENDIRI
     if(isi === ql) return;
     let score=0;
     ql.split(' ').forEach(k=>{ if(k.length>3 && isi.includes(k)) score++; });
@@ -125,7 +130,6 @@ async function kirim(){
     tampil('Dicatet kak, makasih udah ngajarin Mona.','mona');
     await loadDB(); return;
   }
-  // FIX: JANGAN SIMPAN PERTANYAAN JADI MEMORI!
   await loadDB();
   tampil(racik(teks),'mona');
 }

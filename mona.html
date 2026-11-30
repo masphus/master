@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V9.6 FIX</title>
+<title>MONA V9.7</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column}
 header{background:#1a1a1a;border-bottom:2px solid #d4af37;padding:14px 16px;position:sticky;top:0;z-index:10}
 header h1{font-size:18px;color:#d4af37}
+#status{font-size:12px;margin-top:4px;color:#fbbf24}
 #chat{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-bottom:90px}
 .bubble{max-width:85%;padding:12px 14px;border-radius:16px;line-height:1.5;font-size:15px;white-space:pre-wrap}
 .me{align-self:flex-end;background:#d4af37;color:#000;border-bottom-right-radius:4px}
@@ -19,7 +20,10 @@ button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-
 </style>
 </head>
 <body>
-<header><h1>MONA V9.6</h1></header>
+<header>
+<h1>MONA V9.7</h1>
+<div id="status">⏳ Menghubungkan ke Supabase...</div>
+</header>
 <div id="chat"></div>
 <div id="inputBar">
 <input id="q" placeholder="Tanya..." />
@@ -28,7 +32,7 @@ button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-let kataDB = []; // dari mona_kata
+let kataDB = [];
 let memori = [];
 
 function tampil(t,s){
@@ -38,10 +42,17 @@ function tampil(t,s){
   c.appendChild(d); c.scrollTop=c.scrollHeight;
 }
 
+function setStatus(teks, warna){
+  const st=document.getElementById('status');
+  st.textContent=teks;
+  st.style.color=warna;
+}
+
 async function fetchAll(table){
   let all=[], from=0, step=1000;
   while(true){
     const res=await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.asc&limit=${step}&offset=${from}`,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}});
+    if(!res.ok) throw new Error(table+' error '+res.status);
     const data=await res.json();
     if(!Array.isArray(data)||data.length===0) break;
     all=all.concat(data);
@@ -53,44 +64,39 @@ async function fetchAll(table){
 
 async function loadDB(){
   try{
-    // 1. BACA KAMUS YANG BENER
+    setStatus('⏳ Menghubungkan ke Supabase...','#fbbf24');
     const kataData = await fetchAll('mona_kata');
-    // Urutkan dari kata TERPANJANG dulu, biar "Mona dengerin" menang lawan "Mona"
     kataDB = kataData.filter(r=>r.kata).sort((a,b)=> b.kata.length - a.kata.length);
-    // 2. BACA MEMORI
     memori = await fetchAll('mona_memory');
-  }catch(e){ console.log(e); }
+    if(kataDB.length>0){
+      setStatus(`✅ Tersambung | Otak DB: ${memori.length} memori | ${kataDB.length} kata`,'#4ade80');
+    } else {
+      setStatus(`⚠️ Tersambung tapi mona_kata KOSONG (0 kata) - cek nama tabel`,'#fbbf24');
+    }
+  }catch(e){
+    console.log(e);
+    setStatus('❌ GAGAL nyambung: '+e.message,'#ff6b6b');
+  }
 }
 
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
 
 function racik(q){
   const ql=q.toLowerCase().trim();
-
-  // A. Kalau nanya "kata apa" -> JANGAN tampilkan semua 1528! Kasih 20 aja
   if(ql.includes('kata apa') || ql.includes('yang kamu pelajari') || ql.includes('kamu pelajari')){
     const contoh = kataDB.slice(0,20).map(r=>r.kata).join(', ');
     return `Aku udah belajar ${kataDB.length} kata kak. Contohnya: ${contoh}... Mau tanya arti yang mana?`;
   }
-
-  // B. Cari koreksi
   let koreksi = memori.find(r=> (r.isi_chat||'').toLowerCase().startsWith('benerin:'));
   if(koreksi && ql.split(' ').some(w=> w.length>3 && koreksi.isi_chat.toLowerCase().includes(w))){
     return koreksi.isi_chat.replace(/benerin:/i,'').trim();
   }
-
-  // C. Cari di KAMUS dulu - yang paling panjang yang cocok
   let ketemuKata = kataDB.find(r=> ql.includes(r.kata.toLowerCase()));
   if(ketemuKata){
-    // Kalau nanya arti, jawab artinya. Kalau bukan, jawab pake kata itu secara natural
     if(ql.includes('apa itu') || ql.includes('artinya') || ql.includes('apa artinya')){
       return `${ketemuKata.kata} itu ${ketemuKata.arti} kak.`;
     }
-    // Jangan jawab cuma arti mentah, biar gak kayak kamus gila
-    // Lanjut ke memori dulu, kalau gak ada baru pake kata
   }
-
-  // D. Cari memori yang nyambung - pake SKOR, bukan asal ada 1 kata sama
   let best=null, bestScore=0;
   memori.forEach(r=>{
     const isi=(r.isi_chat||'').toLowerCase();
@@ -102,8 +108,6 @@ function racik(q){
   if(best && bestScore>=2){
     return best.isi_chat;
   }
-
-  // E. Fallback - JANGAN NGARANG 2 KATA RANDOM!
   const sapaan = ['Hmm kak...', 'Eh kak...', 'Hehe...'];
   if(ketemuKata){
     return `${acak(sapaan)} ${ketemuKata.kata} ya? Ceritain dong kak, Mona dengerin.`;

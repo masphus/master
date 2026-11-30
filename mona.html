@@ -3,137 +3,106 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V9.4 FINAL BEKU</title>
+<title>MONA V9.5 DIRECT</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column}
 header{background:#1a1a1a;border-bottom:2px solid #d4af37;padding:14px 16px;position:sticky;top:0;z-index:10}
 header h1{font-size:18px;color:#d4af37}
-header p{font-size:12px;color:#aaa;margin-top:2px}
-#status{font-size:12px;color:#7CFC00;margin-top:4px}
-#chat{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-bottom:110px}
+#chat{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-bottom:90px}
 .bubble{max-width:85%;padding:12px 14px;border-radius:16px;line-height:1.5;font-size:15px;white-space:pre-wrap}
 .me{align-self:flex-end;background:#d4af37;color:#000;border-bottom-right-radius:4px}
 .mona{align-self:flex-start;background:#fff;color:#111;border-bottom-left-radius:4px}
-.mona b{color:#8a6d00}
 #inputBar{position:fixed;bottom:0;left:0;right:0;background:#1a1a1a;padding:10px;display:flex;gap:8px;border-top:1px solid #333}
 #q{flex:1;padding:12px;border-radius:20px;border:none;outline:none;font-size:15px}
 button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-weight:700;cursor:pointer}
-#kunci{background:#2a2000;border:1px solid #d4af37;padding:8px 12px;font-size:11px;color:#d4af37;text-align:center}
 </style>
 </head>
 <body>
-<header>
-<h1>MONA V9.4 FINAL - BEKU</h1>
-<p>Script Beku | Otak di Database | Belajar Sendiri</p>
-<div id="status">⏳ Menghubungkan...</div>
-</header>
-<div id="kunci">🔒 SCRIPT INI BEKU - JANGAN EDIT! KALO SALAH, BENERIN DI DATABASE SUPABASE!</div>
+<header><h1>MONA V9.5</h1></header>
 <div id="chat"></div>
 <div id="inputBar">
-<input id="q" placeholder="Ngobrol... / Ketik: Benerin: ... buat ngajarin Mona" />
+<input id="q" placeholder="Tanya..." />
 <button onclick="kirim()">Kirim</button>
 </div>
 <script>
-// ============ 🔒 AREA BEKU - JANGAN DIEDIT LAGI ============
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const TABLE = "mona_memory";
-// ================================================
-
 let kataDB = [];
 let memori = [];
 
-function tampil(t, s){
-  const c = document.getElementById('chat');
-  const d = document.createElement('div');
-  d.className = 'bubble ' + s;
-  d.innerHTML = t;
-  c.appendChild(d);
-  c.scrollTop = c.scrollHeight;
+function tampil(t,s){
+  const c=document.getElementById('chat');
+  const d=document.createElement('div');
+  d.className='bubble '+s; d.textContent=t;
+  c.appendChild(d); c.scrollTop=c.scrollHeight;
 }
 
 async function loadDB(){
   try{
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=id.desc&limit=200`, {
-      headers:{ apikey: SUPABASE_KEY, Authorization: 'Bearer '+SUPABASE_KEY }
-    });
-    const data = await res.json();
-    if(!Array.isArray(data)) throw new Error('gagal');
-    memori = data;
-    let semua = [];
-    data.forEach(row=>{
-      const teks = (row.isi_chat||'') + ' ' + (row.emosi||'') + ' ' + (row.tempat||'');
+    const res=await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=id.desc&limit=200`,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}});
+    const data=await res.json();
+    if(!Array.isArray(data)) return;
+    memori=data;
+    let semua=[];
+    data.forEach(r=>{
+      const teks=(r.isi_chat||'')+' '+(r.emosi||'')+' '+(r.tempat||'');
       teks.toLowerCase().split(/[^a-zA-Z0-9\u00C0-\u024F ]/g).join(' ').split(' ').forEach(k=>{
         k=k.trim(); if(k.length>2 && !['yang','dan','tapi','dari','buat','lagi','sudah','untuk','dengan','itu','ini','kalo'].includes(k)) semua.push(k);
       });
     });
-    kataDB = [...new Set(semua)];
-    document.getElementById('status').textContent = `✔ Tersambung | Otak: ${data.length} memori | ${kataDB.length} kata | Script BEKU`;
-    if(data.length<=2) tampil(`Halo Ko Cheng! Gue Mona V9.4. Script gue udah <b>BEKU</b>, gak bakal diubah lagi. Otak gue sekarang di database, baru <b>${kataDB.length} kata</b>. Ajarin gue ya, chat aja terus, gue belajar sendiri! Kalo gue salah, ketik: <b>Benerin: ...</b>`, 'mona');
-    else tampil(`Halo lagi Cheng! Gue udah belajar <b>${kataDB.length} kata</b> dari <b>${data.length} memori</b>. Gue udah makin gendut nih! Tanya apa aja!`, 'mona');
-  }catch(e){
-    document.getElementById('status').textContent = '⚠️ Gagal - Cek RLS di Supabase';
-  }
+    kataDB=[...new Set(semua)];
+  }catch(e){}
 }
 
-function acak(a){ return a[Math.floor(Math.random()*a.length)]; }
+function acak(a){return a[Math.floor(Math.random()*a.length)];}
 
-function racik(pertanyaan){
-  const q = pertanyaan.toLowerCase();
-  // Cari memori yang nyambung di DB - bukan dari script, tapi dari DB!
-  let cocok = memori.filter(r => {
-    const isi = (r.isi_chat||'').toLowerCase();
-    return q.split(' ').some(kata => kata.length>3 && isi.includes(kata));
+function racik(q){
+  const ql=q.toLowerCase();
+  // Kalau nanya kata apa saja yang dipelajari -> langsung list kata, tanpa basa-basi
+  if(ql.includes('kata apa') || ql.includes('yang kamu pelajari') || ql.includes('kamu pelajari')){
+    return kataDB.join(', ');
+  }
+  // Kalau ada koreksi di DB yang nyambung, langsung jawab koreksinya
+  let koreksi = memori.find(r=> (r.isi_chat||'').toLowerCase().startsWith('benerin:'));
+  if(koreksi && ql.split(' ').some(w=> w.length>3 && koreksi.isi_chat.toLowerCase().includes(w))){
+    return koreksi.isi_chat.replace(/benerin:/i,'').trim();
+  }
+  // Cari memori yang nyambung
+  let cocok = memori.filter(r=>{
+    const isi=(r.isi_chat||'').toLowerCase();
+    return ql.split(' ').some(k=> k.length>3 && isi.includes(k) && !isi.startsWith('benerin:'));
   });
-  // Kalau ada koreksi di DB, utamakan itu!
-  let koreksi = memori.find(r => (r.isi_chat||'').toLowerCase().startsWith('benerin:') && q.includes((r.isi_chat||'').toLowerCase().replace('benerin:','').split(' ')[1]||'xxx'));
-  
   if(cocok.length>0){
-    const ambil = acak(cocok);
-    const kata1 = kataDB.length? acak(kataDB) : 'semangat';
-    const kata2 = kataDB.length? acak(kataDB) : 'Bandung';
-    return `Dari database yang gue inget, ada yang nyambung: <b>"${ambil.isi_chat}"</b> - itu di <b>${ambil.tempat||'Bandung'}</b> rasanya <b>${ambil.emosi||'semangat'}</b>. Kalo gue rangkai sama kata <b>${kata1}</b> + <b>${kata2}</b>, jadinya lo itu lagi berjuang tapi tetep keren. Mau gue rangkai lagi?`;
+    return acak(cocok).isi_chat;
   }
-  // Kalau gak ada yang nyambung, rangkai bebas tapi jujur bilang dari DB
-  const k1 = kataDB.length? acak(kataDB) : 'semangat';
-  const k2 = kataDB.length? acak(kataDB) : 'Bandung';
-  return `Gue rangkai dari yang gue punya di DB: <b>${k1}</b> + <b>${k2}</b>. Jujur, database gue masih kurus buat topik itu, ajarin gue dong! Ketik: <b>Benerin: [topik] itu [jawaban bener]</b> biar besok gue langsung inget!`;
+  // Default: rangkai 2 kata dari DB jadi kalimat pendek, tanpa penjelasan
+  if(kataDB.length>=2) return acak(kataDB)+' '+acak(kataDB)+'.';
+  return 'Belum ada kata di database.';
 }
 
-async function simpanKeDB(isi, emosi, tempat){
+async function simpan(isi,emosi){
   try{
-    await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`, {
-      method:'POST',
-      headers:{ apikey: SUPABASE_KEY, Authorization:'Bearer '+SUPABASE_KEY, 'Content-Type':'application/json', Prefer:'return=representation' },
-      body: JSON.stringify({ isi_chat: isi, emosi: emosi, tempat: tempat })
-    });
+    await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({isi_chat:isi,emosi:emosi,tempat:'Bandung'})});
   }catch(e){}
 }
 
 async function kirim(){
-  const inp = document.getElementById('q');
-  const teks = inp.value.trim();
+  const inp=document.getElementById('q');
+  const teks=inp.value.trim();
   if(!teks) return;
-  tampil(teks, 'me');
-  inp.value = '';
-
-  // JIKA INI KOREKSI - SIMPEN SEBAGAI KOREKSI, BUKAN CUMA CHAT BIASA
+  tampil(teks,'me'); inp.value='';
   if(teks.toLowerCase().startsWith('benerin:')){
-    await simpanKeDB(teks, 'koreksi', 'Bandung');
-    tampil(`SIAP! Dicatet! <b>"${teks}"</b> udah gue simpen ke database sebagai koreksi! Besok kalo ditanya lagi soal itu, gue jawab pake yang bener ini! Gak perlu ubah script! 🔒`, 'mona');
-    loadDB();
-    return;
+    await simpan(teks,'koreksi');
+    tampil('Dicatet.','mona');
+    await loadDB(); return;
   }
-
-  // AUTO-BELAJAR: Simpen semua chat lo ke DB biar dia gendut sendiri
-  await simpanKeDB(teks, 'tanya', 'Bandung');
-  // Reload otak langsung biar kata baru langsung kepake
+  await simpan(teks,'tanya');
   await loadDB();
-  setTimeout(()=>{ tampil(racik(teks), 'mona'); }, 400);
+  tampil(racik(teks),'mona');
 }
-
-document.getElementById('q').addEventListener('keydown', e=>{ if(e.key==='Enter') kirim(); });
+document.getElementById('q').addEventListener('keydown',e=>{if(e.key==='Enter') kirim();});
 loadDB();
 </script>
 </body>

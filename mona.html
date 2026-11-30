@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V9.7</title>
+<title>MONA V9.8</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column}
@@ -21,7 +21,7 @@ button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-
 </head>
 <body>
 <header>
-<h1>MONA V9.7</h1>
+<h1>MONA V9.8</h1>
 <div id="status">⏳ Menghubungkan ke Supabase...</div>
 </header>
 <div id="chat"></div>
@@ -34,20 +34,16 @@ const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 let kataDB = [];
 let memori = [];
-
 function tampil(t,s){
   const c=document.getElementById('chat');
   const d=document.createElement('div');
   d.className='bubble '+s; d.textContent=t;
   c.appendChild(d); c.scrollTop=c.scrollHeight;
 }
-
 function setStatus(teks, warna){
   const st=document.getElementById('status');
-  st.textContent=teks;
-  st.style.color=warna;
+  st.textContent=teks; st.style.color=warna;
 }
-
 async function fetchAll(table){
   let all=[], from=0, step=1000;
   while(true){
@@ -61,26 +57,24 @@ async function fetchAll(table){
   }
   return all;
 }
-
 async function loadDB(){
   try{
     setStatus('⏳ Menghubungkan ke Supabase...','#fbbf24');
     const kataData = await fetchAll('mona_kata');
     kataDB = kataData.filter(r=>r.kata).sort((a,b)=> b.kata.length - a.kata.length);
-    memori = await fetchAll('mona_memory');
+    // FIX: CUMA AMBIL MEMORI JAWABAN / KOREKSI, BUKAN PERTANYAAN
+    const allMemori = await fetchAll('mona_memory');
+    memori = allMemori.filter(r=> r.emosi !== 'tanya');
     if(kataDB.length>0){
-      setStatus(`✅ Tersambung | Otak DB: ${memori.length} memori | ${kataDB.length} kata`,'#4ade80');
+      setStatus(`✅ Tersambung | Otak DB: ${memori.length} memori bersih | ${kataDB.length} kata`,'#4ade80');
     } else {
-      setStatus(`⚠️ Tersambung tapi mona_kata KOSONG (0 kata) - cek nama tabel`,'#fbbf24');
+      setStatus(`⚠️ Tersambung tapi mona_kata KOSONG (0 kata)`,'#fbbf24');
     }
   }catch(e){
-    console.log(e);
     setStatus('❌ GAGAL nyambung: '+e.message,'#ff6b6b');
   }
 }
-
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
-
 function racik(q){
   const ql=q.toLowerCase().trim();
   if(ql.includes('kata apa') || ql.includes('yang kamu pelajari') || ql.includes('kamu pelajari')){
@@ -101,6 +95,8 @@ function racik(q){
   memori.forEach(r=>{
     const isi=(r.isi_chat||'').toLowerCase();
     if(isi.startsWith('benerin:')) return;
+    // FIX: JANGAN JAWAB PAKE PERTANYAAN SENDIRI
+    if(isi === ql) return;
     let score=0;
     ql.split(' ').forEach(k=>{ if(k.length>3 && isi.includes(k)) score++; });
     if(score>bestScore){ bestScore=score; best=r; }
@@ -114,13 +110,11 @@ function racik(q){
   }
   return `${acak(sapaan)} Mona belum ngerti yang itu kak, ajarin Mona dong pakai "benerin: ..."`;
 }
-
 async function simpan(isi,emosi){
   try{
     await fetch(`${SUPABASE_URL}/rest/v1/mona_memory`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({isi_chat:isi,emosi:emosi,tempat:'Bandung'})});
   }catch(e){}
 }
-
 async function kirim(){
   const inp=document.getElementById('q');
   const teks=inp.value.trim();
@@ -131,7 +125,7 @@ async function kirim(){
     tampil('Dicatet kak, makasih udah ngajarin Mona.','mona');
     await loadDB(); return;
   }
-  await simpan(teks,'tanya');
+  // FIX: JANGAN SIMPAN PERTANYAAN JADI MEMORI!
   await loadDB();
   tampil(racik(teks),'mona');
 }

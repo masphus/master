@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html>
+<body style="font-family:sans-serif; text-align:center; padding:40px;">
+<h2>Tes Mona</h2>
+<button onclick="tes()" style="padding:15px 30px; font-size:18px;">TES SIMPAN</button>
+<p id="hasil">Belum dites</p>
+
+<script>
+async function tes(){
+  document.getElementById('hasil').innerText = "Lagi nyimpen...";
+  const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/mona_memory";
+  const KEY = "PASTE_KEY_LO_DISINI"; // yang sb_publishable_... itu
+
+  let res = await fetch(URL, {
+    method: "POST",
+    headers: {
+      "apikey": KEY,
+      "Authorization": "Bearer " + KEY,
+      "Content-Type": "application/json",
+      "Prefer": "return=representation"
+    },
+    body: JSON.stringify({ isi_chat: "Tes pertama dari HP Ko Cheng", emosi: "sepi tapi semangat", tempat: "Bandung" })
+  });
+  let data = await res.text();
+  document.getElementById('hasil').innerText = "Hasil: " + data;
+}
+</script>
+</body>
+</html>

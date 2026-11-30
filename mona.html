@@ -34,6 +34,7 @@ const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 let kataDB = [];
 let memori = [];
+let lastReply = "";
 function tampil(t,s){
   const c=document.getElementById('chat');
   const d=document.createElement('div');
@@ -73,13 +74,35 @@ async function loadDB(){
     setStatus('❌ GAGAL nyambung: '+e.message,'#ff6b6b');
   }
 }
-function acak(a){return a[Math.floor(Math.random()*a.length)];}
+function acak(a){
+  // FIX LOOP: Jangan kasih jawaban yang sama kayak jawaban sebelumnya
+  let pilihan = a.filter(x=> x !== lastReply);
+  if(pilihan.length === 0) pilihan = a;
+  const hasil = pilihan[Math.floor(Math.random()*pilihan.length)];
+  lastReply = hasil;
+  return hasil;
+}
 function cariKataDitanya(ql){
   const pola = /(?:arti(?:nya| dari)?|apa itu|maksud(?:nya)?)\s+([a-z]+)/;
   const m = ql.match(pola);
   if(m && m[1]){
     const ketemu = kataDB.find(r=> r.kata.toLowerCase() === m[1]);
     if(ketemu) return ketemu;
+  }
+  const polaBukan = /(?:apakah|apa)\s+.*?\b(?:bukan|tidak)\s+([a-z]+)/;
+  const mb = ql.match(polaBukan);
+  if(mb && mb[1]){
+    const ketemu = kataDB.find(r=> r.kata.toLowerCase() === mb[1]);
+    if(ketemu) return ketemu;
+  }
+  const semuaKetemu = kataDB.filter(r=> new RegExp(`\\b${r.kata.toLowerCase()}\\b`).test(ql));
+  if(semuaKetemu.length > 0){
+    let terakhir = null, posTerakhir = -1;
+    semuaKetemu.forEach(r=>{
+      const pos = ql.lastIndexOf(r.kata.toLowerCase());
+      if(pos > posTerakhir){ posTerakhir = pos; terakhir = r; }
+    });
+    return terakhir;
   }
   return kataDB.find(r=> ql.includes(r.kata.toLowerCase()));
 }
@@ -92,6 +115,18 @@ function racik(q){
   let koreksi = memori.find(r=> (r.isi_chat||'').toLowerCase().startsWith('benerin:'));
   if(koreksi && ql.split(' ').some(w=> w.length>3 && koreksi.isi_chat.toLowerCase().includes(w))){
     return koreksi.isi_chat.replace(/benerin:/i,'').trim();
+  }
+  // FIX LOOP: Kalau kakak cerita panjang (bukan nanya), jangan dibalas pakai template "Ceritain dong", tapi tanggepin ceritanya!
+  const isCerita = q.split(' ').length >= 7 && !ql.includes('?') && !ql.includes('apa') && !ql.includes('arti');
+  if(isCerita){
+    const responCerita = [
+      `Haha iya kak, Mona dengerin kok. Terus terus, abis itu gimana kak?`,
+      `Oh gitu kak... Mona paham. Kalau gitu kakak tim yang mana nih, tim mandi apa tim cuci muka aja? 😁`,
+      `Wah relate banget kak. Tergantung situasi dan kondisi ya, Mona juga gitu kadang-kadang. Terus tadi kakak jadi mandi apa cuci muka aja?`,
+      `Eh kak, ceritanya seru nih. Mona catet ya. Jadi tadi akhirnya gimana?`,
+      `Hmm masuk akal sih kak. Kadang emang gitu, yang penting masih seger kan kak? 😁`
+    ];
+    return acak(responCerita);
   }
   let ketemuKata = cariKataDitanya(ql);
   if(ketemuKata){
@@ -109,11 +144,20 @@ function racik(q){
         return `Tetap ${ketemuKata.kata} kok kak. Soalnya ${ketemuKata.kata} itu ${arti}. Yang ${ql.match(/tanpa\s+([a-z]+)/)?.[1] || 'itu'} cuma pelengkap aja, yang penting intinya masih ada.`;
       }
     }
-    if(ql.includes('apakah') && ql.includes('tidak')){
+    if(ql.includes('apakah') && (ql.includes('tidak') || ql.includes('bukan'))){
       const arti = (ketemuKata.arti||'').trim();
       if(arti && arti.toLowerCase() !== ketemuKata.kata.toLowerCase()){
         return `Menurut Mona sih tetap ${ketemuKata.kata} kak, soalnya ${ketemuKata.kata} itu ${arti}. Kalau kakak punya pendapat lain, ajarin Mona ya pakai "benerin: ..."`;
       }
+    }
+    // FIX LOOP: Kalau cuma nyinggung kata, jangan selalu "Ceritain dong", variasikan!
+    if(ql.includes('kamu') && ql.includes('dah')){
+      const responKamu = [
+        `Hehe Mona kan AI kak, gak mandi tapi selalu siap nemenin kakak. Kakak udah mandi belum? 😁`,
+        `Kalau Mona sih selalu wangi kak, soalnya gak pernah keringetan. Kakak gimana, udah seger belum?`,
+        `Hmm kakak nanya Mona udah mandi apa belum? Kepo ya kak? 😁 Kakak sendiri udah?`
+      ];
+      return acak(responKamu);
     }
   }
   let best=null, bestScore=0;
@@ -128,18 +172,19 @@ function racik(q){
   if(best && bestScore>=2){
     return best.isi_chat;
   }
-  const sapaan = ['Hmm kak...', 'Eh kak...', 'Hehe...'];
-  if(ketemuKata){
-    return `${acak(sapaan)} ${ketemuKata.kata} ya? Ceritain dong kak, Mona dengerin.`;
-  }
-  return `${acak(sapaan)} Mona belum ngerti yang itu kak, ajarin Mona dong pakai "tambah kata: ..." atau "benerin: ..."`;
+  const responUmum = [
+    `Eh kak, yang itu Mona belum ngerti nih, ajarin dong pakai "tambah kata: ..."`,
+    `Hmm menarik tuh kak, ceritain lebih detail dong, Mona penasaran.`,
+    `Wah Mona belum nyampe ke situ kak ilmunya, kasih tau Mona dong maksudnya gimana?`,
+    `Hehe kakak ngomongin apa nih? Mona dengerin kok, coba jelasin lagi.`
+  ];
+  return acak(responUmum);
 }
 async function simpan(isi,emosi){
   try{
     await fetch(`${SUPABASE_URL}/rest/v1/mona_memory`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({isi_chat:isi,emosi:emosi,tempat:'Bandung'})});
   }catch(e){}
 }
-// BARU V12: Simpan kata baru langsung ke mona_kata lewat chat
 async function simpanKata(kata, arti){
   const res = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({kata:kata, arti:arti})});
   if(!res.ok) throw new Error('Gagal simpan kata: '+res.status);
@@ -151,11 +196,8 @@ async function kirim(){
   if(!teks) return;
   tampil(teks,'me'); inp.value='';
   const lower = teks.toLowerCase();
-  // PERINTAH TAMBAH KATA LEWAT CHAT
   if(lower.startsWith('tambah kata:') || lower.startsWith('ajarin kata:') || lower.startsWith('tambah kata ') || lower.startsWith('ajarin kata ')){
-    // Ambil isi setelah "tambah kata:" / "ajarin kata:"
     let isi = teks.replace(/^(tambah kata:|ajarin kata:|tambah kata|ajarin kata)/i,'').trim();
-    // Format harus: kamis = hari keempat...
     const parts = isi.split('=');
     if(parts.length < 2 || !parts[0].trim() || !parts[1].trim()){
       tampil('Formatnya salah kak. Contoh yang bener:\ntambah kata: kamis = hari keempat dalam seminggu','mona');
@@ -163,7 +205,6 @@ async function kirim(){
     }
     const kataBaru = parts[0].trim().toLowerCase();
     const artiBaru = parts.slice(1).join('=').trim();
-    // Cek kalau kata udah ada, jangan duplikat
     const sudahAda = kataDB.find(r=> r.kata.toLowerCase() === kataBaru);
     if(sudahAda){
       tampil(`Kata ${kataBaru} udah ada kak di kamus, artinya: ${sudahAda.arti}. Kalau mau ganti, bilang aja kak, nanti aku ajarin cara update-nya.`,'mona');
@@ -174,9 +215,14 @@ async function kirim(){
       tampil(`Siap kak! Kata "${kataBaru}" udah masuk kamus. Artinya: ${artiBaru}. Coba tanya "Arti dari ${kataBaru}" deh!`,'mona');
       await loadDB();
     }catch(e){
-      tampil('Waduh gagal nyimpen kak: '+e.message+'\nCek di Supabase, tabel mona_kata boleh di-INSERT gak? (RLS harus dimatiin / pakai policy insert)','mona');
+      tampil('Waduh gagal nyimpen kak: '+e.message,'mona');
     }
     return;
+  }
+  if(lower.includes('lebih tepat') || lower.includes('yang bener') || lower.includes('harusnya') || lower.includes('seharusnya')){
+    await simpan('benerin: '+teks,'koreksi');
+    tampil('Oh iya kak, maaf Mona salah. Makasih udah dikoreksi, udah Mona catet yang benernya. Jadi gitu ya kak?','mona');
+    await loadDB(); return;
   }
   if(lower.startsWith('benerin:')){
     await simpan(teks,'koreksi');

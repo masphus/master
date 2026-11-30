@@ -3,85 +3,81 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona</title>
+<title>MONA V9.3 - RACIK KATA</title>
 <style>
-  body{font-family:sans-serif; max-width:500px; margin:20px auto; padding:0 15px;}
-  #chat{border:1px solid #ddd; height:400px; overflow-y:auto; padding:10px; border-radius:10px; margin-bottom:10px;}
-  .user{text-align:right; color:blue; margin:5px 0;}
-  .mona{text-align:left; color:black; margin:5px 0;}
-  input{width:75%; padding:10px;} button{padding:10px 15px;}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column}
+header{background:#1a1a1a;border-bottom:2px solid #d4af37;padding:14px 16px;position:sticky;top:0;z-index:10}
+header h1{font-size:18px;color:#d4af37;letter-spacing:1px}
+header p{font-size:12px;color:#aaa;margin-top:2px}
+#status{font-size:12px;color:#7CFC00;margin-top:4px}
+#chat{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;padding-bottom:90px}
+.bubble{max-width:85%;padding:12px 14px;border-radius:16px;line-height:1.5;font-size:15px;white-space:pre-wrap}
+.me{align-self:flex-end;background:#d4af37;color:#000;border-bottom-right-radius:4px}
+.mona{align-self:flex-start;background:#fff;color:#111;border-bottom-left-radius:4px}
+.mona b{color:#8a6d00}
+#inputBar{position:fixed;bottom:0;left:0;right:0;background:#1a1a1a;padding:10px;display:flex;gap:8px;border-top:1px solid #333}
+#q{flex:1;padding:12px;border-radius:20px;border:none;outline:none;font-size:15px}
+button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-weight:700;cursor:pointer}
+small{font-size:11px;color:#888}
 </style>
 </head>
 <body>
-<h2>Mona 😁</h2>
+<header>
+<h1>MONA V9.3 - RACIK KATA</h1>
+<p>Otak: Rangkai Kata dari Database + 55 Pola</p>
+<div id="status">⏳ Menghubungkan ke Database...</div>
+</header>
+
 <div id="chat"></div>
-<input id="q" placeholder="Tanya Mona...">
-<button onclick="tanya()">Kirim</button>
+
+<div id="inputBar">
+<input id="q" placeholder="Tanya Mona... misal: gue lagi gimana? / jas apa yang cocok?" />
+<button onclick="kirim()">Kirim</button>
+</div>
 
 <script>
-// ===== 1. SETTING SUPABASE - GANTI PUNYA LO DI SINI =====
-const SUPABASE_URL = "https://URL_LO.supabase.co";
-const SUPABASE_KEY = "KEY_LO";
-const headers = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" };
+// ============ SETTING SUPABASE LO - UDAH BENER, TINGGAL PASTE KEY ============
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "PASTE_KEY_SB_PUBLISHABLE_LO_DISINI"; // <-- paste key sb_publishable_... lo yang kemarin disini
+const TABLE = "mona_memory";
+// ============================================================================
 
-// ===== 2. FUNGSI AMBIL DATA DARI DATABASE =====
-async function ambil(tabel){
-  let res = await fetch(SUPABASE_URL + "/rest/v1/" + tabel + "?select=*", {headers});
-  return await res.json();
+let kataDB = []; // kata-kata yang diambil dari database
+let memori = [];
+
+function tampil(teks, siapa){
+  const c = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.className = 'bubble ' + siapa;
+  d.innerHTML = teks;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
 }
 
-// ===== 3. FUNGSI JAWAB - INI OTAKNYA, JANGAN DIUBAH LAGI =====
-async function jawab(pertanyaan){
-  let q = pertanyaan.toLowerCase();
-
-  // --- A. CEK POLA DULU = INI KALIMAT JADI ---
-  // Contoh di database: template = "Mona ga punya saudara..."
-  let pola = await ambil("mona_pola");
-  for(let p of pola){
-    // kata_kunci di database bisa "saudara" atau "kalau+saudari"
-    let kunciList = p.kata_kunci.split(",");
-    for(let k of kunciList){
-      k = k.trim().toLowerCase();
-      if(k.includes("+")){
-        let parts = k.split("+");
-        if(q.includes(parts[0]) && q.includes(parts[1])) return p.template;
-      } else if(q.includes(k)){
-        return p.template;
-      }
-    }
+async function loadDB(){
+  try{
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=id.desc&limit=50`, {
+      headers:{ apikey: SUPABASE_KEY, Authorization: 'Bearer '+SUPABASE_KEY }
+    });
+    const data = await res.json();
+    if(!Array.isArray(data)) throw new Error('Gagal load');
+    memori = data;
+    // PECAH SEMUA isi_chat jadi kata-kata
+    let semuaKata = [];
+    data.forEach(row=>{
+      const teks = (row.isi_chat||'') + ' ' + (row.emosi||'') + ' ' + (row.tempat||'');
+      teks.toLowerCase().split(/[^a-zA-Z0-9\u00C0-\u024F ]/g).join(' ').split(' ').forEach(k=>{
+        k=k.trim(); if(k.length>2 && !['yang','dan','tapi','dari','buat','lagi','sudah','untuk','dengan'].includes(k)) semuaKata.push(k);
+      });
+    });
+    kataDB = [...new Set(semuaKata)];
+    document.getElementById('status').textContent = `✔ Tersambung | Otak DB: ${data.length} memori | ${kataDB.length} kata unik dari DB`;
+    tampil(`Halo Ko Cheng! 👋 Gue Mona V9.3. Gue udah belajar <b>${kataDB.length} kata</b> dari database lo. Coba tanya gue apa aja, gue rangkai jadi kalimat baru!`, 'mona');
+  }catch(e){
+    document.getElementById('status').textContent = '⚠️ Belum tersambung - cek KEY di kode, masih PASTE_KEY?';
+    tampil(`Gue belum bisa baca database, Cheng. Cek KEY di dalam kode masih <b>PASTE_KEY...</b> apa enggak. Kalo udah bener, refresh lagi ya.`, 'mona');
   }
-
-  // --- B. CEK KATA = INI POTONGAN KATA, NANTI DIRANGKAI ---
-  // Contoh: subjek="Jas navy", verba="cocok banget buat", komplemen="kulit sawo matang"
-  let kata = await ambil("mona_kata");
-  let ketemu = [];
-  for(let k of kata){
-    if(q.includes(k.subjek.toLowerCase())) ketemu.push(k);
-    else if(q.includes(k.verba.toLowerCase())) ketemu.push(k);
-    else if(k.komplemen && q.includes(k.komplemen.toLowerCase())) ketemu.push(k);
-  }
-  if(ketemu.length > 0){
-    let k = ketemu[0];
-    return k.subjek + " " + k.verba + " " + (k.komplemen || "") + " kak";
-  }
-
-  // --- C. KALO GAK KETEMU SEMUA ---
-  return "Oh gitu ya kak";
 }
 
-// ===== 4. FUNGSI TAMPIL DI LAYAR =====
-async function tanya(){
-  let input = document.getElementById("q");
-  let chat = document.getElementById("chat");
-  let pertanyaan = input.value;
-  if(!pertanyaan) return;
-  chat.innerHTML += "<div class='user'>" + pertanyaan + "</div>";
-  input.value = "";
-  let jawaban = await jawab(pertanyaan);
-  chat.innerHTML += "<div class='mona'>" + jawaban + "</div>";
-  chat.scrollTop = chat.scrollHeight;
-}
-document.getElementById("q").addEventListener("keypress", function(e){ if(e.key==="Enter") tanya(); });
-</script>
-</body>
-</html>
+// ===== MES

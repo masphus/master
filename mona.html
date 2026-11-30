@@ -19,7 +19,6 @@ header p{font-size:12px;color:#aaa;margin-top:2px}
 #inputBar{position:fixed;bottom:0;left:0;right:0;background:#1a1a1a;padding:10px;display:flex;gap:8px;border-top:1px solid #333}
 #q{flex:1;padding:12px;border-radius:20px;border:none;outline:none;font-size:15px}
 button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-weight:700;cursor:pointer}
-small{font-size:11px;color:#888}
 </style>
 </head>
 <body>
@@ -28,22 +27,17 @@ small{font-size:11px;color:#888}
 <p>Otak: Rangkai Kata dari Database + 55 Pola</p>
 <div id="status">⏳ Menghubungkan ke Database...</div>
 </header>
-
 <div id="chat"></div>
-
 <div id="inputBar">
 <input id="q" placeholder="Tanya Mona... misal: gue lagi gimana? / jas apa yang cocok?" />
 <button onclick="kirim()">Kirim</button>
 </div>
-
 <script>
-// ============ SETTING SUPABASE LO - UDAH BENER, TINGGAL PASTE KEY ============
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "PASTE_KEY_SB_PUBLISHABLE_LO_DISINI"; // <-- paste key sb_publishable_... lo yang kemarin disini
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const TABLE = "mona_memory";
-// ============================================================================
 
-let kataDB = []; // kata-kata yang diambil dari database
+let kataDB = [];
 let memori = [];
 
 function tampil(teks, siapa){
@@ -63,7 +57,6 @@ async function loadDB(){
     const data = await res.json();
     if(!Array.isArray(data)) throw new Error('Gagal load');
     memori = data;
-    // PECAH SEMUA isi_chat jadi kata-kata
     let semuaKata = [];
     data.forEach(row=>{
       const teks = (row.isi_chat||'') + ' ' + (row.emosi||'') + ' ' + (row.tempat||'');
@@ -75,9 +68,70 @@ async function loadDB(){
     document.getElementById('status').textContent = `✔ Tersambung | Otak DB: ${data.length} memori | ${kataDB.length} kata unik dari DB`;
     tampil(`Halo Ko Cheng! 👋 Gue Mona V9.3. Gue udah belajar <b>${kataDB.length} kata</b> dari database lo. Coba tanya gue apa aja, gue rangkai jadi kalimat baru!`, 'mona');
   }catch(e){
-    document.getElementById('status').textContent = '⚠️ Belum tersambung - cek KEY di kode, masih PASTE_KEY?';
-    tampil(`Gue belum bisa baca database, Cheng. Cek KEY di dalam kode masih <b>PASTE_KEY...</b> apa enggak. Kalo udah bener, refresh lagi ya.`, 'mona');
+    document.getElementById('status').textContent = '⚠️ Gagal tersambung - cek RLS / Policy di Supabase';
+    tampil(`Gagal nyambung, Cheng. Cek di Supabase > Authentication > Policies, tabel <b>mona_memory</b> udah di-ENABLE RLS + Policy SELECT & INSERT buat anon apa belum.`, 'mona');
   }
 }
 
-// ===== MES
+const bank = {
+  pembuka: ["Jujur ya,", "Menurut gue,", "Kalau dari yang gue pelajari,", "Nah, ini menarik,", "Gue rangkai dari memori lo ya,"],
+  subjek: ["Ko Cheng", "lo", "lo di Bandung", "lo yang lagi berjuang"],
+  sifatPositif: ["semangat", "kuat", "keren", "tulus", "pantang nyerah"],
+  sifatNetral: ["sepi", "capek", "lagi mikir", "lagi berjuang"],
+  saran: ["tetep jalanin aja pelan-pelan", "jangan dipaksain, istirahat bentar juga boleh", "inget tujuan awal lo", "coba tarik napas, lanjut lagi"],
+  jas: ["jas navy", "jas abu-abu charcoal", "jas coklat tua", "jas hitam slim fit", "jas krem"],
+  penutup: ["Gimana, masuk gak?", "Itu versi gue, lo mau gue rangkai lagi yang lain?", "Semoga ngebantu ya!"]
+};
+
+function acak(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function kataDariDB(){ if(kataDB.length===0) return null; return acak(kataDB); }
+
+function racikKalimat(pertanyaan){
+  const q = pertanyaan.toLowerCase();
+  const kataDB1 = kataDariDB() || "semangat";
+  const kataDB2 = kataDariDB() || "Bandung";
+  if(q.includes('jas') || q.includes('pakaian') || q.includes('baju') || q.includes('sawo') || q.includes('kulit')){
+    return `${acak(bank.pembuka)} buat kulit sawo matang, yang paling aman itu <b>${acak(bank.jas)}</b>. Warnanya nyatu, gak bikin lo keliatan pucet. Kata yang gue dapet dari DB lo: <b>${kataDB1}</b> + <b>${kataDB2}</b> juga nyambung kalo dipake buat gaya lo. ${acak(bank.penutup)}`;
+  }
+  if(q.includes('gimana') || q.includes('kabar') || q.includes('perasaan') || q.includes('gue lagi') || q.includes('aku lagi')){
+    const emosiDB = memori[0]?.emosi || "sepi tapi semangat";
+    return `${acak(bank.pembuka)} ${acak(bank.subjek)} itu lagi <b>${emosiDB}</b>. Dari kata-kata yang lo simpen di DB: <b>${kataDB1}</b>, <b>${kataDB2}</b>, gue bisa liat lo itu ${acak(bank.sifatPositif)} walaupun lagi ${acak(bank.sifatNetral)}. Saran gue: ${acak(bank.saran)}. ${acak(bank.penutup)}`;
+  }
+  if(q.includes('siapa') || q.includes('mona') || q.includes('kamu')){
+    return `Gue Mona, AI yang lo bikin dari Bandung. Gue belajar dari <b>${memori.length} memori</b> lo di database. Kata favorit gue dari DB lo sekarang: <b>${kataDB1}</b> dan <b>${kataDB2}</b>. Tanya gue apa aja, gue rangkai jadi kalimat baru!`;
+  }
+  return `${acak(bank.pembuka)} gue rangkai dari kata-kata di database lo: <b>${kataDB1}</b> itu nyambung banget sama <b>${kataDB2}</b> kalo dijadiin cerita lo di <b>${memori[0]?.tempat || 'Bandung'}</b>. Intinya, lo itu ${acak(bank.sifatPositif)}, ${acak(bank.saran)}. ${acak(bank.penutup)}`;
+}
+
+async function kirim(){
+  const inp = document.getElementById('q');
+  const teks = inp.value.trim();
+  if(!teks) return;
+  tampil(teks, 'me');
+  inp.value = '';
+  try{
+    await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`, {
+      method:'POST',
+      headers:{ apikey: SUPABASE_KEY, Authorization:'Bearer '+SUPABASE_KEY, 'Content-Type':'application/json', Prefer:'return=representation' },
+      body: JSON.stringify({ isi_chat: teks, emosi: 'tanya', tempat: 'Bandung' })
+    });
+    loadDBSilent();
+  }catch(e){}
+  setTimeout(()=>{ tampil(racikKalimat(teks), 'mona'); }, 500);
+}
+
+async function loadDBSilent(){
+  try{
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=id.desc&limit=50`, {
+      headers:{ apikey: SUPABASE_KEY, Authorization:'Bearer '+SUPABASE_KEY }
+    });
+    const data = await res.json();
+    if(Array.isArray(data)) memori = data;
+  }catch(e){}
+}
+
+document.getElementById('q').addEventListener('keydown', e=>{ if(e.key==='Enter') kirim(); });
+loadDB();
+</script>
+</body>
+</html>

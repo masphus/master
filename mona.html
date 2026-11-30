@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V9.5 DIRECT</title>
+<title>MONA V9.6 FIX</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
 body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column}
@@ -19,7 +19,7 @@ button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-
 </style>
 </head>
 <body>
-<header><h1>MONA V9.5</h1></header>
+<header><h1>MONA V9.6</h1></header>
 <div id="chat"></div>
 <div id="inputBar">
 <input id="q" placeholder="Tanya..." />
@@ -28,8 +28,7 @@ button{padding:12px 18px;border:none;border-radius:20px;background:#d4af37;font-
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const TABLE = "mona_memory";
-let kataDB = [];
+let kataDB = []; // dari mona_kata
 let memori = [];
 
 function tampil(t,s){
@@ -39,52 +38,82 @@ function tampil(t,s){
   c.appendChild(d); c.scrollTop=c.scrollHeight;
 }
 
+async function fetchAll(table){
+  let all=[], from=0, step=1000;
+  while(true){
+    const res=await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=id.asc&limit=${step}&offset=${from}`,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}});
+    const data=await res.json();
+    if(!Array.isArray(data)||data.length===0) break;
+    all=all.concat(data);
+    if(data.length<step) break;
+    from+=step;
+  }
+  return all;
+}
+
 async function loadDB(){
   try{
-    const res=await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=*&order=id.desc&limit=200`,{headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}});
-    const data=await res.json();
-    if(!Array.isArray(data)) return;
-    memori=data;
-    let semua=[];
-    data.forEach(r=>{
-      const teks=(r.isi_chat||'')+' '+(r.emosi||'')+' '+(r.tempat||'');
-      teks.toLowerCase().split(/[^a-zA-Z0-9\u00C0-\u024F ]/g).join(' ').split(' ').forEach(k=>{
-        k=k.trim(); if(k.length>2 && !['yang','dan','tapi','dari','buat','lagi','sudah','untuk','dengan','itu','ini','kalo'].includes(k)) semua.push(k);
-      });
-    });
-    kataDB=[...new Set(semua)];
-  }catch(e){}
+    // 1. BACA KAMUS YANG BENER
+    const kataData = await fetchAll('mona_kata');
+    // Urutkan dari kata TERPANJANG dulu, biar "Mona dengerin" menang lawan "Mona"
+    kataDB = kataData.filter(r=>r.kata).sort((a,b)=> b.kata.length - a.kata.length);
+    // 2. BACA MEMORI
+    memori = await fetchAll('mona_memory');
+  }catch(e){ console.log(e); }
 }
 
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
 
 function racik(q){
-  const ql=q.toLowerCase();
-  // Kalau nanya kata apa saja yang dipelajari -> langsung list kata, tanpa basa-basi
+  const ql=q.toLowerCase().trim();
+
+  // A. Kalau nanya "kata apa" -> JANGAN tampilkan semua 1528! Kasih 20 aja
   if(ql.includes('kata apa') || ql.includes('yang kamu pelajari') || ql.includes('kamu pelajari')){
-    return kataDB.join(', ');
+    const contoh = kataDB.slice(0,20).map(r=>r.kata).join(', ');
+    return `Aku udah belajar ${kataDB.length} kata kak. Contohnya: ${contoh}... Mau tanya arti yang mana?`;
   }
-  // Kalau ada koreksi di DB yang nyambung, langsung jawab koreksinya
+
+  // B. Cari koreksi
   let koreksi = memori.find(r=> (r.isi_chat||'').toLowerCase().startsWith('benerin:'));
   if(koreksi && ql.split(' ').some(w=> w.length>3 && koreksi.isi_chat.toLowerCase().includes(w))){
     return koreksi.isi_chat.replace(/benerin:/i,'').trim();
   }
-  // Cari memori yang nyambung
-  let cocok = memori.filter(r=>{
-    const isi=(r.isi_chat||'').toLowerCase();
-    return ql.split(' ').some(k=> k.length>3 && isi.includes(k) && !isi.startsWith('benerin:'));
-  });
-  if(cocok.length>0){
-    return acak(cocok).isi_chat;
+
+  // C. Cari di KAMUS dulu - yang paling panjang yang cocok
+  let ketemuKata = kataDB.find(r=> ql.includes(r.kata.toLowerCase()));
+  if(ketemuKata){
+    // Kalau nanya arti, jawab artinya. Kalau bukan, jawab pake kata itu secara natural
+    if(ql.includes('apa itu') || ql.includes('artinya') || ql.includes('apa artinya')){
+      return `${ketemuKata.kata} itu ${ketemuKata.arti} kak.`;
+    }
+    // Jangan jawab cuma arti mentah, biar gak kayak kamus gila
+    // Lanjut ke memori dulu, kalau gak ada baru pake kata
   }
-  // Default: rangkai 2 kata dari DB jadi kalimat pendek, tanpa penjelasan
-  if(kataDB.length>=2) return acak(kataDB)+' '+acak(kataDB)+'.';
-  return 'Belum ada kata di database.';
+
+  // D. Cari memori yang nyambung - pake SKOR, bukan asal ada 1 kata sama
+  let best=null, bestScore=0;
+  memori.forEach(r=>{
+    const isi=(r.isi_chat||'').toLowerCase();
+    if(isi.startsWith('benerin:')) return;
+    let score=0;
+    ql.split(' ').forEach(k=>{ if(k.length>3 && isi.includes(k)) score++; });
+    if(score>bestScore){ bestScore=score; best=r; }
+  });
+  if(best && bestScore>=2){
+    return best.isi_chat;
+  }
+
+  // E. Fallback - JANGAN NGARANG 2 KATA RANDOM!
+  const sapaan = ['Hmm kak...', 'Eh kak...', 'Hehe...'];
+  if(ketemuKata){
+    return `${acak(sapaan)} ${ketemuKata.kata} ya? Ceritain dong kak, Mona dengerin.`;
+  }
+  return `${acak(sapaan)} Mona belum ngerti yang itu kak, ajarin Mona dong pakai "benerin: ..."`;
 }
 
 async function simpan(isi,emosi){
   try{
-    await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({isi_chat:isi,emosi:emosi,tempat:'Bandung'})});
+    await fetch(`${SUPABASE_URL}/rest/v1/mona_memory`,{method:'POST',headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY,'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify({isi_chat:isi,emosi:emosi,tempat:'Bandung'})});
   }catch(e){}
 }
 
@@ -95,7 +124,7 @@ async function kirim(){
   tampil(teks,'me'); inp.value='';
   if(teks.toLowerCase().startsWith('benerin:')){
     await simpan(teks,'koreksi');
-    tampil('Dicatet.','mona');
+    tampil('Dicatet kak, makasih udah ngajarin Mona.','mona');
     await loadDB(); return;
   }
   await simpan(teks,'tanya');

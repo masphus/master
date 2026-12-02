@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.1 Universal Fix</title>
+<title>Mona V2.5.2</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.1 - UNIVERSAL FIX</div>
+<div id="versi">MONA V2.5.2 - RAPI</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,7 +26,7 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.1";
+const VERSI="V2.5.2";
 
 let DB_KATA={}, POLA=[], FALLBACK=[], STOP=new Set();
 let SEMUA_SKEMA=[];
@@ -98,7 +98,17 @@ function pilihTabel(pesan){
   return bestScore>0 ? best : null;
 }
 
-// === FIX: FILTER BERDASARKAN KATA USER ===
+// === BARU: BERSIHIN NAMA BARANG ===
+function extractBarang(pesan){
+  let s = pesan.toLowerCase().replace(/[.,!?]/g,"").trim();
+  s = s.replace(/^(apakah|tolong|kak|mbak|mas|punya|jual|ada|gak|nggak|ga|yang|di|ke|beli|mau|tanya|punya)\s+/g,"");
+  s = s.replace(/\s+(ada|gak|nggak|ga|ready|stok|punya|jual|beli)$/g,"");
+  s = s.replace(/^(ada|gak|nggak)\s+/g,"");
+  // buang ukuran di akhir, misal "sepatu ukuran 38" -> "sepatu"
+  s = s.replace(/\s+(ukuran|size)\s*\d+.*$/g,"");
+  return s.trim() || pesan;
+}
+
 async function cariDiToko(pesan){
   const tabel = pilihTabel(pesan);
   if(!tabel) return null;
@@ -143,7 +153,8 @@ async function cariDiToko(pesan){
     pengganti = true;
   }
 
-  return {tabel: tabel.table_name, kNama, kHarga, data: data.slice(0,3), pengganti, ukuran, total: all.length};
+  const barang = extractBarang(pesan);
+  return {tabel: tabel.table_name, kNama, kHarga, data: data.slice(0,3), pengganti, ukuran, total: all.length, barang};
 }
 
 async function belajar(pesan){
@@ -205,7 +216,7 @@ formEl.addEventListener("submit",async e=>{
       }catch(err){ balasan="Gagal nyimpen kata kak, cek Console"; }
     }
   }else{
-    const isTanyaBarang=/sepatu|sneaker|boot|sandal|baju|celana|tas|roti|kue|size|ukuran|stok|ada|ready|harga|tawar/i.test(pesan);
+    const isTanyaBarang=/sepatu|sneaker|boot|sandal|baju|celana|tas|roti|kue|size|ukuran|stok|ada|ready|harga|tawar|panadol|obat|makan/i.test(pesan);
     if(isTanyaBarang){
       try{
         const hasil=await cariDiToko(pesan);
@@ -216,10 +227,10 @@ formEl.addEventListener("submit",async e=>{
             return `- ${nama}${harga}`;
           }).join('\n');
           balasan = hasil.pengganti
-            ? `Yang persis "${pesan}" lagi kosong kak. Tapi Mona nemu yang mirip di ${hasil.tabel}:\n${list}\nMau Mona bantu pilihin yang paling cocok?`
+            ? `Maaf kak, ${hasil.barang} lagi kosong. Tapi Mona nemu yang mirip di ${hasil.tabel}:\n${list}\nMau Mona bantu pilihin yang paling cocok?`
             : `Ada kak, Mona ngintip di ${hasil.tabel}:\n${list}\nMau yang mana?`;
         }else if(hasil){
-          balasan=`Maaf kak, "${pesan}" beneran gak ada. Mona udah lihat ${hasil.total} item di ${hasil.tabel}, gak nemu yang mirip. Kakak mau cari yang lain?`;
+          balasan=`Maaf kak, ${hasil.barang} lagi kosong. Mona udah lihat ${hasil.total} item di ${hasil.tabel}, gak nemu yang mirip. Kakak mau cari yang lain?`;
         }else{
           balasan=pilihJawaban(pesan);
         }
@@ -241,7 +252,7 @@ formEl.addEventListener("submit",async e=>{
   await load();
   await intipDatabase();
   statusEl.textContent=`Siap! ${SEMUA_SKEMA.length} tabel, ${POLA.length} pola`;
-  tampil(`Halo kak, aku Mona ${VERSI}. Sekarang aku bisa lihat semua tabel + kolom, walau RLS hidup. Coba: roti tawar ada gak?`,"mona");
+  tampil(`Halo kak, aku Mona ${VERSI}. Coba: Apakah ada panadol?`,"mona");
 })();
 </script>
 </body>

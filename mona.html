@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.3.1 Merangkai</title>
+<title>Mona V2.3.3 Merangkai</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.3.1 - MERANGKAI KATA</div>
+<div id="versi">MONA V2.3.3 - MERANGKAI KATA</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,9 +26,9 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.3.1";
+const VERSI="V2.3.3";
 
-let DB_KATA={}, DB_GAYA=[], DB_EMOSI=[], DB_HASIL=[];
+let DB_KATA={}, DB_GAYA=[], DB_EMOSI=[], DB_HASIL=[], STOP=new Set();
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
 inputEl=document.getElementById("input"), statusEl=document.getElementById("status");
 
@@ -48,7 +48,12 @@ function acak(arr){return arr && arr.length?arr[Math.floor(Math.random()*arr.len
 async function load(){
   try{
     const kata=await fetchDB("mona_kata?select=kata,jenis,rasa,arti,cocok_untuk");
-    kata.forEach(r=>{if(r.kata) DB_KATA[r.kata.toLowerCase().trim()]=r;});
+    kata.forEach(r=>{
+      if(!r.kata) return;
+      const k=r.kata.toLowerCase().trim();
+      DB_KATA[k]=r;
+      if((r.jenis||"").toLowerCase()==="stopword") STOP.add(k);
+    });
   }catch(e){console.error(e)}
   try{ DB_GAYA=await fetchDB("mona_gaya?select=gaya"); }catch(e){}
   try{ DB_EMOSI=await fetchDB("mona_emosi?select=emosi,cara_mona_nanggepin"); }catch(e){}
@@ -77,6 +82,10 @@ function rangkai(pesan){
     return kalimat+".";
   }
 
+  if(bersih.includes("ngapain")){
+    return `Kalau malam begini biasanya aku nemenin kakak ngobrol ${gaya}, dengerin cerita, terus bantu mikir kalau kakak lagi bingung. Kakak sendiri malam ini lagi ngapain?`;
+  }
+
   if(bersih.includes("makan")||bersih.includes("enaknya")||bersih.includes("lapar")){
     return `Malam begini enaknya yang anget-anget kak ${gaya}. Mie rebus, bakso, atau roti bakar? Kakak lagi pengen yang kuah atau yang kering?`;
   }
@@ -88,7 +97,7 @@ function rangkai(pesan){
   const sapaanAwal = ["hai","halo","hei","hello"].includes(kataKata[0]);
   const waktu = ["pagi","siang","sore","malam"].find(k=>ada(k));
   const doa = ada("selamat");
-  const manggil = ada("mona") || ada("kak");
+  const manggil = ada("mona") || ada("kak") || ada("mon");
 
   if(sapaanAwal && waktu){
     let kalimat = `Hai juga kak ${gaya}selamat ${waktu}`;
@@ -104,15 +113,10 @@ function rangkai(pesan){
     return `Sama-sama kak ${gaya}, senang bisa bantu.`;
   }
 
-  const dikenal = hasil.filter(h=>h.data && h.data.arti);
+  const dikenal = hasil.filter(h=>h.data && h.data.arti && !STOP.has(h.kata) && h.kata.length>2);
   if(dikenal.length){
     const k = dikenal.sort((a,b)=>b.kata.length-a.kata.length)[0];
-    const arti = k.data.arti;
-    const pola = acak(DB_HASIL);
-    if(pola && pola.subjek){
-      return `Kalau soal "${k.kata}" itu, ${arti}. Menurutku ${pola.predikat||"penting"} buat kakak. Kakak mau kita bahas gimana?`;
-    }
-    return `Hmm soal "${k.kata}" itu ya kak, ${arti}. Kakak mau dibantu gimana?`;
+    return `Hmm soal "${k.kata}" itu ya kak, ${k.data.arti}. Kakak mau dibantu gimana soal itu?`;
   }
 
   return "Hmm aku belum kenal kata-kata itu kak. Kalau mau ngajarin, ketik:\ntambah kata: namanya = artinya\nContoh: tambah kata: bahagia = senang";
@@ -146,14 +150,14 @@ formEl.addEventListener("submit",async e=>{
   tampil(balasan,"mona");
   try{
     await postDB("mona_memory",{isi_chat:`User: ${pesan}\nMona: ${balasan}`,tempat:"Bandung",emosi:null});
-    statusEl.textContent=`${VERSI}: Kesimpen`;
+    statusEl.textContent=`${VERSI}: Kesimpen, ${STOP.size} stopword dimuat`;
   }catch(err){console.error(err); statusEl.textContent=`${VERSI}: Gagal simpen memory`;}
 });
 
 (async()=>{
   await load();
-  statusEl.textContent=`Siap! Aku kenal ${Object.keys(DB_KATA).length} kata, ${DB_HASIL.length} pola kalimat`;
-  tampil(`Halo kak, aku Mona ${VERSI}. Aku ngerangkai dari kata, bukan nempel. Coba ketik: malam malam begini enaknya makan apa ya`,"mona");
+  statusEl.textContent=`Siap! ${Object.keys(DB_KATA).length} kata, ${STOP.size} stopword, ${DB_HASIL.length} pola`;
+  tampil(`Halo kak, aku Mona ${VERSI}. Stopword sekarang dari database, bukan script. Coba: kalau sudah malam begini biasanya kamu ngapain mon`,"mona");
 })();
 </script>
 </body>

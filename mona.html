@@ -67,6 +67,18 @@ async function load(){
   try{ DB_EMOSI=await fetchDB("mona_emosi?select=emosi,cara_mona_nanggepin"); }catch(e){}
 }
 
+// === BARU: BELAJAR OTOMATIS ===
+async function belajar(pesan){
+  try{
+    const bersih = pesan.toLowerCase().replace(/[.,!?]/g,"").trim();
+    const kataKata = bersih.split(/\s+/).filter(w => w.length > 2 && !STOP.has(w));
+    // kirim per kata, biar trigger jalan per kata
+    for(const k of kataKata){
+      await postDB("input_kata", {kata: k, kalimat: pesan});
+    }
+  }catch(e){ console.log("belajar gagal (aman):", e.message) }
+}
+
 function skorPola(bersih, kataKata, pola){
   const kk=(pola.kata_kunci||"").toLowerCase().trim();
   if(!kk || kk==="__") return 0;
@@ -74,21 +86,16 @@ function skorPola(bersih, kataKata, pola){
   let best=0;
   for(const op of opsi){
     const bagian=op.split(/\s+/).filter(Boolean);
-    // semua kata di frasa harus ada (DAN)
     const cocok=bagian.every(b=>kataKata.includes(b));
     if(cocok){
       let s = bagian.length>1 ? 20 : 10;
-      // bonus kalau frasa persis nempel di kalimat
       if(bersih.includes(op)) s+=5;
       if(s>best) best=s;
     }
   }
   if(best===0) return 0;
-  // NEGASI: kalau pola ini dinegasi, gugurkan
   const negasi = ["gak","nggak","ga","bukan","jangan","gamau","ngga"].some(n=>kataKata.includes(n));
   if(negasi){
-    // kalau negasi nempel deket pola, hukum berat
-    // sederhana: semua pola kena negasi turun, kecuali pola candaan/keluarga
     if(!["candaan","keluarga","pacar"].includes((pola.jenis||"").toLowerCase())) return -100;
   }
   return best;
@@ -97,18 +104,15 @@ function skorPola(bersih, kataKata, pola){
 function pilihJawaban(pesan){
   const bersih=pesan.toLowerCase().replace(/[.,!?]/g,"").trim();
   const kataKata=bersih.split(/\s+/).filter(Boolean);
-
   let kandidat=[];
   for(const p of POLA){
     const s=skorPola(bersih,kataKata,p);
     if(s>0) kandidat.push({pola:p, skor:s, prioritas:p.prioritas||0, total:s*1000+(p.prioritas||0)});
   }
   kandidat.sort((a,b)=>b.total-a.total);
-
   if(kandidat.length){
     const top=kandidat[0];
-    console.log("Menang:", top.pola.jenis, top.pola.kata_kunci, "skor", top.skor, "prioritas", top.prioritas);
-    console.log("Runner up:", kandidat.slice(0,3));
+    console.log("Menang:", top.pola.jenis, top.pola.kata_kunci, "skor", top.skor);
     return top.pola.template;
   }
   const fb=acak(FALLBACK);
@@ -137,12 +141,14 @@ formEl.addEventListener("submit",async e=>{
       }catch(err){console.error(err); balasan="Gagal nyimpen kata kak, cek Console";}
     }
   }else if(lower.startsWith("tambah pola:")){
-    balasan="Buat nambah pola, pakai SQL Editor ya kak, biar prioritasnya rapi. Format: kata_kunci | jenis | template | prioritas";
+    balasan="Buat nambah pola, pakai SQL Editor ya kak, biar prioritasnya rapi.";
   }else{
     balasan=pilihJawaban(pesan);
   }
 
   tampil(balasan,"mona");
+  // jalanin belajar + memory, gak nungguin user
+  belajar(pesan);
   try{
     await postDB("mona_memory",{isi_chat:`User: ${pesan}\nMona: ${balasan}`,tempat:"Bandung",emosi:null});
     statusEl.textContent=`${VERSI}: Kesimpen, ${POLA.length} pola, ${FALLBACK.length} fallback`;

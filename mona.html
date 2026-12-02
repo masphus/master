@@ -43,7 +43,7 @@ async function postDB(path,body){
   return r.json();
 }
 function tampil(t,s){const d=document.createElement("div");d.className=s;d.innerHTML=`<span class="bubble"></span>`;d.querySelector(".bubble").textContent=t;chatEl.appendChild(d);chatEl.scrollTop=chatEl.scrollHeight;}
-function acak(arr){return arr.length?arr[Math.floor(Math.random()*arr.length)]:null;}
+function acak(arr){return arr && arr.length?arr[Math.floor(Math.random()*arr.length)]:null;}
 
 async function load(){
   try{
@@ -65,42 +65,49 @@ function analisa(pesan){
 function rangkai(pesan){
   const {bersih,kataKata,hasil}=analisa(pesan);
   const ada=k=>kataKata.includes(k);
-  const ketemu=k=>hasil.find(h=>h.kata===k && h.data);
-
-  // Deteksi bahan dari kata user, bukan template
-  const sapaan = ["hai","halo","hei","hello","pagi","siang","sore","malam"].find(k=>ada(k));
-  const waktu = ["pagi","siang","sore","malam"].find(k=>ada(k));
-  const manggil = ada("mona") || ada("kak");
-  const doa = ada("selamat");
-  const kabar = bersih.includes("apa kabar")||bersih.includes("gimana kabar");
-
   const gaya = acak(DB_GAYA)?.gaya || "😁";
   const emosi = acak(DB_EMOSI.filter(e=>e.cara_mona_nanggepin))?.cara_mona_nanggepin;
 
-  // RANGKAI dari potongan
-  if(sapaan && waktu){
-    let kalimat = `${sapaan==="hai"||sapaan==="halo"||sapaan==="hei"||sapaan==="hello" ? "Hai juga kak "+gaya : ""}selamat ${waktu}`;
+  // 1. KABAR DULU, ini fix bug
+  const kabar = bersih.includes("apa kabar")||bersih.includes("gimana kabar")||bersih.includes("kabar saya")||bersih.includes("kabar aku")||bersih.includes("saya baik")||bersih.includes("aku baik");
+  if(kabar){
+    let kalimat = `Syukurlah kak kalau kakak baik ${gaya}, di sini juga baik, makasih udah cerita`;
+    if(ada("panas")) kalimat += `. Iya sih, malam ini emang kerasa panas ya, kakak minum air putih dulu biar seger`;
+    else if(ada("malam")) kalimat += `. Malam ini kakak mau istirahat atau masih melek?`;
+    if(emosi && Math.random()>0.6) kalimat += `. ${emosi}`;
+    return kalimat+".";
+  }
+
+  // 2. CUACA
+  if(ada("panas")||ada("cuaca")||ada("hujan")){
+    return `Iya kak, kerasa banget. Kakak di Bandung juga panas ya malam ini? Hati-hati dehidrasi, minum dulu gih ${gaya}`;
+  }
+
+  // 3. SAPAAN, cuma kalau di AWAL
+  const sapaanAwal = ["hai","halo","hei","hello"].includes(kataKata[0]);
+  const waktu = ["pagi","siang","sore","malam"].find(k=>ada(k));
+  const doa = ada("selamat");
+  const manggil = ada("mona") || ada("kak");
+
+  if(sapaanAwal && waktu){
+    let kalimat = `Hai juga kak ${gaya}selamat ${waktu}`;
     if(doa) kalimat += `, semoga ${waktu==="malam"?"malam ini kakak bisa istirahat dengan tenang":"hari ini kakak lancar ya"}`;
     if(manggil) kalimat += `, aku dengerin kak`;
     if(emosi && Math.random()>0.5) kalimat += `. ${emosi}`;
     return kalimat.charAt(0).toUpperCase()+kalimat.slice(1)+".";
   }
-  if(sapaan){
+  if(sapaanAwal){
     return `Hai juga kak ${gaya}, aku Mona. Kakak mau cerita apa?`;
-  }
-  if(kabar){
-    return `Aku baik kak ${gaya}, makasih udah nanya. Kakak gimana?`;
   }
   if(bersih.includes("makasih")||bersih.includes("terima kasih")){
     return `Sama-sama kak ${gaya}, senang bisa bantu.`;
   }
 
-  // Kalau ada kata dikenal, rangkai pakai arti + jenisnya
+  // 4. Kata dikenal -> rangkai dari arti
   const dikenal = hasil.filter(h=>h.data && h.data.arti);
   if(dikenal.length){
     const k = dikenal.sort((a,b)=>b.kata.length-a.kata.length)[0];
     const arti = k.data.arti;
-    // pakai kalimat_hasil sebagai inspirasi struktur, bukan copy
     const pola = acak(DB_HASIL);
     if(pola && pola.subjek){
       return `Kalau soal "${k.kata}" itu, ${arti}. Menurutku ${pola.predikat||"penting"} buat kakak. Kakak mau kita bahas gimana?`;
@@ -108,7 +115,7 @@ function rangkai(pesan){
     return `Hmm soal "${k.kata}" itu ya kak, ${arti}. Kakak mau dibantu gimana?`;
   }
 
-  return "Hmm aku belum kenal kata-kata itu kak. Kalau mau ngajarin, ketik:\ntambah kata: namanya = artinya\nContoh: tambah kata: mona = nama aku";
+  return "Hmm aku belum kenal kata-kata itu kak. Kalau mau ngajarin, ketik:\ntambah kata: namanya = artinya\nContoh: tambah kata: bahagia = senang";
 }
 
 formEl.addEventListener("submit",async e=>{
@@ -130,7 +137,7 @@ formEl.addEventListener("submit",async e=>{
           DB_KATA[k.toLowerCase()]={kata:k,arti:a};
           balasan=`Siap! Kata ${k} udah masuk. Arti: ${a}`;
         }
-      }catch(err){console.error(err); balasan="Gagal nyimpen kata kak, cek Console + pastiin SQL fix id udah jalan";}
+      }catch(err){console.error(err); balasan="Gagal nyimpen kata kak, cek Console";}
     }
   }else{
     balasan=rangkai(pesan);

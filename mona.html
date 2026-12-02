@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.4.0 Merangkai</title>
+<title>Mona V2.5.0 Universal</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.4.0 - SKORING POLA</div>
+<div id="versi">MONA V2.5.0 - UNIVERSAL</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,10 +26,10 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.4.0";
+const VERSI="V2.5.0";
 
-let DB_KATA={}, POLA=[], FALLBACK=[], STOP=new Set(), DB_GAYA=[], DB_EMOSI=[];
-let SKEMA={};
+let DB_KATA={}, POLA=[], FALLBACK=[], STOP=new Set();
+let SEMUA_SKEMA=[]; // semua tabel + kolom
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
 inputEl=document.getElementById("input"), statusEl=document.getElementById("status");
 
@@ -43,88 +43,107 @@ async function postDB(path,body){
   if(!r.ok) throw new Error(await r.text());
   return r.json();
 }
+async function rpc(name,body={}){
+  const r=await fetch(`${URL}/rest/v1/rpc/${name}`,{method:"POST",headers:{apikey:KEY,Authorization:`Bearer ${KEY}`,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!r.ok) throw new Error(await r.text());
+  return r.json();
+}
 function tampil(t,s){const d=document.createElement("div");d.className=s;d.innerHTML=`<span class="bubble"></span>`;d.querySelector(".bubble").textContent=t;chatEl.appendChild(d);chatEl.scrollTop=chatEl.scrollHeight;}
 function acak(arr){return arr && arr.length?arr[Math.floor(Math.random()*arr.length)]:null;}
 
 async function load(){
   try{
     const kata=await fetchDB("mona_kata?select=kata,jenis,arti");
-    kata.forEach(r=>{
-      if(!r.kata) return;
-      const k=r.kata.toLowerCase().trim();
-      DB_KATA[k]=r;
-      if((r.jenis||"").toString().trim().toLowerCase()==="stopword") STOP.add(k);
-    });
+    kata.forEach(r=>{ if(!r.kata) return; const k=r.kata.toLowerCase().trim(); DB_KATA[k]=r; if((r.jenis||"").toLowerCase()==="stopword") STOP.add(k); });
   }catch(e){console.error(e)}
   try{
     const p=await fetchDB("mona_pola?select=kata_kunci,jenis,template,prioritas&order=prioritas.desc");
-    p.forEach(r=>{
-      if(!r.template) return;
-      if((r.jenis||"").toLowerCase()==="fallback") FALLBACK.push(r);
-      else POLA.push(r);
-    });
+    p.forEach(r=>{ if(!r.template) return; if((r.jenis||"").toLowerCase()==="fallback") FALLBACK.push(r); else POLA.push(r); });
   }catch(e){console.error(e)}
-  try{ DB_GAYA=await fetchDB("mona_gaya?select=gaya"); }catch(e){}
-  try{ DB_EMOSI=await fetchDB("mona_emosi?select=emosi,cara_mona_nanggepin"); }catch(e){}
 }
 
-// === MATA MONA: INTIP DATABASE ===
+// === MATA MONA: LIHAT SEMUA TABEL + KOLOM (BYPASS RLS) ===
 async function intipDatabase(){
   try{
-    const r=await fetch(`${URL}/rest/v1/`,{headers:{apikey:KEY,Authorization:`Bearer ${KEY}`}});
-    const json=await r.json();
-    SKEMA=json.definitions||{};
-    console.log("Mona bisa lihat tabel:", Object.keys(SKEMA));
-  }catch(e){ console.log("intip gagal", e) }
+    SEMUA_SKEMA = await rpc("get_schema");
+    console.log("Mona lihat SEMUA:", SEMUA_SKEMA);
+  }catch(e){
+    console.log("RPC gagal, fallback OpenAPI", e);
+    try{
+      const r=await fetch(`${URL}/rest/v1/`,{headers:{apikey:KEY,Authorization:`Bearer ${KEY}`}});
+      const json=await r.json();
+      SEMUA_SKEMA=Object.entries(json.definitions||{}).map(([table_name,def])=>({
+        table_name,
+        columns: Object.entries(def.properties||{}).map(([column_name,v])=>({column_name, data_type:v.type||'text'}))
+      }));
+    }catch(e2){ console.log(e2) }
+  }
+}
+
+function pilihTabel(pesan){
+  const p=pesan.toLowerCase();
+  let best=null, bestScore=0;
+  for(const t of SEMUA_SKEMA){
+    if(t.table_name.startsWith("mona_") || t.table_name.startsWith("input_")) continue;
+    let score=0;
+    if(p.includes(t.table_name)) score+=10;
+    // cocokkan kata user sama nama kolom
+    for(const c of t.columns){
+      const cn=c.column_name.toLowerCase();
+      if(p.includes(cn)) score+=5;
+      // sinonim universal
+      if(/sepatu|sneaker|baju|celana|roti|makan|pakai/.test(p) && /nama|name|model|judul/.test(cn)) score+=2;
+      if(/ukuran|size/.test(p) && /ukur|size/.test(cn)) score+=5;
+      if(/stok|ready|ada/.test(p) && /stok|stock|qty/.test(cn)) score+=5;
+    }
+    // tabel toko biasanya punya stok + harga
+    const hasStok=t.columns.some(c=>/stok|stock|qty/i.test(c.column_name));
+    const hasHarga=t.columns.some(c=>/harga|price/i.test(c.column_name));
+    if(hasStok && hasHarga) score+=3;
+    if(score>bestScore){ bestScore=score; best=t; }
+  }
+  return bestScore>0 ? best : null;
 }
 
 async function cariDiToko(pesan){
-  const kunci=['produk','barang','toko','stok','item','jual','inventory'];
-  let tabelTarget=Object.keys(SKEMA).find(t=>kunci.some(k=>t.toLowerCase().includes(k)));
-  if(!tabelTarget) return null;
-
-  const kolom=SKEMA[tabelTarget].properties;
-  const namaKolom=Object.keys(kolom);
-  const kUkuran=namaKolom.find(k=>/ukur|size/i.test(k));
-  const kStok=namaKolom.find(k=>/stok|stock|qty/i.test(k));
-  const kNama=namaKolom.find(k=>/nama|name|model|judul/i.test(k));
-  const kJenis=namaKolom.find(k=>/jenis|type|kategori|model/i.test(k));
-  const kFungsi=namaKolom.find(k=>/fungsi|guna|untuk/i.test(k));
-  const kHarga=namaKolom.find(k=>/harga|price/i.test(k));
-
+  const tabel=pilihTabel(pesan);
+  if(!tabel) return null;
+  const cols=tabel.columns.map(c=>c.column_name);
+  const kUkuran=cols.find(k=>/ukur|size/i.test(k));
+  const kStok=cols.find(k=>/stok|stock|qty/i.test(k));
+  const kNama=cols.find(k=>/nama|name|model|judul/i.test(k));
+  const kHarga=cols.find(k=>/harga|price/i.test(k));
   const m=pesan.match(/(\d{2})/);
   const ukuran=m?m[1]:null;
-  let jenis=null;
-  if(/sneaker/i.test(pesan)) jenis='sneakers';
-  if(/boot/i.test(pesan)) jenis='boots';
-  if(/sandal/i.test(pesan)) jenis='sandal';
 
-  let query=`${tabelTarget}?select=*`;
-  if(kUkuran && ukuran) query+=`&${kUkuran}=eq.${ukuran}`;
-  if(kStok) query+=`&${kStok}=gt.0`;
-  if(kJenis && jenis) query+=`&${kJenis}=ilike.*${jenis}*`;
+  let filter={};
+  if(kUkuran && ukuran) filter[kUkuran]=ukuran;
+  // baca via RPC biar RLS tidak menghalangi
+  let data=await rpc("mona_baca",{p_tabel:tabel.table_name, p_filter:filter});
+  data=data||[];
+  // filter stok >0 di JS (karena RPC pakai =)
+  if(kStok) data=data.filter(d=>Number(d[kStok])>0);
 
-  let data=await fetchDB(query);
-
-  // kalau kosong, cari pengganti: ukuran sama, stok ada, abaikan jenis
+  let pengganti=false;
   if(data.length===0 && kUkuran && ukuran){
-    let q2=`${tabelTarget}?select=*&${kUkuran}=eq.${ukuran}`;
-    if(kStok) q2+=`&${kStok}=gt.0`;
-    data=await fetchDB(q2);
-    return {tabelTarget, kNama, kHarga, data, pengganti:true, ukuran};
+    // cari pengganti: abaikan filter, ambil semua lalu filter ukuran di JS sudah, jadi ambil tanpa ukuran
+    let all=await rpc("mona_baca",{p_tabel:tabel.table_name, p_filter:{}});
+    all=all||[];
+    if(kStok) all=all.filter(d=>Number(d[kStok])>0);
+    // utamakan yang ukurannya sama, kalau gak ada ambil yang mirip
+    data=all.filter(d=>String(d[kUkuran])===String(ukuran));
+    if(data.length===0) data=all.slice(0,3);
+    pengganti=true;
   }
-  return {tabelTarget, kNama, kHarga, data, pengganti:false, ukuran};
+  return {tabel:tabel.table_name, kNama, kHarga, data, pengganti, ukuran};
 }
 
-// === BELAJAR OTOMATIS ===
 async function belajar(pesan){
   try{
     const bersih=pesan.toLowerCase().replace(/[.,!?]/g,"").trim();
     const kataKata=bersih.split(/\s+/).filter(w=>w.length>2 && !STOP.has(w));
-    for(const k of kataKata){
-      await postDB("input_kata",{kata:k, kalimat:pesan});
-    }
-  }catch(e){ console.log("belajar gagal:", e.message) }
+    for(const k of kataKata){ await postDB("input_kata",{kata:k, kalimat:pesan}); }
+  }catch(e){}
 }
 
 function skorPola(bersih, kataKata, pola){
@@ -134,8 +153,7 @@ function skorPola(bersih, kataKata, pola){
   let best=0;
   for(const op of opsi){
     const bagian=op.split(/\s+/).filter(Boolean);
-    const cocok=bagian.every(b=>kataKata.includes(b));
-    if(cocok){
+    if(bagian.every(b=>kataKata.includes(b))){
       let s=bagian.length>1?20:10;
       if(bersih.includes(op)) s+=5;
       if(s>best) best=s;
@@ -143,9 +161,7 @@ function skorPola(bersih, kataKata, pola){
   }
   if(best===0) return 0;
   const negasi=["gak","nggak","ga","bukan","jangan","gamau","ngga"].some(n=>kataKata.includes(n));
-  if(negasi){
-    if(!["candaan","keluarga","pacar"].includes((pola.jenis||"").toLowerCase())) return -100;
-  }
+  if(negasi && !["candaan","keluarga","pacar"].includes((pola.jenis||"").toLowerCase())) return -100;
   return best;
 }
 
@@ -155,14 +171,10 @@ function pilihJawaban(pesan){
   let kandidat=[];
   for(const p of POLA){
     const s=skorPola(bersih,kataKata,p);
-    if(s>0) kandidat.push({pola:p, skor:s, prioritas:p.prioritas||0, total:s*1000+(p.prioritas||0)});
+    if(s>0) kandidat.push({pola:p, skor:s, total:s*1000+(p.prioritas||0)});
   }
   kandidat.sort((a,b)=>b.total-a.total);
-  if(kandidat.length){
-    const top=kandidat[0];
-    console.log("Menang:", top.pola.jenis, top.pola.kata_kunci, "skor", top.skor);
-    return top.pola.template;
-  }
+  if(kandidat.length) return kandidat[0].pola.template;
   const fb=acak(FALLBACK);
   return fb ? fb.template : "Hmm Mona kurang nangkep, kak, ceritain lagi dong?";
 }
@@ -170,7 +182,7 @@ function pilihJawaban(pesan){
 formEl.addEventListener("submit",async e=>{
   e.preventDefault();
   const pesan=inputEl.value.trim(); if(!pesan) return;
-  tampil(pesan,"user"); inputEl.value=""; statusEl.textContent="Mona lagi ngitung skor...";
+  tampil(pesan,"user"); inputEl.value=""; statusEl.textContent="Mona lagi ngintip database...";
   let balasan=""; const lower=pesan.toLowerCase();
 
   if(lower.startsWith("tambah kata:")){
@@ -181,17 +193,11 @@ formEl.addEventListener("submit",async e=>{
       try{
         const cek=await fetchDB(`mona_kata?kata=ilike.${encodeURIComponent(k)}&select=kata,arti`);
         if(cek.length) balasan=`Kata ${cek[0].kata} udah ada, artinya: ${cek[0].arti}`;
-        else{
-          await postDB("mona_kata",{kata:k,arti:a,jenis:"kata",rasa:"netral"});
-          DB_KATA[k.toLowerCase()]={kata:k,arti:a};
-          balasan=`Siap! Kata ${k} udah masuk. Arti: ${a}`;
-        }
-      }catch(err){console.error(err); balasan="Gagal nyimpen kata kak, cek Console";}
+        else{ await postDB("mona_kata",{kata:k,arti:a,jenis:"kata",rasa:"netral"}); DB_KATA[k.toLowerCase()]={kata:k,arti:a}; balasan=`Siap! Kata ${k} udah masuk.`; }
+      }catch(err){ balasan="Gagal nyimpen kata kak, cek Console"; }
     }
-  }else if(lower.startsWith("tambah pola:")){
-    balasan="Buat nambah pola, pakai SQL Editor ya kak, biar prioritasnya rapi.";
   }else{
-    const isTanyaBarang=/sepatu|sneaker|boot|sandal|baju|celana|tas|size|ukuran|stok|ada gak|ada nggak|ready/i.test(pesan);
+    const isTanyaBarang=/sepatu|sneaker|boot|sandal|baju|celana|tas|roti|kue|size|ukuran|stok|ada gak|ready|harga/i.test(pesan);
     if(isTanyaBarang){
       try{
         const hasil=await cariDiToko(pesan);
@@ -201,20 +207,15 @@ formEl.addEventListener("submit",async e=>{
             const harga=hasil.kHarga && p[hasil.kHarga] ? ` Rp${Number(p[hasil.kHarga]).toLocaleString('id-ID')}` : '';
             return `- ${nama}${harga}`;
           }).join('\n');
-          if(hasil.pengganti){
-            balasan=`Maaf kak, yang kakak cari lagi kosong. Tapi Mona udah ngintip di ${hasil.tabelTarget}, ada yang mirip dan ready ukuran ${hasil.ukuran}:\n${list}\nFungsinya sama, modelnya juga deket. Mau Mona bantu pilihin yang paling cocok buat kakak?`;
-          }else{
-            balasan=`Ada kak, Mona baru ngintip di ${hasil.tabelTarget}. Yang ready:\n${list}\nMau yang mana? Nanti Mona bantu pilihin biar pas sama kakak.`;
-          }
+          balasan = hasil.pengganti
+            ? `Maaf kak, yang kakak cari lagi kosong. Tapi Mona udah ngintip ke tabel ${hasil.tabel}, ada yang mirip dan ready:\n${list}\nMau Mona bantu pilihin yang paling cocok?`
+            : `Ada kak, Mona ngintip di ${hasil.tabel}:\n${list}\nMau yang mana?`;
         }else if(hasil){
-          balasan=`Maaf kak, ukuran ${hasil.ukuran||''} lagi kosong semua. Tapi Mona bisa carikan yang mirip, kakak mau Mona rekomendasiin yang paling deket gak?`;
+          balasan=`Maaf kak, di ${hasil.tabel} lagi kosong semua. Kakak mau Mona carikan di tabel lain? Mona bisa lihat ${SEMUA_SKEMA.length} tabel.`;
         }else{
           balasan=pilihJawaban(pesan);
         }
-      }catch(err){
-        console.log("cariDiToko error", err);
-        balasan=pilihJawaban(pesan);
-      }
+      }catch(err){ console.log(err); balasan=pilihJawaban(pesan); }
     }else{
       balasan=pilihJawaban(pesan);
     }
@@ -224,15 +225,15 @@ formEl.addEventListener("submit",async e=>{
   belajar(pesan);
   try{
     await postDB("mona_memory",{isi_chat:`User: ${pesan}\nMona: ${balasan}`,tempat:"Bandung",emosi:null});
-    statusEl.textContent=`${VERSI}: Kesimpen, ${POLA.length} pola, ${Object.keys(SKEMA).length} tabel terlihat`;
-  }catch(err){console.error(err); statusEl.textContent=`${VERSI}: Gagal simpen memory`;}
+    statusEl.textContent=`${VERSI}: ${SEMUA_SKEMA.length} tabel terlihat, ${POLA.length} pola`;
+  }catch(err){ statusEl.textContent=`${VERSI}: Gagal simpen memory`; }
 });
 
 (async()=>{
   await load();
   await intipDatabase();
-  statusEl.textContent=`Siap! ${POLA.length} pola, ${Object.keys(SKEMA).length} tabel terlihat`;
-  tampil(`Halo kak, aku Mona ${VERSI}. Sekarang aku bisa ngintip database toko juga. Coba: Sepatu sneakers ukuran 38 ada gak?`,"mona");
+  statusEl.textContent=`Siap! ${SEMUA_SKEMA.length} tabel, ${POLA.length} pola`;
+  tampil(`Halo kak, aku Mona ${VERSI}. Sekarang aku bisa lihat semua tabel + kolom, walau RLS hidup. Coba: Sepatu ukuran 38 ada gak?`,"mona");
 })();
 </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.0 Universal</title>
+<title>Mona V2.5.1 Universal Fix</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.0 - UNIVERSAL</div>
+<div id="versi">MONA V2.5.1 - UNIVERSAL FIX</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,10 +26,10 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.0";
+const VERSI="V2.5.1";
 
 let DB_KATA={}, POLA=[], FALLBACK=[], STOP=new Set();
-let SEMUA_SKEMA=[]; // semua tabel + kolom
+let SEMUA_SKEMA=[];
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
 inputEl=document.getElementById("input"), statusEl=document.getElementById("status");
 
@@ -62,13 +62,12 @@ async function load(){
   }catch(e){console.error(e)}
 }
 
-// === MATA MONA: LIHAT SEMUA TABEL + KOLOM (BYPASS RLS) ===
 async function intipDatabase(){
   try{
     SEMUA_SKEMA = await rpc("get_schema");
     console.log("Mona lihat SEMUA:", SEMUA_SKEMA);
   }catch(e){
-    console.log("RPC gagal, fallback OpenAPI", e);
+    console.log("RPC gagal, fallback", e);
     try{
       const r=await fetch(`${URL}/rest/v1/`,{headers:{apikey:KEY,Authorization:`Bearer ${KEY}`}});
       const json=await r.json();
@@ -87,16 +86,10 @@ function pilihTabel(pesan){
     if(t.table_name.startsWith("mona_") || t.table_name.startsWith("input_")) continue;
     let score=0;
     if(p.includes(t.table_name)) score+=10;
-    // cocokkan kata user sama nama kolom
     for(const c of t.columns){
       const cn=c.column_name.toLowerCase();
       if(p.includes(cn)) score+=5;
-      // sinonim universal
-      if(/sepatu|sneaker|baju|celana|roti|makan|pakai/.test(p) && /nama|name|model|judul/.test(cn)) score+=2;
-      if(/ukuran|size/.test(p) && /ukur|size/.test(cn)) score+=5;
-      if(/stok|ready|ada/.test(p) && /stok|stock|qty/.test(cn)) score+=5;
     }
-    // tabel toko biasanya punya stok + harga
     const hasStok=t.columns.some(c=>/stok|stock|qty/i.test(c.column_name));
     const hasHarga=t.columns.some(c=>/harga|price/i.test(c.column_name));
     if(hasStok && hasHarga) score+=3;
@@ -105,37 +98,52 @@ function pilihTabel(pesan){
   return bestScore>0 ? best : null;
 }
 
+// === FIX: FILTER BERDASARKAN KATA USER ===
 async function cariDiToko(pesan){
-  const tabel=pilihTabel(pesan);
+  const tabel = pilihTabel(pesan);
   if(!tabel) return null;
-  const cols=tabel.columns.map(c=>c.column_name);
-  const kUkuran=cols.find(k=>/ukur|size/i.test(k));
-  const kStok=cols.find(k=>/stok|stock|qty/i.test(k));
-  const kNama=cols.find(k=>/nama|name|model|judul/i.test(k));
-  const kHarga=cols.find(k=>/harga|price/i.test(k));
-  const m=pesan.match(/(\d{2})/);
-  const ukuran=m?m[1]:null;
+  const cols = tabel.columns.map(c=>c.column_name);
+  const kUkuran = cols.find(k=>/ukur|size/i.test(k));
+  const kStok = cols.find(k=>/stok|stock|qty/i.test(k));
+  const kNama = cols.find(k=>/nama|name|model|judul/i.test(k));
+  const kHarga = cols.find(k=>/harga|price/i.test(k));
+  const kKategori = cols.find(k=>/kategori|jenis|type/i.test(k));
+  const kVarian = cols.find(k=>/varian|rasa|warna|fungsi/i.test(k));
 
-  let filter={};
-  if(kUkuran && ukuran) filter[kUkuran]=ukuran;
-  // baca via RPC biar RLS tidak menghalangi
-  let data=await rpc("mona_baca",{p_tabel:tabel.table_name, p_filter:filter});
-  data=data||[];
-  // filter stok >0 di JS (karena RPC pakai =)
-  if(kStok) data=data.filter(d=>Number(d[kStok])>0);
+  const m = pesan.match(/(\d{2})/);
+  const ukuran = m ? m[1] : null;
 
-  let pengganti=false;
-  if(data.length===0 && kUkuran && ukuran){
-    // cari pengganti: abaikan filter, ambil semua lalu filter ukuran di JS sudah, jadi ambil tanpa ukuran
-    let all=await rpc("mona_baca",{p_tabel:tabel.table_name, p_filter:{}});
-    all=all||[];
-    if(kStok) all=all.filter(d=>Number(d[kStok])>0);
-    // utamakan yang ukurannya sama, kalau gak ada ambil yang mirip
-    data=all.filter(d=>String(d[kUkuran])===String(ukuran));
-    if(data.length===0) data=all.slice(0,3);
-    pengganti=true;
+  let all = await rpc("mona_baca", {p_tabel: tabel.table_name, p_filter: {}});
+  all = all || [];
+  if(kStok) all = all.filter(d => Number(d[kStok]) > 0);
+
+  const stop = ["apakah","ada","gak","nggak","ga","yang","di","ke","tolong","kak","mbak","mas","punya","jual","beli"];
+  const kata = pesan.toLowerCase().replace(/[.,!?]/g,"").split(/\s+/).filter(w => w.length > 2 && !stop.includes(w) && !/^\d+$/.test(w));
+
+  let scored = all.map(item => {
+    let skor = 0;
+    const teksItem = [item[kNama], item[kKategori], item[kVarian], JSON.stringify(item.atribut||{})].join(" ").toLowerCase();
+    for(const k of kata){
+      if(teksItem.includes(k)) skor += 10;
+      if(k.length > 3 && teksItem.includes(k.slice(0,4))) skor += 3;
+    }
+    if(kUkuran && ukuran && String(item[kUkuran]) === String(ukuran)) skor += 5;
+    return {item, skor};
+  }).filter(x => x.skor > 0).sort((a,b) => b.skor - a.skor);
+
+  let data = scored.map(x => x.item);
+  let pengganti = false;
+
+  if(data.length === 0){
+    const kat = kata[0];
+    data = all.filter(item => {
+      const teksItem = [item[kNama], item[kKategori], item[kVarian]].join(" ").toLowerCase();
+      return kat && teksItem.includes(kat.slice(0,4));
+    });
+    pengganti = true;
   }
-  return {tabel:tabel.table_name, kNama, kHarga, data, pengganti, ukuran};
+
+  return {tabel: tabel.table_name, kNama, kHarga, data: data.slice(0,3), pengganti, ukuran, total: all.length};
 }
 
 async function belajar(pesan){
@@ -197,21 +205,21 @@ formEl.addEventListener("submit",async e=>{
       }catch(err){ balasan="Gagal nyimpen kata kak, cek Console"; }
     }
   }else{
-    const isTanyaBarang=/sepatu|sneaker|boot|sandal|baju|celana|tas|roti|kue|size|ukuran|stok|ada gak|ready|harga/i.test(pesan);
+    const isTanyaBarang=/sepatu|sneaker|boot|sandal|baju|celana|tas|roti|kue|size|ukuran|stok|ada|ready|harga|tawar/i.test(pesan);
     if(isTanyaBarang){
       try{
         const hasil=await cariDiToko(pesan);
         if(hasil && hasil.data.length){
-          const list=hasil.data.slice(0,3).map(p=>{
+          const list=hasil.data.map(p=>{
             const nama=p[hasil.kNama]||'Item';
             const harga=hasil.kHarga && p[hasil.kHarga] ? ` Rp${Number(p[hasil.kHarga]).toLocaleString('id-ID')}` : '';
             return `- ${nama}${harga}`;
           }).join('\n');
           balasan = hasil.pengganti
-            ? `Maaf kak, yang kakak cari lagi kosong. Tapi Mona udah ngintip ke tabel ${hasil.tabel}, ada yang mirip dan ready:\n${list}\nMau Mona bantu pilihin yang paling cocok?`
+            ? `Yang persis "${pesan}" lagi kosong kak. Tapi Mona nemu yang mirip di ${hasil.tabel}:\n${list}\nMau Mona bantu pilihin yang paling cocok?`
             : `Ada kak, Mona ngintip di ${hasil.tabel}:\n${list}\nMau yang mana?`;
         }else if(hasil){
-          balasan=`Maaf kak, di ${hasil.tabel} lagi kosong semua. Kakak mau Mona carikan di tabel lain? Mona bisa lihat ${SEMUA_SKEMA.length} tabel.`;
+          balasan=`Maaf kak, "${pesan}" beneran gak ada. Mona udah lihat ${hasil.total} item di ${hasil.tabel}, gak nemu yang mirip. Kakak mau cari yang lain?`;
         }else{
           balasan=pilihJawaban(pesan);
         }
@@ -233,7 +241,7 @@ formEl.addEventListener("submit",async e=>{
   await load();
   await intipDatabase();
   statusEl.textContent=`Siap! ${SEMUA_SKEMA.length} tabel, ${POLA.length} pola`;
-  tampil(`Halo kak, aku Mona ${VERSI}. Sekarang aku bisa lihat semua tabel + kolom, walau RLS hidup. Coba: Sepatu ukuran 38 ada gak?`,"mona");
+  tampil(`Halo kak, aku Mona ${VERSI}. Sekarang aku bisa lihat semua tabel + kolom, walau RLS hidup. Coba: roti tawar ada gak?`,"mona");
 })();
 </script>
 </body>

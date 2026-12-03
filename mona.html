@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.4</title>
+<title>Mona V2.5.5</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.4 - DB DRIVEN</div>
+<div id="versi">MONA V2.5.5 - DB DRIVEN</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,7 +26,7 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.4";
+const VERSI="V2.5.5";
 
 let POLA=[], SEMUA_SKEMA=[];
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
@@ -71,7 +71,6 @@ async function intipDatabase(){
   }
 }
 
-// === AMBIL TEMPLATE DARI DB, BUKAN DARI SCRIPT ===
 function ambilTemplate(jenis, data={}){
   const t = POLA.find(p => (p.jenis||"").toLowerCase() === jenis.toLowerCase());
   if(!t) return null;
@@ -81,6 +80,7 @@ function ambilTemplate(jenis, data={}){
     .replaceAll("{total}", data.total || "");
 }
 
+// FIX 1: pilih tabel, fallback ke toko kalau skor 0
 function pilihTabel(pesan){
   const p=pesan.toLowerCase();
   let best=null, bestScore=0;
@@ -91,9 +91,29 @@ function pilihTabel(pesan){
     for(const c of t.columns){
       if(p.includes(c.column_name.toLowerCase())) score+=5;
     }
+    const hasStok=t.columns.some(c=>/stok|stock|qty/i.test(c.column_name));
+    const hasHarga=t.columns.some(c=>/harga|price/i.test(c.column_name));
+    if(hasStok && hasHarga) score+=3;
     if(score>bestScore){ bestScore=score; best=t; }
   }
-  return bestScore>0 ? best : null;
+  if(best) return best;
+  return SEMUA_SKEMA.find(t => t.table_name === "toko_item")
+      || SEMUA_SKEMA.find(t => !t.table_name.startsWith("mona_") && !t.table_name.startsWith("input_"))
+      || null;
+}
+
+// FIX 2: rem personal vs niat toko
+function isPersonal(pesan){
+  const p = pesan.toLowerCase();
+  return /\b(kamu|anda|aku|mona|saudara|kakak|adik|pacar|keluarga|mama|papa|ayah|ibu|nenek|kakek)\b/.test(p);
+}
+function isShopIntent(pesan){
+  const p = pesan.toLowerCase().trim();
+  const kata = p.replace(/[.,!?]/g,"").split(/\s+/).filter(Boolean);
+  if(/\b(ada|ready|stok|harga|beli|jual|berapa|size|ukuran)\b/.test(p)) return true;
+  if(/\?$/.test(p) && /^(apakah|ada|punya|jual|ready|stok)/.test(p)) return true;
+  if(kata.length <= 2) return true; // "roti", "sepatu 42"
+  return false;
 }
 
 function extractBarang(pesan){
@@ -123,7 +143,7 @@ async function cariDiToko(pesan){
   all = all || [];
   if(kStok) all = all.filter(d => Number(d[kStok]) > 0);
 
-  const stop = ["apakah","ada","gak","nggak","ga","yang","di","ke","tolong","kak","mbak","mas","punya","jual","beli"];
+  const stop = ["apakah","ada","gak","nggak","ga","yang","di","ke","tolong","kak","mbak","mas","punya","jual","beli","kamu"];
   const kata = pesan.toLowerCase().replace(/[.,!?]/g,"").split(/\s+/).filter(w => w.length > 2 && !stop.includes(w) && !/^\d+$/.test(w));
 
   let scored = all.map(item => {
@@ -200,9 +220,13 @@ formEl.addEventListener("submit",async e=>{
   const lowerP = pesan.toLowerCase().trim();
   const isTanya = /\?$/.test(lowerP) || /^(apakah|ada|punya|jual|ready|stok)/.test(lowerP) || /(ada gak|ready gak|ada nggak|punya gak)/.test(lowerP);
 
-  // COBA CARI DI TOKO DULU, TANPA DAFTAR KATA
   let hasil = null;
-  try{ hasil = await cariDiToko(pesan); }catch(err){ console.log(err); }
+  const personal = isPersonal(pesan);
+  const niatToko = isShopIntent(pesan);
+
+  if(!personal && niatToko){
+    try{ hasil = await cariDiToko(pesan); }catch(err){ console.log(err); }
+  }
 
   if(hasil){
     if(hasil.data.length === 0){
@@ -214,7 +238,6 @@ formEl.addEventListener("submit",async e=>{
         ? ambilTemplate("stok_banyak", hasil)
         : ambilTemplate("stok_deskripsi", hasil);
     }
-    // kalau template di DB belum ada, jangan ngarang di script
     if(!balasan) balasan = hasil.list || "";
   }else{
     balasan = pilihJawaban(pesan);

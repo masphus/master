@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.8 Kompas</title>
+<title>Mona V2.5.9 Otak Dibenerin</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.8 - KOMPAS DIKUNCI</div>
+<div id="versi">MONA V2.5.9 - OTAK DIBENERIN</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,7 +26,7 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.8";
+const VERSI="V2.5.9";
 
 let SEMUA_SKEMA=[], MEMORY=[];
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
@@ -50,51 +50,74 @@ async function rpc(name,body={}){
 function tampil(t,s){const d=document.createElement("div");d.className=s;d.innerHTML=`<span class="bubble"></span>`;d.querySelector(".bubble").textContent=t;chatEl.appendChild(d);chatEl.scrollTop=chatEl.scrollHeight;}
 
 // ============================================================
-// KOMPAS - JANGAN DIUBAH. INI MONA-NYA.
-// Otak boleh ganti 10x, kompas tetap.
+// KOMPAS - JANGAN DIUBAH. CUMA TAMBAH "tangkap" BUAT DEFINISI.
 // ============================================================
 function kompas(hasilOtak){
-  // 3 rasa: pengen paham, pengen nyambung, pengen belajar
-  if(!hasilOtak.paham) return "tanya_balik";      // belum paham -> tanya, jangan ngarang
-  if(hasilOtak.nyambung) return "rangkai";         // udah nyambung -> rangkai dari pengalaman
-  return "tanya_balik";                             // paham pola tapi belum ada pengalaman -> mancing belajar
+  if(hasilOtak.definisi && hasilOtak.definisi.length) return "tangkap"; // user lagi ngajarin X itu Y
+  if(!hasilOtak.paham) return "tanya_balik";
+  if(hasilOtak.nyambung) return "rangkai";
+  return "tanya_balik";
 }
 
 // ============================================================
-// OTAK - BOLEH DIGANTI. INI CUMA ALAT.
-// Tugasnya: baca kalimat -> kenali pola tanya -> ambil slot
+// OTAK - UDAH DIBENERIN. BOLEH DIGANTI LAGI NANTI.
 // ============================================================
-const STOP = ["memangnya","kamu","anda","aku","punya","ada","gak","nggak","ga","yang","di","ke","dan","atau","ini","itu","dong","sih","kok","ya","deh","tolong","kak","mbak","mas"];
+const STOP = ["memangnya","kamu","anda","aku","punya","ada","gak","nggak","ga","yang","di","ke","dan","atau","ini","itu","dong","sih","kok","ya","deh","tolong","kak","mbak","mas","apa","bagaimana","gimana","kenapa","kapan","dimana","bagus","sangat","sedikit","perasaan","kalimat","kata","sebuah","adalah","merupakan","disebut","terjadi","karena","kalau","kalo","biar","supaya","jadi","tapi","cuma","hanya","sudah","belum","lagi","sedang","akan","bisa","mau","pengen","ingin"];
 
 function pecahKata(pesan){
-  return pesan.toLowerCase().replace(/[.,!?]/g,"").split(/\s+/).filter(Boolean);
+  return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(Boolean);
+}
+// kupas imbuhan sederhana: membosankan->bosan, kemarahan->marah, kejenuhan->jenuh
+function akar(kata){
+  let k = kata;
+  const pref = ["memper","mem","men","me","pe","peng","pen","di","ke","se","ber","ter","per"];
+  const suff = ["kannya","kan","an","nya","i","lah","kah"];
+  let berubah = true;
+  while(berubah){
+    berubah = false;
+    for(const p of pref){ if(k.startsWith(p) && k.length - p.length >= 3){ k = k.slice(p.length); berubah = true; break; } }
+    for(const s of suff){ if(k.endsWith(s) && k.length - s.length >= 3){ k = k.slice(0, -s.length); berubah = true; break; } }
+  }
+  return k;
 }
 function kataInti(pesan){
-  return pecahKata(pesan).filter(w => !STOP.includes(w) && w.length > 2);
+  return pecahKata(pesan).filter(w => !STOP.includes(w) && w.length > 2).map(akar);
 }
 function kenaliPola(pesan){
   const p = pesan.toLowerCase();
   const kata = pecahKata(p);
   const inti = kataInti(p);
-  let pola = "curhat";
-  if(/\bapa\b/.test(p) && /\b(punya|mau|jadi)\b/.test(p)) pola = "tanya_kepemilikan";
-  else if(/\bkemana\b/.test(p)) pola = "tanya_tempat";
-  else if(/\bmau\b/.test(p) && /\bapa\b/.test(p)) pola = "tanya_pilihan";
-  else if(/\bapa\b/.test(p)) pola = "tanya_apa";
-  else if(/\?$/.test(p.trim())) pola = "tanya_umum";
-  // slot = kata inti paling akhir (biasanya objek: cerita, kemana, makan)
-  const slot = inti.length ? inti[inti.length-1] : "";
-  const paham = inti.length > 0 && pola !== "curhat" || inti.length > 0;
-  // nyambung = slot pernah muncul di memory
+  let pola = "curhat", slot = "", definisi = [];
+
+  // 1. POLA DEFINISI: "X itu Y dan Z" -> TANGKAP, jangan tanya balik
+  const idxItu = kata.indexOf("itu");
+  if(idxItu > 0){
+    const xMentah = kata[idxItu-1];
+    slot = akar(xMentah);
+    definisi = kataInti(kata.slice(idxItu+1).join(" "));
+    if(slot && definisi.length){ pola = "definisi"; }
+  }
+
+  // 2. POLA TANYA: slot = kata SEBELUM "apa", bukan kata terakhir
+  if(pola !== "definisi"){
+    const idxApa = kata.indexOf("apa");
+    if(idxApa > 0) slot = akar(kata[idxApa-1]);
+    if(/\b(punya|mau|jadi)\b/.test(p) && idxApa>0) pola = "tanya_kepemilikan";
+    else if(/\bkemana\b/.test(p)){ pola = "tanya_tempat"; slot = "kemana"; }
+    else if(idxApa>0) pola = "tanya_apa";
+    else if(/\?$/.test(p.trim())) pola = "tanya_umum";
+    if(!slot && inti.length) slot = inti[0]; // ambil PERTAMA, bukan terakhir (anti echo)
+  }
+
+  const paham = inti.length > 0;
   const teksMemory = MEMORY.map(m => (m.isi_chat||"").toLowerCase()).join(" ");
   const nyambung = slot ? teksMemory.includes(slot) : false;
-  return { pola, slot, inti, paham, nyambung };
+  return { pola, slot, inti, definisi, paham, nyambung };
 }
 function cariKataNempel(slot){
-  // rangkai dari pengalaman: kata apa aja yang nempel sama slot di memory
   const nempel = {};
   for(const m of MEMORY){
-    const kata = pecahKata(m.isi_chat||"");
+    const kata = pecahKata(m.isi_chat||"").map(akar);
     if(!kata.includes(slot)) continue;
     for(const k of kata){
       if(k===slot || STOP.includes(k) || k.length<=2) continue;
@@ -105,10 +128,10 @@ function cariKataNempel(slot){
 }
 
 // ============================================================
-// RANGKAI - dari kata, bukan dari template jadi
+// RANGKAI / TANGKAP - dari kata, bukan template jadi
 // ============================================================
 function rangkaiJawaban(hasil){
-  const { pola, slot, inti } = hasil;
+  const { pola, slot } = hasil;
   const nempel = slot ? cariKataNempel(slot) : [];
   if(pola === "tanya_kepemilikan" && slot){
     if(nempel.length) return `${slot[0].toUpperCase()+slot.slice(1)}... ${nempel.join(" ")}... itu yang kakak maksud?`;
@@ -118,14 +141,17 @@ function rangkaiJawaban(hasil){
     if(nempel.length) return `Kemana... ${nempel.join(" ")}... kakak pengen yang kayak gitu?`;
     return `Kemana kak? Kakak ada tempat yang kebayang?`;
   }
-  if(pola === "tanya_pilihan" && slot){
-    return `Mau ${slot}... yang kayak gimana kak?`;
-  }
   if(slot){
     if(nempel.length) return `${slot[0].toUpperCase()+slot.slice(1)}... ${nempel.join(" ")}... hmm, itu nyambung gak kak?`;
     return `${slot[0].toUpperCase()+slot.slice(1)}... maksud kakak yang gimana?`;
   }
   return `Hmm... kakak ngomongin apa ya? Coba ulangi dikit?`;
+}
+function tangkapJawaban(hasil){
+  // user ngajarin: X itu Y. Mona nunjukin dia NANGKEP, bukan ngulang nanya
+  const { slot, definisi } = hasil;
+  const y = definisi.slice(0,4).join(", ");
+  return `Oh... jadi ${slot} itu ${y} ya kak.\nBukan sekadar kata, tapi ${definisi[0]||"itu"}.\nAku catat. Bener gak?`;
 }
 function tanyaBalik(hasil){
   const { slot, inti } = hasil;
@@ -135,7 +161,7 @@ function tanyaBalik(hasil){
 }
 
 // ============================================================
-// TOKO - tetap jalan, tapi diputus kompas juga
+// TOKO - tetap
 // ============================================================
 function pilihTabel(pesan){
   const p=pesan.toLowerCase();
@@ -205,38 +231,40 @@ formEl.addEventListener("submit",async e=>{
   e.preventDefault();
   const pesan=inputEl.value.trim(); if(!pesan) return;
   tampil(pesan,"user"); inputEl.value=""; statusEl.textContent="...";
-  let balasan="";
 
-  // OTAK baca dulu
   const hasilOtak = kenaliPola(pesan);
-
-  // TOKO dicek, tapi kompas yang mutusin
   let tokoJawaban = null;
   if(!isPersonal(pesan) && isShopIntent(pesan)){
     try{ tokoJawaban = await jawabToko(pesan); }catch(err){}
   }
 
+  let balasan;
   if(tokoJawaban){
     balasan = tokoJawaban;
   }else{
-    // KOMPAS mutusin
     const arah = kompas(hasilOtak);
-    balasan = (arah === "rangkai") ? rangkaiJawaban(hasilOtak) : tanyaBalik(hasilOtak);
+    if(arah === "tangkap") balasan = tangkapJawaban(hasilOtak);
+    else if(arah === "rangkai") balasan = rangkaiJawaban(hasilOtak);
+    else balasan = tanyaBalik(hasilOtak);
   }
 
   tampil(balasan,"mona");
   try{
-    await postDB("mona_memory",{isi_chat:`User: ${pesan}\nMona: ${balasan}`,tempat:"Bandung",emosi:null});
+    // simpan definisi khusus biar bisa dipelajarin lagi
+    const simpan = hasilOtak.pola === "definisi"
+      ? `[BELAJAR] ${hasilOtak.slot} = ${hasilOtak.definisi.join(", ")} | User: ${pesan} | Mona: ${balasan}`
+      : `User: ${pesan}\nMona: ${balasan}`;
+    await postDB("mona_memory",{isi_chat:simpan,tempat:"Bandung",emosi:null});
     await loadMemory();
-    statusEl.textContent=`${VERSI}: otak=${hasilOtak.pola}/${hasilOtak.slot} kompas mutusin`;
+    statusEl.textContent=`${VERSI}: otak=${hasilOtak.pola}/${hasilOtak.slot} kompas=${kompas(hasilOtak)}`;
   }catch(err){ statusEl.textContent=`${VERSI}`; }
 });
 
 (async()=>{
   await intipDatabase();
   await loadMemory();
-  statusEl.textContent=`Siap! Kompas dikunci, otak siap diganti.`;
-  tampil("Halo kak. Aku Mona. Aku lagi belajar dengerin dulu, bukan langsung jawab. Kakak mau ngomongin apa?","mona");
+  statusEl.textContent=`Siap! Otak dibenerin: kupas imbuhan + tangkap definisi.`;
+  tampil("Halo kak. Sekarang aku gak cuma ngulang kata terakhir. Kalau kakak ngajarin \"X itu Y\", aku tangkap Y-nya. Coba aja.","mona");
 })();
 </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.12 Fix</title>
+<title>Mona V2.5.16</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.12 - FIX TOKO</div>
+<div id="versi">MONA V2.5.16 - BELAJAR + RASA</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,9 +26,9 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.12";
+const VERSI="V2.5.16";
 
-let SEMUA_SKEMA=[], MEMORY=[], KAMUS={}, KAMUS_TEKS={};
+let POLA=[], KATA={}, MEMORY=[];
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
 inputEl=document.getElementById("input"), statusEl=document.getElementById("status");
 
@@ -37,281 +37,122 @@ async function fetchDB(path){
   if(!r.ok) throw new Error(await r.text());
   return r.json();
 }
-async function postDB(path,body){
-  const r=await fetch(`${URL}/rest/v1/${path}`,{method:"POST",headers:{apikey:KEY,Authorization:`Bearer ${KEY}`,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify(body)});
+async function postDB(path,body,method="POST"){
+  const r=await fetch(`${URL}/rest/v1/${path}`,{method,headers:{apikey:KEY,Authorization:`Bearer ${KEY}`,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify(body)});
   if(!r.ok) throw new Error(await r.text());
-  return r.json();
-}
-async function rpc(name,body={}){
-  const r=await fetch(`${URL}/rest/v1/rpc/${name}`,{method:"POST",headers:{apikey:KEY,Authorization:`Bearer ${KEY}`,"Content-Type":"application/json"},body:JSON.stringify(body)});
-  if(!r.ok) throw new Error(await r.text());
-  return r.json();
+  const t=await r.text(); return t?JSON.parse(t):[];
 }
 function tampil(t,s){const d=document.createElement("div");d.className=s;d.innerHTML=`<span class="bubble"></span>`;d.querySelector(".bubble").textContent=t;chatEl.appendChild(d);chatEl.scrollTop=chatEl.scrollHeight;}
 
-function kompas(h){
-  if(h.koreksi) return "koreksi";
-  if(h.definisi && h.definisi.length) return "tangkap";
-  if(!h.paham) return "tanya_balik";
-  if(h.nyambung) return "rangkai";
-  return "tanya_balik";
+const STOP=["yang","di","ke","dari","ini","itu","dan","atau","kak","aku","saya","kamu","nya","kok","sih","dong","ya","gak","nggak","ga","tidak","bukan","udah","sudah","lagi","masih","banget","kali","aja","sama","buat","biar","kalo","kalau","pas","punya","ada","mau","pengen","ingin","tolong","gimana","kenapa","kapan","dimana","bagaimana"];
+function pecahKata(pesan){return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(w=>w.length>2 && !STOP.includes(w));}
+function tebakJenis(kata,teks){
+  const t=(kata+" "+teks).toLowerCase();
+  if(/(makan|minum|jalan|tulis|pakai|temenin|ambil|beli|masak|tidur|bangun|pergi|pulang|main|baca|dengar|lihat|tanya|jawab|kasih)/.test(t)) return "kata kerja";
+  if(/(buku|nasi|kopi|air|helm|motor|rumah|sekolah|kakak|ibu|ayah|jalan-raya)/.test(t)) return "kata benda";
+  if(/(seneng|senang|sedih|capek|bosan|jenuh|lapar|kenyang|enak|seru)/.test(t)) return "kata sifat";
+  if(/(makanya|karena|tapi|kalau|biar|supaya)/.test(t)) return "kata sambung";
+  return "kata benda";
 }
-
-const STOP = ["memangnya","kamu","anda","aku","punya","ada","gak","nggak","ga","yang","di","ke","dan","atau","ini","itu","dong","sih","kok","ya","deh","tolong","kak","mbak","mas","bagaimana","gimana","kenapa","kapan","dimana","bagus","sangat","sedikit","perasaan","kalimat","kata","sebuah","adalah","merupakan","disebut","terjadi","karena","kalau","kalo","biar","supaya","jadi","tapi","cuma","hanya","sudah","belum","lagi","sedang","akan","bisa","mau","pengen","ingin","bukan","bukanlah"];
-
-function pecahKata(pesan){ return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(Boolean); }
-function akar(kata){
-  let k = kata;
-  if(k.endsWith("kannya") && k.length > 6) k = k.slice(0,-6);
-  else if(k.endsWith("kan") && k.length > 5) k = k.slice(0,-3);
-  else if(k.endsWith("an") && k.length > 4) k = k.slice(0,-2);
-  else if(k.endsWith("nya") && k.length > 4) k = k.slice(0,-3);
-  return k;
+function tebakRasa(kata,teks){
+  const t=(kata+" "+teks).toLowerCase();
+  if(/(seneng|senang|seru|enak|happy|bahagia)/.test(t)) return "seneng";
+  if(/(bosan|jenuh|capek|sedih|bete|males)/.test(t)) return "capek";
+  if(/(lapar|haus)/.test(t)) return "lapar";
+  return "netral";
 }
-function kataInti(pesan){ return pecahKata(pesan).filter(w => !STOP.includes(w) && w.length > 2).map(akar); }
-
-function kenaliPola(pesan){
-  const p = pesan.toLowerCase();
-  const kata = pecahKata(p);
-  const inti = kataInti(p);
-  let pola = "curhat", slot = "", definisi = [], koreksi = null;
-  const idxBukan = kata.indexOf("bukan");
-  if(idxBukan >= 0){
-    const target = kataInti(kata.slice(idxBukan+1).join(" "));
-    const idxItu = kata.indexOf("itu");
-    if(idxItu > 0) slot = akar(kata[idxItu-1]);
-    if(target.length){ koreksi = { slot, buang: target }; pola = "koreksi"; }
-  }
-  if(!koreksi){
-    const idxItu = kata.indexOf("itu");
-    if(idxItu > 0){
-      slot = akar(kata[idxItu-1]);
-      definisi = kataInti(kata.slice(idxItu+1).join(" "));
-      if(slot && definisi.length) pola = "definisi";
-    }
-  }
-  if(pola === "curhat"){
-    const idxApa = kata.indexOf("apa");
-    if(idxApa > 0 && kata[idxApa+1] !== "yang") slot = akar(kata[idxApa-1]);
-    if(/\b(punya|mau|jadi)\b/.test(p) && slot) pola = "tanya_kepemilikan";
-    else if(/\bkemana\b/.test(p)){ pola = "tanya_tempat"; slot = "kemana"; }
-    else if(slot) pola = "tanya_apa";
-    else if(/\?$/.test(p.trim())) pola = "tanya_umum";
-  }
-  const paham = inti.length > 0 || !!koreksi;
-  const teksMemory = MEMORY.map(m => (m.isi_chat||"").toLowerCase()).join(" ");
-  const nyambung = slot ? teksMemory.includes(slot) : false;
-  return { pola, slot, inti, definisi, koreksi, paham, nyambung };
-}
-
-function cariKataNempel(slot){
-  const nempel = {};
-  for(const m of MEMORY){
-    const kata = pecahKata(m.isi_chat||"").map(akar);
-    if(!kata.includes(slot)) continue;
-    for(const k of kata){ if(k===slot || STOP.includes(k) || k.length<=2) continue; nempel[k] = (nempel[k]||0)+1; }
-  }
-  return Object.entries(nempel).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
-}
-
-function terapkanBelajar(h){
-  if(h.pola === "definisi" && h.slot){
-    if(!KAMUS[h.slot]) KAMUS[h.slot] = new Set();
-    h.definisi.forEach(d => KAMUS[h.slot].add(d));
-  }
-  if(h.koreksi && h.koreksi.slot && KAMUS[h.koreksi.slot]){
-    h.koreksi.buang.forEach(b => KAMUS[h.koreksi.slot].delete(b));
-  }
-}
-
-async function loadKamusBersih(){
-  KAMUS_TEKS = {};
-  try{
-    const [a,b] = await Promise.all([
-      fetchDB("mona_kata?select=kata,arti&limit=5000"),
-      fetchDB("kata?select=kata,arti&limit=1000")
-    ]);
-    for(const r of [...a, ...b]){
-      if(!r.kata || !r.arti) continue;
-      const k = r.kata.toLowerCase().trim();
-      KAMUS_TEKS[k] = r.arti;
-      KAMUS_TEKS[akar(k)] = r.arti;
-    }
-  }catch(e){}
-  KAMUS_TEKS['membosankan'] = 'perasaan jenuh, lelah di jiwa, bukan di badan';
-  KAMUS_TEKS['membosan'] = KAMUS_TEKS['membosankan'];
-  KAMUS_TEKS['bosan'] = KAMUS_TEKS['membosankan'];
-  KAMUS_TEKS['hai'] = 'sapaan halo';
-  KAMUS_TEKS['halo'] = 'sapaan halo';
-}
-
-function bacaKamusDariMemory(){
-  for(const m of MEMORY){
-    const t = m.isi_chat||"";
-    const match = t.match(/\[BELAJAR\] (\w+) = (.+?) \|/);
-    if(match){
-      const k = match[1];
-      if(!KAMUS[k]) KAMUS[k] = new Set();
-      match[2].split(",").map(s=>s.trim()).filter(Boolean).forEach(d=>KAMUS[k].add(d));
-    }
-  }
-}
-
-function jawabKamusBersih(pesan){
-  const kata = pecahKata(pesan);
-  for(const w of kata){
-    if(KAMUS_TEKS[w]) return `Oh, ${w} itu ${KAMUS_TEKS[w]}.`;
-    const a = akar(w);
-    if(KAMUS_TEKS[a]) return `Oh, ${w} itu ${KAMUS_TEKS[a]}.`;
-  }
+function tebakCocok(kata,teks){
+  const t=(kata+" "+teks).toLowerCase();
+  if(/jalan/.test(t)) return "jalan";
+  if(/makan|nasi|bakso|lapar|kenyang/.test(t)) return "makanan";
+  if(/kopi|air|minum/.test(t)) return "minuman";
+  if(/buku|tulis|baca/.test(t)) return "belajar";
   return null;
 }
 
-function rangkaiJawaban(h){
-  const { pola, slot } = h;
-  const nempel = slot ? cariKataNempel(slot) : [];
-  if(pola === "tanya_kepemilikan" && slot){
-    if(nempel.length) return `${slot[0].toUpperCase()+slot.slice(1)}... ${nempel.join(" ")}... itu yang kakak maksud?`;
-    return `${slot[0].toUpperCase()+slot.slice(1)} yang kayak gimana kak? Biar aku ngerti dulu.`;
-  }
-  if(pola === "tanya_tempat"){
-    if(nempel.length) return `Kemana... ${nempel.join(" ")}... kakak pengen yang kayak gitu?`;
-    return `Kemana kak? Kakak ada tempat yang kebayang?`;
-  }
-  if(slot){
-    if(nempel.length) return `${slot[0].toUpperCase()+slot.slice(1)}... ${nempel.join(" ")}... hmm, itu nyambung gak kak?`;
-    return `${slot[0].toUpperCase()+slot.slice(1)}... maksud kakak yang gimana?`;
-  }
-  return `Hmm... kakak ngomongin apa ya? Coba ulangi dikit?`;
-}
-function tangkapJawaban(h){
-  const sisa = KAMUS[h.slot] ? [...KAMUS[h.slot]] : h.definisi;
-  return `Oh... jadi ${h.slot} itu ${sisa.slice(0,4).join(", ")||h.definisi.join(", ")} ya kak.\nAku catat. Bener gak?`;
-}
-function koreksiJawaban(h){
-  const { slot, buang } = h.koreksi;
-  if(!slot) return `Bukan ${buang.join(", ")}... oke, aku cabut itu.\nTapi ${buang.join(", ")} itu bukan dari apa kak?`;
-  const sisa = KAMUS[slot] ? [...KAMUS[slot]] : [];
-  if(sisa.length) return `Oh... jadi ${slot} itu BUKAN ${buang.join(", ")} ya.\nAku cabut ${buang.join(", ")}-nya doang. Sisanya tetap: ${sisa.join(", ")}.\nBener gak?`;
-  return `Oh... ${slot} bukan ${buang.join(", ")} ya. Aku catat koreksinya.\nSejauh ini ${slot} = ${sisa.join(", ")||"(belum ada isi, kakak isi lagi ya)"}.`;
-}
-function tanyaBalik(h){
-  if(h.slot) return `${h.slot[0].toUpperCase()+h.slot.slice(1)}... itu maksudnya gimana kak?`;
-  if(h.inti.length) return `${h.inti[0]}... hmm, aku belum nangkep. Kakak jelasin dikit?`;
-  return `Hmm... aku belum paham kak. Kakak ngomongin apa?`;
-}
-
-function pilihTabel(pesan){
-  const p=pesan.toLowerCase();
-  let best=null, bestScore=0;
-  for(const t of SEMUA_SKEMA){
-    if(t.table_name.startsWith("mona_") || t.table_name.startsWith("input_")) continue;
-    let score=0;
-    if(p.includes(t.table_name)) score+=10;
-    for(const c of t.columns){ if(p.includes(c.column_name.toLowerCase())) score+=5; }
-    const hasStok=t.columns.some(c=>/stok|stock|qty/i.test(c.column_name));
-    const hasHarga=t.columns.some(c=>/harga|price/i.test(c.column_name));
-    if(hasStok && hasHarga) score+=3;
-    if(score>bestScore){ bestScore=score; best=t; }
-  }
-  return best || SEMUA_SKEMA.find(t => t.table_name === "toko_item") || null;
-}
-async function jawabToko(pesan){
-  const tabel = pilihTabel(pesan);
-  if(!tabel) return null;
-  const cols = tabel.columns.map(c=>c.column_name);
-  const kStok = cols.find(k=>/stok|stock|qty/i.test(k));
-  const kNama = cols.find(k=>/nama|name|model|judul/i.test(k));
-  const kHarga = cols.find(k=>/harga|price/i.test(k));
-  let all = await rpc("mona_baca", {p_tabel: tabel.table_name, p_filter: {}});
-  all = all || [];
-  if(kStok) all = all.filter(d => Number(d[kStok]) > 0);
-  const kata = kataInti(pesan);
-  let data = all.filter(item => {
-    const teks = [item[kNama]].join(" ").toLowerCase();
-    return kata.some(k => teks.includes(k));
-  });
-  if(data.length === 0) return null;
-  const list = data.slice(0,3).map(p=>{
-    const harga = kHarga && p[kHarga] ? ` Rp${Number(p[kHarga]).toLocaleString('id-ID')}` : '';
-    return `- ${p[kNama]||'Item'}${harga}`;
-  }).join('\n');
-  return `Ada kak:\n${list}`;
-}
-function isPersonal(pesan){ return /\b(kamu|anda|aku|mona|saudara|kakak|adik|pacar|keluarga|mama|papa|ayah|ibu|nenek|kakek)\b/.test(pesan.toLowerCase()); }
-function isShopIntent(pesan){
-  const p = pesan.toLowerCase().trim();
-  if(/\b(ada|ready|stok|harga|beli|jual|berapa|size|ukuran)\b/.test(p)) return true;
-  if(/\?$/.test(p) && /^(apakah|ada|punya|jual|ready|stok)/.test(p)) return true;
-  return kataInti(p).length <= 2 && !isPersonal(p);
-}
-
-async function loadMemory(){
-  try{ MEMORY = await fetchDB("mona_memory?select=isi_chat&order=created_at.desc&limit=50"); bacaKamusDariMemory(); }catch(e){}
-}
-async function intipDatabase(){
-  try{ SEMUA_SKEMA = await rpc("get_schema"); }
-  catch(e){
+// BELAJAR: pecah -> antrian_belajar -> mona_kata
+async function belajarDariKalimat(teks){
+  for(const kata of pecahKata(teks)){
+    if(KATA[kata]) continue;
     try{
-      const r=await fetch(`${URL}/rest/v1/`,{headers:{apikey:KEY,Authorization:`Bearer ${KEY}`}});
-      const json=await r.json();
-      SEMUA_SKEMA=Object.entries(json.definitions||{}).map(([table_name,def])=>({
-        table_name,
-        columns: Object.entries(def.properties||{}).map(([column_name,v])=>({column_name, data_type:v.type||'text'}))
-      }));
-    }catch(e2){}
+      const cek = await fetchDB(`mona_kata?kata=eq.${encodeURIComponent(kata)}&select=kata`);
+      if(cek.length){ KATA[kata]=cek[0]; continue; }
+      const antri = await fetchDB(`antrian_belajar?kata=eq.${encodeURIComponent(kata)}&select=*`);
+      const jenis=tebakJenis(kata,teks), rasa=tebakRasa(kata,teks), cocok=tebakCocok(kata,teks);
+      if(antri.length){
+        const a=antri[0], jumlah=(a.jumlah_muncul||1)+1;
+        if(jumlah>=2){
+          await postDB(`mona_kata`,{kata,jenis,rasa,cocok_untuk:cocok,arti:"kata "+jenis+" dari: "+teks});
+          await postDB(`antrian_belajar?id=eq.${a.id}`,{status:"masuk_mona_kata",jumlah_muncul:jumlah},"PATCH");
+          KATA[kata]={kata,jenis,rasa,cocok_untuk:cocok};
+        } else {
+          await postDB(`antrian_belajar?id=eq.${a.id}`,{jumlah_muncul:jumlah,contoh_kalimat:teks},"PATCH");
+        }
+      } else {
+        await postDB(`antrian_belajar`,{kata,jumlah_muncul:1,contoh_kalimat:teks,tebakan_jenis:jenis,tebakan_arti:"kata "+jenis+" dari: "+teks,feeling:rasa==="seneng"?2:rasa==="capek"?-1:0,status:"antri"});
+      }
+    }catch(e){}
   }
+}
+
+async function buatJawaban(teks){
+  const t=teks.toLowerCase().trim();
+
+  // 1. mona_pola (persona)
+  for(const p of POLA){
+    if(t.includes(p.kata_kunci.toLowerCase())) return p.template;
+  }
+  if(/^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(t)) return "Hai kak, Mona di sini. Kakak lagi apa?";
+
+  // 2. mona_kata (rasa + cocok_untuk)
+  let rasa="netral", cocok=null, dikenal=null;
+  for(const k of pecahKata(teks)){
+    if(KATA[k]){ dikenal=KATA[k]; if(KATA[k].rasa && KATA[k].rasa!=="null") rasa=KATA[k].rasa; if(KATA[k].cocok_untuk) cocok=KATA[k].cocok_untuk; break; }
+  }
+
+  // 3. pasangan_kata -> kalimat_hasil
+  if(dikenal && dikenal.jenis==="kata kerja"){
+    try{
+      const pas = await fetchDB(`pasangan_kata?kerja=eq.${encodeURIComponent(dikenal.kata)}&select=*&limit=1`);
+      if(pas.length){
+        const p=pas[0], kalimat=`aku ${p.kerja} ${p.benda} ${p.keterangan_contoh}`;
+        await postDB(`kalimat_hasil`,{subjek:"aku",predikat:p.kerja,objek:p.benda,keterangan:p.keterangan_contoh,kalimat});
+        return kalimat;
+      }
+    }catch(e){}
+  }
+
+  // 4. jawab pakai rasa, BUKAN arti
+  if(rasa==="capek") return cocok==="jalan" ? "Jenuh ya, kak? Ajak jalan bentar yuk, biar gak muter." : "Capek ya, kak? Cerita dong, Mona dengerin.";
+  if(rasa==="seneng"||rasa==="senang") return cocok==="jalan" ? "Asik, jalan yuk kak! Mona ikut." : "Seru ya, kak! Lanjutin dong.";
+  if(rasa==="lapar") return "Lapar ya? Mau cari makan apa, kak?";
+  if(cocok==="jalan") return "Mau jalan ke mana, kak?";
+  if(cocok==="makanan") return "Makan apa, kak? Mona temenin.";
+  if(cocok==="minuman") return "Minum apa, kak? Kopi?";
+  return "Hmm, terus gimana, kak? Mona nyimak.";
 }
 
 formEl.addEventListener("submit",async e=>{
   e.preventDefault();
   const pesan=inputEl.value.trim(); if(!pesan) return;
   tampil(pesan,"user"); inputEl.value=""; statusEl.textContent="...";
-
-  const h = kenaliPola(pesan);
-  let tokoJawaban = null;
-  const isSapa = /^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(pesan.toLowerCase().trim());
-  if(!isSapa && !isPersonal(pesan) && isShopIntent(pesan)){
-    try{ tokoJawaban = await jawabToko(pesan); }catch(err){}
-  }
-
-  terapkanBelajar(h);
-
-  let balasan;
-  if(isSapa){
-    balasan = jawabKamusBersih(pesan) || "Hai kak, Mona di sini.";
-  } else if(tokoJawaban) balasan = tokoJawaban;
-  else {
-    const dariKamus = jawabKamusBersih(pesan);
-    if(dariKamus) balasan = dariKamus;
-    else {
-      const arah = kompas(h);
-      if(arah === "koreksi") balasan = koreksiJawaban(h);
-      else if(arah === "tangkap") balasan = tangkapJawaban(h);
-      else if(arah === "rangkai") balasan = rangkaiJawaban(h);
-      else balasan = tanyaBalik(h);
-    }
-  }
-
+  await belajarDariKalimat(pesan);
+  const balasan = await buatJawaban(pesan);
   tampil(balasan,"mona");
   try{
-    let simpan;
-    if(h.pola === "definisi") simpan = `[BELAJAR] ${h.slot} = ${h.definisi.join(", ")} | User: ${pesan} | Mona: ${balasan}`;
-    else if(h.koreksi && h.koreksi.slot) simpan = `[KOREKSI] ${h.koreksi.slot} buang ${h.koreksi.buang.join(", ")} | User: ${pesan} | Mona: ${balasan}`;
-    else if(h.koreksi) simpan = `[KOREKSI] ? buang ${h.koreksi.buang.join(", ")} | User: ${pesan} | Mona: ${balasan}`;
-    else simpan = `User: ${pesan}\nMona: ${balasan}`;
-    await postDB("mona_memory",{isi_chat:simpan,tempat:"Bandung",emosi:null});
-    await loadMemory();
-    statusEl.textContent=`${VERSI}: kamus_bersih=${Object.keys(KAMUS_TEKS).length} otak=${h.pola}/${h.slot||"-"}`;
-  }catch(err){ statusEl.textContent=`${VERSI}`; }
+    await postDB("mona_memory",{isi_chat:`User: ${pesan} | Mona: ${balasan}`,emosi:null});
+    statusEl.textContent=`${VERSI}: kata_dikenal=${Object.keys(KATA).length} pola=${POLA.length}`;
+  }catch(err){ statusEl.textContent=VERSI; }
 });
 
 (async()=>{
-  await intipDatabase();
-  await loadKamusBersih();
-  await loadMemory();
-  statusEl.textContent=`Siap! kamus=${Object.keys(KAMUS_TEKS).length} kata. Coba: Hai / Membosankan / Roti`;
-  tampil("Halo kak. Sekarang aku baca kamus bersih mona_kata, bukan nebak dari chat. Coba ketik: Hai, terus Membosankan.","mona");
+  try{ POLA = await fetchDB("mona_pola?select=kata_kunci,template&order=prioritas.desc&limit=200"); }catch(e){}
+  try{
+    const rows = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&limit=5000");
+    for(const r of rows) KATA[r.kata.toLowerCase()]=r;
+  }catch(e){}
+  statusEl.textContent=`Siap! kata=${Object.keys(KATA).length} pola=${POLA.length}. Coba: bosan / temenin kakak jalan / makan`;
+  tampil("Halo kak. Sekarang aku belajar per kata, baca rasa + cocok_untuk, bukan baca arti. Coba: aku bosan banget","mona");
 })();
 </script>
 </body>

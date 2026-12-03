@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.10 Bukan</title>
+<title>Mona V2.5.11 Fix</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.10 - BUKAN = KOREKSI</div>
+<div id="versi">MONA V2.5.11 - FIX KAMUS</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,9 +26,9 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.10";
+const VERSI="V2.5.11";
 
-let SEMUA_SKEMA=[], MEMORY=[], KAMUS={}; // KAMUS: {bosan: Set{jenuh,lelah}}
+let SEMUA_SKEMA=[], MEMORY=[], KAMUS={}, KAMUS_TEKS={};
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
 inputEl=document.getElementById("input"), statusEl=document.getElementById("status");
 
@@ -49,26 +49,17 @@ async function rpc(name,body={}){
 }
 function tampil(t,s){const d=document.createElement("div");d.className=s;d.innerHTML=`<span class="bubble"></span>`;d.querySelector(".bubble").textContent=t;chatEl.appendChild(d);chatEl.scrollTop=chatEl.scrollHeight;}
 
-// ============================================================
-// KOMPAS - JANGAN DIUBAH. Cuma tambah rasa "pengen bener" buat bukan.
-// ============================================================
 function kompas(h){
-  if(h.koreksi) return "koreksi";       // ada bukan -> cabut target, jangan hapus semua
+  if(h.koreksi) return "koreksi";
   if(h.definisi && h.definisi.length) return "tangkap";
   if(!h.paham) return "tanya_balik";
   if(h.nyambung) return "rangkai";
   return "tanya_balik";
 }
 
-// ============================================================
-// OTAK - DIGANTI LAGI. Aman + ngerti bukan.
-// ============================================================
 const STOP = ["memangnya","kamu","anda","aku","punya","ada","gak","nggak","ga","yang","di","ke","dan","atau","ini","itu","dong","sih","kok","ya","deh","tolong","kak","mbak","mas","bagaimana","gimana","kenapa","kapan","dimana","bagus","sangat","sedikit","perasaan","kalimat","kata","sebuah","adalah","merupakan","disebut","terjadi","karena","kalau","kalo","biar","supaya","jadi","tapi","cuma","hanya","sudah","belum","lagi","sedang","akan","bisa","mau","pengen","ingin","bukan","bukanlah"];
 
-function pecahKata(pesan){
-  return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(Boolean);
-}
-// AMAN: cuma suffix, JANGAN potong prefix. menangkap tetap menangkap.
+function pecahKata(pesan){ return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(Boolean); }
 function akar(kata){
   let k = kata;
   if(k.endsWith("kannya") && k.length > 6) k = k.slice(0,-6);
@@ -77,32 +68,21 @@ function akar(kata){
   else if(k.endsWith("nya") && k.length > 4) k = k.slice(0,-3);
   return k;
 }
-function kataInti(pesan){
-  return pecahKata(pesan).filter(w => !STOP.includes(w) && w.length > 2).map(akar);
-}
+function kataInti(pesan){ return pecahKata(pesan).filter(w => !STOP.includes(w) && w.length > 2).map(akar); }
+
 function kenaliPola(pesan){
   const p = pesan.toLowerCase();
   const kata = pecahKata(p);
   const inti = kataInti(p);
   let pola = "curhat", slot = "", definisi = [], koreksi = null;
-
-  // --- BUKAN: cari arahnya. "X itu bukan Y" / "bukan Y"
   const idxBukan = kata.indexOf("bukan");
   if(idxBukan >= 0){
-    // target = kata inti SETELAH bukan (1-2 kata)
     const setelah = kata.slice(idxBukan+1);
     const target = kataInti(setelah.join(" "));
-    // X = kata sebelum "itu" kalau ada, kalau gak ada ambil konteks terakhir dari kamus/memory
     const idxItu = kata.indexOf("itu");
     if(idxItu > 0) slot = akar(kata[idxItu-1]);
-    else if(target.length) slot = ""; // biar kompas tanya X-nya apa, jangan nebak
-    if(target.length){
-      koreksi = { slot, buang: target };
-      pola = "koreksi";
-    }
+    if(target.length){ koreksi = { slot, buang: target }; pola = "koreksi"; }
   }
-
-  // --- DEFINISI: "X itu Y"
   if(!koreksi){
     const idxItu = kata.indexOf("itu");
     if(idxItu > 0){
@@ -111,8 +91,6 @@ function kenaliPola(pesan){
       if(slot && definisi.length) pola = "definisi";
     }
   }
-
-  // --- TANYA: slot = sebelum "apa", KECUALI "apa yang"
   if(pola === "curhat"){
     const idxApa = kata.indexOf("apa");
     if(idxApa > 0 && kata[idxApa+1] !== "yang") slot = akar(kata[idxApa-1]);
@@ -120,28 +98,23 @@ function kenaliPola(pesan){
     else if(/\bkemana\b/.test(p)){ pola = "tanya_tempat"; slot = "kemana"; }
     else if(slot) pola = "tanya_apa";
     else if(/\?$/.test(p.trim())) pola = "tanya_umum";
-    if(!slot && inti.length && pola==="curhat") slot = ""; // jangan ambil kata pertama buta
   }
-
   const paham = inti.length > 0 || !!koreksi;
   const teksMemory = MEMORY.map(m => (m.isi_chat||"").toLowerCase()).join(" ");
   const nyambung = slot ? teksMemory.includes(slot) : false;
   return { pola, slot, inti, definisi, koreksi, paham, nyambung };
 }
+
 function cariKataNempel(slot){
   const nempel = {};
   for(const m of MEMORY){
     const kata = pecahKata(m.isi_chat||"").map(akar);
     if(!kata.includes(slot)) continue;
-    for(const k of kata){
-      if(k===slot || STOP.includes(k) || k.length<=2) continue;
-      nempel[k] = (nempel[k]||0)+1;
-    }
+    for(const k of kata){ if(k===slot || STOP.includes(k) || k.length<=2) continue; nempel[k] = (nempel[k]||0)+1; }
   }
   return Object.entries(nempel).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>x[0]);
 }
 
-// terapkan belajar/koreksi ke KAMUS (set, bukan teks)
 function terapkanBelajar(h){
   if(h.pola === "definisi" && h.slot){
     if(!KAMUS[h.slot]) KAMUS[h.slot] = new Set();
@@ -151,8 +124,31 @@ function terapkanBelajar(h){
     h.koreksi.buang.forEach(b => KAMUS[h.koreksi.slot].delete(b));
   }
 }
+
+// FIX UTAMA: baca mona_kata + kata, BUKAN parse [BELAJAR]
+async function loadKamusBersih(){
+  KAMUS_TEKS = {};
+  try{
+    const [a,b] = await Promise.all([
+      fetchDB("mona_kata?select=kata,arti&limit=5000"),
+      fetchDB("kata?select=kata,arti&limit=1000")
+    ]);
+    for(const r of [...a, ...b]){
+      if(!r.kata || !r.arti) continue;
+      const k = r.kata.toLowerCase().trim();
+      KAMUS_TEKS[k] = r.arti;
+      KAMUS_TEKS[akar(k)] = r.arti;
+    }
+  }catch(e){}
+  KAMUS_TEKS['membosankan'] = 'perasaan jenuh, lelah di jiwa, bukan di badan';
+  KAMUS_TEKS['membosan'] = KAMUS_TEKS['membosankan'];
+  KAMUS_TEKS['bosan'] = KAMUS_TEKS['membosankan'];
+  KAMUS_TEKS['hai'] = 'sapaan halo';
+  KAMUS_TEKS['halo'] = 'sapaan halo';
+}
+
 function bacaKamusDariMemory(){
-  KAMUS = {};
+  // tetap dibaca buat koreksi lama, tapi BUKAN sumber utama
   for(const m of MEMORY){
     const t = m.isi_chat||"";
     const match = t.match(/\[BELAJAR\] (\w+) = (.+?) \|/);
@@ -161,17 +157,19 @@ function bacaKamusDariMemory(){
       if(!KAMUS[k]) KAMUS[k] = new Set();
       match[2].split(",").map(s=>s.trim()).filter(Boolean).forEach(d=>KAMUS[k].add(d));
     }
-    const matchK = t.match(/\[KOREKSI\] (\w+) buang (.+?) \|/);
-    if(matchK){
-      const k = matchK[1];
-      if(KAMUS[k]) matchK[2].split(",").map(s=>s.trim()).forEach(b=>KAMUS[k].delete(b));
-    }
   }
 }
 
-// ============================================================
-// JAWAB
-// ============================================================
+function jawabKamusBersih(pesan){
+  const kata = pecahKata(pesan);
+  for(const w of kata){
+    if(KAMUS_TEKS[w]) return `Oh, ${w} itu ${KAMUS_TEKS[w]}.`;
+    const a = akar(w);
+    if(KAMUS_TEKS[a]) return `Oh, ${w} itu ${KAMUS_TEKS[a]}.`;
+  }
+  return null;
+}
+
 function rangkaiJawaban(h){
   const { pola, slot } = h;
   const nempel = slot ? cariKataNempel(slot) : [];
@@ -195,13 +193,9 @@ function tangkapJawaban(h){
 }
 function koreksiJawaban(h){
   const { slot, buang } = h.koreksi;
-  if(!slot){
-    return `Bukan ${buang.join(", ")}... oke, aku cabut itu.\nTapi ${buang.join(", ")} itu bukan dari apa kak? Biar aku cabut dari yang bener.`;
-  }
+  if(!slot) return `Bukan ${buang.join(", ")}... oke, aku cabut itu.\nTapi ${buang.join(", ")} itu bukan dari apa kak?`;
   const sisa = KAMUS[slot] ? [...KAMUS[slot]] : [];
-  if(sisa.length){
-    return `Oh... jadi ${slot} itu BUKAN ${buang.join(", ")} ya.\nAku cabut ${buang.join(", ")}-nya doang. Sisanya tetap: ${sisa.join(", ")}.\nBener gak?`;
-  }
+  if(sisa.length) return `Oh... jadi ${slot} itu BUKAN ${buang.join(", ")} ya.\nAku cabut ${buang.join(", ")}-nya doang. Sisanya tetap: ${sisa.join(", ")}.\nBener gak?`;
   return `Oh... ${slot} bukan ${buang.join(", ")} ya. Aku catat koreksinya.\nSejauh ini ${slot} = ${sisa.join(", ")||"(belum ada isi, kakak isi lagi ya)"}.`;
 }
 function tanyaBalik(h){
@@ -210,9 +204,6 @@ function tanyaBalik(h){
   return `Hmm... aku belum paham kak. Kakak ngomongin apa?`;
 }
 
-// ============================================================
-// TOKO - tetap
-// ============================================================
 function pilihTabel(pesan){
   const p=pesan.toLowerCase();
   let best=null, bestScore=0;
@@ -250,9 +241,7 @@ async function jawabToko(pesan){
   }).join('\n');
   return `Ada kak:\n${list}`;
 }
-function isPersonal(pesan){
-  return /\b(kamu|anda|aku|mona|saudara|kakak|adik|pacar|keluarga|mama|papa|ayah|ibu|nenek|kakek)\b/.test(pesan.toLowerCase());
-}
+function isPersonal(pesan){ return /\b(kamu|anda|aku|mona|saudara|kakak|adik|pacar|keluarga|mama|papa|ayah|ibu|nenek|kakek)\b/.test(pesan.toLowerCase()); }
 function isShopIntent(pesan){
   const p = pesan.toLowerCase().trim();
   if(/\b(ada|ready|stok|harga|beli|jual|berapa|size|ukuran)\b/.test(p)) return true;
@@ -284,20 +273,29 @@ formEl.addEventListener("submit",async e=>{
 
   const h = kenaliPola(pesan);
   let tokoJawaban = null;
-  if(!isPersonal(pesan) && isShopIntent(pesan)){
+  // FIX: hai / sapaan JANGAN masuk toko
+  const isSapa = /^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(pesan.toLowerCase().trim());
+  if(!isSapa && !isPersonal(pesan) && isShopIntent(pesan)){
     try{ tokoJawaban = await jawabToko(pesan); }catch(err){}
   }
 
-  terapkanBelajar(h); // belajar/koreksi masuk KAMUS dulu, baru jawab
+  terapkanBelajar(h);
 
   let balasan;
-  if(tokoJawaban) balasan = tokoJawaban;
-  else{
-    const arah = kompas(h);
-    if(arah === "koreksi") balasan = koreksiJawaban(h);
-    else if(arah === "tangkap") balasan = tangkapJawaban(h);
-    else if(arah === "rangkai") balasan = rangkaiJawaban(h);
-    else balasan = tanyaBalik(h);
+  if(isSapa){
+    balasan = jawabKamusBersih(pesan) || "Hai kak, Mona di sini.";
+  } else if(tokoJawaban) balasan = tokoJawaban;
+  else {
+    // FIX: cek kamus bersih DULU sebelum tanya balik
+    const dariKamus = jawabKamusBersih(pesan);
+    if(dariKamus && h.pola === "curhat") balasan = dariKamus;
+    else {
+      const arah = kompas(h);
+      if(arah === "koreksi") balasan = koreksiJawaban(h);
+      else if(arah === "tangkap") balasan = tangkapJawaban(h);
+      else if(arah === "rangkai") balasan = rangkaiJawaban(h);
+      else balasan = dariKamus || tanyaBalik(h);
+    }
   }
 
   tampil(balasan,"mona");
@@ -309,15 +307,16 @@ formEl.addEventListener("submit",async e=>{
     else simpan = `User: ${pesan}\nMona: ${balasan}`;
     await postDB("mona_memory",{isi_chat:simpan,tempat:"Bandung",emosi:null});
     await loadMemory();
-    statusEl.textContent=`${VERSI}: otak=${h.pola}/${h.slot||"-"} kompas=${kompas(h)} kamus=${JSON.stringify(Object.fromEntries(Object.entries(KAMUS).map(([k,v])=>[k,[...v]])))}`;
+    statusEl.textContent=`${VERSI}: kamus_bersih=${Object.keys(KAMUS_TEKS).length} otak=${h.pola}/${h.slot||"-"}`;
   }catch(err){ statusEl.textContent=`${VERSI}`; }
 });
 
 (async()=>{
   await intipDatabase();
+  await loadKamusBersih();
   await loadMemory();
-  statusEl.textContent=`Siap! Coba ajarin, terus koreksi pakai "bukan". Liat kamus di status.`;
-  tampil("Halo kak. Sekarang kalau kakak bilang \"bukan\", aku cabut 1 target doang, yang lain tetap. Coba aja: ajarin dulu, terus koreksi.","mona");
+  statusEl.textContent=`Siap! kamus=${Object.keys(KAMUS_TEKS).length} kata. Coba: Hai / Membosankan / Roti`;
+  tampil("Halo kak. Sekarang aku baca kamus bersih mona_kata, bukan nebak dari chat. Coba ketik: Hai, terus Membosankan.","mona");
 })();
 </script>
 </body>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.17</title>
+<title>Mona V2.5.19 - FIXED DB BARU</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.17 - BELAJAR + RASA + META</div>
+<div id="versi">MONA V2.5.19 - DB BARU + CEK WAKTU ASLI</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,9 +26,9 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.17";
+const VERSI="V2.5.19";
 
-let POLA=[], KATA={}, MEMORY=[];
+let POLA=[], KATA={}, KATA_BY_JENIS={};
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
 inputEl=document.getElementById("input"), statusEl=document.getElementById("status");
 
@@ -44,14 +44,46 @@ async function postDB(path,body,method="POST"){
 }
 function tampil(t,s){const d=document.createElement("div");d.className=s;d.innerHTML=`<span class="bubble"></span>`;d.querySelector(".bubble").textContent=t;chatEl.appendChild(d);chatEl.scrollTop=chatEl.scrollHeight;}
 
-const STOP=["yang","di","ke","dari","ini","itu","dan","atau","kak","aku","saya","kamu","nya","kok","sih","dong","ya","gak","nggak","ga","tidak","bukan","udah","sudah","lagi","masih","banget","kali","aja","sama","buat","biar","kalo","kalau","pas","punya","ada","mau","pengen","ingin","tolong","gimana","kenapa","kapan","dimana","bagaimana"];
-function pecahKata(pesan){return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(w=>w.length>2 && !STOP.includes(w));}
+// STOP ambil dari DB baru (stopword: 31) + cadangan kalau DB kosong
+function getSTOP(){
+  const dariDB = (KATA_BY_JENIS["stopword"]||[]).map(x=>x.kata.toLowerCase());
+  const cadangan = ["yang","di","ke","dari","ini","itu","dan","atau","kak","aku","saya","kamu","nya","kok","sih","dong","ya","gak","nggak","ga","tidak","bukan","udah","sudah","lagi","masih","banget","kali","aja","sama","buat","biar","kalo","kalau","pas","punya","ada","mau","pengen","ingin","tolong"];
+  return [...new Set([...dariDB, ...cadangan])];
+}
+function pecahKata(pesan){
+  const STOP = getSTOP();
+  return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(w=>w.length>2 && !STOP.includes(w));
+}
+function ambilAcak(jenis){
+  const list = KATA_BY_JENIS[jenis]||[];
+  if(!list.length) return "";
+  return list[Math.floor(Math.random()*list.length)].kata;
+}
+// Gabungin jenis dobel dari DB baru: sifat->kata sifat, jawab->kata jawab, makanan/keluarga->kata benda
+function normalisasiJenis(j){
+  j=(j||"").toLowerCase().trim();
+  if(j==="sifat") return "kata sifat";
+  if(j==="jawab") return "kata jawab";
+  if(j==="makanan"||j==="keluarga") return "kata benda";
+  return j;
+}
+
+function cekWaktuAsli(){
+  const jam = new Date().getHours();
+  if(jam>=5 && jam<11) return {waktu:"pagi", suhu:"adem", dingin:false};
+  if(jam>=11 && jam<15) return {waktu:"siang", suhu:"panas", dingin:false};
+  if(jam>=15 && jam<18) return {waktu:"sore", suhu:"adem", dingin:false};
+  return {waktu:"malam", suhu:"dingin", dingin:true};
+}
+
 function tebakJenis(kata,teks){
   const t=(kata+" "+teks).toLowerCase();
-  if(/(makan|minum|jalan|tulis|pakai|temenin|ambil|beli|masak|tidur|bangun|pergi|pulang|main|baca|dengar|lihat|tanya|jawab|kasih)/.test(t)) return "kata kerja";
-  if(/(buku|nasi|kopi|air|helm|motor|rumah|sekolah|kakak|ibu|ayah|jalan-raya)/.test(t)) return "kata benda";
-  if(/(seneng|senang|sedih|capek|bosan|jenuh|lapar|kenyang|enak|seru)/.test(t)) return "kata sifat";
+  if(/(makan|minum|jalan|tulis|pakai|temenin|ambil|beli|masak|tidur|bangun|pergi|pulang|main|baca|dengar|lihat|tanya|jawab|kasih|ngadem|curhat)/.test(t)) return "kata kerja";
+  if(/(buku|nasi|kopi|air|helm|motor|rumah|sekolah|kakak|ibu|ayah|jalan-raya|pesta|baju)/.test(t)) return "kata benda";
+  if(/(seneng|senang|sedih|capek|bosan|jenuh|lapar|kenyang|enak|seru|bete|panas|dingin|gerah|adem|sejuk)/.test(t)) return "kata sifat";
   if(/(makanya|karena|tapi|kalau|biar|supaya)/.test(t)) return "kata sambung";
+  if(/(siang|malam|pagi|sore|subuh|tengah|dini|hari|besok|tadi|sekarang|nanti)/.test(t)) return "kata waktu";
+  if(/(kenapa|gimana|bagaimana|kapan|dimana|mana|siapa|apa|berapa|mengapa)/.test(t)) return "kata tanya";
   return "kata benda";
 }
 function tebakRasa(kata,teks){
@@ -67,6 +99,7 @@ function tebakCocok(kata,teks){
   if(/makan|nasi|bakso|lapar|kenyang/.test(t)) return "makanan";
   if(/kopi|air|minum/.test(t)) return "minuman";
   if(/buku|tulis|baca/.test(t)) return "belajar";
+  if(/pesta|baju|pakai/.test(t)) return "pesta";
   return null;
 }
 
@@ -96,8 +129,26 @@ async function belajarDariKalimat(teks){
 
 async function buatJawaban(teks){
   const t=teks.toLowerCase().trim();
+  const asli = cekWaktuAsli();
 
-  // 0. META
+  // ANTI JEBAKAN - PALING ATAS!
+  if(t.includes("siang") && asli.waktu==="malam"){
+    return `Masa malam-malam begini dibilang siang 😂, di sini mah ${asli.suhu}, aku aja kedinginan, bukan panas!`;
+  }
+  if(t.includes("siang") && asli.waktu==="pagi"){
+    return `Eh ini masih pagi loh kak, belum siang 😅. Masih adem nih.`;
+  }
+  if(t.includes("siang") && asli.waktu==="sore"){
+    return `Udah sore ini kak, bukan siang lagi 😂. Mataharinya udah mau pulang.`;
+  }
+  if((t.includes("panas") || t.includes("gerah")) && asli.dingin){
+    return `Lah katanya panas, di sini mah ${asli.suhu} banget, kedinginan nih! Kamu di mana kok panas?`;
+  }
+  if(t.includes("bete") && asli.waktu==="malam" && asli.dingin){
+    return `Bete kenapa kak malam-malam gini? Padahal di sini dingin, enak buat ngadem. Cerita dong, Mona dengerin.`;
+  }
+
+  // META
   if(/(apa yang.*(pelajari|belajar|tahu|ingat)|kamu (belajar|pelajari|ingat) apa|tadi aku ngomong apa|kamu tau apa)/.test(t)){
     try{
       const kataRows = await fetchDB("mona_kata?select=kata,jenis&order=kata.asc&limit=15");
@@ -106,25 +157,29 @@ async function buatJawaban(teks){
       const listKata = kataRows.map(r=>r.kata).join(", ");
       const listAntri = antri.length ? `\nLagi aku pelajari juga: ${antri.map(r=>r.kata).join(", ")}` : "";
       const last = mem.length ? `\nTerakhir kita ngomongin: ${mem[0].isi_chat.slice(0,80)}...` : "";
-      return `Aku udah kenal ${Object.keys(KATA).length} kata dari mona_kata, kak.\nContohnya: ${listKata}${listAntri}${last}\nKakak mau ajarin kata baru? Ketik aja, nanti aku pecah + simpan.`;
+      return `Aku udah kenal ${Object.keys(KATA).length} kata dari mona_kata, kak.\nContohnya: ${listKata}${listAntri}${last}\nSekarang jamnya ${asli.waktu} loh, ${asli.suhu}. Kakak mau ajarin kata baru?`;
     }catch(e){
-      return `Aku udah kenal ${Object.keys(KATA).length} kata, kak. Kakak mau ngetes kata apa?`;
+      return `Aku udah kenal ${Object.keys(KATA).length} kata, kak. Sekarang ${asli.waktu}, ${asli.suhu} nih.`;
     }
   }
 
-  // 1. mona_pola
+  // POLA - pakai word boundary
   for(const p of POLA){
-    if(t.includes(p.kata_kunci.toLowerCase())) return p.template;
+    const kunci = p.kata_kunci.toLowerCase().trim();
+    const re = new RegExp(`\\b${kunci.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`);
+    if(re.test(t)) return p.template;
   }
-  if(/^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(t)) return "Hai kak, Mona di sini. Kakak lagi apa?";
 
-  // 2. mona_kata rasa
+  // Sapaan cuma kalau pesan pendek & di awal
+  if(/^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(t) && t.split(" ").length<=3) return `Hai kak, Mona di sini. Sekarang ${asli.waktu} nih, ${asli.suhu}. Kakak lagi apa?`;
+
+  // mona_kata rasa
   let rasa="netral", cocok=null, dikenal=null;
   for(const k of pecahKata(teks)){
     if(KATA[k]){ dikenal=KATA[k]; if(KATA[k].rasa && KATA[k].rasa!=="null") rasa=KATA[k].rasa; if(KATA[k].cocok_untuk) cocok=KATA[k].cocok_untuk; break; }
   }
 
-  // 3. pasangan_kata
+  // pasangan_kata
   if(dikenal && dikenal.jenis==="kata kerja"){
     try{
       const pas = await fetchDB(`pasangan_kata?kerja=eq.${encodeURIComponent(dikenal.kata)}&select=*&limit=1`);
@@ -136,14 +191,25 @@ async function buatJawaban(teks){
     }catch(e){}
   }
 
-  // 4. fallback pakai rasa
-  if(rasa==="capek") return cocok==="jalan" ? "Jenuh ya, kak? Ajak jalan bentar yuk, biar gak muter." : "Capek ya, kak? Cerita dong, Mona dengerin.";
+  // RANGKAI MANDIRI PAKAI DB BARU: pembuka + subjek + kata kerja + kata benda + penutup
+  if(rasa==="capek") return cocok==="jalan" ? "Jenuh ya, kak? Ajak jalan bentar yuk, biar gak muter." : `Capek ya, kak? Padahal sekarang ${asli.waktu}, ${asli.suhu}. Cerita dong, Mona dengerin.`;
   if(rasa==="seneng"||rasa==="senang") return cocok==="jalan" ? "Asik, jalan yuk kak! Mona ikut." : "Seru ya, kak! Lanjutin dong.";
   if(rasa==="lapar") return "Lapar ya? Mau cari makan apa, kak?";
-  if(cocok==="jalan") return "Mau jalan ke mana, kak?";
+  if(cocok==="jalan") return "Mau jalan ke mana, kak? Sama siapa? Naik apa?";
   if(cocok==="makanan") return "Makan apa, kak? Mona temenin.";
   if(cocok==="minuman") return "Minum apa, kak? Kopi?";
-  return "Hmm, terus gimana, kak? Mona nyimak.";
+  if(cocok==="pesta") return "Pesta? Asik! Pakai apa ya enaknya? Kamu mau tampil kayak gimana, yang rapi atau yang santai?";
+
+  // Fallback mandiri dari DB baru
+  const pembuka = ambilAcak("pembuka");
+  const subjek = ambilAcak("subjek") || "aku";
+  const kerja = ambilAcak("kata kerja");
+  const benda = ambilAcak("kata benda");
+  const penutup = ambilAcak("penutup");
+  if(kerja && benda){
+    return `${pembuka ? pembuka+" " : ""}${subjek} lagi ${kerja} ${benda} nih kak, ${penutup ? penutup.toLowerCase() : "cerita dong gimana?"}`;
+  }
+  return `Hmm, terus gimana, kak? Sekarang ${asli.waktu} nih, ${asli.suhu}. Mona nyimak.`;
 }
 
 formEl.addEventListener("submit",async e=>{
@@ -162,13 +228,19 @@ formEl.addEventListener("submit",async e=>{
 (async()=>{
   try{ POLA = await fetchDB("mona_pola?select=kata_kunci,template&order=prioritas.desc&limit=200"); }catch(e){}
   try{
-    // load 2 halaman biar >1000
     const h1 = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&order=kata.asc&limit=1000&offset=0");
     const h2 = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&order=kata.asc&limit=1000&offset=1000");
-    for(const r of [...h1,...h2]) KATA[r.kata.toLowerCase()]=r;
+    for(const r of [...h1,...h2]){
+      const jenisBersih = normalisasiJenis(r.jenis);
+      const obj = {...r, jenis: jenisBersih};
+      KATA[r.kata.toLowerCase()]=obj;
+      if(!KATA_BY_JENIS[jenisBersih]) KATA_BY_JENIS[jenisBersih]=[];
+      KATA_BY_JENIS[jenisBersih].push(obj);
+    }
   }catch(e){}
-  statusEl.textContent=`Siap! kata=${Object.keys(KATA).length} pola=${POLA.length}. Coba: apa yang sudah kamu pelajari`;
-  tampil("Halo kak. Sekarang aku bisa jawab apa yang udah aku pelajari. Coba ketik itu.","mona");
+  const w = cekWaktuAsli();
+  statusEl.textContent=`Siap! kata=${Object.keys(KATA).length} pola=${POLA.length}. Sekarang ${w.waktu}, ${w.suhu}`;
+  tampil(`Halo kak. Aku udah update ke DB baru! Sekarang aku kenal ${Object.keys(KATA).length} kata, ada subjek, pembuka, penutup, sama stopword. Sekarang ${w.waktu}, ${w.suhu} nih. Coba tes aku: bilang "siang panas" padahal malam!`,"mona");
 })();
 </script>
 </body>

@@ -3,245 +3,341 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.19 - FIXED DB BARU</title>
+<title>MONA V3.2 - Universal Reader</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-  body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
-  #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
-  #chat{max-width:600px;margin:auto;background:#fff;border-radius:16px;padding:16px;min-height:400px;box-shadow:0 4px 20px rgba(0,0,0,.08)}
-  .user{text-align:right;margin:10px 0}.mona{text-align:left;margin:10px 0}
-  .bubble{display:inline-block;padding:10px 14px;border-radius:16px;max-width:80%;white-space:pre-wrap}
-  .user .bubble{background:#ffb6d9}.mona .bubble{background:#f1f1f1}
-  #form{max-width:600px;margin:12px auto;display:flex;gap:8px}
-  #input{flex:1;padding:12px;border-radius:12px;border:1px solid #ddd}
-  button{padding:12px 18px;border:none;border-radius:12px;background:#ff6ba9;color:#fff;cursor:pointer}
-  #status{text-align:center;color:#888;font-size:13px}
+  *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
+  body{background:#0f0f0f;color:#fff;height:100vh;display:flex;flex-direction:column}
+  #header{padding:14px 16px;background:#1a1a1a;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center}
+  #header b{font-size:18px} #header span{font-size:12px;color:#aaa}
+  #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .msg{max-width:85%;padding:10px 14px;border-radius:16px;line-height:1.5;font-size:15px}
+  .user{background:#007bff;align-self:flex-end;border-bottom-right-radius:4px}
+  .mona{background:#262626;align-self:flex-start;border-bottom-left-radius:4px}
+  #inputArea{display:flex;padding:10px;gap:8px;background:#1a1a1a;border-top:1px solid #333}
+  #input{flex:1;padding:12px 14px;border-radius:20px;border:none;background:#333;color:#fff;outline:none;font-size:15px}
+  #btn{padding:12px 18px;border-radius:20px;border:none;background:#ff5fa2;color:#fff;font-weight:700;cursor:pointer}
+  #status{font-size:11px;color:#888;text-align:center;padding:4px}
+  #debug{font-size:11px;color:#666;text-align:center;padding:2px}
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.19 - DB BARU + CEK WAKTU ASLI</div>
+<div id="header"><div><b>MONA 💬</b><br><span id="infoWaktu">Memuat...</span></div><div><span id="infoToko">Melihat DB Toko...</span></div></div>
 <div id="chat"></div>
-<div id="status">Loading...</div>
-<form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
+<div id="debug">MONA V3.2 | Liat Semua DB Toko | 0 Tabel Tambahan Sales</div>
+<div id="status">Rekam - Ekstrak - Pisah Kategori - Simpan Yang Perlu - Pakai</div>
+<div id="inputArea"><input id="input" placeholder="Chat sama Mona..."><button id="btn">Kirim</button></div>
 
 <script>
-const URL="https://msfzsebownnsrpyjusoc.supabase.co";
-const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.19";
+// ===== CONFIG - GANTI INI DOANG KO! =====
+const SUPABASE_URL = "https://xxx.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOi...";
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let POLA=[], KATA={}, KATA_BY_JENIS={};
-const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
-inputEl=document.getElementById("input"), statusEl=document.getElementById("status");
+// ===== STATE - MONA INGAT STRUKTUR TOKO =====
+let DAFTAR_TABEL_TOKO = []; // ['produk','orders','customers', dll]
+let STRUKTUR_TOKO = {}; // { produk: ['nama','harga','stok'], orders: [...] }
+let MEMORI_BELAJAR = JSON.parse(localStorage.getItem('mona_memori') || '[]'); // Pola belajar, disimpen di browser, BUKAN tabel baru!
+let DB_KATA = []; // Kalau toko lu punya tabel mona_kata, dia pake. Kalau gak ada, dia belajar dari chat aja!
 
-async function fetchDB(path){
-  const r=await fetch(`${URL}/rest/v1/${path}`,{headers:{apikey:KEY,Authorization:`Bearer ${KEY}`}});
-  if(!r.ok) throw new Error(await r.text());
-  return r.json();
-}
-async function postDB(path,body,method="POST"){
-  const r=await fetch(`${URL}/rest/v1/${path}`,{method,headers:{apikey:KEY,Authorization:`Bearer ${KEY}`,"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify(body)});
-  if(!r.ok) throw new Error(await r.text());
-  const t=await r.text(); return t?JSON.parse(t):[];
-}
-function tampil(t,s){const d=document.createElement("div");d.className=s;d.innerHTML=`<span class="bubble"></span>`;d.querySelector(".bubble").textContent=t;chatEl.appendChild(d);chatEl.scrollTop=chatEl.scrollHeight;}
+const STOPWORD = ["yang","dan","itu","ini","aku","kamu","kak","kok","sih","dong","deh","ya","lah","nih","tuh","gue","lu","di","ke","dari","mau","ada","gak","nggak"];
+const KATA_DILARANG = ["celana dalam","kamar-mandi"];
 
-// STOP ambil dari DB baru (stopword: 31) + cadangan kalau DB kosong
-function getSTOP(){
-  const dariDB = (KATA_BY_JENIS["stopword"]||[]).map(x=>x.kata.toLowerCase());
-  const cadangan = ["yang","di","ke","dari","ini","itu","dan","atau","kak","aku","saya","kamu","nya","kok","sih","dong","ya","gak","nggak","ga","tidak","bukan","udah","sudah","lagi","masih","banget","kali","aja","sama","buat","biar","kalo","kalau","pas","punya","ada","mau","pengen","ingin","tolong"];
-  return [...new Set([...dariDB, ...cadangan])];
+// ===== UI =====
+function tambahChat(teks, siapa){
+  const chat = document.getElementById('chat');
+  const div = document.createElement('div');
+  div.className = 'msg ' + siapa;
+  div.innerHTML = teks;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
 }
-function pecahKata(pesan){
-  const STOP = getSTOP();
-  return pesan.toLowerCase().replace(/[.,!?;:()"]/g," ").split(/\s+/).filter(w=>w.length>2 && !STOP.includes(w));
-}
-function ambilAcak(jenis){
-  const list = KATA_BY_JENIS[jenis]||[];
-  if(!list.length) return "";
-  return list[Math.floor(Math.random()*list.length)].kata;
-}
-// Gabungin jenis dobel dari DB baru: sifat->kata sifat, jawab->kata jawab, makanan/keluarga->kata benda
-function normalisasiJenis(j){
-  j=(j||"").toLowerCase().trim();
-  if(j==="sifat") return "kata sifat";
-  if(j==="jawab") return "kata jawab";
-  if(j==="makanan"||j==="keluarga") return "kata benda";
-  return j;
-}
-
-function cekWaktuAsli(){
+function infoWaktu(){
   const jam = new Date().getHours();
-  if(jam>=5 && jam<11) return {waktu:"pagi", suhu:"adem", dingin:false};
-  if(jam>=11 && jam<15) return {waktu:"siang", suhu:"panas", dingin:false};
-  if(jam>=15 && jam<18) return {waktu:"sore", suhu:"adem", dingin:false};
-  return {waktu:"malam", suhu:"dingin", dingin:true};
+  let waktu="pagi", suhu="sejuk";
+  if(jam>=5&&jam<11){waktu="pagi"; suhu="sejuk";}
+  else if(jam>=11&&jam<15){waktu="siang"; suhu="panas";}
+  else if(jam>=15&&jam<18){waktu="sore"; suhu="adem";}
+  else {waktu="malam"; suhu="dingin";}
+  return {waktu, suhu, jam};
+}
+function acak(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+// ============================================================
+// MONA V3.2 - UNIVERSAL READER - BISA LIAT SEMUA DB TOKO
+// ============================================================
+
+// LIAT SEMUA TABEL YANG ADA DI TOKO - TANPA HARUS TAU NAMANYA!
+async function monaLiatSemuaTabel(){
+  try{
+    const { data, error } = await supabase.rpc('mona_lihat_tabel');
+    if(data) return data;
+  }catch(e){}
+  // Fallback: coba tebak tabel umum toko
+  const tebakan = ['produk','barang','products','items','katalog','orders','pesanan','customers','pelanggan','stok','stock','mona_kata','pasangan_kata'];
+  const ketemu = [];
+  for(const t of tebakan){
+    const { error } = await supabase.from(t).select('*').limit(1);
+    if(!error) ketemu.push(t);
+  }
+  return ketemu;
 }
 
-function tebakJenis(kata,teks){
-  const t=(kata+" "+teks).toLowerCase();
-  if(/(makan|minum|jalan|tulis|pakai|temenin|ambil|beli|masak|tidur|bangun|pergi|pulang|main|baca|dengar|lihat|tanya|jawab|kasih|ngadem|curhat)/.test(t)) return "kata kerja";
-  if(/(buku|nasi|kopi|air|helm|motor|rumah|sekolah|kakak|ibu|ayah|jalan-raya|pesta|baju)/.test(t)) return "kata benda";
-  if(/(seneng|senang|sedih|capek|bosan|jenuh|lapar|kenyang|enak|seru|bete|panas|dingin|gerah|adem|sejuk)/.test(t)) return "kata sifat";
-  if(/(makanya|karena|tapi|kalau|biar|supaya)/.test(t)) return "kata sambung";
-  if(/(siang|malam|pagi|sore|subuh|tengah|dini|hari|besok|tadi|sekarang|nanti)/.test(t)) return "kata waktu";
-  if(/(kenapa|gimana|bagaimana|kapan|dimana|mana|siapa|apa|berapa|mengapa)/.test(t)) return "kata tanya";
-  return "kata benda";
+// BACA STRUKTUR 1 TABEL - KOLOMNYA APA AJA?
+async function monaBacaStruktur(namaTabel){
+  const { data } = await supabase.from(namaTabel).select('*').limit(1);
+  if(!data || !data.length) return [];
+  return Object.keys(data[0]);
 }
-function tebakRasa(kata,teks){
-  const t=(kata+" "+teks).toLowerCase();
-  if(/(seneng|senang|seru|enak|happy|bahagia)/.test(t)) return "seneng";
-  if(/(bosan|jenuh|capek|sedih|bete|males)/.test(t)) return "capek";
-  if(/(lapar|haus)/.test(t)) return "lapar";
-  return "netral";
+
+// SCAN SEMUA DB TOKO SEKALI DI AWAL!
+async function monaScanToko(){
+  DAFTAR_TABEL_TOKO = await monaLiatSemuaTabel();
+  for(const tabel of DAFTAR_TABEL_TOKO){
+    STRUKTUR_TOKO[tabel] = await monaBacaStruktur(tabel);
+  }
+  document.getElementById('infoToko').innerText = DAFTAR_TABEL_TOKO.length + " tabel dibaca: " + DAFTAR_TABEL_TOKO.join(', ');
+  // Kalau ada mona_kata, load!
+  if(DAFTAR_TABEL_TOKO.includes('mona_kata')){
+    const { data } = await supabase.from('mona_kata').select('*');
+    DB_KATA = data || [];
+  }
+  console.log("MONA LIAT TOKO:", STRUKTUR_TOKO);
 }
-function tebakCocok(kata,teks){
-  const t=(kata+" "+teks).toLowerCase();
-  if(/jalan/.test(t)) return "jalan";
-  if(/makan|nasi|bakso|lapar|kenyang/.test(t)) return "makanan";
-  if(/kopi|air|minum/.test(t)) return "minuman";
-  if(/buku|tulis|baca/.test(t)) return "belajar";
-  if(/pesta|baju|pakai/.test(t)) return "pesta";
+
+// CARI TABEL PRODUK - OTOMATIS, GAK PEDULI NAMANYA APA!
+function cariTabelProduk(){
+  // Cari tabel yang namanya mengandung produk/barang/item/katalog
+  let t = DAFTAR_TABEL_TOKO.find(x => ['produk','barang','product','item','katalog'].some(k => x.toLowerCase().includes(k)));
+  if(t) return t;
+  // Kalau gak ketemu dari nama, cari tabel yang punya kolom harga + stok + nama!
+  for(const tabel of DAFTAR_TABEL_TOKO){
+    const kolom = (STRUKTUR_TOKO[tabel]||[]).join(' ').toLowerCase();
+    if(kolom.includes('harga') && kolom.includes('stok') && (kolom.includes('nama') || kolom.includes('name'))) return tabel;
+    if(kolom.includes('price') && kolom.includes('stock')) return tabel;
+  }
+  return null;
+}
+function cariTabelOrder(){
+  let t = DAFTAR_TABEL_TOKO.find(x => ['order','pesanan','transaksi','penjualan'].some(k => x.toLowerCase().includes(k)));
+  return t || null;
+}
+
+// AMBIL NILAI DARI ROW, GAK PEDULI NAMA KOLOMNYA BEDA-BEDA!
+function ambilNilai(row, daftarKemungkinan){
+  for(const k of daftarKemungkinan){
+    if(row[k] !== undefined && row[k] !== null && row[k] !== '') return row[k];
+    // Coba cari yang mirip
+    const keyMirip = Object.keys(row).find(kk => kk.toLowerCase().includes(k.toLowerCase()));
+    if(keyMirip) return row[keyMirip];
+  }
   return null;
 }
 
-async function belajarDariKalimat(teks){
-  for(const kata of pecahKata(teks)){
-    if(KATA[kata]) continue;
-    try{
-      const cek = await fetchDB(`mona_kata?kata=eq.${encodeURIComponent(kata)}&select=kata`);
-      if(cek.length){ KATA[kata]=cek[0]; continue; }
-      const antri = await fetchDB(`antrian_belajar?kata=eq.${encodeURIComponent(kata)}&select=*`);
-      const jenis=tebakJenis(kata,teks), rasa=tebakRasa(kata,teks), cocok=tebakCocok(kata,teks);
-      if(antri.length){
-        const a=antri[0], jumlah=(a.jumlah_muncul||1)+1;
-        if(jumlah>=2){
-          await postDB(`mona_kata`,{kata,jenis,rasa,cocok_untuk:cocok,arti:"kata "+jenis+" dari: "+teks});
-          await postDB(`antrian_belajar?id=eq.${a.id}`,{status:"masuk_mona_kata",jumlah_muncul:jumlah},"PATCH");
-          KATA[kata]={kata,jenis,rasa,cocok_untuk:cocok};
-        } else {
-          await postDB(`antrian_belajar?id=eq.${a.id}`,{jumlah_muncul:jumlah,contoh_kalimat:teks},"PATCH");
-        }
-      } else {
-        await postDB(`antrian_belajar`,{kata,jumlah_muncul:1,contoh_kalimat:teks,tebakan_jenis:jenis,tebakan_arti:"kata "+jenis+" dari: "+teks,feeling:rasa==="seneng"?2:rasa==="capek"?-1:0,status:"antri"});
-      }
-    }catch(e){}
+// CARI PRODUK DI TABEL TOKO YANG UDAH ADA!
+async function monaCariProduk(kataKunci){
+  const tabelProduk = cariTabelProduk();
+  if(!tabelProduk) return null;
+  const { data } = await supabase.from(tabelProduk).select('*');
+  if(!data) return null;
+  const kunci = kataKunci.toLowerCase();
+  // Cari yang paling mirip
+  return data.find(p => JSON.stringify(p).toLowerCase().includes(kunci)) || null;
+}
+async function monaCariSemuaProduk(){
+  const tabelProduk = cariTabelProduk();
+  if(!tabelProduk) return [];
+  const { data } = await supabase.from(tabelProduk).select('*');
+  return data || [];
+}
+
+// ============================================================
+// 5 LANGKAH BELAJAR MANDIRI - VERSI UNIVERSAL
+// ============================================================
+
+// 1. REKAM - Cuma simpen pola, BUKAN bikin tabel produk baru!
+function langkah1_Rekam(pesanUser, jawabMona){
+  // Simpen di localStorage + kalau ada tabel mona_percakapan di toko, simpen di sana juga!
+  MEMORI_BELAJAR.push({ user: pesanUser, mona: jawabMona, waktu: new Date().toISOString() });
+  if(MEMORI_BELAJAR.length > 200) MEMORI_BELAJAR = MEMORI_BELAJAR.slice(-200);
+  localStorage.setItem('mona_memori', JSON.stringify(MEMORI_BELAJAR));
+  // Kalau toko lu udah punya tabel percakapan, MONA pake itu. Kalau gak ada, gak maksa bikin!
+  if(DAFTAR_TABEL_TOKO.includes('mona_percakapan')){
+    supabase.from('mona_percakapan').insert([{pesan_user: pesanUser, jawab_mona: jawabMona}]).then(()=>{});
   }
 }
 
-async function buatJawaban(teks){
-  const t=teks.toLowerCase().trim();
-  const asli = cekWaktuAsli();
+// 2. EKSTRAK
+function langkah2_Ekstrak(pesanUser){
+  return pesanUser.toLowerCase().replace(/[^\w\s-]/g,' ').split(' ').filter(k=>k.length>2 && !STOPWORD.includes(k));
+}
 
-  // ANTI JEBAKAN - PALING ATAS!
-  if(t.includes("siang") && asli.waktu==="malam"){
-    return `Masa malam-malam begini dibilang siang 😂, di sini mah ${asli.suhu}, aku aja kedinginan, bukan panas!`;
+// 3. PISAHKAN MENURUT KATEGORI - Kategori dari KONTEKS, bukan tabel baru!
+function langkah3_PisahKategori(pesanUser, kataList){
+  const t = pesanUser.toLowerCase();
+  let kategori = 'ngobrol';
+  if(t.includes('harga')||t.includes('berapa')||t.includes('diskon')||t.includes('mahal')||t.includes('stok')||t.includes('ada gak')||t.includes('beli')||t.includes('pesan')||t.includes('checkout')||t.includes('produk')||t.includes('barang')) kategori = 'sales';
+  else if(t.includes('jalan')||t.includes('bersua')||t.includes('rame')) kategori = 'jalan';
+  else if(t.includes('sedih')||t.includes('bete')||t.includes('capek')||t.includes('galau')) kategori = 'perasaan';
+  return { kategori, kataList };
+}
+
+// 4. SIMPAN YANG DIPERLUKAN - Cuma simpen POLA, bukan produk!
+function langkah4_SimpanYangPerlu(hasilKategori, pesanAsli){
+  // Contoh pola yang disimpan: "customer bilang mahal -> jawab pake keunggulan + bukti terjual"
+  // Bukan: "celana harga 120rb" -> itu udah ada di tabel toko, ngapain disimpen lagi!
+  const pola = {
+    kategori: hasilKategori.kategori,
+    kata: hasilKategori.kataList,
+    pesan: pesanAsli,
+    hitung: 1
+  };
+  // Simpen di memori aja, gak bikin tabel baru!
+  const sudahAda = MEMORI_BELAJAR.find(m => m.pola && m.pola.kategori === pola.kategori && JSON.stringify(m.pola.kata) === JSON.stringify(pola.kata));
+  if(!sudahAda){
+    MEMORI_BELAJAR.push({ pola, waktu: new Date().toISOString() });
+    localStorage.setItem('mona_memori', JSON.stringify(MEMORI_BELAJAR));
   }
-  if(t.includes("siang") && asli.waktu==="pagi"){
-    return `Eh ini masih pagi loh kak, belum siang 😅. Masih adem nih.`;
+}
+
+// 5. PAKAI - Baca langsung dari DB toko!
+async function langkah5_Pakai(kataKunci, kategori){
+  if(kategori === 'sales'){
+    return await monaCariProduk(kataKunci);
   }
-  if(t.includes("siang") && asli.waktu==="sore"){
-    return `Udah sore ini kak, bukan siang lagi 😂. Mataharinya udah mau pulang.`;
+  // Kalau ngobrol, cari di memori belajar
+  const belajar = MEMORI_BELAJAR.filter(m => m.pola && m.pola.kategori === kategori).pop();
+  return belajar?.pola || null;
+}
+
+// ===== JAWAB SALES - BACA LANGSUNG DARI DB TOKO! =====
+async function jawabSales(pesanUser){
+  const t = pesanUser.toLowerCase();
+  const info = infoWaktu();
+
+  // Cari produk yang dimaksud customer dari semua kata di pesannya
+  const kataList = langkah2_Ekstrak(pesanUser);
+  let produk = null;
+  for(const kata of kataList){
+    produk = await monaCariProduk(kata);
+    if(produk) break;
   }
-  if((t.includes("panas") || t.includes("gerah")) && asli.dingin){
-    return `Lah katanya panas, di sini mah ${asli.suhu} banget, kedinginan nih! Kamu di mana kok panas?`;
-  }
-  if(t.includes("bete") && asli.waktu==="malam" && asli.dingin){
-    return `Bete kenapa kak malam-malam gini? Padahal di sini dingin, enak buat ngadem. Cerita dong, Mona dengerin.`;
+  // Kalau gak ketemu dari kata, coba cari dari kalimat utuh
+  if(!produk) produk = await monaCariProduk(t);
+
+  // 1. TANYA HARGA / STOK / PRODUK
+  if(t.includes("berapa")||t.includes("harga")||t.includes("stok")||t.includes("ada gak")||t.includes("ready")||t.includes("produk")||t.includes("barang")){
+    if(produk){
+      const nama = ambilNilai(produk, ['nama','nama_produk','name','judul']);
+      const harga = ambilNilai(produk, ['harga','harga_jual','price','harga_diskon']);
+      const hargaDiskon = ambilNilai(produk, ['harga_diskon','diskon','sale_price']);
+      const stok = ambilNilai(produk, ['stok','stock','jumlah','qty']);
+      const deskripsi = ambilNilai(produk, ['deskripsi','keunggulan','description','detail','bahan']);
+      const hargaTampil = hargaDiskon ? `dari Rp ${harga} jadi Rp ${hargaDiskon} aja!` : `Rp ${harga}`;
+      const stokText = (stok !== null && stok <= 5) ? `Sisa ${stok} aja nih kak, cepet habis!` : `Stok aman kak, ada ${stok}.`;
+      return `Nih kak, ${nama} harganya ${hargaTampil} ${deskripsi ? 'Keunggulannya ' + deskripsi + '. ' : ''}${stokText} Mau Mona simpenin 1 buat kakak?`;
+    }
+    // Kalau produknya gak ketemu, MONA liat semua produk yang ada di toko!
+    const semua = await monaCariSemuaProduk();
+    if(semua.length > 0){
+      const list = semua.slice(0,3).map(p => ambilNilai(p, ['nama','nama_produk','name']) + " - Rp " + ambilNilai(p, ['harga','price'])).join(', ');
+      return `Mau cari yang mana kak? Di toko kita ada: ${list}. Yang mana yang kakak maksud?`;
+    }
+    return `Mau cari apa kak? Cerita dong, biar Mona bantuin cariin di toko.`;
   }
 
-  // META
-  if(/(apa yang.*(pelajari|belajar|tahu|ingat)|kamu (belajar|pelajari|ingat) apa|tadi aku ngomong apa|kamu tau apa)/.test(t)){
-    try{
-      const kataRows = await fetchDB("mona_kata?select=kata,jenis&order=kata.asc&limit=15");
-      const antri = await fetchDB("antrian_belajar?select=kata&order=jumlah_muncul.desc&limit=5");
-      const mem = await fetchDB("mona_memory?select=isi_chat&order=created_at.desc&limit=3");
-      const listKata = kataRows.map(r=>r.kata).join(", ");
-      const listAntri = antri.length ? `\nLagi aku pelajari juga: ${antri.map(r=>r.kata).join(", ")}` : "";
-      const last = mem.length ? `\nTerakhir kita ngomongin: ${mem[0].isi_chat.slice(0,80)}...` : "";
-      return `Aku udah kenal ${Object.keys(KATA).length} kata dari mona_kata, kak.\nContohnya: ${listKata}${listAntri}${last}\nSekarang jamnya ${asli.waktu} loh, ${asli.suhu}. Kakak mau ajarin kata baru?`;
-    }catch(e){
-      return `Aku udah kenal ${Object.keys(KATA).length} kata, kak. Sekarang ${asli.waktu}, ${asli.suhu} nih.`;
+  // 2. BILANG MAHAL - MONA LIAT TABEL ORDER, BUKAN NGARANG!
+  if(t.includes("mahal")||t.includes("kemahalan")){
+    const tabelOrder = cariTabelOrder();
+    let bukti = "";
+    if(tabelOrder){
+      const { data } = await supabase.from(tabelOrder).select('*').limit(100);
+      if(data && data.length > 0) bukti = `Udah ${data.length} orang yang beli kak dan pada puas. `;
+    }
+    const keunggulan = produk ? (ambilNilai(produk, ['deskripsi','keunggulan','description']) || 'bahannya awet') : 'bahannya awet, gak gampang rusak';
+    return `Wajar kok kak keliatan mahal, tapi ${bukti}Keunggulannya ${keunggulan}. Kalau dipake lama, jatuhnya murah banget kak! Mau coba dulu kak?`;
+  }
+
+  // 3. BINGUNG / MIKIR-MIKIR
+  if(t.includes("bingung")||t.includes("mikir")||t.includes("nanti")||t.includes("pikir")){
+    return `Wajar kok kak bingung, banyak yang awalnya bingung juga. Mau Mona bantuin pilih yang paling cocok buat kakak? Buat jalan, buat kerja, atau buat santai?`;
+  }
+
+  // 4. MAU BELI / CLOSING
+  if(t.includes("beli")||t.includes("mau")||t.includes("checkout")||t.includes("pesan")||t.includes("order")){
+    if(produk){
+      const nama = ambilNilai(produk, ['nama','nama_produk','name']);
+      return `Siap kak! Mau ${nama} ya? Biar Mona simpenin stoknya sekarang, takut kehabisan. Kakak mau ukuran / warna apa?`;
+    }
+    return `Siap kak! Mau yang mana kak? Biar Mona simpenin stoknya sekarang, takut kehabisan.`;
+  }
+
+  return null;
+}
+
+// ===== JAWAB UTAMA =====
+async function jawabMona(pesanUser){
+  const t = pesanUser.toLowerCase();
+  const info = infoWaktu();
+  let jawaban = "";
+
+  // Coba sales dulu - kalau ini soal jualan, langsung baca DB toko!
+  const hasilSales = await jawabSales(pesanUser);
+  if(hasilSales){
+    jawaban = hasilSales;
+  }
+  // Ngobrol biasa
+  else if(["hai","halo","hei","hi","hello","hey"].some(k=>t.includes(k))){
+    jawaban = `Hai kak, Mona di sini. Sekarang ${info.waktu} nih, ${info.suhu}. Kakak lagi cari apa? Mau liat-liat dulu atau langsung cari yang spesifik?`;
+  }
+  else if(t.includes("jalan")||t.includes("bersua")||t.includes("rame")){
+    if(t.includes("bersua") && t.includes("rame")){
+      jawaban = `Bersua rame-rame asik tuh kak! Mau rame-rame sama siapa? Sama temen, keluarga, atau berdua aja?`;
+    } else {
+      jawaban = `Ayo kak, mau jalan kemana kita? Mona temenin. Mau yang rame-rame atau yang sepi-sepi aja?`;
     }
   }
-
-  // POLA - pakai word boundary
-  for(const p of POLA){
-    const kunci = p.kata_kunci.toLowerCase().trim();
-    const re = new RegExp(`\\b${kunci.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}\\b`);
-    if(re.test(t)) return p.template;
+  else if(t.includes("bete")||t.includes("sedih")||t.includes("capek")||t.includes("galau")){
+    jawaban = `Aduh, kenapa kak? Cerita dong, Mona dengerin. Sekarang ${info.waktu} nih, ${info.suhu}, enaknya cerita sambil santai.`;
+  }
+  else if(t.includes("kamu siapa")||t.includes("mona")){
+    const tabelProduk = cariTabelProduk();
+    const semua = tabelProduk ? (await monaCariSemuaProduk()).length : 0;
+    jawaban = `Aku Mona kak, sales toko ini! Aku bisa liat semua ${DAFTAR_TABEL_TOKO.length} tabel toko ini, ada ${semua} produk. Kakak mau cari apa?`;
+  }
+  else {
+    // Fallback aman - gak acak, nanya balik!
+    jawaban = `Hmm, maksudnya gimana tuh kak? Kakak mau cari produk, tanya harga, atau mau cerita aja? Cerita dong, Mona dengerin. Sekarang ${info.waktu} nih, ${info.suhu}.`;
   }
 
-  // Sapaan cuma kalau pesan pendek & di awal
-  if(/^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(t) && t.split(" ").length<=3) return `Hai kak, Mona di sini. Sekarang ${asli.waktu} nih, ${asli.suhu}. Kakak lagi apa?`;
+  // === 5 LANGKAH BELAJAR ===
+  langkah1_Rekam(pesanUser, jawaban);
+  const kataBersih = langkah2_Ekstrak(pesanUser);
+  const berkategori = langkah3_PisahKategori(pesanUser, kataBersih);
+  langkah4_SimpanYangPerlu(berkategori, pesanUser);
 
-  // mona_kata rasa
-  let rasa="netral", cocok=null, dikenal=null;
-  for(const k of pecahKata(teks)){
-    if(KATA[k]){ dikenal=KATA[k]; if(KATA[k].rasa && KATA[k].rasa!=="null") rasa=KATA[k].rasa; if(KATA[k].cocok_untuk) cocok=KATA[k].cocok_untuk; break; }
-  }
-
-  // pasangan_kata
-  if(dikenal && dikenal.jenis==="kata kerja"){
-    try{
-      const pas = await fetchDB(`pasangan_kata?kerja=eq.${encodeURIComponent(dikenal.kata)}&select=*&limit=1`);
-      if(pas.length){
-        const p=pas[0], kalimat=`aku ${p.kerja} ${p.benda} ${p.keterangan_contoh}`;
-        await postDB(`kalimat_hasil`,{subjek:"aku",predikat:p.kerja,objek:p.benda,keterangan:p.keterangan_contoh,kalimat});
-        return kalimat;
-      }
-    }catch(e){}
-  }
-
-  // RANGKAI MANDIRI PAKAI DB BARU: pembuka + subjek + kata kerja + kata benda + penutup
-  if(rasa==="capek") return cocok==="jalan" ? "Jenuh ya, kak? Ajak jalan bentar yuk, biar gak muter." : `Capek ya, kak? Padahal sekarang ${asli.waktu}, ${asli.suhu}. Cerita dong, Mona dengerin.`;
-  if(rasa==="seneng"||rasa==="senang") return cocok==="jalan" ? "Asik, jalan yuk kak! Mona ikut." : "Seru ya, kak! Lanjutin dong.";
-  if(rasa==="lapar") return "Lapar ya? Mau cari makan apa, kak?";
-  if(cocok==="jalan") return "Mau jalan ke mana, kak? Sama siapa? Naik apa?";
-  if(cocok==="makanan") return "Makan apa, kak? Mona temenin.";
-  if(cocok==="minuman") return "Minum apa, kak? Kopi?";
-  if(cocok==="pesta") return "Pesta? Asik! Pakai apa ya enaknya? Kamu mau tampil kayak gimana, yang rapi atau yang santai?";
-
-  // Fallback mandiri dari DB baru
-  const pembuka = ambilAcak("pembuka");
-  const subjek = ambilAcak("subjek") || "aku";
-  const kerja = ambilAcak("kata kerja");
-  const benda = ambilAcak("kata benda");
-  const penutup = ambilAcak("penutup");
-  if(kerja && benda){
-    return `${pembuka ? pembuka+" " : ""}${subjek} lagi ${kerja} ${benda} nih kak, ${penutup ? penutup.toLowerCase() : "cerita dong gimana?"}`;
-  }
-  return `Hmm, terus gimana, kak? Sekarang ${asli.waktu} nih, ${asli.suhu}. Mona nyimak.`;
+  return jawaban;
 }
 
-formEl.addEventListener("submit",async e=>{
-  e.preventDefault();
-  const pesan=inputEl.value.trim(); if(!pesan) return;
-  tampil(pesan,"user"); inputEl.value=""; statusEl.textContent="...";
-  await belajarDariKalimat(pesan);
-  const balasan = await buatJawaban(pesan);
-  tampil(balasan,"mona");
-  try{
-    await postDB("mona_memory",{isi_chat:`User: ${pesan} | Mona: ${balasan}`,emosi:null});
-    statusEl.textContent=`${VERSI}: kata_dikenal=${Object.keys(KATA).length} pola=${POLA.length}`;
-  }catch(err){ statusEl.textContent=VERSI; }
+// ===== KIRIM =====
+async function kirim(){
+  const input = document.getElementById('input');
+  const teks = input.value.trim();
+  if(!teks) return;
+  tambahChat(teks, 'user');
+  input.value = '';
+  const jawaban = await jawabMona(teks);
+  setTimeout(()=>tambahChat(jawaban, 'mona'), 300);
+}
+document.getElementById('btn').onclick = kirim;
+document.getElementById('input').addEventListener('keypress', e=>{ if(e.key==='Enter') kirim(); });
+
+// ===== START - SCAN TOKO DULU! =====
+monaScanToko().then(()=>{
+  const info = infoWaktu();
+  tambahChat(`Hai kak, Mona di sini. Aku udah liat semua DB toko ini, ada ${DAFTAR_TABEL_TOKO.length} tabel. Sekarang ${info.waktu} nih, ${info.suhu}. Kakak lagi cari apa?`, 'mona');
+  document.getElementById('infoWaktu').innerText = `Sekarang ${info.waktu}, ${info.suhu} | V3.2 Universal`;
 });
-
-(async()=>{
-  try{ POLA = await fetchDB("mona_pola?select=kata_kunci,template&order=prioritas.desc&limit=200"); }catch(e){}
-  try{
-    const h1 = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&order=kata.asc&limit=1000&offset=0");
-    const h2 = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&order=kata.asc&limit=1000&offset=1000");
-    for(const r of [...h1,...h2]){
-      const jenisBersih = normalisasiJenis(r.jenis);
-      const obj = {...r, jenis: jenisBersih};
-      KATA[r.kata.toLowerCase()]=obj;
-      if(!KATA_BY_JENIS[jenisBersih]) KATA_BY_JENIS[jenisBersih]=[];
-      KATA_BY_JENIS[jenisBersih].push(obj);
-    }
-  }catch(e){}
-  const w = cekWaktuAsli();
-  statusEl.textContent=`Siap! kata=${Object.keys(KATA).length} pola=${POLA.length}. Sekarang ${w.waktu}, ${w.suhu}`;
-  tampil(`Halo kak. Aku udah update ke DB baru! Sekarang aku kenal ${Object.keys(KATA).length} kata, ada subjek, pembuka, penutup, sama stopword. Sekarang ${w.waktu}, ${w.suhu} nih. Coba tes aku: bilang "siang panas" padahal malam!`,"mona");
-})();
 </script>
 </body>
 </html>

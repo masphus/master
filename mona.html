@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.6</title>
+<title>Mona V2.5.7</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.6 - DB DRIVEN</div>
+<div id="versi">MONA V2.5.7 - DB DRIVEN</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,7 +26,7 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.6";
+const VERSI="V2.5.7";
 
 let POLA=[], SEMUA_SKEMA=[];
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
@@ -178,7 +178,6 @@ async function cariDiToko(pesan){
   return {tabel: tabel.table_name, data: data.slice(0,3), pengganti, total: all.length, barang, list};
 }
 
-// FIX: fuzzy, gak harus semua kata match
 function skorPola(bersih, kataKata, pola){
   const kk=(pola.kata_kunci||"").toLowerCase().trim();
   if(!kk || kk==="__" || kk.startsWith("__")) return 0;
@@ -256,7 +255,7 @@ formEl.addEventListener("submit",async e=>{
   await load();
   await intipDatabase();
   statusEl.textContent=`Siap! ${SEMUA_SKEMA.length} tabel, ${POLA.length} pola`;
-  const sapaan = ambilTemplate("sapaan") || ambilTemplate("fallback") || "";
+  const sapaan = ambilTemplate("sapaan");
   if(sapaan) tampil(sapaan,"mona");
 })();
 </script>

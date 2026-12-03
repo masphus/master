@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.16</title>
+<title>Mona V2.5.17</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.16 - BELAJAR + RASA</div>
+<div id="versi">MONA V2.5.17 - BELAJAR + RASA + META</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,7 +26,7 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.16";
+const VERSI="V2.5.17";
 
 let POLA=[], KATA={}, MEMORY=[];
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
@@ -70,7 +70,6 @@ function tebakCocok(kata,teks){
   return null;
 }
 
-// BELAJAR: pecah -> antrian_belajar -> mona_kata
 async function belajarDariKalimat(teks){
   for(const kata of pecahKata(teks)){
     if(KATA[kata]) continue;
@@ -98,19 +97,34 @@ async function belajarDariKalimat(teks){
 async function buatJawaban(teks){
   const t=teks.toLowerCase().trim();
 
-  // 1. mona_pola (persona)
+  // 0. META
+  if(/(apa yang.*(pelajari|belajar|tahu|ingat)|kamu (belajar|pelajari|ingat) apa|tadi aku ngomong apa|kamu tau apa)/.test(t)){
+    try{
+      const kataRows = await fetchDB("mona_kata?select=kata,jenis&order=kata.asc&limit=15");
+      const antri = await fetchDB("antrian_belajar?select=kata&order=jumlah_muncul.desc&limit=5");
+      const mem = await fetchDB("mona_memory?select=isi_chat&order=created_at.desc&limit=3");
+      const listKata = kataRows.map(r=>r.kata).join(", ");
+      const listAntri = antri.length ? `\nLagi aku pelajari juga: ${antri.map(r=>r.kata).join(", ")}` : "";
+      const last = mem.length ? `\nTerakhir kita ngomongin: ${mem[0].isi_chat.slice(0,80)}...` : "";
+      return `Aku udah kenal ${Object.keys(KATA).length} kata dari mona_kata, kak.\nContohnya: ${listKata}${listAntri}${last}\nKakak mau ajarin kata baru? Ketik aja, nanti aku pecah + simpan.`;
+    }catch(e){
+      return `Aku udah kenal ${Object.keys(KATA).length} kata, kak. Kakak mau ngetes kata apa?`;
+    }
+  }
+
+  // 1. mona_pola
   for(const p of POLA){
     if(t.includes(p.kata_kunci.toLowerCase())) return p.template;
   }
   if(/^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(t)) return "Hai kak, Mona di sini. Kakak lagi apa?";
 
-  // 2. mona_kata (rasa + cocok_untuk)
+  // 2. mona_kata rasa
   let rasa="netral", cocok=null, dikenal=null;
   for(const k of pecahKata(teks)){
     if(KATA[k]){ dikenal=KATA[k]; if(KATA[k].rasa && KATA[k].rasa!=="null") rasa=KATA[k].rasa; if(KATA[k].cocok_untuk) cocok=KATA[k].cocok_untuk; break; }
   }
 
-  // 3. pasangan_kata -> kalimat_hasil
+  // 3. pasangan_kata
   if(dikenal && dikenal.jenis==="kata kerja"){
     try{
       const pas = await fetchDB(`pasangan_kata?kerja=eq.${encodeURIComponent(dikenal.kata)}&select=*&limit=1`);
@@ -122,7 +136,7 @@ async function buatJawaban(teks){
     }catch(e){}
   }
 
-  // 4. jawab pakai rasa, BUKAN arti
+  // 4. fallback pakai rasa
   if(rasa==="capek") return cocok==="jalan" ? "Jenuh ya, kak? Ajak jalan bentar yuk, biar gak muter." : "Capek ya, kak? Cerita dong, Mona dengerin.";
   if(rasa==="seneng"||rasa==="senang") return cocok==="jalan" ? "Asik, jalan yuk kak! Mona ikut." : "Seru ya, kak! Lanjutin dong.";
   if(rasa==="lapar") return "Lapar ya? Mau cari makan apa, kak?";
@@ -148,11 +162,13 @@ formEl.addEventListener("submit",async e=>{
 (async()=>{
   try{ POLA = await fetchDB("mona_pola?select=kata_kunci,template&order=prioritas.desc&limit=200"); }catch(e){}
   try{
-    const rows = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&limit=5000");
-    for(const r of rows) KATA[r.kata.toLowerCase()]=r;
+    // load 2 halaman biar >1000
+    const h1 = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&order=kata.asc&limit=1000&offset=0");
+    const h2 = await fetchDB("mona_kata?select=kata,jenis,rasa,cocok_untuk&order=kata.asc&limit=1000&offset=1000");
+    for(const r of [...h1,...h2]) KATA[r.kata.toLowerCase()]=r;
   }catch(e){}
-  statusEl.textContent=`Siap! kata=${Object.keys(KATA).length} pola=${POLA.length}. Coba: bosan / temenin kakak jalan / makan`;
-  tampil("Halo kak. Sekarang aku belajar per kata, baca rasa + cocok_untuk, bukan baca arti. Coba: aku bosan banget","mona");
+  statusEl.textContent=`Siap! kata=${Object.keys(KATA).length} pola=${POLA.length}. Coba: apa yang sudah kamu pelajari`;
+  tampil("Halo kak. Sekarang aku bisa jawab apa yang udah aku pelajari. Coba ketik itu.","mona");
 })();
 </script>
 </body>

@@ -1,29 +1,37 @@
 <!DOCTYPE html>
-<html>
-<body style="font-family:sans-serif; text-align:center; padding:40px;">
-<h2>Tes Mona V 1.0.0</h2>
-<button onclick="tes()" style="padding:15px 30px; font-size:18px;">TES SIMPAN</button>
-<p id="hasil">Belum dites</p>
-
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>CEK DB MONA</title>
+<style>body{background:#111;color:#fff;font-family:system-ui;padding:16px}button{padding:12px 20px;background:#ff5fa2;border:none;color:#fff;border-radius:12px;font-weight:700;width:100%;margin-bottom:12px}pre{background:#222;padding:12px;border-radius:12px;white-space:pre-wrap;font-size:13px}table{width:100%;border-collapse:collapse;font-size:13px}td,th{border:1px solid #444;padding:6px;text-align:left}th{background:#ff5fa2}</style>
+</head><body>
+<h3>CEK DB MONA 🔍</h3>
+<button onclick="cek()">CEK SEKARANG</button>
+<div id="hasil">Klik CEK SEKARANG...</div>
 <script>
-async function tes(){
-  document.getElementById('hasil').innerText = "Lagi nyimpen...";
-  const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/mona_memory";
-  const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-
-  let res = await fetch(URL, {
-    method: "POST",
-    headers: {
-      "apikey": KEY,
-      "Authorization": "Bearer " + KEY,
-      "Content-Type": "application/json",
-      "Prefer": "return=representation"
-    },
-    body: JSON.stringify({ isi_chat: "Tes pertama dari HP Ko Cheng", emosi: "sepi tapi semangat", tempat: "Bandung" })
-  });
-  let data = await res.text();
-  document.getElementById('hasil').innerText = "Hasil: " + data;
+const URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+async function cek(){
+  const hasil = document.getElementById('hasil');
+  hasil.innerHTML = "Loading...";
+  try{
+    const r = await fetch(`${URL}/rest/v1/mona_kata?select=*&limit=5000`, {headers:{apikey:KEY, Authorization:`Bearer ${KEY}`}});
+    const data = await r.json();
+    if(!Array.isArray(data)){ hasil.innerHTML = "ERROR: " + JSON.stringify(data); return; }
+    // Kelompokin per jenis, biar ketauan mana yang kata sambung, mana yang bukan!
+    const perJenis = {};
+    for(const row of data){ const j = row.jenis || "(jenis kosong)"; if(!perJenis[j]) perJenis[j]=[]; perJenis[j].push(row); }
+    let html = `<b>Total: ${data.length} kata di DB</b><br><br>`;
+    for(const jenis in perJenis){
+      html += `<b>${jenis} (${perJenis[jenis].length} kata):</b><br>`;
+      html += perJenis[jenis].map(r=>`${r.kata} | rasa=${r.rasa||"-"} | cocok=${r.cocok_untuk||"-"} | arti=${(r.arti||"").slice(0,40)}`).join("<br>") + "<br><br>";
+    }
+    // Cek khusus kata yang sering bikin error!
+    const penting = ["setelah","sesudah","lalu","terus","jalan","makan","minum","pesta","undangan","bingung","memakai","memiliki","memilih","selamat","pagi","malam","cuaca","bagus","enak"];
+    html += `<b>CEK KATA PENTING:</b><br><table><tr><th>Kata</th><th>Ada di DB?</th><th>Jenis di DB</th></tr>`;
+    for(const k of penting){
+      const row = data.find(d=> (d.kata||"").toLowerCase()===k);
+      html += `<tr><td>${k}</td><td>${row?"✅ ADA":"❌ GAK ADA"}</td><td>${row?row.jenis:"-"}</td></tr>`;
+    }
+    html += `</table><br><br><b>Copy hasil ini, kirim ke gue Ko!</b>`;
+    hasil.innerHTML = html;
+  }catch(e){ hasil.innerHTML = "ERROR: " + e.message; }
 }
-</script>
-</body>
-</html>
+</script></body></html>

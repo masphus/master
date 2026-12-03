@@ -3,45 +3,109 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V3.2 - Universal Reader</title>
+<title>MONA V3.3 - Belajar + Sales</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
   *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
   body{background:#0f0f0f;color:#fff;height:100vh;display:flex;flex-direction:column}
+  #setting{background:#ff5fa2;padding:12px;display:flex;flex-direction:column;gap:8px}
+  #setting b{color:#fff;font-size:14px}
+  #setting input{padding:10px;border-radius:8px;border:none;outline:none;font-size:13px}
+  #setting button{padding:10px;border-radius:8px;border:none;background:#000;color:#fff;font-weight:700;cursor:pointer}
+  #setting small{color:#fff;font-size:11px;opacity:.9}
   #header{padding:14px 16px;background:#1a1a1a;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center}
   #header b{font-size:18px} #header span{font-size:12px;color:#aaa}
   #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
   .msg{max-width:85%;padding:10px 14px;border-radius:16px;line-height:1.5;font-size:15px}
   .user{background:#007bff;align-self:flex-end;border-bottom-right-radius:4px}
   .mona{background:#262626;align-self:flex-start;border-bottom-left-radius:4px}
+  .mona b{color:#ff9ecd}
   #inputArea{display:flex;padding:10px;gap:8px;background:#1a1a1a;border-top:1px solid #333}
   #input{flex:1;padding:12px 14px;border-radius:20px;border:none;background:#333;color:#fff;outline:none;font-size:15px}
   #btn{padding:12px 18px;border-radius:20px;border:none;background:#ff5fa2;color:#fff;font-weight:700;cursor:pointer}
   #status{font-size:11px;color:#888;text-align:center;padding:4px}
-  #debug{font-size:11px;color:#666;text-align:center;padding:2px}
 </style>
 </head>
 <body>
-<div id="header"><div><b>MONA 💬</b><br><span id="infoWaktu">Memuat...</span></div><div><span id="infoToko">Melihat DB Toko...</span></div></div>
+
+<!-- PANEL PINK - TEMPEL URL + KEY DI SINI, GAK PERLU NGOPREK KODE! -->
+<div id="setting">
+  <b>⚙️ Setting Supabase - Tempel Sekali, Kesimpen Terus!</b>
+  <input id="inputUrl" placeholder="Tempel Project URL: https://xxx.supabase.co">
+  <input id="inputKey" placeholder="Tempel anon key: eyJ...">
+  <button onclick="simpanSetting()">SIMPAN & SAMBUNGKAN</button>
+  <small>Ambil di Supabase > Settings > API > Project URL + anon public key. Kalau udah kesimpen, panel ini hilang sendiri.</small>
+</div>
+
+<div id="header"><div><b>MONA 💬</b><br><span id="infoWaktu">Memuat...</span></div><div><span id="infoKata">0 kata</span></div></div>
 <div id="chat"></div>
-<div id="debug">MONA V3.2 | Liat Semua DB Toko | 0 Tabel Tambahan Sales</div>
-<div id="status">Rekam - Ekstrak - Pisah Kategori - Simpan Yang Perlu - Pakai</div>
+<div id="status">MONA V3.3 | 5 Langkah: Rekam - Ekstrak - Pisah - Simpan - Pakai | + Sales Universal Reader</div>
 <div id="inputArea"><input id="input" placeholder="Chat sama Mona..."><button id="btn">Kirim</button></div>
 
 <script>
-// ===== CONFIG - GANTI INI DOANG KO! =====
-const SUPABASE_URL = "https://xxx.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOi...";
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+// ===== CONFIG - DARI LOCALSTORAGE, GAK PERLU NGOPREK KODE! =====
+const SUPABASE_URL = localStorage.getItem('mona_url') || "https://xxx.supabase.co";
+const SUPABASE_KEY = localStorage.getItem('mona_key') || "eyJhbGciOi...";
+let supabase = null;
+try{ supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){}
 
-// ===== STATE - MONA INGAT STRUKTUR TOKO =====
-let DAFTAR_TABEL_TOKO = []; // ['produk','orders','customers', dll]
-let STRUKTUR_TOKO = {}; // { produk: ['nama','harga','stok'], orders: [...] }
-let MEMORI_BELAJAR = JSON.parse(localStorage.getItem('mona_memori') || '[]'); // Pola belajar, disimpen di browser, BUKAN tabel baru!
-let DB_KATA = []; // Kalau toko lu punya tabel mona_kata, dia pake. Kalau gak ada, dia belajar dari chat aja!
+function simpanSetting(){
+  const url = document.getElementById('inputUrl').value.trim();
+  const key = document.getElementById('inputKey').value.trim();
+  if(!url || !key){ alert("Isi dulu Ko URL + Key nya!"); return; }
+  localStorage.setItem('mona_url', url);
+  localStorage.setItem('mona_key', key);
+  location.reload();
+}
+// Kalau udah ada setting, sembunyiin panel pink
+if(localStorage.getItem('mona_url') && localStorage.getItem('mona_key')){
+  document.getElementById('setting').style.display = 'none';
+} else {
+  document.getElementById('inputUrl').value = SUPABASE_URL !== "https://xxx.supabase.co" ? SUPABASE_URL : "";
+}
 
-const STOPWORD = ["yang","dan","itu","ini","aku","kamu","kak","kok","sih","dong","deh","ya","lah","nih","tuh","gue","lu","di","ke","dari","mau","ada","gak","nggak"];
+// ===== STATE =====
+let DB_KATA = [];
+let KATA_BARU_BELAJAR = [];
+let DAFTAR_TABEL_TOKO = [];
+let STRUKTUR_TOKO = {};
+
 const KATA_DILARANG = ["celana dalam","kamar-mandi"];
+const STOPWORD = ["yang","dan","itu","ini","aku","kamu","kak","kok","sih","dong","deh","ya","lah","nih","tuh","gue","lu","di","ke","dari","mau","ada","gak","nggak"];
+
+// ===== LOAD AWAL - ANTI LOADING! =====
+async function loadDB(){
+  try{
+    const timeout = new Promise(res => setTimeout(()=>res(null), 3000));
+    const load = (async()=>{
+      if(!supabase) return false;
+      const { data } = await supabase.from('mona_kata').select('*');
+      DB_KATA = data || [];
+      const { data: belajar } = await supabase.from('mona_belajar_kategori').select('*').order('hitung',{ascending:false}).limit(50);
+      KATA_BARU_BELAJAR = belajar || [];
+      return true;
+    })();
+    await Promise.race([load, timeout]);
+  }catch(e){ console.log("DB belum kesambung, jalan mode offline:", e); }
+  document.getElementById('infoKata').innerText = DB_KATA.length + " kata | Belajar ON";
+  // Scan tabel toko juga, tapi gak nungguin!
+  monaScanToko();
+}
+function cariKata(kata){ return DB_KATA.find(k=>k.kata===kata); }
+function cariJenis(jenis){ return DB_KATA.filter(k=>k.jenis===jenis); }
+function acak(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+// ===== WAKTU & SUHU =====
+function infoWaktu(){
+  const jam = new Date().getHours();
+  let waktu="pagi", suhu="sejuk";
+  if(jam>=5&&jam<11){waktu="pagi"; suhu="sejuk";}
+  else if(jam>=11&&jam<15){waktu="siang"; suhu="panas";}
+  else if(jam>=15&&jam<18){waktu="sore"; suhu="adem";}
+  else if(jam>=18&&jam<22){waktu="malam"; suhu="dingin";}
+  else {waktu="malam"; suhu="dingin banget";}
+  return {waktu, suhu, jam};
+}
 
 // ===== UI =====
 function tambahChat(teks, siapa){
@@ -52,184 +116,156 @@ function tambahChat(teks, siapa){
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
 }
-function infoWaktu(){
-  const jam = new Date().getHours();
-  let waktu="pagi", suhu="sejuk";
-  if(jam>=5&&jam<11){waktu="pagi"; suhu="sejuk";}
-  else if(jam>=11&&jam<15){waktu="siang"; suhu="panas";}
-  else if(jam>=15&&jam<18){waktu="sore"; suhu="adem";}
-  else {waktu="malam"; suhu="dingin";}
-  return {waktu, suhu, jam};
-}
-function acak(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 
 // ============================================================
-// MONA V3.2 - UNIVERSAL READER - BISA LIAT SEMUA DB TOKO
+// MONA V3.3 - UNIVERSAL READER - LIAT SEMUA DB TOKO
 // ============================================================
-
-// LIAT SEMUA TABEL YANG ADA DI TOKO - TANPA HARUS TAU NAMANYA!
 async function monaLiatSemuaTabel(){
   try{
-    const { data, error } = await supabase.rpc('mona_lihat_tabel');
+    if(!supabase) return [];
+    const { data } = await supabase.rpc('mona_lihat_tabel');
     if(data) return data;
   }catch(e){}
-  // Fallback: coba tebak tabel umum toko
-  const tebakan = ['produk','barang','products','items','katalog','orders','pesanan','customers','pelanggan','stok','stock','mona_kata','pasangan_kata'];
+  // Fallback tebak tabel umum
+  const tebakan = ['produk','barang','products','items','katalog','orders','pesanan','customers','stok','mona_kata','pasangan_kata'];
   const ketemu = [];
   for(const t of tebakan){
-    const { error } = await supabase.from(t).select('*').limit(1);
-    if(!error) ketemu.push(t);
+    try{
+      const { error } = await supabase.from(t).select('*').limit(1);
+      if(!error) ketemu.push(t);
+    }catch(e){}
   }
   return ketemu;
 }
-
-// BACA STRUKTUR 1 TABEL - KOLOMNYA APA AJA?
-async function monaBacaStruktur(namaTabel){
-  const { data } = await supabase.from(namaTabel).select('*').limit(1);
-  if(!data || !data.length) return [];
-  return Object.keys(data[0]);
-}
-
-// SCAN SEMUA DB TOKO SEKALI DI AWAL!
 async function monaScanToko(){
-  DAFTAR_TABEL_TOKO = await monaLiatSemuaTabel();
-  for(const tabel of DAFTAR_TABEL_TOKO){
-    STRUKTUR_TOKO[tabel] = await monaBacaStruktur(tabel);
-  }
-  document.getElementById('infoToko').innerText = DAFTAR_TABEL_TOKO.length + " tabel dibaca: " + DAFTAR_TABEL_TOKO.join(', ');
-  // Kalau ada mona_kata, load!
-  if(DAFTAR_TABEL_TOKO.includes('mona_kata')){
-    const { data } = await supabase.from('mona_kata').select('*');
-    DB_KATA = data || [];
-  }
-  console.log("MONA LIAT TOKO:", STRUKTUR_TOKO);
+  try{
+    DAFTAR_TABEL_TOKO = await monaLiatSemuaTabel();
+    for(const tabel of DAFTAR_TABEL_TOKO){
+      try{
+        const { data } = await supabase.from(tabel).select('*').limit(1);
+        if(data && data.length) STRUKTUR_TOKO[tabel] = Object.keys(data[0]);
+      }catch(e){}
+    }
+    console.log("MONA LIAT TOKO:", STRUKTUR_TOKO);
+  }catch(e){}
 }
-
-// CARI TABEL PRODUK - OTOMATIS, GAK PEDULI NAMANYA APA!
 function cariTabelProduk(){
-  // Cari tabel yang namanya mengandung produk/barang/item/katalog
   let t = DAFTAR_TABEL_TOKO.find(x => ['produk','barang','product','item','katalog'].some(k => x.toLowerCase().includes(k)));
   if(t) return t;
-  // Kalau gak ketemu dari nama, cari tabel yang punya kolom harga + stok + nama!
   for(const tabel of DAFTAR_TABEL_TOKO){
     const kolom = (STRUKTUR_TOKO[tabel]||[]).join(' ').toLowerCase();
-    if(kolom.includes('harga') && kolom.includes('stok') && (kolom.includes('nama') || kolom.includes('name'))) return tabel;
+    if(kolom.includes('harga') && kolom.includes('stok')) return tabel;
     if(kolom.includes('price') && kolom.includes('stock')) return tabel;
   }
   return null;
 }
 function cariTabelOrder(){
-  let t = DAFTAR_TABEL_TOKO.find(x => ['order','pesanan','transaksi','penjualan'].some(k => x.toLowerCase().includes(k)));
-  return t || null;
+  return DAFTAR_TABEL_TOKO.find(x => ['order','pesanan','transaksi','penjualan'].some(k => x.toLowerCase().includes(k))) || null;
 }
-
-// AMBIL NILAI DARI ROW, GAK PEDULI NAMA KOLOMNYA BEDA-BEDA!
 function ambilNilai(row, daftarKemungkinan){
   for(const k of daftarKemungkinan){
     if(row[k] !== undefined && row[k] !== null && row[k] !== '') return row[k];
-    // Coba cari yang mirip
     const keyMirip = Object.keys(row).find(kk => kk.toLowerCase().includes(k.toLowerCase()));
     if(keyMirip) return row[keyMirip];
   }
   return null;
 }
-
-// CARI PRODUK DI TABEL TOKO YANG UDAH ADA!
-async function monaCariProduk(kataKunci){
+async function monaCariProdukDiToko(kataKunci){
+  // Coba dari tabel yang udah ke-scan dulu
   const tabelProduk = cariTabelProduk();
-  if(!tabelProduk) return null;
-  const { data } = await supabase.from(tabelProduk).select('*');
-  if(!data) return null;
-  const kunci = kataKunci.toLowerCase();
-  // Cari yang paling mirip
-  return data.find(p => JSON.stringify(p).toLowerCase().includes(kunci)) || null;
+  const daftarTabelCoba = tabelProduk ? [tabelProduk, 'produk','barang','products','items','katalog'] : ['produk','barang','products','items','katalog'];
+  for(const tabel of [...new Set(daftarTabelCoba)]){
+    try{
+      const { data, error } = await supabase.from(tabel).select('*');
+      if(!error && data){
+        const ketemu = data.find(p => JSON.stringify(p).toLowerCase().includes(kataKunci.toLowerCase()));
+        if(ketemu) return ketemu;
+      }
+    }catch(e){}
+  }
+  return null;
 }
 async function monaCariSemuaProduk(){
-  const tabelProduk = cariTabelProduk();
-  if(!tabelProduk) return [];
-  const { data } = await supabase.from(tabelProduk).select('*');
-  return data || [];
+  const tabelProduk = cariTabelProduk() || 'produk';
+  try{
+    const { data } = await supabase.from(tabelProduk).select('*');
+    return data || [];
+  }catch(e){ return []; }
 }
 
 // ============================================================
-// 5 LANGKAH BELAJAR MANDIRI - VERSI UNIVERSAL
+// MONA V3 - 5 LANGKAH BELAJAR MANDIRI
 // ============================================================
-
-// 1. REKAM - Cuma simpen pola, BUKAN bikin tabel produk baru!
-function langkah1_Rekam(pesanUser, jawabMona){
-  // Simpen di localStorage + kalau ada tabel mona_percakapan di toko, simpen di sana juga!
-  MEMORI_BELAJAR.push({ user: pesanUser, mona: jawabMona, waktu: new Date().toISOString() });
-  if(MEMORI_BELAJAR.length > 200) MEMORI_BELAJAR = MEMORI_BELAJAR.slice(-200);
-  localStorage.setItem('mona_memori', JSON.stringify(MEMORI_BELAJAR));
-  // Kalau toko lu udah punya tabel percakapan, MONA pake itu. Kalau gak ada, gak maksa bikin!
-  if(DAFTAR_TABEL_TOKO.includes('mona_percakapan')){
-    supabase.from('mona_percakapan').insert([{pesan_user: pesanUser, jawab_mona: jawabMona}]).then(()=>{});
-  }
+// 1. REKAM
+async function langkah1_Rekam(pesanUser, jawabMona){
+  if(!supabase) return;
+  try{ await supabase.from('mona_percakapan').insert([{pesan_user: pesanUser, jawab_mona: jawabMona}]); }catch(e){}
 }
-
 // 2. EKSTRAK
 function langkah2_Ekstrak(pesanUser){
-  return pesanUser.toLowerCase().replace(/[^\w\s-]/g,' ').split(' ').filter(k=>k.length>2 && !STOPWORD.includes(k));
+  return pesanUser.toLowerCase().replace(/[^\w\s-]/g,' ').split(' ').filter(k=>k.length>2 && !STOPWORD.includes(k) && !KATA_DILARANG.includes(k));
 }
-
-// 3. PISAHKAN MENURUT KATEGORI - Kategori dari KONTEKS, bukan tabel baru!
-function langkah3_PisahKategori(pesanUser, kataList){
-  const t = pesanUser.toLowerCase();
-  let kategori = 'ngobrol';
-  if(t.includes('harga')||t.includes('berapa')||t.includes('diskon')||t.includes('mahal')||t.includes('stok')||t.includes('ada gak')||t.includes('beli')||t.includes('pesan')||t.includes('checkout')||t.includes('produk')||t.includes('barang')) kategori = 'sales';
-  else if(t.includes('jalan')||t.includes('bersua')||t.includes('rame')) kategori = 'jalan';
-  else if(t.includes('sedih')||t.includes('bete')||t.includes('capek')||t.includes('galau')) kategori = 'perasaan';
-  return { kategori, kataList };
-}
-
-// 4. SIMPAN YANG DIPERLUKAN - Cuma simpen POLA, bukan produk!
-function langkah4_SimpanYangPerlu(hasilKategori, pesanAsli){
-  // Contoh pola yang disimpan: "customer bilang mahal -> jawab pake keunggulan + bukti terjual"
-  // Bukan: "celana harga 120rb" -> itu udah ada di tabel toko, ngapain disimpen lagi!
-  const pola = {
-    kategori: hasilKategori.kategori,
-    kata: hasilKategori.kataList,
-    pesan: pesanAsli,
-    hitung: 1
-  };
-  // Simpen di memori aja, gak bikin tabel baru!
-  const sudahAda = MEMORI_BELAJAR.find(m => m.pola && m.pola.kategori === pola.kategori && JSON.stringify(m.pola.kata) === JSON.stringify(pola.kata));
-  if(!sudahAda){
-    MEMORI_BELAJAR.push({ pola, waktu: new Date().toISOString() });
-    localStorage.setItem('mona_memori', JSON.stringify(MEMORI_BELAJAR));
+// 3. PISAHKAN MENURUT KATEGORI
+async function langkah3_PisahKategori(kataList){
+  const hasil=[];
+  for(const kata of kataList){
+    const ketemu = cariKata(kata);
+    const belajarLama = KATA_BARU_BELAJAR.find(b=>b.kata===kata);
+    hasil.push({ kata: kata, jenis: ketemu ? ketemu.jenis : (belajarLama ? belajarLama.jenis : 'kata_baru'), sudahAda: !!ketemu });
   }
+  return hasil;
 }
-
-// 5. PAKAI - Baca langsung dari DB toko!
-async function langkah5_Pakai(kataKunci, kategori){
-  if(kategori === 'sales'){
-    return await monaCariProduk(kataKunci);
+// 4. SIMPAN YANG DIPERLUKAN
+async function langkah4_SimpanYangPerlu(kataBerkategori, pesanAsli){
+  if(!supabase) return;
+  for(let i=0;i<kataBerkategori.length;i++){
+    const item = kataBerkategori[i];
+    if(KATA_DILARANG.includes(item.kata)) continue;
+    if(item.sudahAda) continue;
+    const pasangan = kataBerkategori[i+1]?.kata || null;
+    try{
+      const { data } = await supabase.from('mona_belajar_kategori').select('*').eq('kata', item.kata).single();
+      if(data){
+        await supabase.from('mona_belajar_kategori').update({hitung: data.hitung+1, pasangan: pasangan||data.pasangan, terakhir_dipakai: new Date()}).eq('id', data.id);
+      } else {
+        await supabase.from('mona_belajar_kategori').insert([{kata: item.kata, jenis: item.jenis, pasangan: pasangan, contoh_kalimat: pesanAsli}]);
+      }
+      if(data && data.hitung >= 1){
+        await supabase.from('mona_kata').insert([{kata: item.kata, jenis: 'kata_baru', rasa: 'netral', arti: 'Belajar mandiri dari: '+pesanAsli}]).then(()=>{});
+      }
+    }catch(e){}
   }
-  // Kalau ngobrol, cari di memori belajar
-  const belajar = MEMORI_BELAJAR.filter(m => m.pola && m.pola.kategori === kategori).pop();
-  return belajar?.pola || null;
+  try{
+    const { data: belajar } = await supabase.from('mona_belajar_kategori').select('*').order('hitung',{ascending:false}).limit(50);
+    KATA_BARU_BELAJAR = belajar || [];
+  }catch(e){}
+}
+// 5. PAKAI
+async function langkah5_Pakai(kataKunci){
+  const belajar = KATA_BARU_BELAJAR.find(b=>b.kata===kataKunci);
+  if(belajar) return belajar;
+  if(!supabase) return null;
+  try{
+    const { data } = await supabase.from('pasangan_kata').select('*').eq('kata_1', kataKunci).order('skor',{ascending:false}).limit(1).single();
+    return data;
+  }catch(e){ return null; }
 }
 
-// ===== JAWAB SALES - BACA LANGSUNG DARI DB TOKO! =====
+// ===== JAWAB SALES - BACA DB TOKO YANG UDAH ADA! =====
 async function jawabSales(pesanUser){
   const t = pesanUser.toLowerCase();
-  const info = infoWaktu();
-
-  // Cari produk yang dimaksud customer dari semua kata di pesannya
   const kataList = langkah2_Ekstrak(pesanUser);
   let produk = null;
   for(const kata of kataList){
-    produk = await monaCariProduk(kata);
+    produk = await monaCariProdukDiToko(kata);
     if(produk) break;
   }
-  // Kalau gak ketemu dari kata, coba cari dari kalimat utuh
-  if(!produk) produk = await monaCariProduk(t);
+  if(!produk) produk = await monaCariProdukDiToko(t);
 
-  // 1. TANYA HARGA / STOK / PRODUK
   if(t.includes("berapa")||t.includes("harga")||t.includes("stok")||t.includes("ada gak")||t.includes("ready")||t.includes("produk")||t.includes("barang")){
     if(produk){
       const nama = ambilNilai(produk, ['nama','nama_produk','name','judul']);
-      const harga = ambilNilai(produk, ['harga','harga_jual','price','harga_diskon']);
+      const harga = ambilNilai(produk, ['harga','harga_jual','price']);
       const hargaDiskon = ambilNilai(produk, ['harga_diskon','diskon','sale_price']);
       const stok = ambilNilai(produk, ['stok','stock','jumlah','qty']);
       const deskripsi = ambilNilai(produk, ['deskripsi','keunggulan','description','detail','bahan']);
@@ -237,7 +273,6 @@ async function jawabSales(pesanUser){
       const stokText = (stok !== null && stok <= 5) ? `Sisa ${stok} aja nih kak, cepet habis!` : `Stok aman kak, ada ${stok}.`;
       return `Nih kak, ${nama} harganya ${hargaTampil} ${deskripsi ? 'Keunggulannya ' + deskripsi + '. ' : ''}${stokText} Mau Mona simpenin 1 buat kakak?`;
     }
-    // Kalau produknya gak ketemu, MONA liat semua produk yang ada di toko!
     const semua = await monaCariSemuaProduk();
     if(semua.length > 0){
       const list = semua.slice(0,3).map(p => ambilNilai(p, ['nama','nama_produk','name']) + " - Rp " + ambilNilai(p, ['harga','price'])).join(', ');
@@ -245,25 +280,21 @@ async function jawabSales(pesanUser){
     }
     return `Mau cari apa kak? Cerita dong, biar Mona bantuin cariin di toko.`;
   }
-
-  // 2. BILANG MAHAL - MONA LIAT TABEL ORDER, BUKAN NGARANG!
   if(t.includes("mahal")||t.includes("kemahalan")){
     const tabelOrder = cariTabelOrder();
     let bukti = "";
-    if(tabelOrder){
-      const { data } = await supabase.from(tabelOrder).select('*').limit(100);
-      if(data && data.length > 0) bukti = `Udah ${data.length} orang yang beli kak dan pada puas. `;
+    if(tabelOrder && supabase){
+      try{
+        const { data } = await supabase.from(tabelOrder).select('*').limit(100);
+        if(data && data.length > 0) bukti = `Udah ${data.length} orang yang beli kak dan pada puas. `;
+      }catch(e){}
     }
     const keunggulan = produk ? (ambilNilai(produk, ['deskripsi','keunggulan','description']) || 'bahannya awet') : 'bahannya awet, gak gampang rusak';
     return `Wajar kok kak keliatan mahal, tapi ${bukti}Keunggulannya ${keunggulan}. Kalau dipake lama, jatuhnya murah banget kak! Mau coba dulu kak?`;
   }
-
-  // 3. BINGUNG / MIKIR-MIKIR
   if(t.includes("bingung")||t.includes("mikir")||t.includes("nanti")||t.includes("pikir")){
     return `Wajar kok kak bingung, banyak yang awalnya bingung juga. Mau Mona bantuin pilih yang paling cocok buat kakak? Buat jalan, buat kerja, atau buat santai?`;
   }
-
-  // 4. MAU BELI / CLOSING
   if(t.includes("beli")||t.includes("mau")||t.includes("checkout")||t.includes("pesan")||t.includes("order")){
     if(produk){
       const nama = ambilNilai(produk, ['nama','nama_produk','name']);
@@ -271,50 +302,70 @@ async function jawabSales(pesanUser){
     }
     return `Siap kak! Mau yang mana kak? Biar Mona simpenin stoknya sekarang, takut kehabisan.`;
   }
-
   return null;
 }
 
-// ===== JAWAB UTAMA =====
+// ===== JAWAB MONA V3.3 =====
 async function jawabMona(pesanUser){
   const t = pesanUser.toLowerCase();
   const info = infoWaktu();
   let jawaban = "";
 
-  // Coba sales dulu - kalau ini soal jualan, langsung baca DB toko!
+  // === SALES DULU - KALAU SOAL JUALAN, BACA DB TOKO! ===
   const hasilSales = await jawabSales(pesanUser);
   if(hasilSales){
     jawaban = hasilSales;
   }
-  // Ngobrol biasa
+  // --- Sapaan ---
   else if(["hai","halo","hei","hi","hello","hey"].some(k=>t.includes(k))){
-    jawaban = `Hai kak, Mona di sini. Sekarang ${info.waktu} nih, ${info.suhu}. Kakak lagi cari apa? Mau liat-liat dulu atau langsung cari yang spesifik?`;
+    const pembuka = acak(cariJenis('pembuka'))?.kata || "Hai";
+    jawaban = `${pembuka} kak, Mona di sini. Sekarang ${info.waktu} nih, ${info.suhu}. Kakak lagi cari apa? Mau liat-liat dulu atau langsung cari yang spesifik?`;
   }
-  else if(t.includes("jalan")||t.includes("bersua")||t.includes("rame")){
+  // --- Jalan / Bersua / Rame ---
+  else if(t.includes("jalan") || t.includes("bersua") || t.includes("rame")){
+    const belajarJalan = await langkah5_Pakai("jalan");
+    const belajarRame = await langkah5_Pakai("rame");
     if(t.includes("bersua") && t.includes("rame")){
       jawaban = `Bersua rame-rame asik tuh kak! Mau rame-rame sama siapa? Sama temen, keluarga, atau berdua aja?`;
+    } else if(t.includes("bingung") || t.includes("dengan siapa") || t.includes("sendiri")){
+      jawaban = `Bingung ya kak mau jalan sama siapa? Wajar kok. Mau Mona temenin mikirin? Mau yang rame-rame atau yang bersua berdua aja?`;
+    } else if(belajarJalan?.pasangan || belajarRame?.pasangan){
+      const p = belajarJalan?.pasangan || belajarRame?.pasangan;
+      jawaban = `Mau jalan ${p} ya kak? Asik tuh! Mau kemana? Cerita dong, Mona temenin.`;
     } else {
       jawaban = `Ayo kak, mau jalan kemana kita? Mona temenin. Mau yang rame-rame atau yang sepi-sepi aja?`;
     }
   }
-  else if(t.includes("bete")||t.includes("sedih")||t.includes("capek")||t.includes("galau")){
-    jawaban = `Aduh, kenapa kak? Cerita dong, Mona dengerin. Sekarang ${info.waktu} nih, ${info.suhu}, enaknya cerita sambil santai.`;
+  // --- Perasaan ---
+  else if(t.includes("bete")||t.includes("sedih")||t.includes("capek")||t.includes("galau")||t.includes("pusing")||t.includes("kesel")){
+    const kataSifat = t.includes("bete") ? "bete" : t.includes("capek") ? "capek" : "sedih";
+    jawaban = `Aduh, ${kataSifat} kenapa kak? Cerita dong, Mona dengerin. Sekarang ${info.waktu} nih, ${info.suhu}, enaknya cerita sambil santai.`;
   }
-  else if(t.includes("kamu siapa")||t.includes("mona")){
-    const tabelProduk = cariTabelProduk();
-    const semua = tabelProduk ? (await monaCariSemuaProduk()).length : 0;
-    jawaban = `Aku Mona kak, sales toko ini! Aku bisa liat semua ${DAFTAR_TABEL_TOKO.length} tabel toko ini, ada ${semua} produk. Kakak mau cari apa?`;
+  // --- Tanya ---
+  else if(t.includes("kamu") && (t.includes("siapa")||t.includes("apa"))){
+    jawaban = `Aku Mona kak, sales toko ini! Aku bisa liat ${DAFTAR_TABEL_TOKO.length} tabel toko ini. Aku udah kenal ${DB_KATA.length} kata + ${KATA_BARU_BELAJAR.length} kata baru dari belajar mandiri!`;
   }
+  // --- Kata Baru ---
+  else if(KATA_BARU_BELAJAR.some(b=>t.includes(b.kata))){
+    const ketemu = KATA_BARU_BELAJAR.find(b=>t.includes(b.kata));
+    jawaban = `Ohh, "${ketemu.kata}" itu ${ketemu.jenis} ya kak? Aku inget kok, contohnya "${ketemu.contoh_kalimat}". Makasih udah ngajarin aku!`;
+  }
+  // --- FALLBACK AMAN ---
   else {
-    // Fallback aman - gak acak, nanya balik!
-    jawaban = `Hmm, maksudnya gimana tuh kak? Kakak mau cari produk, tanya harga, atau mau cerita aja? Cerita dong, Mona dengerin. Sekarang ${info.waktu} nih, ${info.suhu}.`;
+    const kataDikenal = langkah2_Ekstrak(pesanUser).find(k=>cariKata(k));
+    if(kataDikenal){
+      const infoKata = cariKata(kataDikenal);
+      jawaban = `Hmm, "${kataDikenal}" itu ${infoKata.jenis} ya kak? Maksudnya gimana tuh? Cerita lebih jelas dong, Mona pengen ngerti. Sekarang ${info.waktu} nih, ${info.suhu}.`;
+    } else {
+      jawaban = `Hmm, maksudnya gimana tuh kak? Kakak mau cari produk, tanya harga, atau mau cerita aja? Cerita dong, Mona dengerin. Sekarang ${info.waktu} nih, ${info.suhu}.`;
+    }
   }
 
   // === 5 LANGKAH BELAJAR ===
-  langkah1_Rekam(pesanUser, jawaban);
+  await langkah1_Rekam(pesanUser, jawaban);
   const kataBersih = langkah2_Ekstrak(pesanUser);
-  const berkategori = langkah3_PisahKategori(pesanUser, kataBersih);
-  langkah4_SimpanYangPerlu(berkategori, pesanUser);
+  const berkategori = await langkah3_PisahKategori(kataBersih);
+  await langkah4_SimpanYangPerlu(berkategori, pesanUser);
 
   return jawaban;
 }
@@ -332,12 +383,14 @@ async function kirim(){
 document.getElementById('btn').onclick = kirim;
 document.getElementById('input').addEventListener('keypress', e=>{ if(e.key==='Enter') kirim(); });
 
-// ===== START - SCAN TOKO DULU! =====
-monaScanToko().then(()=>{
-  const info = infoWaktu();
-  tambahChat(`Hai kak, Mona di sini. Aku udah liat semua DB toko ini, ada ${DAFTAR_TABEL_TOKO.length} tabel. Sekarang ${info.waktu} nih, ${info.suhu}. Kakak lagi cari apa?`, 'mona');
-  document.getElementById('infoWaktu').innerText = `Sekarang ${info.waktu}, ${info.suhu} | V3.2 Universal`;
-});
+// ===== START - LANGSUNG MUNCUL, GAK NUNGGU LOADING! =====
+const infoAwal = infoWaktu();
+tambahChat(`Hai kak, Mona di sini. Sekarang ${infoAwal.waktu} nih, ${infoAwal.suhu}. Kakak lagi apa?`, 'mona');
+document.getElementById('infoWaktu').innerText = `Sekarang ${infoAwal.waktu}, ${infoAwal.suhu} | V3.3 Belajar + Sales`;
+if(SUPABASE_URL.includes("xxx")){
+  setTimeout(()=>{ tambahChat(`Ko, URL sama KEY nya masih xxx nih! 😂 Tempel dulu di panel pink di atas ya Ko, baru MONA bisa baca DB toko!`, 'mona'); }, 500);
+}
+loadDB();
 </script>
 </body>
 </html>

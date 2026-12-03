@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona V2.5.11 Fix</title>
+<title>Mona V2.5.12 Fix</title>
 <style>
   body{font-family:sans-serif;background:#fff7fb;margin:0;padding:16px}
   #versi{max-width:600px;margin:0 auto 10px;background:#ff6ba9;color:#fff;text-align:center;padding:8px;border-radius:12px;font-weight:bold}
@@ -18,7 +18,7 @@
 </style>
 </head>
 <body>
-<div id="versi">MONA V2.5.11 - FIX KAMUS</div>
+<div id="versi">MONA V2.5.12 - FIX TOKO</div>
 <div id="chat"></div>
 <div id="status">Loading...</div>
 <form id="form"><input id="input" placeholder="Ketik di sini..." autocomplete="off"><button>Kirim</button></form>
@@ -26,7 +26,7 @@
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI="V2.5.11";
+const VERSI="V2.5.12";
 
 let SEMUA_SKEMA=[], MEMORY=[], KAMUS={}, KAMUS_TEKS={};
 const chatEl=document.getElementById("chat"), formEl=document.getElementById("form"),
@@ -77,8 +77,7 @@ function kenaliPola(pesan){
   let pola = "curhat", slot = "", definisi = [], koreksi = null;
   const idxBukan = kata.indexOf("bukan");
   if(idxBukan >= 0){
-    const setelah = kata.slice(idxBukan+1);
-    const target = kataInti(setelah.join(" "));
+    const target = kataInti(kata.slice(idxBukan+1).join(" "));
     const idxItu = kata.indexOf("itu");
     if(idxItu > 0) slot = akar(kata[idxItu-1]);
     if(target.length){ koreksi = { slot, buang: target }; pola = "koreksi"; }
@@ -125,7 +124,6 @@ function terapkanBelajar(h){
   }
 }
 
-// FIX UTAMA: baca mona_kata + kata, BUKAN parse [BELAJAR]
 async function loadKamusBersih(){
   KAMUS_TEKS = {};
   try{
@@ -148,7 +146,6 @@ async function loadKamusBersih(){
 }
 
 function bacaKamusDariMemory(){
-  // tetap dibaca buat koreksi lama, tapi BUKAN sumber utama
   for(const m of MEMORY){
     const t = m.isi_chat||"";
     const match = t.match(/\[BELAJAR\] (\w+) = (.+?) \|/);
@@ -234,7 +231,7 @@ async function jawabToko(pesan){
     const teks = [item[kNama]].join(" ").toLowerCase();
     return kata.some(k => teks.includes(k));
   });
-  if(data.length === 0) return `Gak nemu kak. Kakak nyari ${kata.join(" ")||"apa"}?`;
+  if(data.length === 0) return null;
   const list = data.slice(0,3).map(p=>{
     const harga = kHarga && p[kHarga] ? ` Rp${Number(p[kHarga]).toLocaleString('id-ID')}` : '';
     return `- ${p[kNama]||'Item'}${harga}`;
@@ -273,7 +270,6 @@ formEl.addEventListener("submit",async e=>{
 
   const h = kenaliPola(pesan);
   let tokoJawaban = null;
-  // FIX: hai / sapaan JANGAN masuk toko
   const isSapa = /^(hai|halo|hei|hello|pagi|siang|sore|malam)\b/.test(pesan.toLowerCase().trim());
   if(!isSapa && !isPersonal(pesan) && isShopIntent(pesan)){
     try{ tokoJawaban = await jawabToko(pesan); }catch(err){}
@@ -286,15 +282,14 @@ formEl.addEventListener("submit",async e=>{
     balasan = jawabKamusBersih(pesan) || "Hai kak, Mona di sini.";
   } else if(tokoJawaban) balasan = tokoJawaban;
   else {
-    // FIX: cek kamus bersih DULU sebelum tanya balik
     const dariKamus = jawabKamusBersih(pesan);
-    if(dariKamus && h.pola === "curhat") balasan = dariKamus;
+    if(dariKamus) balasan = dariKamus;
     else {
       const arah = kompas(h);
       if(arah === "koreksi") balasan = koreksiJawaban(h);
       else if(arah === "tangkap") balasan = tangkapJawaban(h);
       else if(arah === "rangkai") balasan = rangkaiJawaban(h);
-      else balasan = dariKamus || tanyaBalik(h);
+      else balasan = tanyaBalik(h);
     }
   }
 

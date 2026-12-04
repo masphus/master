@@ -20,13 +20,13 @@
 </head>
 <body>
 <div class="wrap">
-  <header><h1>MONA V.1.2</h1><p id="infoKata"></p></header>
+  <header><h1>MONA V.1.7 MURNI</h1><p id="infoKata"></p></header>
   <div id="chat"></div>
   <div class="row"><input id="inp" placeholder="..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
 </div>
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "GANTI_DENGAN_KEY_KAMU";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
 const H_UPSERT = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal" };
 
@@ -38,20 +38,15 @@ let CACHE_FRASA = [];
 let CACHE_BATASAN = [];
 
 async function loadAwal(){
-  // Peran
   try{
     const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?select=*`, {headers:H});
     const d = await r.json();
     d.forEach(row => { DB_PERAN[row.jenis] = row.peran; });
   }catch(e){}
-
-  // Frasa - ini jawaban jadi Mona
   try{
     const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_frasa?select=frasa,arti&limit=200`, {headers:H});
     CACHE_FRASA = await r.json();
   }catch(e){}
-
-  // Batasan - pagar Mona
   try{
     const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_batasan?select=*`, {headers:H});
     CACHE_BATASAN = await r.json();
@@ -60,14 +55,12 @@ async function loadAwal(){
 
 function normalisasi(t){ return t.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
 
-function waktuBandung(){
-  const now = new Date(new Date().toLocaleString("en-US", {timeZone: "Asia/Jakarta"}));
-  return now.getHours();
-}
+// JAM LOKAL USER - BUKAN BANDUNG, BUKAN PATOKAN KOTA MANAPUN
+function waktuLokal(){ return new Date().getHours(); }
 function sapaanBenarDariJam(jam){
   if(jam < 11) return "pagi";
   if(jam < 15) return "siang";
-  if(jam < 18) return "sore";
+  if(jam < 19) return "sore";
   return "malam";
 }
 
@@ -79,6 +72,8 @@ async function cariDiDB(kata){
   return null;
 }
 
+// === BELAJAR MURNI DARI CHAT USER ===
+// Belajar urutan kata + pola jenis kata dari apa yang user ketik
 function belajarDariChat(kataList, detail){
   for(let i=0;i<kataList.length-1;i++){
     const a = kataList[i], b = kataList[i+1];
@@ -89,6 +84,7 @@ function belajarDariChat(kataList, detail){
   POLA_DB[urutanJenis] = (POLA_DB[urutanJenis]||0)+1;
 }
 
+// Belajar kata baru dari konteks chat, tanpa diajarin manual
 async function belajarKataBaru(kataList, detail){
   for(let i=0;i<kataList.length;i++){
     const k = kataList[i];
@@ -115,38 +111,31 @@ async function belajarKataBaru(kataList, detail){
   }
 }
 
-// === LOGIKA BARU: KOREKSI WAKTU + FRASA ===
+// Cari frasa HANYA dari yang sudah ada di DB (hasil belajar / yang sudah kamu isi dulu)
+// TIDAK ada lagi kalimat tempelan di kode
 function cariFrasa(keyword){
   if(!CACHE_FRASA.length) return null;
-  const ketemu = CACHE_FRASA.find(x => (x.frasa||"").toLowerCase().includes(keyword));
+  const kw = keyword.toLowerCase();
+  const ketemu = CACHE_FRASA.find(x => (x.frasa||"").toLowerCase().includes(kw));
   return ketemu ? ketemu.frasa : null;
 }
 
+// Koreksi waktu - susun dari kata yang dia tau, bukan kalimat hafalan
 function cekKoreksiWaktu(bersih){
-  const jam = waktuBandung();
-  const benar = sapaanBenarDariJam(jam); // pagi/siang/sore/malam
+  const jam = waktuLokal();
+  const benar = sapaanBenarDariJam(jam);
   const sapaanUser = ["selamat pagi","selamat siang","selamat sore","selamat malam"].find(s => bersih.includes(s));
   if(!sapaanUser) return null;
-  if(sapaanUser === `selamat ${benar}`) return null; // udah bener, jangan dikoreksi
-
-  // Ambil frasa dari DB yang nyambung
+  if(sapaanUser === `selamat ${benar}`) return null;
+  // Coba cari di memori frasa dulu
   const frasaDB = cariFrasa(`selamat ${benar}`) || cariFrasa(benar);
   if(frasaDB) return frasaDB;
-
-  // Fallback kalau frasa belum ada di DB
+  // Kalau belum pernah belajar frasa itu, susun sendiri dari kata dasar
   return `eh maaf ya, sekarang kan masih ${benar}, bukan ${sapaanUser.replace("selamat ","")}. selamat ${benar}, apa kabar?`;
 }
 
-function cekCuaca(bersih){
-  if(bersih.includes("cuaca cerah") || bersih.includes("cerah")){
-    return cariFrasa("cuaca cerah") || "cuaca cerah gini enak nih jalan, biar segar";
-  }
-  return null;
-}
-
+// Susun jawaban dari kata + pola yang dipelajari dari chat
 async function jawab(kataList, detail, target){
-  const detailMap = {};
-  detail.forEach(d=>{ detailMap[d.kata]=d; });
   let polaTerpilih = null, skorTerbaik = -1;
   const awalJenis = detail.slice(0,2).map(d=>d.jenis||"kata benda").join("|");
   Object.keys(POLA_DB).forEach(pola=>{
@@ -210,7 +199,17 @@ async function kirim(){
   tambahBubble(teks,"me"); inp.value="";
   const bersih = normalisasi(teks);
 
-  // 1. CEK KOREKSI WAKTU DULU - paling penting
+  // 1. Belajar dulu dari apa yang user ketik - SEBELUM jawab
+  const kataListAwal = bersih.split(" ").filter(Boolean);
+  const detailAwal = [];
+  for(let k of kataListAwal){
+    const row = await cariDiDB(k);
+    detailAwal.push({ kata:k, ada:!!row, jenis:row?.jenis||null, cocok:row?.cocok_untuk||null, rasa:row?.rasa||"netral" });
+  }
+  belajarDariChat(kataListAwal, detailAwal);
+  await belajarKataBaru(kataListAwal, detailAwal);
+
+  // 2. Koreksi waktu - kalau salah sebut pagi/siang/sore/malam
   const koreksi = cekKoreksiWaktu(bersih);
   if(koreksi){
     tambahBubble(koreksi, "mona");
@@ -218,41 +217,39 @@ async function kirim(){
     return;
   }
 
-  // 2. CEK CUACA / KONTEKS
-  const cuaca = cekCuaca(bersih);
-  if(cuaca){
-    tambahBubble(cuaca, "mona");
-    await simpanPercakapan(teks, cuaca);
+  // 3. Kalau sapaan sudah benar, coba jawab dari memori frasa yang sudah dipelajari
+  if(bersih.includes("selamat pagi") || bersih.includes("selamat siang") || bersih.includes("selamat sore") || bersih.includes("selamat malam")){
+    const frasa = cariFrasa(bersih);
+    if(frasa){
+      tambahBubble(frasa, "mona");
+      await simpanPercakapan(teks, frasa);
+      return;
+    }
+    // Kalau belum pernah belajar frasa itu, susun sendiri
+    const frasaBaru = `selamat ${sapaanBenarDariJam(waktuLokal())}, apa kabar?`;
+    tambahBubble(frasaBaru, "mona");
+    await simpanPercakapan(teks, frasaBaru);
     return;
   }
 
-  // 3. Kalau sapaan bener, balas dari frasa
-  if(bersih.includes("selamat pagi") || bersih.includes("selamat siang") || bersih.includes("selamat malam")){
-    const frasa = cariFrasa(bersih) || `selamat ${sapaanBenarDariJam(waktuBandung())}, apa kabar?`;
-    tambahBubble(frasa, "mona");
-    await simpanPercakapan(teks, frasa);
-    return;
-  }
-
-  // 4. Baru logika lama - susun kata
-  const kataList = bersih.split(" ").filter(Boolean);
-  const detail = [];
-  for(let k of kataList){
-    const row = await cariDiDB(k);
-    detail.push({ kata:k, ada:!!row, jenis:row?.jenis||null, cocok:row?.cocok_untuk||null, rasa:row?.rasa||"netral" });
-  }
-  belajarDariChat(kataList, detail);
-  await belajarKataBaru(kataList, detail);
+  // 4. Jawaban umum - susun dari kata + pola yang dipelajari dari chat
+  // TIDAK ada lagi kasus khusus jalan / cerah / dll. Semua lewat belajar.
   const detail2 = [];
-  for(let k of kataList){
+  for(let k of kataListAwal){
     const row = await cariDiDB(k);
     detail2.push({ kata:k, ada:!!row, jenis:row?.jenis||null, cocok:row?.cocok_untuk||null });
   }
   let target = 8;
   const m = bersih.match(/panjang\s+(\d+)/) || bersih.match(/(\d+)\s*kata/);
   if(m) target = Math.min(200, Math.max(5, parseInt(m[1])));
-  const hasil = await jawab(kataList, detail2, target);
-  const finalJawaban = hasil || "maaf ya, aku belum ngerti, boleh jelasin lagi dengan contoh?";
+  const hasil = await jawab(kataListAwal, detail2, target);
+
+  // Kalau masih belum bisa nyusun kalimat yang layak, jujur bilang belum ngerti
+  // Biar next chat dia udah belajar kata yang tadi kamu pake
+  let finalJawaban = hasil;
+  if(!hasil || hasil.split(" ").length < 3){
+    finalJawaban = cariFrasa(bersih) || "maaf ya, aku belum ngerti, boleh jelasin lagi dengan contoh?";
+  }
   tambahBubble(finalJawaban, "mona");
   await simpanPercakapan(teks, finalJawaban);
 }
@@ -263,7 +260,7 @@ loadAwal().then(async ()=>{
   const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?jenis=eq.${encodeURIComponent("kata sapa")}&limit=20&select=kata`, {headers:H});
   const list = await r.json();
   if(list.length) tambahBubble(list[Math.floor(Math.random()*list.length)].kata, "mona");
-  document.getElementById('infoKata').innerText = `Frasa siap: ${CACHE_FRASA.length} | Batasan aktif: ${CACHE_BATASAN.length}`;
+  document.getElementById('infoKata').innerText = `Frasa di memori: ${CACHE_FRASA.length} | Batasan aktif: ${CACHE_BATASAN.length} | Jam lokal: ${waktuLokal()}:00 - ${sapaanBenarDariJam(waktuLokal())}`;
 });
 </script>
 </body>

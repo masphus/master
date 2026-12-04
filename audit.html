@@ -1,64 +1,62 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mona - Liat Semua Tabel</title>
+<title>Mona - Simple</title>
 <style>
 body{font-family:sans-serif;background:#111;color:#fff;padding:15px}
-button{background:#222;color:#fff;border:1px solid #444;padding:8px 10px;border-radius:8px;margin:3px;cursor:pointer}
-button:hover{background:#444}
-.tbl{background:#1c1c1c;border:1px solid #333;padding:12px;border-radius:10px;margin-top:12px}
-.pill{display:inline-block;background:#333;padding:4px 8px;border-radius:20px;margin:2px;font-size:13px}
-.col{margin-top:8px;padding-top:8px;border-top:1px dashed #333}
-.muted{color:#aaa;font-size:13px}
-h2{margin:0}
+button{background:#222;color:#fff;border:1px solid #444;padding:9px 12px;border-radius:8px;margin:3px;cursor:pointer}
+button:hover{background:#ff5da2;color:#000}
+button.aktif{background:#ff5da2;color:#000;font-weight:bold}
+pre{background:#000;color:#aaffaa;padding:15px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
+.copy{background:#ff5da2;color:#000;font-weight:bold;padding:10px 15px;font-size:15px}
 </style></head><body>
 
-<h2>📦 Semua Tabel Mona (34 tabel)</h2>
-<p class="muted">Klik nama tabel buat liat isinya. Atau klik tombol pink buat liat semuanya sekaligus.</p>
-
-<button onclick="lihatSemua()" style="background:#ff5da2;color:#000;font-weight:bold">👀 LIHAT SEMUA TABEL SEKALIGUS</button>
+<h2>📦 Pilih 1 Tabel</h2>
 <div id="tombol"></div>
-<div id="hasil"></div>
+<hr>
+<div id="hasil"><p style="color:#aaa">Klik salah satu tabel di atas 👆</p></div>
 
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY, "Content-Type":"application/json"};
+const H = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY};
 
 const TABEL_LIST = ["anonim","antrian_belajar","aturan_tatar","input_kata","kalimat_hasil","kata","kata_master","mona_aturan","mona_barang","mona_batasan","mona_belajar_kategori","mona_cek_penting","mona_ciri_chat","mona_emosi","mona_frasa","mona_gaya","mona_jenis_peran","mona_karakter","mona_kata","mona_konteks","mona_memory","mona_orang","mona_percakapan","mona_pola","mona_pola_niat","mona_topik","pasangan_kata","perasaan","sinonim","tanda","toko_item","topik_obrolan","tujuan","v_promosi"];
 
-let tombolHTML = "";
-TABEL_LIST.forEach(nama=>{
-  tombolHTML += `<button onclick="lihatSatu('${nama}')">${nama}</button>`;
-});
-document.getElementById('tombol').innerHTML = tombolHTML;
+document.getElementById('tombol').innerHTML = TABEL_LIST.map(n=>`<button id="btn-${n}" onclick="lihatSatu('${n}')">${n}</button>`).join("");
+
+let teksTerakhir = "";
 
 async function lihatSatu(nama){
+  // tandain tombol yang aktif
+  document.querySelectorAll('#tombol button').forEach(b=>b.classList.remove('aktif'));
+  document.getElementById('btn-'+nama).classList.add('aktif');
+
   document.getElementById('hasil').innerHTML = "Lagi ngeload "+nama+"...";
   let r = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?limit=20&select=*`,{headers:H});
   let data = await r.json();
-  document.getElementById('hasil').innerHTML = buatHTML(nama, data);
-}
-
-async function lihatSemua(){
-  document.getElementById('hasil').innerHTML = "Lagi ngeload 34 tabel, tunggu ya...";
-  let semua = "";
-  for(let nama of TABEL_LIST){
-    let r = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?limit=20&select=*`,{headers:H});
-    let data = await r.json();
-    semua += buatHTML(nama, data);
+  if(!Array.isArray(data) || data.length===0){
+    document.getElementById('hasil').innerHTML = nama + " kosong";
+    return;
   }
-  document.getElementById('hasil').innerHTML = semua;
-}
-
-function buatHTML(nama, data){
-  if(!Array.isArray(data) || data.length===0) return `<div class="tbl">📦 <b>${nama}</b> - kosong</div>`;
   let kolom = Object.keys(data[0]);
-  let html = `<div class="tbl">📦 <b>${nama}</b> <span class="muted">| Kolom: ${kolom.join(", ")}</span><br><br><b>5 contoh dari setiap kolom:</b>`;
+
+  // Bikin teks yang gampang di-copy
+  let teks = `TABEL: ${nama}\nKOLOM: ${kolom.join(", ")}\n\n`;
   kolom.forEach(c=>{
     let unik = [...new Set(data.map(row=> row[c]==null||row[c]==="" ? "(kosong)" : String(row[c]) ))].slice(0,5);
-    html += `<div class="col"><b>${c}</b><br>${unik.map(v=>`<span class="pill">${v}</span>`).join(" ")}</div>`;
+    teks += `${c}:\n${unik.join(" | ")}\n\n`;
   });
-  return html + `</div>`;
+  teksTerakhir = teks;
+
+  document.getElementById('hasil').innerHTML = `
+    <h3>📦 ${nama}</h3>
+    <button class="copy" onclick="copyTeks()">📋 COPY ${nama}</button>
+    <pre>${teks}</pre>
+  `;
+}
+
+function copyTeks(){
+  navigator.clipboard.writeText(teksTerakhir).then(()=>alert("Udah ke-copy! Tinggal paste"));
 }
 </script>
 </body></html>

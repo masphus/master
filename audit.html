@@ -15,12 +15,39 @@
   .mona{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
   .row{display:flex;gap:8px;padding:12px;border-top:1px solid #1e293b}
   input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;outline:none}
-  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700}
+  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+  /* EXPLORER */
+  .explorer{border-bottom:1px solid #1e293b;background:#0b1220}
+  .exp-head{display:flex;gap:6px;padding:10px;flex-wrap:wrap;align-items:center}
+  .exp-head button{background:#334155;padding:8px 12px;font-size:12px;border-radius:999px}
+  .exp-head button.active{background:#2563eb}
+  .exp-head input{flex:1;min-width:120px;padding:8px 12px;font-size:12px}
+  #expBox{max-height:280px;overflow:auto;padding:0 12px 12px;font-size:12px;display:none}
+  #expBox.open{display:block}
+  .tbl{border:1px solid #334155;border-radius:10px;padding:10px;margin-top:8px;background:#1e293b}
+  .tbl b{color:#60a5fa}
+  .col{margin:6px 0;padding:8px;background:#0f172a;border-radius:8px}
+  .col span{color:#94a3b8}
+  .pill{display:inline-block;background:#2563eb;color:#fff;padding:2px 8px;border-radius:999px;margin:2px;font-size:11px}
+  .muted{color:#94a3b8}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><h1>MONA</h1><p id="infoKata">Memuat...</p></header>
+
+  <!-- ===== EXPLORER SEMUA TABEL ===== -->
+  <div class="explorer">
+    <div class="exp-head">
+      <button onclick="toggleExp()">📂 Lihat Semua Tabel</button>
+      <button data-tbl="mona_kata" onclick="pilihTabel(this)">mona_kata</button>
+      <button data-tbl="mona_jenis_peran" onclick="pilihTabel(this)">mona_jenis_peran</button>
+      <input id="tblCustom" placeholder="nama tabel lain... ex: mona_kata">
+      <button onclick="tambahTabelCustom()">+ Tambah</button>
+    </div>
+    <div id="expBox"></div>
+  </div>
+
   <div id="chat"></div>
   <div class="row"><input id="inp" placeholder="..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
 </div>
@@ -29,12 +56,98 @@ const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
 let CACHE_KATA={}; let DB_PERAN={}; let RIWAYAT={kategori:null,mood:"netral",kataKunci:null};
+let TABEL_LIST = ["mona_kata","mona_jenis_peran"];
+let TABEL_AKTIF = "mona_kata";
 
+// ========== EXPLORER: LIHAT SEMUA TABEL + 5 KATA PER KOLOM ==========
+function toggleExp(){
+  const box = document.getElementById('expBox');
+  box.classList.toggle('open');
+  if(box.classList.contains('open') && !box.innerHTML) jelajahiTabel(TABEL_AKTIF);
+}
+function pilihTabel(btn){
+  document.querySelectorAll('.exp-head button[data-tbl]').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  TABEL_AKTIF = btn.dataset.tbl;
+  document.getElementById('expBox').classList.add('open');
+  jelajahiTabel(TABEL_AKTIF);
+}
+function tambahTabelCustom(){
+  const v = document.getElementById('tblCustom').value.trim();
+  if(!v) return;
+  if(!TABEL_LIST.includes(v)){
+    TABEL_LIST.push(v);
+    const btn = document.createElement('button');
+    btn.dataset.tbl = v; btn.textContent = v;
+    btn.onclick = ()=>pilihTabel(btn);
+    document.querySelector('.exp-head').insertBefore(btn, document.getElementById('tblCustom'));
+  }
+  TABEL_AKTIF = v;
+  document.getElementById('expBox').classList.add('open');
+  jelajahiTabel(v);
+  document.getElementById('tblCustom').value="";
+}
+
+// Ambil 5 contoh dari SETIAP kolom
+async function jelajahiTabel(namaTabel){
+  const box = document.getElementById('expBox');
+  box.innerHTML = `<p class="muted">Memuat tabel <b>${namaTabel}</b>...</p>`;
+  try{
+    // 1. Ambil 20 baris pertama buat deteksi kolom + info
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?limit=20&select=*`,{headers:H});
+    const data = await r.json();
+    if(!Array.isArray(data)) throw new Error(JSON.stringify(data).slice(0,300));
+    if(!data.length){
+      box.innerHTML = `<div class="tbl">Tabel <b>${namaTabel}</b> kosong / tidak ditemukan.<br><span class="muted">Cek nama tabel di Supabase > Table Editor.</span></div>`;
+      return;
+    }
+    const kolom = Object.keys(data[0]);
+
+    // 2. Hitung total (pakai header count kalau bisa, fallback pakai limit 1000)
+    let total = "≥ " + data.length;
+    try{
+      const rc = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?select=*&limit=1`,{headers:{...H, Prefer:"count=exact"}});
+      const cnt = rc.headers.get("content-range");
+      if(cnt) total = cnt.split("/")[1] + " baris";
+    }catch(e){}
+
+    let html = `<div class="tbl"><b>📦 Tabel: ${namaTabel}</b><br><span class="muted">Total: ${total} | Kolom: ${kolom.length} | ${kolom.join(", ")}</span><br><br>`;
+    html += `<b>5 contoh dari setiap kolom:</b>`;
+
+    // 3. Untuk tiap kolom, ambil 5 nilai unik
+    for(let c of kolom){
+      const nilaiUnik = [...new Set(data.map(row=> row[c]===null||row[c]==="" ? "(kosong)" : String(row[c])) )].slice(0,5);
+      html += `<div class="col"><b>${c}</b> <span>— tipe: ${typeof data[0][c]} | contoh 5:</span><br>${nilaiUnik.map(v=>`<span class="pill">${v.length>30?v.slice(0,30)+"...":v}</span>`).join("")}</div>`;
+    }
+    html += `<br><button onclick="dorongKeChat('${namaTabel}')">⬇ Dorong 5 kata/kolom ini ke Chat Mona</button>`;
+    html += `<div class="muted" style="margin-top:8px">Semua tabel yang terdaftar: ${TABEL_LIST.join(", ")}</div></div>`;
+    box.innerHTML = html;
+
+    // Simpan ke cache biar chat bisa pakai
+    if(namaTabel==="mona_kata") data.forEach(row=>{ if(row.kata) CACHE_KATA[row.kata]=row; });
+    if(namaTabel==="mona_jenis_peran") data.forEach(row=>{ DB_PERAN[row.jenis]=row.peran; });
+
+  }catch(e){
+    box.innerHTML = `<div class="tbl">Gagal load <b>${namaTabel}</b><br><span class="muted">${e.message}</span><br>Coba cek: 1) Nama tabel benar? 2) RLS / Policy di Supabase sudah allow SELECT?</div>`;
+  }
+}
+
+// Dorong info tabel ke chat biar Mona bisa pakai
+async function dorongKeChat(namaTabel){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?limit=5&select=*`,{headers:H});
+  const d = await r.json();
+  let teks = `Info tabel ${namaTabel} (${d.length} contoh):\n`;
+  d.forEach((row,i)=>{ teks += `${i+1}. ${JSON.stringify(row)}\n`; });
+  tambahBubble(teks, "mona");
+  document.getElementById('expBox').classList.remove('open');
+}
+
+// ========== KODE LAMA LU (TETAP) ==========
 async function loadPeran(){
   const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?select=*`,{headers:H});
   const d=await r.json();
   DB_PERAN={}; d.forEach(row=>{ DB_PERAN[row.jenis]=row.peran; });
-  document.getElementById('infoKata').innerText = "DB 16.000 kata siap | Peran: "+Object.keys(DB_PERAN).length+" jenis";
+  document.getElementById('infoKata').innerText = "DB siap | Peran: "+Object.keys(DB_PERAN).length+" jenis | Tabel: "+TABEL_LIST.join(", ");
 }
 async function ambilKataDariDB(kata){
   if(CACHE_KATA[kata]) return CACHE_KATA[kata];
@@ -100,7 +213,6 @@ async function belajarKataBaru(baca){
   }
 }
 async function ambilKata(filter){
-  // Ambil dari cache dulu, kalo gak ada ambil per kategori dari DB - hemat, gak load 16.000
   let list=Object.values(CACHE_KATA).filter(r=>{
     if(filter.jenis && !(r.jenis||"").includes(filter.jenis)) return false;
     if(filter.cocok && r.cocok_untuk!==filter.cocok) return false;
@@ -112,7 +224,6 @@ async function ambilKata(filter){
     list=list.filter(r=>{ if(filter.rasa && r.rasa!==filter.rasa) return false; return true; });
   }
   if(!list.length && filter.jenis){
-    // Fallback: ambil 20 kata jenis itu aja
     const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?jenis=ilike.%${encodeURIComponent(filter.jenis)}%&limit=20&select=kata,jenis,rasa,cocok_untuk,arti`,{headers:H});
     list=await r.json(); list.forEach(row=>{ CACHE_KATA[row.kata]=row; });
   }

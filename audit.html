@@ -1,75 +1,30 @@
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MONA DB EXPLORER AUTO</title>
-<style>
-*{box-sizing:border-box}body{font-family:system-ui;background:#fff;color:#111;padding:12px;margin:0}
-.jalur{background:#000;color:#d4af37;padding:12px;border-radius:12px;font-size:14px;line-height:1.8;white-space:pre-wrap;word-break:break-all}
-.item{border:1px solid #ddd;border-radius:12px;padding:12px;margin:8px 0;cursor:pointer}
-.item:active{background:#fff3cd}
-button{background:#000;color:#d4af37;padding:10px 16px;border-radius:999px;border:none;margin:4px 4px 4px 0}
-input{width:100%;padding:12px;border:1px solid #ccc;border-radius:999px;margin:8px 0}
-table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #ccc;padding:6px;text-align:left;word-break:break-all}th{background:#000;color:#d4af37}
-</style></head>
-<body>
-<h1>🔍 MONA DB EXPLORER - AUTO</h1>
-<p style="font-size:13px;color:#666">Otomatis lihat semua tabel, gak pake template lagi.</p>
-<div class="jalur" id="jalur">-</div>
-<input id="cari" placeholder="🔎 Cari di sini..." oninput="filterCari()">
-<div id="out">Loading...</div>
-<div style="margin-top:20px"><button onclick="keAwal()">🏠 Ke Daftar Tabel</button></div>
+<html><body>
+<pre id="out">Memuat...</pre>
 <script>
-const SB_URL="https://msfzsebownnsrpyjusoc.supabase.co";
-const SB_KEY="PASTE_KEY_LO_DISINI";
-const H={apikey:SB_KEY,Authorization:'Bearer '+SB_KEY};
-let STATE={tabel:'',kolom:'',nilai:'',data:[],filtered:[],halaman:1,level:'tabel'};
-let PER=20;
-async function ambil(t){let r=await fetch(SB_URL+'/rest/v1/'+t+'?select=*&limit=1000',{headers:H});let j=await r.json();return {status:r.status,data:Array.isArray(j)?j:[]};}
-async function ambilDaftarTabel(){
-  let r=await fetch(SB_URL+'/rest/v1/rpc/get_tables',{method:'POST',headers:{...H,'Content-Type':'application/json'},body:'{}'});
-  let j=await r.json();
-  return j.map(x=>x.table_name);
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY };
+async function cek(){
+  const out=document.getElementById('out');
+  let hasil="=== CEK DB LAMA LO ===\n\n";
+  try{
+    // Ambil 5 kata aja buat liat strukturnya
+    const r1=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?limit=5&select=*`,{headers:H});
+    const d1=await r1.json();
+    hasil+="1. JUMLAH CONTOH: "+d1.length+"\n";
+    hasil+="2. KOLOM YANG ADA: "+(d1[0]?Object.keys(d1[0]).join(" | "):"KOSONG")+"\n\n";
+    hasil+="3. ISI 5 KATA PERTAMA:\n"+JSON.stringify(d1,null,2)+"\n\n";
+    // Cek total
+    const r2=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?select=kata&limit=1`,{headers:H});
+    hasil+="4. STATUS: "+r2.status+" (200 = nyambung)\n\n";
+    // Cek tabel jenis_peran ada gak
+    const r3=await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?limit=5&select=*`,{headers:H});
+    const d3=await r3.json();
+    hasil+="5. TABEL mona_jenis_peran: "+(r3.status===200?JSON.stringify(d3):"GAK ADA / ERROR "+r3.status)+"\n";
+  }catch(e){ hasil+="ERROR: "+e.message; }
+  out.innerText=hasil;
 }
-function updateJalur(){
-let t=STATE.tabel||'-';
-let k=STATE.kolom?('     Kolom : '+STATE.kolom):'     Kolom : -';
-let n=STATE.nilai?('          (Isi) '+STATE.nilai):'          (Isi) -';
-document.getElementById('jalur').textContent=t+'\n'+k+'\n'+n;
-}
-function filterCari(){let q=document.getElementById('cari').value.toLowerCase();if(!q){STATE.filtered=STATE.data}else{STATE.filtered=STATE.data.filter(r=>JSON.stringify(r).toLowerCase().includes(q))}STATE.halaman=1;if(STATE.level==='baris')renderBaris();}
-function keAwal(){STATE={tabel:'',kolom:'',nilai:'',data:[],filtered:[],halaman:1,level:'tabel'};renderTabel();}
-async function renderTabel(){
-STATE.level='tabel';STATE.tabel='';STATE.kolom='';STATE.nilai='';updateJalur();
-let out=document.getElementById('out');out.innerHTML='<p>👇 Klik tabel (otomatis):</p>';
-let TABLES=await ambilDaftarTabel();
-if(!TABLES.length){out.innerHTML='❌ Gagal ambil daftar tabel. Cek SQL get_tables udah di-Run belum.';return;}
-for(let t of TABLES){let info=await ambil(t);let warn=info.status!==200?' ❌ GA ADA '+info.status:(info.data.length===0?' ⚠️ KOSONG':' ✅ '+info.data.length+' baris');let div=document.createElement('div');div.className='item';div.innerHTML='<b>📁 '+t+'</b><small><br>'+warn+'</small>';div.onclick=()=>klikTabel(t);out.appendChild(div);}
-}
-async function klikTabel(t){
-STATE.tabel=t;STATE.level='kolom';STATE.kolom='';STATE.nilai='';updateJalur();
-let out=document.getElementById('out');out.innerHTML='Loading '+t+'...';
-let info=await ambil(t);if(info.status!==200){out.innerHTML='❌ Ga ada!';return}if(info.data.length===0){out.innerHTML='⚠️ Kosong! Tabelnya ada, tapi belum ada isinya.';return}
-STATE.data=info.data;STATE.filtered=info.data;let kolom=Object.keys(info.data[0]);
-out.innerHTML='<p>📁 <b>'+t+'</b> ('+info.data.length+' baris)<br>👇 Klik kolom:</p>';
-kolom.forEach(k=>{let unik=new Set(info.data.map(r=>String(r[k]??''))).size;let div=document.createElement('div');div.className='item';div.innerHTML='<b>'+t+'<br>     Kolom : '+k+'</b><br><small>'+unik+' nilai beda - Klik!</small>';div.onclick=()=>klikKolom(k);out.appendChild(div);});
-}
-function klikKolom(k){
-STATE.kolom=k;STATE.level='nilai';STATE.nilai='';updateJalur();
-let out=document.getElementById('out');
-let hitung={};STATE.data.forEach(r=>{let v=String(r[k]??'(kosong)');hitung[v]=(hitung[v]||0)+1});
-let entries=Object.entries(hitung).sort((a,b)=>b[1]-a[1]);
-STATE.filtered=entries.map(([v,c])=>({nilai:v,jumlah:c}));
-out.innerHTML='<p>'+STATE.tabel+'<br>     Kolom : <b>'+k+'</b><br>👇 Klik isi:</p>';
-entries.slice(0,50).forEach(([v,c])=>{let div=document.createElement('div');div.className='item';div.innerHTML='<b>'+STATE.tabel+'<br>     Kolom : '+k+'<br>          (Isi) '+v+'</b><br><small>'+c+' baris - Klik!</small>';div.onclick=()=>klikNilai(v);out.appendChild(div);});
-}
-function klikNilai(v){
-STATE.nilai=v;STATE.level='baris';updateJalur();STATE.filtered=STATE.data.filter(r=>String(r[STATE.kolom]??'(kosong)')===v);STATE.halaman=1;renderBaris();
-}
-function renderBaris(){
-let out=document.getElementById('out');let baris=STATE.filtered;let total=Math.ceil(baris.length/PER)||1;let mulai=(STATE.halaman-1)*PER;let potong=baris.slice(mulai,mulai+PER);
-let html='<div style="background:#e8f5e9;padding:10px;border-radius:10px;font-size:13px">'+STATE.tabel+'<br>     Kolom : '+STATE.kolom+'<br>          (Isi) '+STATE.nilai+'<br>Total: '+baris.length+' baris | Halaman '+STATE.halaman+' / '+total+'</div>';
-html+='<div><button onclick="gantiHal(-1)">◀</button> <span>Halaman '+STATE.halaman+' / '+total+'</span> <button onclick="gantiHal(1)">▶</button></div>';
-if(potong.length){let cols=Object.keys(potong[0]);html+='<table><tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>'+potong.map(r=>'<tr>'+cols.map(c=>'<td>'+(r[c]??'')+'</td>').join('')+'</tr>').join('')+'</table>';}
-out.innerHTML=html;
-}
-function gantiHal(d){let total=Math.ceil(STATE.filtered.length/PER)||1;STATE.halaman=Math.max(1,Math.min(total,STATE.halaman+d));renderBaris();}
-renderTabel();
-</script></body></html>
+cek();
+</script>
+</body></html>

@@ -3,303 +3,225 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V5 FINAL - DB Driven</title>
+<title>MONA V5.1 - Belajar Mandiri</title>
 <style>
-  *{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
-  body{background:#0f0f0f;color:#fff;min-height:100vh;display:flex;flex-direction:column;padding-bottom:80px}
-  #header{padding:14px 16px;background:#1a1a1a;border-bottom:1px solid #333;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:999}
-  #header b{font-size:18px} #header span{font-size:12px;color:#aaa}
-  #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
-  .msg{max-width:85%;padding:10px 14px;border-radius:16px;line-height:1.5;font-size:15px}
-  .user{background:#007bff;align-self:flex-end;border-bottom-right-radius:4px}
-  .mona{background:#262626;align-self:flex-start;border-bottom-left-radius:4px}
-  #inputArea{position:fixed;bottom:0;left:0;right:0;display:flex;padding:10px;gap:8px;background:#1a1a1a;border-top:2px solid #ff5fa2;z-index:1000}
-  #input{flex:1;padding:14px 16px;border-radius:20px;border:2px solid #ff5fa2;background:#333;color:#fff;outline:none;font-size:16px}
-  #btn{padding:14px 20px;border-radius:20px;border:none;background:#ff5fa2;color:#fff;font-weight:700;cursor:pointer;font-size:16px}
-  #status{font-size:11px;color:#888;text-align:center;padding:4px}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
+  .wrap{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
+  header{padding:14px 16px 10px;border-bottom:1px solid #1e293b}
+  header h1{margin:0;font-size:18px} header p{margin:4px 0 0;color:#94a3b8;font-size:12px}
+  #chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .b{max-width:85%;padding:10px 12px;border-radius:14px;line-height:1.45;font-size:14px;white-space:pre-wrap}
+  .me{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
+  .mona{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
+  .row{display:flex;gap:8px;padding:12px;border-top:1px solid #1e293b;background:#0f172a}
+  input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;outline:none}
+  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="header"><div><b>MONA 💬 V5 FINAL</b><br><span id="infoWaktu">Memuat...</span></div><div><span id="infoKata">0 kata</span></div></div>
-<div id="chat"></div>
-<div id="status">MONA V5 FINAL | Semua kata & trigger dari DB | Script jangan diedit, edit DB aja</div>
-<div id="inputArea"><input id="input" placeholder="Ketik di sini kak... Coba: Setelah jalan makan apa?" autocomplete="off"><button id="btn">Kirim</button></div>
+<div class="wrap">
+  <header>
+    <h1>MONA V5.1 🤖</h1>
+    <p id="infoKata">Memuat DB...</p>
+  </header>
+  <div id="chat"></div>
+  <div class="row">
+    <input id="inp" placeholder="Chat MONA..." autocomplete="off">
+    <button onclick="kirim()">Kirim</button>
+  </div>
+</div>
+
 <script>
-// ===== MONA V5 FINAL - DB DRIVEN =====
-// ATURAN KERAS:
-// - TIDAK ADA kata trigger di script. Semua dari tabel mona_kata, mona_jenis_peran, mona_pola_niat.
-// - Mau ubah perilaku? INSERT/DELETE di DB. Script TIDAK disentuh.
-// - Template kalimat di bawah ini BUKAN kata, cuma rangka kalimat. Isi kata-nya tetap dari DB.
+const VERSI = "MONA V5.1 - Belajar Mandiri";
+const SUPABASE_URL = "https://URL_SUPABASE_KAMU.supabase.co";
+const SUPABASE_KEY = "ANON_KEY_KAMU";
+const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
 
-const URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const VERSI = "V5 FINAL";
+// ===== STATE DARI DB =====
+let GUDANG = {}; // kata -> {kata, jenis, rasa, cocok_untuk, arti}
+let PERAN_JENIS = {}; // jenis -> peran: jembatan / topik / dll
+let POLA_NIAT = []; // [{niat, kata_trigger, bobot}]
 
-async function fetchDB(p){ const r = await fetch(`${URL}/rest/v1/${p}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } }); if(!r.ok) throw new Error(await r.text()); return r.json(); }
-async function fetchAll(table, select="*"){
-  let all=[], from=0, step=1000;
-  while(true){
-    const d = await fetchDB(`${table}?select=${select}&order=kata.asc&limit=${step}&offset=${from}`);
-    if(!Array.isArray(d)) break;
-    all = all.concat(d);
-    if(d.length < step) break;
-    from += step;
-  }
-  return all;
+// ===== DB HELPERS =====
+async function fetchDB(table, select="*"){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${select}`, {headers:H});
+  return await r.json();
 }
-async function postDB(p, b){ const r = await fetch(`${URL}/rest/v1/${p}`, { method: "POST", headers: { apikey: KEY, Authorization: `Bearer ${KEY}`, "Content-Type": "application/json", Prefer: "return=representation" }, body: JSON.stringify(b) }); if(!r.ok) throw new Error(await r.text()); const t = await r.text(); return t ? JSON.parse(t) : []; }
-
-let GUDANG = {}; // kata -> row mona_kata
-let PERAN_JENIS = {}; // jenis -> 'jembatan' / 'topik' dari mona_jenis_peran
-let POLA_NIAT = []; // [{niat, kata_trigger, bobot}] dari mona_pola_niat
-let CACHE_PRODUK = null;
-let MEMORI = [];
-
+async function postDB(table, rows){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, {method:"POST", headers:H, body: JSON.stringify(rows)});
+  if(!r.ok) throw new Error(await r.text());
+  return r;
+}
 async function loadDB(){
   try{
-    const [kata, peran, pola] = await Promise.all([
-      fetchAll("mona_kata","*"),
-      fetchDB("mona_jenis_peran?select=*").catch(()=>[]),
-      fetchDB("mona_pola_niat?select=*").catch(()=>[])
+    const [kata, jenisPeran, pola] = await Promise.all([
+      fetchDB("mona_kata"),
+      fetchDB("mona_jenis_peran"),
+      fetchDB("mona_pola_niat")
     ]);
     GUDANG = {};
-    for(const row of kata || []){
-      const k = (row.kata||"").toLowerCase().trim();
-      if(k && !GUDANG[k]) GUDANG[k] = row;
-    }
+    kata.forEach(row => { if(row.kata && !GUDANG[row.kata]) GUDANG[row.kata] = row; });
     PERAN_JENIS = {};
-    for(const r of peran || []) PERAN_JENIS[(r.jenis||"").toLowerCase()] = (r.peran||"").toLowerCase();
+    jenisPeran.forEach(row => { PERAN_JENIS[row.jenis] = row.peran; });
     POLA_NIAT = pola || [];
-  }catch(e){ console.log("loadDB gagal", e); }
-  document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB | " + VERSI;
+    document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB | " + VERSI;
+  }catch(e){
+    document.getElementById('infoKata').innerText = "Gagal load DB: " + e.message;
+  }
 }
 
-function infoWaktu(){ const j = new Date().getHours(); if(j>=5&&j<11) return {waktu:"pagi", suhu:"sejuk", jam:j}; if(j>=11&&j<15) return {waktu:"siang", suhu:"panas", jam:j}; if(j>=15&&j<18) return {waktu:"sore", suhu:"adem", jam:j}; return {waktu:"malam", suhu:"dingin", jam:j}; }
-function tambahChat(t, s){ const c = document.getElementById('chat'); const d = document.createElement('div'); d.className = 'msg ' + s; d.innerText = t; c.appendChild(d); c.scrollTop = c.scrollHeight; }
-
-// ===== JENIS & PERAN DARI DB =====
-function jenisDiDB(kata){ const row = GUDANG[kata]; return row ? (row.jenis||"").toLowerCase() : null; }
+// ===== NORMALISASI =====
+function normalisasi(teks){
+  return teks.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+}
 function isJembatan(kata){
-  const jenis = jenisDiDB(kata);
-  if(!jenis) return false; // Belum ada di DB -> jangan buang, biar dipelajari
-  return PERAN_JENIS[jenis] === "jembatan";
-}
-function isTopik(kata){
-  const jenis = jenisDiDB(kata);
-  if(!jenis) return true;
-  return PERAN_JENIS[jenis] === "topik";
-}
-
-function bacaPesan(pesan){
-  const teks = pesan.toLowerCase();
-  const kataList = teks.replace(/[^\w\s]/g, ' ').split(' ').filter(k=>k.length>1);
-  const kataBerarti = kataList.filter(k=>!isJembatan(k));
-  const sifatList = kataBerarti.map(k=>{
-    const row = GUDANG[k];
-    if(row) return { kata:k, jenis:row.jenis||"benda", rasa:row.rasa||"netral", cocok:row.cocok_untuk||null, arti:row.arti||"", adaDiDB:true };
-    return { kata:k, jenis:"baru", rasa:"netral", cocok:null, arti:"", adaDiDB:false };
-  });
-  const adaUrutan = kataList.some(k => jenisDiDB(k) === "kata sambung");
-  return { teks, kataList, kataBerarti, sifatList, adaUrutan, kegiatan1: kataBerarti[0]||null, kegiatan2: kataBerarti[1]||null };
-}
-
-// ===== NIAT 100% DARI DB =====
-function tebakNiat(baca){
-  const t = baca.teks;
-  const skor = {};
-  // 1. Dari tabel mona_pola_niat - ini gantiin semua ada("harga") dll
-  for(const p of POLA_NIAT){
-    if(t.includes((p.kata_trigger||"").toLowerCase())){
-      skor[p.niat] = (skor[p.niat]||0) + (p.bobot||1);
-    }
-  }
-  // 2. Dari kolom cocok_untuk & rasa di mona_kata - bukan dari daftar kata di script
-  const punyaCocok = (c)=>baca.sifatList.some(s=>s.cocok===c);
-  const punyaRasa = (r)=>baca.sifatList.some(s=>s.rasa===r);
-  if(punyaCocok("pesta") || punyaCocok("pakaian")) skor.NANYA_BAJU = (skor.NANYA_BAJU||0) + 4;
-  if(punyaCocok("makanan")) skor.NANYA_MAKANAN = (skor.NANYA_MAKANAN||0) + 3;
-  if(punyaCocok("minuman")) skor.NANYA_MAKANAN = (skor.NANYA_MAKANAN||0) + 2;
-  if(punyaCocok("jalan")) skor.NANYA_JALAN = (skor.NANYA_JALAN||0) + 4;
-  if(punyaRasa("capek")) skor.CURHAT = (skor.CURHAT||0) + 4;
-  if(baca.adaUrutan) skor.NANYA_MAKANAN = (skor.NANYA_MAKANAN||0) + 3;
-  // Kalau ada kata tanya di DB, itu nambah skor nanya
-  const adaKataTanya = baca.kataList.some(k=>jenisDiDB(k)==="kata tanya");
-  if(adaKataTanya) skor.NANYA_MAKANAN = (skor.NANYA_MAKANAN||0) + 1;
-
-  let niat = "NGOBROL", best = 0;
-  for(const k in skor){ if(skor[k] > best){ best = skor[k]; niat = k; } }
-  if(best < 3) niat = "NGOBROL";
-  // NANYA_BAJU jangan sampai kalah sama NANYA_JALAN kalau konteksnya pesta
-  if(punyaCocok("pesta") && niat==="NANYA_JALAN") niat = "NANYA_BAJU";
-  return { niat, skor };
-}
-
-function ambilKonteks(baca, niatInfo){
-  const s = baca.sifatList;
-  const cariCocok = (c)=>s.find(x=>x.cocok===c);
-  const cariKata = (...l)=>s.find(x=>l.includes(x.kata));
-  return {
-    salam: baca.teks.includes("selamat pagi") ? "pagi" : baca.teks.includes("selamat siang") ? "siang" : baca.teks.includes("selamat malam") ? "malam" : baca.teks.includes("selamat sore") ? "sore" : null,
-    waktuAcara: cariKata("malam","siang","sore","pagi")?.kata || null,
-    acara: cariCocok("pesta")?.kata || null,
-    acaraRow: cariCocok("pesta") || null,
-    rasa: s.find(x=>x.rasa==="capek"||x.rasa==="seneng")?.kata || null,
-    rasaJenis: s.find(x=>x.rasa==="capek"||x.rasa==="seneng")?.rasa || null,
-    kataDitanya: niatInfo.niat==="NANYA_ARTI" ? baca.kataBerarti.find(k=>GUDANG[k]) : null,
-    kegiatan1: baca.kegiatan1, kegiatan2: baca.kegiatan2, adaUrutan: baca.adaUrutan, waktuSekarang: infoWaktu()
-  };
-}
-
-function ambilKataDariDB(cocok, jumlah=2){
-  const list = Object.values(GUDANG).filter(r=> (r.cocok_untuk||"").toLowerCase()===cocok);
-  if(!list.length) return [];
-  return [...list].sort(()=>Math.random()-0.5).slice(0, jumlah);
-}
-function rakitSalam(k){ return k.salam ? `Selamat ${k.salam} juga kak! ` : ""; }
-function rakitEmpati(k){
-  if(k.rasa==="bingung") return `Wajar kok bingung, `;
-  if(k.rasa==="capek") return `Aduh, capeken ya? `;
-  if(k.rasa==="sedih") return `Aduh, sedih kenapa? `;
-  if(k.rasa==="bete") return `Bete ya? `;
-  return "";
-}
-function rakitPenjelasanAcara(k){
-  if(!k.acaraRow) return "";
-  const arti = k.acaraRow.arti ? ` (${k.acaraRow.arti})` : "";
-  return `Nanti ${k.waktuAcara||"nanti"} ada ${k.acara}${arti} ya? `;
-}
-function rakitSaranBaju(k){
-  const saran = ambilKataDariDB("pakaian", 2);
-  const waktu = k.waktuAcara || k.waktuSekarang.waktu;
-  if(!saran.length) return `Buat ${k.acara||"acara"} ${waktu} gini, bagusnya pake yang rapi tapi nyaman kak. `;
-  return `Buat ${k.acara||"acara"} ${waktu} gini, bagusnya pake yang rapi tapi nyaman kak. Contohnya ${saran.map(r=>r.kata).join(" atau ")}${saran[0].arti?` (${saran[0].arti})`:""}. Jangan pake yang terlalu santai ya, nanti kalah kece. `;
-}
-function rakitSaranJalan(k){
-  const saran = ambilKataDariDB("jalan", 2);
-  if(!saran.length) return `Cuaca ${k.waktuSekarang.waktu} gini ${k.waktuSekarang.suhu} emang enak buat jalan kak. Enaknya jalan kemana nih? `;
-  return `Cuaca ${k.waktuSekarang.waktu} gini ${k.waktuSekarang.suhu} emang enak buat jalan kak. Enaknya ke ${saran.map(r=>r.kata).join(" atau ke ")} kak? `;
-}
-function rakitSaranMakan(k){
-  const saranMakan = ambilKataDariDB("makanan", 2);
-  const saranMinum = ambilKataDariDB("minuman", 1);
-  const kegiatan1Text = k.kegiatan1 ? `Abis ${k.kegiatan1} ` : `Abis jalan `;
-  const waktu = k.waktuSekarang.waktu;
-  if(saranMakan.length>0){
-    let j = `${kegiatan1Text}enaknya makan ${saranMakan.map(r=>r.kata).join(" atau ")}${saranMakan[0].arti?` (${saranMakan[0].arti})`:""} kak. `;
-    if(saranMinum.length>0) j += `Minumnya ${saranMinum[0].kata} aja, seger. `;
-    j += `Soalnya ${waktu} gini ${k.waktuSekarang.suhu}, enak yang ${waktu==="siang"?"adem-adem":"anget-anget"}. `;
-    return j;
-  }
-  if(waktu==="pagi") return `${kegiatan1Text}enaknya makan yang ringan-ringan aja kak, yang bikin seger tapi gak begah. Mau yang manis atau yang gurih? `;
-  if(waktu==="siang") return `${kegiatan1Text}enaknya makan yang kenyang kak, soalnya siang gini ${k.waktuSekarang.suhu}, perut udah bunyi. Mau yang berkuah atau yang goreng-goreng? `;
-  if(waktu==="malam") return `${kegiatan1Text}enaknya makan yang anget-anget tapi ringan kak, biar gak begah pas tidur. Mau yang berkuah atau yang bakar-bakar? `;
-  return `${kegiatan1Text}enaknya makan apa ya kak? Mau yang ringan atau yang kenyang? `;
-}
-function rakitTanyaBalik(k, niat){
-  if(niat==="NANYA_BAJU") return `Kakak undangannya formal banget atau santai? Biar MONA pilihin yang paling pas.`;
-  if(niat==="NANYA_JALAN") return `Mau yang rame-rame atau yang sepi-sepi aja?`;
-  if(niat==="NANYA_ARTI") return `Mau tanya arti kata lain lagi kak?`;
-  if(niat==="NANYA_MAKANAN") return `Kakak lagi pengen yang manis, gurih, pedes, atau seger-seger? Biar MONA pilihin yang pas.`;
-  if(niat==="CURHAT") return `Cerita dong, MONA dengerin.`;
-  return `Cerita dong kak, MONA dengerin.`;
-}
-function rakitArti(k){
-  const kata = k.kataDitanya;
-  if(!kata) return `Kata apa kak yang mau ditanyain artinya?`;
   const row = GUDANG[kata];
-  if(row) return `"${kata}" itu ${row.jenis||""} kak. Artinya ${row.arti||"belum ada di DB"}. `;
-  return `"${kata}" itu MONA belum tau kak, belum ada di DB. Menurut kakak artinya apa? Ajari MONA dong. `;
+  if(!row) return false;
+  return PERAN_JENIS[row.jenis] === "jembatan";
 }
 
-async function jawabMona(pesanUser){
-  const baca = bacaPesan(pesanUser);
-  const niatInfo = tebakNiat(baca);
-  const konteks = ambilKonteks(baca, niatInfo);
-  const niat = niatInfo.niat;
-  let jawaban = "";
-  if(niat==="NANYA_ARTI"){ jawaban = rakitArti(konteks) + rakitTanyaBalik(konteks, niat); }
-  else if(niat==="NANYA_BAJU"){
-    jawaban = rakitSalam(konteks) + rakitEmpati(konteks) + rakitPenjelasanAcara(konteks) + rakitSaranBaju(konteks) + rakitTanyaBalik(konteks, niat);
-    try{
-      const produk = await cariProduk("baju") || await cariProduk("dress");
-      if(produk){ jawaban += ` Oh iya, di toko ada ${produk.nama||produk.nama_produk||produk.name||"baju"} Rp ${produk.harga||produk.price||"?"} nih, cocok buat ${konteks.acara||"acara"}.`; }
-    }catch(e){}
-  }
-  else if(niat==="NANYA_JUALAN"){ jawaban = await jawabJualan(baca); }
-  else if(niat==="NANYA_MAKANAN"){ jawaban = rakitSalam(konteks) + rakitSaranMakan(konteks) + rakitTanyaBalik(konteks, niat); }
-  else if(niat==="NANYA_JALAN"){ jawaban = rakitSalam(konteks) + rakitSaranJalan(konteks) + rakitTanyaBalik(konteks, niat); }
-  else if(niat==="CURHAT"){ jawaban = rakitSalam(konteks) + rakitEmpati(konteks) + `Sekarang ${konteks.waktuSekarang.waktu} nih, ${konteks.waktuSekarang.suhu}. ` + rakitTanyaBalik(konteks, niat); }
-  else if(niat==="SALAM"){ jawaban = rakitSalam(konteks) + `MONA di sini kak. Sekarang ${konteks.waktuSekarang.waktu} nih, ${konteks.waktuSekarang.suhu}. Kakak lagi apa?`; }
-  else {
-    const dikenal = baca.sifatList.find(s=>s.adaDiDB);
-    if(dikenal) jawaban = `Hmm, "${dikenal.kata}" itu ${dikenal.arti||dikenal.jenis} ya kak? Maksudnya gimana tuh? ` + rakitTanyaBalik(konteks, niat);
-    else jawaban = `Hmm, maksudnya gimana tuh kak? Kakak mau cari produk, tanya harga, atau mau cerita aja? ` + rakitTanyaBalik(konteks, niat);
-  }
-  MEMORI.push({user: pesanUser, mona: jawaban, niat});
-  if(MEMORI.length>10) MEMORI.shift();
-  belajarKataBaru(baca, pesanUser);
-  postDB('mona_percakapan', [{pesan_user:pesanUser, jawab_mona:jawaban}]).catch(()=>{});
-  return jawaban;
-}
+// ===== BACA PESAN =====
+function bacaPesan(teks){
+  const bersih = normalisasi(teks);
+  const kataList = bersih.split(" ").filter(Boolean);
+  const kataBerarti = kataList.filter(k => !isJembatan(k));
+  const detail = kataBerarti.map(k => ({ kata:k, row: GUDANG[k] || null, adaDiDB: !!GUDANG[k] }));
+  const kegiatan1 = kataBerarti[0] || "";
+  const kegiatan2 = kataBerarti[1] || "";
+  const sifatList = detail.filter(d => d.row && (d.row.jenis||"").includes("sifat"));
+  const rasaList = detail.filter(d => d.row && d.row.rasa && d.row.rasa !== "netral");
+  const bendaList = detail.filter(d => d.row && (d.row.jenis||"").includes("benda"));
 
-async function cariProduk(kataKunci){
-  try{
-    if(!CACHE_PRODUK){
-      CACHE_PRODUK = await Promise.race([fetchDB(`produk?select=*&limit=200`), new Promise(r=>setTimeout(()=>r([]), 2000))]) || [];
-      if(!CACHE_PRODUK.length) CACHE_PRODUK = await Promise.race([fetchDB(`barang?select=*&limit=200`), new Promise(r=>setTimeout(()=>r([]), 2000))]) || [];
+  // Hitung niat dari POLA_NIAT di DB (bukan dari daftar kata di script)
+  let skor = {};
+  POLA_NIAT.forEach(p => {
+    if(bersih.includes(p.kata_trigger.toLowerCase())){
+      skor[p.niat] = (skor[p.niat]||0) + (p.bobot||0);
     }
-    return CACHE_PRODUK.find(p=>JSON.stringify(p).toLowerCase().includes(kataKunci.toLowerCase())) || null;
-  }catch(e){ return null; }
-}
-async function jawabJualan(baca){
-  // Produk dicari dari kataBerarti, bukan dari daftar kata hardcode
-  const kataProduk = baca.kataBerarti[0] || baca.teks;
-  const produk = await cariProduk(kataProduk);
-  if(!produk){
-    if(CACHE_PRODUK && CACHE_PRODUK.length>0){
-      const list = CACHE_PRODUK.slice(0,3).map(p=>`${p.nama||p.nama_produk||p.name||"produk"} - Rp ${p.harga||p.price||"?"}`).join(", ");
-      return `Mau cari yang mana kak? Di toko ada: ${list}. Yang mana yang kakak maksud?`;
+  });
+  // Bonus: kalau kata berarti-nya punya cocok_untuk, tambahin skor niat yang cocok
+  // Contoh: kata "batagor" cocok=makanan -> niat makan naik
+  detail.forEach(d => {
+    if(d.row && d.row.cocok_untuk){
+      const niatMap = { makanan:"MAKAN", minuman:"MINUM", jalan:"NANYA_JALAN", pakaian:"PAKAIAN", pesta:"PESTA" };
+      const niat = niatMap[d.row.cocok_untuk];
+      if(niat) skor[niat] = (skor[niat]||0) + 2;
     }
-    return `Mau cari apa kak? Cerita dong, biar MONA bantuin cariin di toko.`;
-  }
-  const nama = produk.nama||produk.nama_produk||produk.name||"produk ini";
-  const harga = produk.harga||produk.price||"?";
-  const stok = produk.stok||produk.stock;
-  const desk = produk.deskripsi||produk.description||"";
-  let j = `Nih kak, ${nama} harganya Rp ${harga}. `;
-  if(desk) j += `Keunggulannya ${desk}. `;
-  if(stok!==undefined) j += stok<=5 ? `Sisa ${stok} aja nih, cepet habis! ` : `Stok aman kak, ada ${stok}. `;
-  j += `Mau MONA simpenin 1 buat kakak?`;
-  return j;
+  });
+  let niat = "NGOBROL";
+  let skorMax = 0;
+  Object.keys(skor).forEach(n => { if(skor[n] > skorMax){ skorMax = skor[n]; niat = n; } });
+
+  return { bersih, kataList, kataBerarti, detail, kegiatan1, kegiatan2, sifatList, rasaList, bendaList, niat, skor };
 }
 
-// ===== BELAJAR: Tebak dari PERAN & COCOK di DB, bukan dari t.includes("pesta") =====
-// Kalau kata baru, simpan sebagai 'kata benda' netral dulu, biar gak ngarang arti.
-// Arti yang bener diisi lewat DB nanti, bukan dari kalimat user.
+// ===== BELAJAR MANDIRI V5.1 =====
+// Kata baru ditebak kategorinya dari TETANGGA-nya yang SUDAH ADA di DB.
+// Kalau gak yakin, arti dikosongin, JANGAN ngarang.
 async function belajarKataBaru(baca, pesanAsli){
-  for(const s of baca.sifatList){
-    if(!s.adaDiDB && s.kata.length>2){
-      if(GUDANG[s.kata]) continue;
-      const cocokDariKonteks = baca.sifatList.find(x=>x.cocok)?.cocok || null;
-      const baru = { kata: s.kata, jenis: "kata benda", rasa: "netral", cocok_untuk: cocokDariKonteks, arti: "" };
-      GUDANG[s.kata] = baru;
-      try{ await postDB('mona_kata', [baru]); }catch(e){}
+  const kataList = baca.kataList;
+  for(let i=0; i < kataList.length; i++){
+    const k = kataList[i];
+    if(GUDANG[k]) continue;
+    if(k.length <= 2) continue;
+    if(isJembatan(k)) continue;
+
+    const sebelum = GUDANG[kataList[i-1]] || null;
+    const sesudah = GUDANG[kataList[i+1]] || null;
+    const tetangga = [sebelum, sesudah].filter(Boolean);
+
+    let jenis = "kata benda";
+    let rasa = "netral";
+    let cocok = null;
+
+    // ATURAN 1: Tetangga kata kerja yang punya cocok -> kata baru itu objeknya
+    // Contoh: "makan seblak" -> makan cocok=makanan -> seblak cocok=makanan
+    const kataKerjaTetangga = tetangga.find(r => (r.jenis||"").includes("kerja") && r.cocok_untuk);
+    if(kataKerjaTetangga){
+      jenis = "kata benda";
+      cocok = kataKerjaTetangga.cocok_untuk;
     }
+    // ATURAN 2: Di belakang kata benda, di akhir kalimat -> kemungkinan kata sifat
+    // Contoh: "batagor gurihh" -> gurihh = sifat
+    else if(sebelum && (sebelum.jenis||"").includes("benda") && !sesudah){
+      jenis = "kata sifat";
+    }
+    // ATURAN 3: Di depan kata sifat yang punya rasa -> kemungkinan kata kerja / kegiatan
+    else if(sesudah && sesudah.rasa && sesudah.rasa !== "netral"){
+      jenis = "kata kerja";
+      rasa = "netral";
+    }
+    // ATURAN 4: Warisin cocok dari sifat yang udah dikenal di kalimat yang sama
+    if(!cocok){
+      const pewaris = baca.sifatList.find(x => x.cocok_untuk && x.adaDiDB);
+      if(pewais) cocok = pewaris.cocok_untuk;
+    }
+
+    const baru = { kata: k, jenis, rasa, cocok_untuk: cocok, arti: "" };
+    GUDANG[k] = baru;
+    try{ await postDB('mona_kata', [baru]); console.log("MONA belajar kata baru:", k, jenis, cocok); }catch(e){}
   }
   document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB | " + VERSI;
+}
+
+// ===== RAKIT SARAN =====
+// Template kalimat ada di script, BUKAN di DB. DB cuma kasih kata-nya.
+function cariSaran(cocokTarget, kataKunci=""){
+  const list = Object.values(GUDANG).filter(r => r.cocok_untuk === cocokTarget && r.kata !== kataKunci);
+  if(list.length === 0) return null;
+  return list[Math.floor(Math.random()*list.length)];
+}
+function rakitSaranMakan(baca){
+  const saran = cariSaran("makanan");
+  if(!saran) return "Abis " + (baca.kegiatan1||"itu") + " enaknya makan apa ya? Gue belum punya ide makanan di DB, ajarin gue dong, makanan enak apa?";
+  const rasaTxt = saran.rasa && saran.rasa !== "netral" ? " (" + saran.rasa + ")" : "";
+  const artiTxt = saran.arti ? " - " + saran.arti : "";
+  let awal = baca.kegiatan1 ? "Abis " + baca.kegiatan1 + " " : "";
+  if(baca.kegiatan2) awal += baca.kegiatan2 + " ";
+  return awal + "enaknya makan " + saran.kata + rasaTxt + artiTxt + ". Enak yang anget-anget. Kakak lagi pengen yang manis, gurih, pedes, atau seger-seger? Biar MONA pilihin yang pas.";
+}
+function rakitSaranJalan(baca){
+  const saran = cariSaran("jalan");
+  if(!saran) return "Abis " + (baca.kegiatan1||"itu") + " bagusnya jalan kemana ya? Gue belum punya ide jalan di DB.";
+  const artiTxt = saran.arti ? " - " + saran.arti : "";
+  return "Abis " + (baca.kegiatan1||"itu") + " bagusnya jalan ke " + saran.kata + artiTxt + ". Cuacanya enak buat jalan. Mau yang deket-deket aja atau yang agak jauh?";
+}
+function rakitSaranMinum(baca){
+  const saran = cariSaran("minuman");
+  if(!saran) return "Abis " + (baca.kegiatan1||"itu") + " enaknya minum apa ya?";
+  return "Abis " + (baca.kegiatan1||"itu") + " enaknya minum " + saran.kata + ". Seger. Mau yang dingin atau anget?";
+}
+function jawab(baca, pesanAsli){
+  if(baca.niat === "MAKAN") return rakitSaranMakan(baca);
+  if(baca.niat === "NANYA_JALAN") return rakitSaranJalan(baca);
+  if(baca.niat === "MINUM") return rakitSaranMinum(baca);
+  // NGOBROL: ulangin kata berarti + rasa yang ketangkep
+  if(baca.rasaList.length > 0) return "Oh, " + baca.rasaList.map(r=>r.kata).join(" ") + " ya? Ceritain dong, abis " + (baca.kegiatan1||"apa") + " tadi gimana?";
+  if(baca.kegiatan1) return "Oke, " + baca.kegiatan1 + ". Terus enaknya ngapain lagi?";
+  return "Halo Kak, mau ngapain nih? Mau makan, jalan, atau ngobrol aja?";
+}
+
+// ===== UI =====
+function tambahBubble(teks, cls){
+  const c = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.className = "b " + cls;
+  d.innerText = teks;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
 }
 async function kirim(){
-  const input = document.getElementById('input');
-  const teks = input.value.trim(); if(!teks) return;
-  tambahChat(teks, 'user'); input.value='';
-  try{ const j = await Promise.race([jawabMona(teks), new Promise(r=>setTimeout(()=>r("Eh bentar kak, MONA lagi mikir, jaringan lemot. Coba kirim lagi dong kak!"), 5000))]); tambahChat(j, 'mona'); }
-  catch(e){ tambahChat(`Eh sorry kak, MONA ngelag. Coba kirim lagi dong kak!`, 'mona'); }
+  const inp = document.getElementById('inp');
+  const teks = inp.value.trim();
+  if(!teks) return;
+  tambahBubble(teks, "me");
+  inp.value = "";
+  const baca = bacaPesan(teks);
+  await belajarKataBaru(baca, teks);
+  const balasan = jawab(baca, teks);
+  tambahBubble(balasan, "mona");
 }
-document.getElementById('btn').onclick = kirim;
-document.getElementById('input').addEventListener('keypress', e=>{ if(e.key==='Enter') kirim(); });
-const infoAwal = infoWaktu();
-tambahChat(`Hai kak, MONA di sini. Sekarang ${infoAwal.waktu} nih, ${infoAwal.suhu}. Kakak lagi apa?`, 'mona');
-document.getElementById('infoWaktu').innerText = `Sekarang ${infoAwal.waktu}, ${infoAwal.suhu} | ${VERSI} DB Driven`;
+document.getElementById('inp').addEventListener('keydown', e => { if(e.key === "Enter") kirim(); });
 loadDB();
 </script>
 </body>

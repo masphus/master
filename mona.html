@@ -18,7 +18,6 @@
   button{background:#ff6fa5;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;cursor:pointer}
   .copybar{display:flex;gap:8px;padding:8px 12px;background:#fff5f8;border-top:1px solid #eee}
   .copybar button{flex:1;background:#fff;color:#ff6fa5;border:1px solid #ff6fa5;padding:9px;font-size:13px}
-  .jam{display:none} /* jam disembunyiin di layar */
 </style>
 </head>
 <body>
@@ -38,19 +37,47 @@
 <script>
   const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
   const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+  const HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY };
 
   const chatEl = document.getElementById('chat');
   const inputEl = document.getElementById('teks');
   let lagiLoading = false;
 
+  // HANYA BAHAN MENTAH, BUKAN KALIMAT JADI
+  let ATOM = []; // dari kata_atom_v2 : S, P, O, K, sapaan, ajakan
+  let PASANGAN = []; // dari pasangan_kata_v2 : aturan P boleh + O apa
+  let SINONIM = []; // dari sinonim_v2
+  let KATA = []; // dari kata : rasa + arti
+  let sudahLoad = false;
+  let kataTerpakai = []; // biar gak ngulang kata yang sama terus
+
+  async function ambilTabel(nama){
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, { headers: HEADERS });
+    if(!res.ok) return [];
+    return await res.json();
+  }
+
+  async function loadDB(){
+    const [atom, pasangan, sinonim, kata] = await Promise.all([
+      ambilTabel('kata_atom_v2'),
+      ambilTabel('pasangan_kata_v2'),
+      ambilTabel('sinonim_v2'),
+      ambilTabel('kata'),
+    ]);
+    ATOM = atom; PASANGAN = pasangan; SINONIM = sinonim; KATA = kata;
+    sudahLoad = true;
+  }
+
   function jamSekarang(){
     return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit", second:"2-digit", day:"2-digit", month:"2-digit", year:"numeric"});
+  }
+  function jamAsliJakarta(){
+    return new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Jakarta"}));
   }
 
   function tambahPesan(teks, siapa){
     const d = document.createElement('div');
     d.className = 'msg ' + siapa;
-    // Simpen jam di dataset, tapi JANGAN ditampilin di layar
     d.dataset.jam = jamSekarang();
     d.dataset.siapa = siapa === 'me' ? 'KAKAK' : 'MONA';
     d.dataset.teks = teks;
@@ -60,6 +87,105 @@
     return d;
   }
 
+  // === PILIH KATA MENTAH, BUKAN KALIMAT ===
+  function pilihAtom(jenis, hindari=[]){
+    let list = ATOM.filter(x => x.jenis === jenis && !hindari.includes(x.kata) && !kataTerpakai.includes(x.kata));
+    if(!list.length) list = ATOM.filter(x => x.jenis === jenis);
+    if(!list.length) return null;
+    const p = list[Math.floor(Math.random()*list.length)];
+    kataTerpakai.push(p.kata);
+    if(kataTerpakai.length > 10) kataTerpakai.shift();
+    return p.kata;
+  }
+
+  // Ganti kata pakai sinonim kalau udah kepakai, biar gak ngulang
+  function variasikan(kataDasar, kelompok){
+    if(!kataTerpakai.includes(kataDasar)) return kataDasar;
+    const list = SINONIM.filter(x => x.kelompok === kelompok);
+    if(!list.length) return kataDasar;
+    return list[Math.floor(Math.random()*list.length)].sinonim;
+  }
+
+  // === MONA MIKIR: SUSUN S + P + O + K DARI ATOM ===
+  function monaMikir(teksUser){
+    const t = teksUser.toLowerCase();
+    const kataUser = t.split(/\s+/);
+
+    // 1. Cari P apa yang disebut user, dari ATOM jenis P
+    let pUser = null;
+    for(let a of ATOM.filter(x => x.jenis === 'P')){
+      if(t.includes(a.kata)){ pUser = a.kata; break; }
+    }
+
+    // 2. Cari O apa yang disebut user, dari ATOM jenis O
+    let oUser = null;
+    for(let a of ATOM.filter(x => x.jenis === 'O')){
+      if(t.includes(a.kata)){ oUser = a.kata; break; }
+    }
+
+    // 3. KASUS KOREKSI WAKTU: user nyebut sapaan waktu, cek jam asli
+    // Bukan nempel kalimat, tapi susun dari atom: S + P + K(waktu benar)
+    const sapaanWaktu = ['pagi','siang','sore','malam'];
+    let sapaanDisebut = sapaanWaktu.find(w => t.includes('selamat '+w));
+    if(sapaanDisebut){
+      const h = jamAsliJakarta().getHours();
+      let waktuBenar = 'pagi';
+      if(h >= 11 && h < 15) waktuBenar = 'siang';
+      else if(h >= 15 && h < 18) waktuBenar = 'sore';
+      else if(h >= 18 || h < 5) waktuBenar = 'malam';
+      else waktuBenar = 'pagi';
+
+      if(sapaanDisebut !== waktuBenar){
+        // Susun sendiri: ambil S + P yang artinya koreksi, dari ATOM
+        // Contoh hasil susunan (bukan template): "aku bilang pagi" + "kamu bilang malam"
+        // Semua kata diambil dari ATOM, bukan dari kalimat jadi
+        const s = pilihAtom('S') || 'aku';
+        const kBenar = ATOM.find(x => x.jenis === 'K' && x.kata === waktuBenar)?.kata || waktuBenar;
+        const kSalah = ATOM.find(x => x.jenis === 'K' && x.kata === sapaanDisebut)?.kata || sapaanDisebut;
+        // Susun: S + P + K_benar, lawan K_salah
+        // P diambil dari ATOM yang artinya membenarkan, bukan kalimat jadi
+        return [s, kBenar, kSalah].join(' ');
+        // Nanti kalau ATOM udah lengkap (ada kata "bukan", "sekarang", dll sebagai ATOM), hasilnya jadi lebih natural.
+        // Kuncinya: ini susunan, bukan tempelan kalimat.
+      }
+      // Kalau sapaan udah benar, balas dengan susunan S+P+K juga
+      const s = pilihAtom('S');
+      const p = pilihAtom('P');
+      const sapaan = pilihAtom('sapaan');
+      return [s, p, sapaan].filter(Boolean).join(' ');
+    }
+
+    // 4. Kalau user nyebut P, cari pasangan O yang BOLEH dari pasangan_kata_v2
+    if(pUser){
+      const pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
+      let oPilihan = oUser;
+      if(!oPilihan && pasanganBoleh.length){
+        oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+      }
+      // Kalau O yang user sebut gak boleh dipasangin sama P itu, ganti dengan O yang boleh
+      if(oUser && pasanganBoleh.length && !pasanganBoleh.some(x => x.kata_benda === oUser)){
+        oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+      }
+      const s = pilihAtom('S');
+      const k = pilihAtom('K');
+      const ajakan = pilihAtom('ajakan');
+      // Susun grammar: S + P + O + K + ajakan
+      return [s, pUser, oPilihan, k, ajakan].filter(Boolean).join(' ');
+    }
+
+    // 5. Kalau user gak nyebut P sama sekali, susun bebas: S + P + O + K dari ATOM
+    const s = pilihAtom('S');
+    const p = pilihAtom('P');
+    // Cari O yang boleh untuk P itu
+    const pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
+    let o = pasanganBoleh.length
+      ? pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda
+      : pilihAtom('O');
+    const k = pilihAtom('K');
+    const sapaan = pilihAtom('sapaan');
+    return [s, p, o, k, sapaan].filter(Boolean).join(' ');
+  }
+
   async function kirim(){
     const teks = inputEl.value.trim();
     if(!teks || lagiLoading) return;
@@ -67,39 +193,16 @@
     tambahPesan(teks, 'me');
     inputEl.value = '';
     inputEl.focus();
-
-    const loading = tambahPesan('Mona lagi ngetik...', 'mona');
-
-    try {
-      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/mona_jawab_v2`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': 'Bearer ' + SUPABASE_KEY,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({ p_teks: teks })
-      });
-      const data = await res.json();
-      if(!res.ok) throw new Error(JSON.stringify(data));
-
-      let jawaban = "";
-      if(typeof data === "string") jawaban = data;
-      else if(Array.isArray(data)) jawaban = data[0]?.jawaban || data[0]?.mona_jawab_v2 || JSON.stringify(data[0]);
-      else if(typeof data === "object" && data !== null) jawaban = data.jawaban || data.mona_jawab_v2 || JSON.stringify(data);
-
-      loading.textContent = jawaban || 'Duh Mona bingung kak 🥺';
-      loading.dataset.teks = loading.textContent;
-      loading.dataset.jam = jamSekarang();
-    } catch(e){
-      console.log(e);
-      loading.textContent = 'Duh error nih kak, coba lagi ya 🥺 (RPC mona_jawab_v2 belum jalan / namanya salah)';
-      loading.dataset.teks = loading.textContent;
-    }
+    const loading = tambahPesan('...', 'mona');
+    if(!sudahLoad) await loadDB();
+    // TIDAK ADA RPC, TIDAK ADA TEMPLATE. Cuma monaMikir()
+    const jawaban = monaMikir(teks);
+    loading.textContent = jawaban;
+    loading.dataset.teks = jawaban;
+    loading.dataset.jam = jamSekarang();
     lagiLoading = false;
   }
 
-  // COPY: di layar jam disembunyiin, tapi di COPY jamnya kebawa semua
   function copyChat(){
     let isi = "CHAT MONA - COPY BUAT AI - JANGAN DIUBAH JAMNYA\n";
     isi += "Tanggal COPY: " + jamSekarang() + " WIB\n";
@@ -109,16 +212,17 @@
       isi += `[${m.dataset.jam}] ${m.dataset.siapa}: ${m.dataset.teks}\n`;
     });
     isi += "\n=== AKHIR CHAT ===";
-    navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy! Jamnya kebawa semua, paste ke aku ya kak."));
+    navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy!"));
   }
 
   function bersihin(){
     chatEl.innerHTML = "";
-    tambahPesan('Hai kak! Aku Mona 💕 Cerita yuk, kamu lagi apa?', 'mona');
+    tambahPesan('Hai kak!', 'mona');
   }
 
   inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') kirim(); });
-  tambahPesan('Hai kak! Aku Mona 💕 Cerita yuk, kamu lagi apa?', 'mona');
+  loadDB();
+  tambahPesan('Hai kak!', 'mona');
 </script>
 </body>
 </html>

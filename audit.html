@@ -7,9 +7,9 @@ button{background:#222;color:#fff;border:1px solid #444;padding:9px 12px;border-
 button:hover{background:#ff5da2;color:#000}
 button.aktif{background:#ff5da2;color:#000;font-weight:bold}
 button:disabled{opacity:.4;cursor:not-allowed}
-pre{background:#000;color:#aaffaa;padding:15px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
 .copy{background:#ff5da2;color:#000;font-weight:bold;padding:10px 15px;font-size:15px}
 .copy2{background:#fff;color:#000;font-weight:bold;padding:10px 15px;font-size:15px}
+.copy3{background:#aaffaa;color:#000;font-weight:bold;padding:12px 15px;font-size:16px;width:100%}
 input,select{background:#000;color:#fff;border:1px solid #444;padding:9px;border-radius:8px}
 .wrap{overflow-x:auto;background:#000;border-radius:10px;border:1px solid #333}
 table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
@@ -21,6 +21,10 @@ td{color:#ddd}
 </style></head><body>
 
 <h2>📦 Pilih 1 Tabel</h2>
+<div class="bar">
+<button onclick="loadTabelList(true)" style="background:#ff5da2;color:#000;font-weight:bold">🔄 Refresh Daftar Tabel</button>
+<span id="info-jumlah" style="color:#aaa;font-size:13px">Lagi ngeload daftar tabel...</span>
+</div>
 <div id="tombol"></div>
 <hr>
 <div id="hasil"><p style="color:#aaa">Klik salah satu tabel di atas 👆</p></div>
@@ -29,13 +33,55 @@ td{color:#ddd}
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY};
+const TABEL_CADANGAN = ["input_kata","kata","kata_atom_v2","mona_kata_v2","pasangan_kata_v2","perasaan_v2","sinonim_v2"];
+let TABEL_LIST = [...TABEL_CADANGAN];
 
-const TABEL_LIST = ["anonim","antrian_belajar","aturan_tatar","input_kata","kalimat_hasil","kata","kata_master","mona_aturan","mona_barang","mona_batasan","mona_belajar_kategori","mona_cek_penting","mona_ciri_chat","mona_emosi","mona_frasa","mona_gaya","mona_jenis_peran","mona_karakter","mona_kata","mona_konteks","mona_memory","mona_orang","mona_percakapan","mona_pola","mona_pola_niat","mona_topik","pasangan_kata","perasaan","sinonim","tanda","toko_item","topik_obrolan","tujuan","v_promosi"];
+// === KAMUS PENJELASAN BIAR AI BARU GAK BINGUNG ===
+const DESKRIPSI_TABEL = {
+  "kata": "KAMUS RASA. Kamus kata umum milik Mona. Setiap kata punya rasa (netral, manis, sopan, dll) + arti / keterangan. BEDA fungsi dengan kata_atom_v2 dan mona_kata_v2. JANGAN DIHAPUS, JANGAN DIGABUNG.",
+  "kata_atom_v2": "KATA ATOM / BAHAN MENTAH. Kata paling kecil pembangun kalimat. Jenisnya kode grammar: S=Subjek, P=Predikat, dll. Tanpa rasa. Ini bahan mentah sebelum diolah jadi kalimat. JANGAN DIHAPUS.",
+  "mona_kata_v2": "KATA JADI BUAT MONA NGOBROL. Kata / frasa yang sudah jadi, sudah ada label cocok_untuk per topik (contoh: koreksi_waktu). Ini yang dipakai Mona buat ngobrol langsung ke user. JANGAN DIHAPUS.",
+  "pasangan_kata_v2": "PASANGAN KATA. Pasangan kata yang sering muncul berbarengan. Dipakai Mona biar ngomongnya nyambung, tidak kaku.",
+  "perasaan_v2": "DAFTAR PERASAAN. Daftar jenis perasaan / emosi Mona yang boleh dipakai. Kecil tapi penting.",
+  "sinonim_v2": "SINONIM. Kata yang artinya mirip / sama, dipakai biar Mona tidak ngulang kata yang sama terus.",
+  "input_kata": "INPUT DARI USER / TEMPAT PENAMPUNG SEMENTARA. Kata baru dari user ditampung di sini dulu sebelum dipindah ke tabel utama."
+};
 
-document.getElementById('tombol').innerHTML = TABEL_LIST.map(n=>`<button id="btn-${n}" onclick="lihatSatu('${n}',0)">`+n+`</button>`).join("");
+const DESKRIPSI_KOLOM = {
+  "id": "nomor urut / ID unik baris ini, jangan diubah",
+  "kata": "kata / frasa utamanya",
+  "jenis": "jenis kata / kategori, contoh: pembuka, sapaan, subjek, S, P, dll",
+  "rasa": "rasa / nuansa kata ini: netral, manis, sopan, ramah, tegas_halus, dll. Ini yang bikin Mona ngomongnya terasa lembut atau tegas",
+  "cocok_untuk": "topik / situasi kapan kata ini cocok dipakai, contoh: koreksi_waktu",
+  "arti": "KETERANGAN / ARTI LENGKAP dari kata ini, penjelasan dalam bahasa manusia",
+  "kata_kerja": "kata kerja di baris ini",
+  "kata_benda": "kata benda di baris ini",
+  "kata_tempat": "kata tempat / lokasi di baris ini"
+};
+
+function renderTombol(){
+  document.getElementById('tombol').innerHTML = TABEL_LIST.map(n=>`<button id="btn-${n}" onclick="lihatSatu('${n}',0)">`+n+`</button>`).join("");
+  document.getElementById('info-jumlah').textContent = TABEL_LIST.length + " tabel ketemu (otomatis dari Supabase)";
+}
+async function loadTabelList(force){
+  if(force) document.getElementById('info-jumlah').textContent = "Lagi refresh...";
+  try{
+    let r = await fetch(`${SUPABASE_URL}/rest/v1/`, {headers:H});
+    let spec = await r.json();
+    let nama = [];
+    if(spec.definitions) nama = Object.keys(spec.definitions);
+    if(nama.length===0 && spec.paths) nama = Object.keys(spec.paths).map(p=>p.replace("/","")).filter(Boolean);
+    nama = [...new Set(nama)].filter(n => !n.startsWith("pg_") && !n.startsWith("_") && n!=="rpc" && !n.includes("/") && !n.includes("{")).sort();
+    if(nama.length>0){ TABEL_LIST = nama; renderTombol(); return; }
+  }catch(e){ console.log(e); }
+  TABEL_LIST = [...TABEL_CADANGAN]; renderTombol();
+  document.getElementById('info-jumlah').textContent = TABEL_LIST.length + " tabel (mode cadangan)";
+}
+loadTabelList(false);
 
 let teksTerakhir = "";
 let jsonTerakhir = "";
+let superTerakhir = "";
 let tabelAktif = "";
 let pageAktif = 0;
 let limitAktif = 20;
@@ -44,35 +90,19 @@ let cariAktif = "";
 async function lihatSatu(nama, page){
   tabelAktif = nama; pageAktif = page;
   document.querySelectorAll('#tombol button').forEach(b=>b.classList.remove('aktif'));
-  document.getElementById('btn-'+nama).classList.add('aktif');
+  let btn = document.getElementById('btn-'+nama); if(btn) btn.classList.add('aktif');
   document.getElementById('hasil').innerHTML = "Lagi ngeload "+nama+"...";
-
   let offset = page * limitAktif;
   let url = `${SUPABASE_URL}/rest/v1/${nama}?limit=${limitAktif}&offset=${offset}&select=*`;
   let r = await fetch(url,{headers:H});
   let data = await r.json();
-  if(!Array.isArray(data)){
-    document.getElementById('hasil').innerHTML = "Error: " + JSON.stringify(data).slice(0,500);
-    return;
-  }
+  if(!Array.isArray(data)){ document.getElementById('hasil').innerHTML = "Error: " + JSON.stringify(data).slice(0,500); return; }
   let dataTampil = data;
-  if(cariAktif){
-    let q = cariAktif.toLowerCase();
-    dataTampil = data.filter(row => JSON.stringify(row).toLowerCase().includes(q));
-  }
+  if(cariAktif){ let q = cariAktif.toLowerCase(); dataTampil = data.filter(row => JSON.stringify(row).toLowerCase().includes(q)); }
   if(dataTampil.length===0){
-    document.getElementById('hasil').innerHTML = `
-      <h3>📦 ${nama}</h3>
-      <div class="bar">
-        <input placeholder="Cari di isi tabel..." value="${cariAktif}" oninput="cariAktif=this.value">
-        <button onclick="lihatSatu('${nama}',0)">🔍 Cari</button>
-        <select onchange="limitAktif=+this.value;lihatSatu('${nama}',0)"><option value="10">10 / hal</option><option value="20" selected>20 / hal</option><option value="50">50 / hal</option></select>
-      </div>
-      <p style="color:#aaa">${nama} kosong / tidak ketemu di halaman ini.</p>
-      <div class="bar"><button onclick="lihatSatu('${nama}',${Math.max(0,page-1)})" ${page===0?'disabled':''}>⬅ Prev</button><button onclick="lihatSatu('${nama}',${page+1})">Next ➡</button></div>`;
+    document.getElementById('hasil').innerHTML = `<h3>📦 ${nama}</h3><p style="color:#aaa">${nama} kosong / tidak ketemu di halaman ini.</p><div class="bar"><button onclick="lihatSatu('${nama}',${Math.max(0,page-1)})" ${page===0?'disabled':''}>⬅ Prev</button><button onclick="lihatSatu('${nama}',${page+1})">Next ➡</button></div>`;
     return;
   }
-
   let kolom = Object.keys(dataTampil[0]);
   let header = kolom.map(c=>`<th>${c}</th>`).join("");
   let rows = dataTampil.map(row=>{
@@ -80,31 +110,53 @@ async function lihatSatu(nama, page){
       let v = row[c];
       if(v===null||v==="") v = "<span style='color:#666'>(kosong)</span>";
       else if(typeof v==="object") v = JSON.stringify(v);
-      // di layar dipotong, di COPY tidak dipotong
       return `<td title="${String(v).replace(/"/g,'') }">${String(v).slice(0,200)}</td>`;
     }).join("")+`</tr>`;
   }).join("");
 
-  // === COPY TEKS LENGKAP: SEMUA KOLOM, TANPA POTONG ===
-  // Format: id: ... | kata_kerja: ... | kata_benda: ... dst, per baris
+  let deskripsiTabel = DESKRIPSI_TABEL[nama] || "Tabel ini belum ada deskripsinya. Tanya ke pemilik (Kakak) tabel ini buat apa, jangan ditebak sendiri.";
+  let deskripsiKolom = kolom.map(c=>`  - ${c}: ${DESKRIPSI_KOLOM[c] || "kolom ini belum ada penjelasannya, lihat isi contohnya untuk paham"}`).join("\n");
+  let waktu = new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta"});
+
+  // COPY BIASA - tetap ada
   teksTerakhir = `TABEL: ${nama} | Halaman: ${page+1} | Jumlah di halaman: ${dataTampil.length}\nKOLOM LENGKAP: ${kolom.join(" | ")}\n` + "=".repeat(60) + "\n\n" + dataTampil.map((row,i)=>{
-    let lines = kolom.map(c=>{
-      let v = row[c];
-      if(v===null) v = "(kosong)";
-      else if(typeof v==="object") v = JSON.stringify(v);
-      return `${c}: ${v}`;
-    });
+    let lines = kolom.map(c=>{ let v = row[c]; if(v===null) v = "(kosong)"; else if(typeof v==="object") v = JSON.stringify(v); return `${c}: ${v}`; });
     return `--- BARIS ${page*limitAktif+i+1} ---\n` + lines.join("\n");
   }).join("\n\n");
 
-  // === COPY JSON: mentah 100% lengkap, buat backup / paste ke AI lain ===
   jsonTerakhir = JSON.stringify({tabel: nama, halaman: page+1, kolom: kolom, data: dataTampil}, null, 2);
+
+  // === COPY SUPER LENGKAP - BUAT AI BARU BIAR GAK BINGUNG ===
+  superTerakhir = `KAMU ADALAH AI PENGGANTI / PEMBANTU MONA. BACA INI DULU SEBELUM JAWAB.
+Tanggal COPY: ${waktu} (WIB)
+Sumber: Database Supabase Mona - Tabel: ${nama}
+
+=== TENTANG TABEL INI ===
+Nama tabel: ${nama}
+Deskripsi tabel: ${deskripsiTabel}
+Jumlah baris di halaman ini: ${dataTampil.length} baris (Halaman ${page+1}, ini BUKAN semua data kalau tabelnya lebih dari ${limitAktif} baris, masih ada halaman berikutnya)
+ATURAN PENTING:
+- Jangan hapus tabel ini. Tabel kata, kata_atom_v2, dan mona_kata_v2 itu BEDA FUNGSI, bukan double.
+- Jangan gabung tabel tanpa izin pemilik.
+- Kolom arti adalah KETERANGAN / ARTI LENGKAP, selalu baca itu untuk paham maksud kata.
+- Kalau ada kata yang sama di tabel lain, itu wajar, karena tiap tabel menyimpan lapisan info yang beda.
+
+=== KOLOM LENGKAP + PENJELASAN PER KOLOM ===
+${deskripsiKolom}
+Daftar kolom saja: ${kolom.join(", ")}
+
+=== ISI DATA LENGKAP (SEMUA KOLOM, TIDAK DIPOTONG, TERMASUK id + arti / keterangan) ===
+` + dataTampil.map((row,i)=>{
+    let lines = kolom.map(c=>{ let v = row[c]; if(v===null) v = "(kosong)"; else if(typeof v==="object") v = JSON.stringify(v); return `${c}: ${v}`; });
+    return `--- BARIS ${page*limitAktif+i+1} ---\n` + lines.join("\n");
+  }).join("\n\n") + `\n\n=== AKHIR DATA TABEL ${nama} ===\nKalau butuh halaman berikutnya, minta pemilik untuk buka Halaman ${page+2} dan COPY lagi.`;
 
   document.getElementById('hasil').innerHTML = `
     <h3>📦 ${nama} — Halaman ${page+1} (${dataTampil.length} baris)</h3>
+    <p style="color:#aaa;font-size:13px">📖 ${deskripsiTabel}</p>
     <p style="color:#aaa;font-size:13px">Kolom yang ke-copy: ${kolom.join(", ")}</p>
     <div class="bar">
-      <input placeholder="Cari di isi tabel... (ex: cafe, jalan)" value="${cariAktif}" oninput="cariAktif=this.value">
+      <input placeholder="Cari di isi tabel..." value="${cariAktif}" oninput="cariAktif=this.value">
       <button onclick="lihatSatu('${nama}',0)">🔍 Cari</button>
       <button onclick="cariAktif='';lihatSatu('${nama}',0)">Reset</button>
       <select onchange="limitAktif=+this.value;lihatSatu('${nama}',0)">
@@ -113,8 +165,11 @@ async function lihatSatu(nama, page){
         <option value="50" ${limitAktif==50?'selected':''}>50 / hal</option>
       </select>
     </div>
-    <button class="copy" onclick="copyTeks()">📋 COPY ${nama} - TEKS LENGKAP (id + semua kolom)</button>
-    <button class="copy2" onclick="copyJson()">📋 COPY JSON (mentah)</button>
+    <button class="copy3" onclick="copySuper()">⭐ COPY SUPER LENGKAP - Buat AI Baru Biar Gak Bingung (PENCET INI)</button>
+    <div class="bar">
+      <button class="copy" onclick="copyTeks()">📋 COPY Teks Lengkap</button>
+      <button class="copy2" onclick="copyJson()">📋 COPY JSON</button>
+    </div>
     <div class="wrap" style="margin-top:10px"><table><thead><tr>${header}</tr></thead><tbody>${rows}</tbody></table></div>
     <div class="bar" style="margin-top:12px">
       <button onclick="lihatSatu('${nama}',${Math.max(0,page-1)})" ${page===0?'disabled':''}>⬅ Prev</button>
@@ -123,12 +178,8 @@ async function lihatSatu(nama, page){
     </div>
   `;
 }
-
-function copyTeks(){
-  navigator.clipboard.writeText(teksTerakhir).then(()=>alert("Udah ke-copy LENGKAP! Semua kolom termasuk id udah kebawa."));
-}
-function copyJson(){
-  navigator.clipboard.writeText(jsonTerakhir).then(()=>alert("JSON udah ke-copy!"));
-}
+function copyTeks(){ navigator.clipboard.writeText(teksTerakhir).then(()=>alert("Udah ke-copy LENGKAP!")); }
+function copyJson(){ navigator.clipboard.writeText(jsonTerakhir).then(()=>alert("JSON udah ke-copy!")); }
+function copySuper(){ navigator.clipboard.writeText(superTerakhir).then(()=>alert("SUPER LENGKAP udah ke-copy! Ini yang dipaste ke AI baru.")); }
 </script>
 </body></html>

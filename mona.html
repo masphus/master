@@ -3,43 +3,32 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V5.1 - Belajar Mandiri</title>
+<title>MONA V5.1</title>
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
   .wrap{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
-  header{padding:14px 16px 10px;border-bottom:1px solid #1e293b}
+  header{padding:14px 16px;border-bottom:1px solid #1e293b}
   header h1{margin:0;font-size:18px} header p{margin:4px 0 0;color:#94a3b8;font-size:12px}
   #chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
   .b{max-width:85%;padding:10px 12px;border-radius:14px;line-height:1.45;font-size:14px;white-space:pre-wrap}
   .me{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
   .mona{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
-  .row{display:flex;gap:8px;padding:12px;border-top:1px solid #1e293b;background:#0f172a}
+  .row{display:flex;gap:8px;padding:12px;border-top:1px solid #1e293b}
   input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;outline:none}
-  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
+  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <h1>MONA V5.1 🤖</h1>
-    <p id="infoKata">Memuat DB...</p>
-  </header>
+  <header><h1>MONA V5.1 🤖</h1><p id="infoKata">Memuat DB...</p></header>
   <div id="chat"></div>
-  <div class="row">
-    <input id="inp" placeholder="Chat MONA..." autocomplete="off">
-    <button onclick="kirim()">Kirim</button>
-  </div>
+  <div class="row"><input id="inp" placeholder="Chat MONA..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
 </div>
-
 <script>
-const VERSI = "MONA V5.1 - Belajar Mandiri";
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
-
-let GUDANG = {};
-let PERAN_JENIS = {};
-let POLA_NIAT = [];
+let GUDANG = {}; let PERAN_JENIS = {}; let POLA_NIAT = [];
 
 async function fetchDB(table, select="*"){
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${select}`, {headers:H});
@@ -52,30 +41,17 @@ async function postDB(table, rows){
 }
 async function loadDB(){
   try{
-    const [kata, jenisPeran, pola] = await Promise.all([
-      fetchDB("mona_kata"),
-      fetchDB("mona_jenis_peran"),
-      fetchDB("mona_pola_niat")
-    ]);
+    const [kata, jenisPeran, pola] = await Promise.all([fetchDB("mona_kata"), fetchDB("mona_jenis_peran"), fetchDB("mona_pola_niat")]);
     GUDANG = {};
     kata.forEach(row => { if(row.kata && !GUDANG[row.kata]) GUDANG[row.kata] = row; });
     PERAN_JENIS = {};
     jenisPeran.forEach(row => { PERAN_JENIS[row.jenis] = row.peran; });
     POLA_NIAT = pola || [];
-    document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB | " + VERSI;
-  }catch(e){
-    document.getElementById('infoKata').innerText = "Gagal load DB: " + e.message;
-  }
+    document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB";
+  }catch(e){ document.getElementById('infoKata').innerText = "Gagal load DB: " + e.message; }
 }
-
-function normalisasi(teks){
-  return teks.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
-}
-function isJembatan(kata){
-  const row = GUDANG[kata];
-  if(!row) return false;
-  return PERAN_JENIS[row.jenis] === "jembatan";
-}
+function normalisasi(teks){ return teks.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
+function isJembatan(kata){ const row = GUDANG[kata]; if(!row) return false; return PERAN_JENIS[row.jenis] === "jembatan"; }
 
 function bacaPesan(teks){
   const bersih = normalisasi(teks);
@@ -86,123 +62,82 @@ function bacaPesan(teks){
   const kegiatan2 = kataBerarti[1] || "";
   const sifatList = detail.filter(d => d.row && (d.row.jenis||"").includes("sifat"));
   const rasaList = detail.filter(d => d.row && d.row.rasa && d.row.rasa !== "netral");
-  const bendaList = detail.filter(d => d.row && (d.row.jenis||"").includes("benda"));
-
   let skor = {};
-  POLA_NIAT.forEach(p => {
-    if(bersih.includes(p.kata_trigger.toLowerCase())){
-      skor[p.niat] = (skor[p.niat]||0) + (p.bobot||0);
-    }
-  });
-  detail.forEach(d => {
-    if(d.row && d.row.cocok_untuk){
-      const niatMap = { makanan:"MAKAN", minuman:"MINUM", jalan:"NANYA_JALAN", pakaian:"PAKAIAN", pesta:"PESTA" };
-      const niat = niatMap[d.row.cocok_untuk];
-      if(niat) skor[niat] = (skor[niat]||0) + 2;
-    }
-  });
-  let niat = "NGOBROL";
-  let skorMax = 0;
-  Object.keys(skor).forEach(n => { if(skor[n] > skorMax){ skorMax = skor[n]; niat = n; } });
-
-  return { bersih, kataList, kataBerarti, detail, kegiatan1, kegiatan2, sifatList, rasaList, bendaList, niat, skor };
+  POLA_NIAT.forEach(p => { if(bersih.includes(p.kata_trigger.toLowerCase())){ skor[p.niat] = (skor[p.niat]||0) + (p.bobot||0); } });
+  detail.forEach(d => { if(d.row && d.row.cocok_untuk){ const m={makanan:"MAKAN",minuman:"MINUM",jalan:"NANYA_JALAN"}; const n=m[d.row.cocok_untuk]; if(n) skor[n]=(skor[n]||0)+2; } });
+  let niat="NGOBROL"; let max=0; Object.keys(skor).forEach(n=>{ if(skor[n]>max){max=skor[n]; niat=n;} });
+  return { bersih, kataList, kataBerarti, detail, kegiatan1, kegiatan2, sifatList, rasaList, niat };
 }
 
-async function belajarKataBaru(baca, pesanAsli){
-  const kataList = baca.kataList;
-  for(let i=0; i < kataList.length; i++){
-    const k = kataList[i];
-    if(GUDANG[k]) continue;
-    if(k.length <= 2) continue;
-    if(isJembatan(k)) continue;
-
-    const sebelum = GUDANG[kataList[i-1]] || null;
-    const sesudah = GUDANG[kataList[i+1]] || null;
-    const tetangga = [sebelum, sesudah].filter(Boolean);
-
-    let jenis = "kata benda";
-    let rasa = "netral";
-    let cocok = null;
-
-    const kataKerjaTetangga = tetangga.find(r => (r.jenis||"").includes("kerja") && r.cocok_untuk);
-    if(kataKerjaTetangga){
-      jenis = "kata benda";
-      cocok = kataKerjaTetangga.cocok_untuk;
-    }
-    else if(sebelum && (sebelum.jenis||"").includes("benda") && !sesudah){
-      jenis = "kata sifat";
-    }
-    else if(sesudah && sesudah.rasa && sesudah.rasa !== "netral"){
-      jenis = "kata kerja";
-      rasa = "netral";
-    }
-    if(!cocok){
-      const pewaris = baca.sifatList.find(x => x.cocok_untuk && x.adaDiDB);
-      if(pewais) cocok = pewaris.cocok_untuk;
-    }
-
-    const baru = { kata: k, jenis, rasa, cocok_untuk: cocok, arti: "" };
-    GUDANG[k] = baru;
-    try{ await postDB('mona_kata', [baru]); console.log("MONA belajar kata baru:", k, jenis, cocok); }catch(e){}
+async function belajarKataBaru(baca){
+  for(let i=0;i<baca.kataList.length;i++){
+    const k=baca.kataList[i]; if(GUDANG[k]) continue; if(k.length<=2) continue; if(isJembatan(k)) continue;
+    const sebelum=GUDANG[baca.kataList[i-1]]||null; const sesudah=GUDANG[baca.kataList[i+1]]||null;
+    const tetangga=[sebelum,sesudah].filter(Boolean);
+    let jenis="kata benda"; let rasa="netral"; let cocok=null;
+    const kk=tetangga.find(r=>(r.jenis||"").includes("kerja")&&r.cocok_untuk);
+    if(kk){ cocok=kk.cocok_untuk; }
+    else if(sebelum&&(sebelum.jenis||"").includes("benda")&&!sesudah){ jenis="kata sifat"; }
+    else if(sesudah&&sesudah.rasa&&sesudah.rasa!=="netral"){ jenis="kata kerja"; }
+    const baru={kata:k,jenis,rasa,cocok_untuk:cocok,arti:""};
+    GUDANG[k]=baru;
+    try{ await postDB('mona_kata',[baru]); }catch(e){}
   }
-  document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB | " + VERSI;
+  document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB";
 }
 
-function cariSaran(cocokTarget, kataKunci=""){
-  const list = Object.values(GUDANG).filter(r => r.cocok_untuk === cocokTarget && r.kata !== kataKunci);
-  if(list.length === 0) return null;
-  return list[Math.floor(Math.random()*list.length)];
-}
+function cariSaran(target){ const list=Object.values(GUDANG).filter(r=>r.cocok_untuk===target); if(!list.length) return null; return list[Math.floor(Math.random()*list.length)]; }
 function rakitSaranMakan(baca){
-  const saran = cariSaran("makanan");
-  if(!saran) return "Abis " + (baca.kegiatan1||"itu") + " enaknya makan apa ya? Gue belum punya ide makanan di DB, ajarin gue dong, makanan enak apa?";
-  const rasaTxt = saran.rasa && saran.rasa !== "netral" ? " (" + saran.rasa + ")" : "";
-  const artiTxt = saran.arti ? " - " + saran.arti : "";
-  let awal = baca.kegiatan1 ? "Abis " + baca.kegiatan1 + " " : "";
-  if(baca.kegiatan2) awal += baca.kegiatan2 + " ";
-  return awal + "enaknya makan " + saran.kata + rasaTxt + artiTxt + ". Enak yang anget-anget. Kakak lagi pengen yang manis, gurih, pedes, atau seger-seger? Biar MONA pilihin yang pas.";
+  const s=cariSaran("makanan");
+  if(!s) return "Abis "+(baca.kegiatan1||"itu")+" enaknya makan apa ya?";
+  let awal=baca.kegiatan1?"Abis "+baca.kegiatan1+" ":""; if(baca.kegiatan2) awal+=baca.kegiatan2+" ";
+  return awal+"enaknya makan "+s.kata+". Kakak pengen yang manis, gurih, pedes, atau seger?";
 }
 function rakitSaranJalan(baca){
-  const saran = cariSaran("jalan");
-  if(!saran) return "Abis " + (baca.kegiatan1||"itu") + " bagusnya jalan kemana ya? Gue belum punya ide jalan di DB.";
-  const artiTxt = saran.arti ? " - " + saran.arti : "";
-  return "Abis " + (baca.kegiatan1||"itu") + " bagusnya jalan ke " + saran.kata + artiTxt + ". Cuacanya enak buat jalan. Mau yang deket-deket aja atau yang agak jauh?";
+  const s=cariSaran("jalan");
+  if(!s) return "Abis "+(baca.kegiatan1||"itu")+" bagusnya jalan kemana ya?";
+  return "Abis "+(baca.kegiatan1||"itu")+" bagusnya jalan ke "+s.kata+". Mau yang deket aja atau yang agak jauh?";
 }
 function rakitSaranMinum(baca){
-  const saran = cariSaran("minuman");
-  if(!saran) return "Abis " + (baca.kegiatan1||"itu") + " enaknya minum apa ya?";
-  return "Abis " + (baca.kegiatan1||"itu") + " enaknya minum " + saran.kata + ". Seger. Mau yang dingin atau anget?";
-}
-function jawab(baca, pesanAsli){
-  if(baca.niat === "MAKAN") return rakitSaranMakan(baca);
-  if(baca.niat === "NANYA_JALAN") return rakitSaranJalan(baca);
-  if(baca.niat === "MINUM") return rakitSaranMinum(baca);
-  if(baca.rasaList.length > 0) return "Oh, " + baca.rasaList.map(r=>r.kata).join(" ") + " ya? Ceritain dong, abis " + (baca.kegiatan1||"apa") + " tadi gimana?";
-  if(baca.kegiatan1) return "Oke, " + baca.kegiatan1 + ". Terus enaknya ngapain lagi?";
-  return "Halo Kak, mau ngapain nih? Mau makan, jalan, atau ngobrol aja?";
+  const s=cariSaran("minuman");
+  if(!s) return "Abis "+(baca.kegiatan1||"itu")+" enaknya minum apa ya?";
+  return "Abis "+(baca.kegiatan1||"itu")+" enaknya minum "+s.kata+". Mau yang dingin atau anget?";
 }
 
-function tambahBubble(teks, cls){
-  const c = document.getElementById('chat');
-  const d = document.createElement('div');
-  d.className = "b " + cls;
-  d.innerText = teks;
-  c.appendChild(d);
-  c.scrollTop = c.scrollHeight;
+function jawab(baca){
+  const sapaanList=["hai","halo","hei","hi","hey","selamat","pagi","siang","sore","malam"];
+  if(baca.bersih.startsWith("selamat") || sapaanList.includes(baca.kataList[0]) || sapaanList.includes(baca.bersih) || baca.kataBerarti.length===0){
+    if(baca.bersih.includes("pagi")) return "Selamat pagi juga Kak! ☀️";
+    if(baca.bersih.includes("siang")) return "Selamat siang juga Kak! 🌤️";
+    if(baca.bersih.includes("sore")) return "Selamat sore juga Kak! 🌅";
+    if(baca.bersih.includes("malam")) return "Selamat malam juga Kak! 🌙";
+    return "Hai Kak! 👋";
+  }
+  if(baca.niat==="MAKAN") return rakitSaranMakan(baca);
+  if(baca.niat==="NANYA_JALAN") return rakitSaranJalan(baca);
+  if(baca.niat==="MINUM") return rakitSaranMinum(baca);
+  if(baca.rasaList.length>0) return "Oh, "+baca.rasaList.map(r=>r.kata).join(" ")+" ya? Ceritain dong, abis "+(baca.kegiatan1||"apa")+" tadi gimana?";
+  if(baca.kegiatan1) return "Oke, "+baca.kegiatan1+". Terus enaknya ngapain lagi?";
+  return "Hai Kak! 👋";
 }
+
+function tambahBubble(teks, cls){ const c=document.getElementById('chat'); const d=document.createElement('div'); d.className="b "+cls; d.innerText=teks; c.appendChild(d); c.scrollTop=c.scrollHeight; }
 async function kirim(){
-  const inp = document.getElementById('inp');
-  const teks = inp.value.trim();
-  if(!teks) return;
-  tambahBubble(teks, "me");
-  inp.value = "";
-  const baca = bacaPesan(teks);
-  await belajarKataBaru(baca, teks);
-  const balasan = jawab(baca, teks);
-  tambahBubble(balasan, "mona");
+  const inp=document.getElementById('inp'); const teks=inp.value.trim(); if(!teks) return;
+  tambahBubble(teks,"me"); inp.value="";
+  const baca=bacaPesan(teks); await belajarKataBaru(baca);
+  tambahBubble(jawab(baca),"mona");
 }
-document.getElementById('inp').addEventListener('keydown', e => { if(e.key === "Enter") kirim(); });
-loadDB();
+document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==="Enter") kirim(); });
+
+function sapaanAwal(){
+  const jam=new Date().getHours();
+  if(jam>=4 && jam<11) return "Halo Kak, selamat pagi ☀️";
+  if(jam>=11 && jam<15) return "Halo Kak, selamat siang 🌤️";
+  if(jam>=15 && jam<18) return "Halo Kak, selamat sore 🌅";
+  return "Halo Kak, selamat malam 🌙";
+}
+loadDB().then(()=>{ setTimeout(()=>{ tambahBubble(sapaanAwal(),"mona"); }, 500); });
 </script>
 </body>
 </html>

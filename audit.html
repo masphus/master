@@ -1,270 +1,64 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mona - Liat Semua Tabel</title>
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
-  .wrap{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
-  header{padding:14px 16px;border-bottom:1px solid #1e293b}
-  header h1{margin:0;font-size:18px} header p{margin:4px 0 0;color:#94a3b8;font-size:12px}
-  #chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
-  .b{max-width:85%;padding:10px 12px;border-radius:14px;line-height:1.45;font-size:14px;white-space:pre-wrap}
-  .me{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
-  .mona{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
-  .row{display:flex;gap:8px;padding:12px;border-top:1px solid #1e293b}
-  input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;outline:none}
-  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700;cursor:pointer}
-  /* EXPLORER */
-  .explorer{border-bottom:1px solid #1e293b;background:#0b1220}
-  .exp-head{display:flex;gap:6px;padding:10px;flex-wrap:wrap;align-items:center}
-  .exp-head button{background:#334155;padding:8px 12px;font-size:12px;border-radius:999px}
-  .exp-head button.active{background:#2563eb}
-  .exp-head input{flex:1;min-width:120px;padding:8px 12px;font-size:12px}
-  #expBox{max-height:280px;overflow:auto;padding:0 12px 12px;font-size:12px;display:none}
-  #expBox.open{display:block}
-  .tbl{border:1px solid #334155;border-radius:10px;padding:10px;margin-top:8px;background:#1e293b}
-  .tbl b{color:#60a5fa}
-  .col{margin:6px 0;padding:8px;background:#0f172a;border-radius:8px}
-  .col span{color:#94a3b8}
-  .pill{display:inline-block;background:#2563eb;color:#fff;padding:2px 8px;border-radius:999px;margin:2px;font-size:11px}
-  .muted{color:#94a3b8}
-</style>
-</head>
-<body>
-<div class="wrap">
-  <header><h1>MONA</h1><p id="infoKata">Memuat...</p></header>
+body{font-family:sans-serif;background:#111;color:#fff;padding:15px}
+button{background:#222;color:#fff;border:1px solid #444;padding:8px 10px;border-radius:8px;margin:3px;cursor:pointer}
+button:hover{background:#444}
+.tbl{background:#1c1c1c;border:1px solid #333;padding:12px;border-radius:10px;margin-top:12px}
+.pill{display:inline-block;background:#333;padding:4px 8px;border-radius:20px;margin:2px;font-size:13px}
+.col{margin-top:8px;padding-top:8px;border-top:1px dashed #333}
+.muted{color:#aaa;font-size:13px}
+h2{margin:0}
+</style></head><body>
 
-  <!-- ===== EXPLORER SEMUA TABEL ===== -->
-  <div class="explorer">
-    <div class="exp-head">
-      <button onclick="toggleExp()">📂 Lihat Semua Tabel</button>
-      <button data-tbl="mona_kata" onclick="pilihTabel(this)">mona_kata</button>
-      <button data-tbl="mona_jenis_peran" onclick="pilihTabel(this)">mona_jenis_peran</button>
-      <input id="tblCustom" placeholder="nama tabel lain... ex: mona_kata">
-      <button onclick="tambahTabelCustom()">+ Tambah</button>
-    </div>
-    <div id="expBox"></div>
-  </div>
+<h2>📦 Semua Tabel Mona (34 tabel)</h2>
+<p class="muted">Klik nama tabel buat liat isinya. Atau klik tombol pink buat liat semuanya sekaligus.</p>
 
-  <div id="chat"></div>
-  <div class="row"><input id="inp" placeholder="..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
-</div>
+<button onclick="lihatSemua()" style="background:#ff5da2;color:#000;font-weight:bold">👀 LIHAT SEMUA TABEL SEKALIGUS</button>
+<div id="tombol"></div>
+<div id="hasil"></div>
+
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
-let CACHE_KATA={}; let DB_PERAN={}; let RIWAYAT={kategori:null,mood:"netral",kataKunci:null};
-let TABEL_LIST = ["mona_kata","mona_jenis_peran"];
-let TABEL_AKTIF = "mona_kata";
+const H = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY, "Content-Type":"application/json"};
 
-// ========== EXPLORER: LIHAT SEMUA TABEL + 5 KATA PER KOLOM ==========
-function toggleExp(){
-  const box = document.getElementById('expBox');
-  box.classList.toggle('open');
-  if(box.classList.contains('open') && !box.innerHTML) jelajahiTabel(TABEL_AKTIF);
-}
-function pilihTabel(btn){
-  document.querySelectorAll('.exp-head button[data-tbl]').forEach(b=>b.classList.remove('active'));
-  btn.classList.add('active');
-  TABEL_AKTIF = btn.dataset.tbl;
-  document.getElementById('expBox').classList.add('open');
-  jelajahiTabel(TABEL_AKTIF);
-}
-function tambahTabelCustom(){
-  const v = document.getElementById('tblCustom').value.trim();
-  if(!v) return;
-  if(!TABEL_LIST.includes(v)){
-    TABEL_LIST.push(v);
-    const btn = document.createElement('button');
-    btn.dataset.tbl = v; btn.textContent = v;
-    btn.onclick = ()=>pilihTabel(btn);
-    document.querySelector('.exp-head').insertBefore(btn, document.getElementById('tblCustom'));
-  }
-  TABEL_AKTIF = v;
-  document.getElementById('expBox').classList.add('open');
-  jelajahiTabel(v);
-  document.getElementById('tblCustom').value="";
-}
+const TABEL_LIST = ["anonim","antrian_belajar","aturan_tatar","input_kata","kalimat_hasil","kata","kata_master","mona_aturan","mona_barang","mona_batasan","mona_belajar_kategori","mona_cek_penting","mona_ciri_chat","mona_emosi","mona_frasa","mona_gaya","mona_jenis_peran","mona_karakter","mona_kata","mona_konteks","mona_memory","mona_orang","mona_percakapan","mona_pola","mona_pola_niat","mona_topik","pasangan_kata","perasaan","sinonim","tanda","toko_item","topik_obrolan","tujuan","v_promosi"];
 
-// Ambil 5 contoh dari SETIAP kolom
-async function jelajahiTabel(namaTabel){
-  const box = document.getElementById('expBox');
-  box.innerHTML = `<p class="muted">Memuat tabel <b>${namaTabel}</b>...</p>`;
-  try{
-    // 1. Ambil 20 baris pertama buat deteksi kolom + info
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?limit=20&select=*`,{headers:H});
-    const data = await r.json();
-    if(!Array.isArray(data)) throw new Error(JSON.stringify(data).slice(0,300));
-    if(!data.length){
-      box.innerHTML = `<div class="tbl">Tabel <b>${namaTabel}</b> kosong / tidak ditemukan.<br><span class="muted">Cek nama tabel di Supabase > Table Editor.</span></div>`;
-      return;
-    }
-    const kolom = Object.keys(data[0]);
-
-    // 2. Hitung total (pakai header count kalau bisa, fallback pakai limit 1000)
-    let total = "≥ " + data.length;
-    try{
-      const rc = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?select=*&limit=1`,{headers:{...H, Prefer:"count=exact"}});
-      const cnt = rc.headers.get("content-range");
-      if(cnt) total = cnt.split("/")[1] + " baris";
-    }catch(e){}
-
-    let html = `<div class="tbl"><b>📦 Tabel: ${namaTabel}</b><br><span class="muted">Total: ${total} | Kolom: ${kolom.length} | ${kolom.join(", ")}</span><br><br>`;
-    html += `<b>5 contoh dari setiap kolom:</b>`;
-
-    // 3. Untuk tiap kolom, ambil 5 nilai unik
-    for(let c of kolom){
-      const nilaiUnik = [...new Set(data.map(row=> row[c]===null||row[c]==="" ? "(kosong)" : String(row[c])) )].slice(0,5);
-      html += `<div class="col"><b>${c}</b> <span>— tipe: ${typeof data[0][c]} | contoh 5:</span><br>${nilaiUnik.map(v=>`<span class="pill">${v.length>30?v.slice(0,30)+"...":v}</span>`).join("")}</div>`;
-    }
-    html += `<br><button onclick="dorongKeChat('${namaTabel}')">⬇ Dorong 5 kata/kolom ini ke Chat Mona</button>`;
-    html += `<div class="muted" style="margin-top:8px">Semua tabel yang terdaftar: ${TABEL_LIST.join(", ")}</div></div>`;
-    box.innerHTML = html;
-
-    // Simpan ke cache biar chat bisa pakai
-    if(namaTabel==="mona_kata") data.forEach(row=>{ if(row.kata) CACHE_KATA[row.kata]=row; });
-    if(namaTabel==="mona_jenis_peran") data.forEach(row=>{ DB_PERAN[row.jenis]=row.peran; });
-
-  }catch(e){
-    box.innerHTML = `<div class="tbl">Gagal load <b>${namaTabel}</b><br><span class="muted">${e.message}</span><br>Coba cek: 1) Nama tabel benar? 2) RLS / Policy di Supabase sudah allow SELECT?</div>`;
-  }
-}
-
-// Dorong info tabel ke chat biar Mona bisa pakai
-async function dorongKeChat(namaTabel){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${namaTabel}?limit=5&select=*`,{headers:H});
-  const d = await r.json();
-  let teks = `Info tabel ${namaTabel} (${d.length} contoh):\n`;
-  d.forEach((row,i)=>{ teks += `${i+1}. ${JSON.stringify(row)}\n`; });
-  tambahBubble(teks, "mona");
-  document.getElementById('expBox').classList.remove('open');
-}
-
-// ========== KODE LAMA LU (TETAP) ==========
-async function loadPeran(){
-  const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?select=*`,{headers:H});
-  const d=await r.json();
-  DB_PERAN={}; d.forEach(row=>{ DB_PERAN[row.jenis]=row.peran; });
-  document.getElementById('infoKata').innerText = "DB siap | Peran: "+Object.keys(DB_PERAN).length+" jenis | Tabel: "+TABEL_LIST.join(", ");
-}
-async function ambilKataDariDB(kata){
-  if(CACHE_KATA[kata]) return CACHE_KATA[kata];
-  const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=eq.${encodeURIComponent(kata)}&select=*`,{headers:H});
-  const d=await r.json();
-  if(d && d[0]){ CACHE_KATA[kata]=d[0]; return d[0]; }
-  return null;
-}
-async function ambilPerKategori(cocok, jenis, limit=20){
-  let url=`${SUPABASE_URL}/rest/v1/mona_kata?cocok_untuk=eq.${encodeURIComponent(cocok)}&limit=${limit}&select=kata,jenis,rasa,cocok_untuk,arti`;
-  if(jenis) url+=`&jenis=ilike.%${encodeURIComponent(jenis)}%`;
-  const r=await fetch(url,{headers:H}); const d=await r.json();
-  d.forEach(row=>{ CACHE_KATA[row.kata]=row; });
-  return d;
-}
-async function cariMiripDiDB(kata){
-  if(kata.length<3) return null;
-  const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=ilike.%${encodeURIComponent(kata.slice(0,3))}%&limit=20&select=kata,jenis,rasa,cocok_untuk,arti`,{headers:H});
-  const d=await r.json(); let terbaik=null,min=99;
-  d.forEach(row=>{ const j=jarakKata(kata,row.kata); if(j<min){min=j; terbaik=row;} });
-  if(terbaik && min>0 && min<=2) return terbaik;
-  return null;
-}
-function jarakKata(a,b){
-  const m=a.length,n=b.length; const dp=Array.from({length:m+1},()=>Array(n+1).fill(0));
-  for(let i=0;i<=m;i++) dp[i][0]=i; for(let j=0;j<=n;j++) dp[0][j]=j;
-  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){ const c=a[i-1]===b[j-1]?0:1; dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+c); }
-  return dp[m][n];
-}
-function normalisasi(t){ return t.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
-async function bacaPesan(teks){
-  const bersih=normalisasi(teks); const kataList=bersih.split(" ").filter(Boolean);
-  const detail=[];
-  for(let k of kataList){
-    const row=await ambilKataDariDB(k);
-    const mirip=!row?await cariMiripDiDB(k):null;
-    detail.push({kata:k,ada:!!row,jenis:row?.jenis||null,arti:row?.arti||null,cocok:row?.cocok_untuk||null,rasa:row?.rasa||"netral",peran:DB_PERAN[row?.jenis]||null,mirip});
-  }
-  const skor={}; detail.forEach(d=>{ if(d.cocok) skor[d.cocok]=(skor[d.cocok]||0)+2; });
-  let kategori=null,max=0; Object.keys(skor).forEach(k=>{ if(skor[k]>max){max=skor[k]; kategori=k;} });
-  if(!kategori) kategori=RIWAYAT.kategori;
-  return {bersih,kataList,detail,kategori,kataKerja:detail.find(d=>(d.jenis||"").includes("kerja"))?.kata||null,kataBenda:detail.find(d=>(d.jenis||"").includes("benda"))?.kata||null,kataSifat:detail.find(d=>(d.jenis||"").includes("sifat"))?.kata||null,kataTanya:detail.find(d=>(d.jenis||"").includes("tanya"))?.kata||null};
-}
-async function belajarKataBaru(baca){
-  for(let i=0;i<baca.kataList.length;i++){
-    const k=baca.kataList[i]; if(CACHE_KATA[k]||baca.detail[i].ada) continue; if(k.length<=2) continue;
-    const sebelum=baca.detail[i-1]; const sesudah=baca.detail[i+1];
-    let skor={"kata kerja":0,"kata benda":0,"kata sifat":0,"kata penunjuk":0,"kata sambung":0,"kata tanya":0};
-    if(sebelum?.jenis?.includes("penunjuk")) skor["kata kerja"]+=3;
-    if(sebelum?.jenis?.includes("kerja")) skor["kata benda"]+=3;
-    if(sesudah?.jenis?.includes("tanya")){ skor["kata benda"]+=2; skor["kata sifat"]+=2; }
-    if(sebelum?.jenis?.includes("benda")&&sesudah?.jenis?.includes("benda")) skor["kata sambung"]+=2;
-    if(sebelum?.jenis?.includes("benda")&&!sesudah) skor["kata sifat"]+=3;
-    if(sesudah?.jenis?.includes("kerja")) skor["kata penunjuk"]+=2;
-    let jenis="kata benda",maxS=0; Object.keys(skor).forEach(j=>{ if(skor[j]>maxS){maxS=skor[j]; jenis=j;} });
-    let cocok=baca.kategori||null; if(sebelum?.cocok) cocok=sebelum.cocok; if(sesudah?.cocok) cocok=sesudah.cocok;
-    if(jenis.includes("sambung")||jenis.includes("tanya")||jenis.includes("penunjuk")) cocok=null;
-    let rasa=sebelum?.rasa&&sebelum.rasa!=="netral"?sebelum.rasa:(sesudah?.rasa&&sesudah.rasa!=="netral"?sesudah.rasa:"netral");
-    const arti=[sebelum?.arti,sesudah?.arti].filter(Boolean).join(" ");
-    const baru={kata:k,jenis,rasa,cocok_untuk:cocok,arti:arti};
-    CACHE_KATA[k]=baru;
-    try{ await fetch(`${SUPABASE_URL}/rest/v1/mona_kata`,{method:"POST",headers:H,body:JSON.stringify([baru])}); }catch(e){}
-  }
-}
-async function ambilKata(filter){
-  let list=Object.values(CACHE_KATA).filter(r=>{
-    if(filter.jenis && !(r.jenis||"").includes(filter.jenis)) return false;
-    if(filter.cocok && r.cocok_untuk!==filter.cocok) return false;
-    if(filter.rasa && r.rasa!==filter.rasa) return false;
-    return true;
-  });
-  if(!list.length && filter.cocok){
-    list=await ambilPerKategori(filter.cocok, filter.jenis, 20);
-    list=list.filter(r=>{ if(filter.rasa && r.rasa!==filter.rasa) return false; return true; });
-  }
-  if(!list.length && filter.jenis){
-    const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?jenis=ilike.%${encodeURIComponent(filter.jenis)}%&limit=20&select=kata,jenis,rasa,cocok_untuk,arti`,{headers:H});
-    list=await r.json(); list.forEach(row=>{ CACHE_KATA[row.kata]=row; });
-  }
-  if(!list.length) return null;
-  return list[Math.floor(Math.random()*list.length)];
-}
-async function jawab(baca){
-  const mood=baca.detail.find(d=>d.rasa&&d.rasa!=="netral")?.rasa||RIWAYAT.mood||"netral";
-  const salah=baca.detail.find(d=>!d.ada&&d.mirip);
-  if(salah){
-    const penunjuk=await ambilKata({jenis:"penunjuk",rasa:"cerewet"})||await ambilKata({jenis:"penunjuk"});
-    const kerja=await ambilKata({jenis:"kerja",rasa:"cerewet"})||await ambilKata({jenis:"kerja"});
-    const sambung=await ambilKata({jenis:"sambung"});
-    const tanya=await ambilKata({jenis:"tanya"});
-    const kalimatBenar=baca.bersih.replace(salah.kata,salah.mirip.kata);
-    return [penunjuk?.kata,kerja?.kata,salah.kata,salah.mirip.kata,sambung?.kata,salah.mirip.arti||salah.mirip.cocok_untuk||"",kalimatBenar,tanya?.kata].filter(Boolean).join(" ");
-  }
-  const penunjuk=await ambilKata({jenis:"penunjuk",rasa:mood})||await ambilKata({jenis:"penunjuk"});
-  const kerja=baca.kataKerja?CACHE_KATA[baca.kataKerja]:await ambilKata({jenis:"kerja",cocok:baca.kategori,rasa:mood})||await ambilKata({jenis:"kerja"});
-  const benda=baca.kataBenda?CACHE_KATA[baca.kataBenda]:await ambilKata({jenis:"benda",cocok:baca.kategori});
-  const saran=await ambilKata({jenis:"benda",cocok:baca.kategori});
-  const sifat=baca.kataSifat?CACHE_KATA[baca.kataSifat]:await ambilKata({jenis:"sifat",rasa:mood})||await ambilKata({jenis:"sifat"});
-  const tanya=baca.kataTanya?CACHE_KATA[baca.kataTanya]:await ambilKata({jenis:"tanya"});
-  const sambung=await ambilKata({jenis:"sambung"});
-  const parts=[penunjuk?.kata,kerja?.kata,benda?.kata,saran&&saran.kata!==benda?.kata?saran.kata:null,sifat?.kata,tanya?.kata].filter(Boolean);
-  if(sambung&&parts.length>4) parts.splice(3,0,sambung.kata);
-  RIWAYAT={kategori:baca.kategori,mood,kataKunci:benda?.kata||kerja?.kata};
-  return parts.join(" ");
-}
-function tambahBubble(t,cls){ const c=document.getElementById('chat'); const d=document.createElement('div'); d.className="b "+cls; d.innerText=t; c.appendChild(d); c.scrollTop=c.scrollHeight; }
-async function kirim(){
-  const inp=document.getElementById('inp'); const teks=inp.value.trim(); if(!teks) return;
-  tambahBubble(teks,"me"); inp.value="";
-  const baca=await bacaPesan(teks); await belajarKataBaru(baca);
-  const baca2=await bacaPesan(teks); tambahBubble(await jawab(baca2),"mona");
-}
-document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==="Enter") kirim(); });
-loadPeran().then(async ()=>{
-  const penunjuk=await ambilKata({jenis:"penunjuk"}); const kerja=await ambilKata({jenis:"kerja"});
-  tambahBubble([penunjuk?.kata,kerja?.kata].filter(Boolean).join(" "),"mona");
+let tombolHTML = "";
+TABEL_LIST.forEach(nama=>{
+  tombolHTML += `<button onclick="lihatSatu('${nama}')">${nama}</button>`;
 });
+document.getElementById('tombol').innerHTML = tombolHTML;
+
+async function lihatSatu(nama){
+  document.getElementById('hasil').innerHTML = "Lagi ngeload "+nama+"...";
+  let r = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?limit=20&select=*`,{headers:H});
+  let data = await r.json();
+  document.getElementById('hasil').innerHTML = buatHTML(nama, data);
+}
+
+async function lihatSemua(){
+  document.getElementById('hasil').innerHTML = "Lagi ngeload 34 tabel, tunggu ya...";
+  let semua = "";
+  for(let nama of TABEL_LIST){
+    let r = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?limit=20&select=*`,{headers:H});
+    let data = await r.json();
+    semua += buatHTML(nama, data);
+  }
+  document.getElementById('hasil').innerHTML = semua;
+}
+
+function buatHTML(nama, data){
+  if(!Array.isArray(data) || data.length===0) return `<div class="tbl">📦 <b>${nama}</b> - kosong</div>`;
+  let kolom = Object.keys(data[0]);
+  let html = `<div class="tbl">📦 <b>${nama}</b> <span class="muted">| Kolom: ${kolom.join(", ")}</span><br><br><b>5 contoh dari setiap kolom:</b>`;
+  kolom.forEach(c=>{
+    let unik = [...new Set(data.map(row=> row[c]==null||row[c]==="" ? "(kosong)" : String(row[c]) ))].slice(0,5);
+    html += `<div class="col"><b>${c}</b><br>${unik.map(v=>`<span class="pill">${v}</span>`).join(" ")}</div>`;
+  });
+  return html + `</div>`;
+}
 </script>
-</body>
-</html>
+</body></html>

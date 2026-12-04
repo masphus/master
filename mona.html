@@ -28,68 +28,52 @@
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
+let DB_KATA = {}; let DB_PERAN = {};
+let RIWAYAT = { struktur:null, kategori:null, kataKunci:null, mood:null, kalimatTerakhir:"" };
 
-// DB ASLI LO:
-// mona_kata: kata | jenis | rasa | cocok_untuk | id | arti
-// mona_jenis_peran: 13 baris, peran = topik / jembatan
-// topik = kata kerja, kata benda, kata sifat, kata keterangan, kata sehari hari
-// jembatan = kata penunjuk, kata sapa, kata ganti, kata depan, kata sambung, kata tanya, kata seru, penghubung
-
-let CACHE_KATA = {}; // cuma kata yang udah dipake, biar 16.000 kata gak di-load semua
-let DB_PERAN = {};
-let RIWAYAT = { kategori:null, mood:"netral", kataKunci:null };
-
-async function loadPeran(){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?select=*`, {headers:H});
-  const d = await r.json();
-  DB_PERAN = {};
-  d.forEach(row => { DB_PERAN[row.jenis] = row.peran; });
-  document.getElementById('infoKata').innerText = "DB siap | " + Object.keys(DB_PERAN).length + " jenis | peran: topik / jembatan";
+async function fetchDB(table, select="*"){
+  let semua=[]; let dari=0; let perPage=1000;
+  while(true){
+    const r=await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${select}&limit=${perPage}&offset=${dari}`,{headers:H});
+    if(!r.ok) break;
+    const data=await r.json(); if(!data||!data.length) break;
+    semua=semua.concat(data); if(data.length<perPage) break; dari+=perPage;
+  }
+  return semua;
 }
-
+async function postDB(table, rows){
+  const r=await fetch(`${SUPABASE_URL}/rest/v1/${table}`,{method:"POST",headers:H,body:JSON.stringify(rows)});
+  if(!r.ok) throw new Error(await r.text()); return r;
+}
+async function updateDB(kata, patch){
+  await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=eq.${kata}`,{method:"PATCH",headers:H,body:JSON.stringify(patch)});
+}
+async function loadDB(){
+  try{
+    const [kata, peran] = await Promise.all([fetchDB("mona_kata"), fetchDB("mona_jenis_peran")]);
+    DB_KATA={}; kata.forEach(row=>{ if(row.kata && !DB_KATA[row.kata]) DB_KATA[row.kata]=row; });
+    DB_PERAN={}; peran.forEach(row=>{ DB_PERAN[row.jenis]=row.peran; });
+    document.getElementById('infoKata').innerText = Object.keys(DB_KATA).length+" kata dari DB";
+  }catch(e){ document.getElementById('infoKata').innerText="Gagal: "+e.message; }
+}
+function normalisasi(teks){ return teks.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
 function jarakKata(a,b){
-  const m=a.length, n=b.length;
-  const dp=Array.from({length:m+1},()=>Array(n+1).fill(0));
-  for(let i=0;i<=m;i++) dp[i][0]=i;
-  for(let j=0;j<=n;j++) dp[0][j]=j;
+  const m=a.length, n=b.length; const dp=Array.from({length:m+1},()=>Array(n+1).fill(0));
+  for(let i=0;i<=m;i++) dp[i][0]=i; for(let j=0;j<=n;j++) dp[0][j]=j;
   for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){
-    const c=a[i-1]===b[j-1]?0:1;
-    dp[i][j]=Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1]+c);
+    const cost=a[i-1]===b[j-1]?0:1;
+    dp[i][j]=Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1]+cost);
   }
   return dp[m][n];
 }
-function normalisasi(t){ return t.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
-
-// AMBIL 1 KATA AJA - HEMAT BUAT 16.000 KATA
-async function ambilKataDariDB(kata){
-  if(CACHE_KATA[kata]) return CACHE_KATA[kata];
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=eq.${encodeURIComponent(kata)}&select=*`, {headers:H});
-  const d = await r.json();
-  if(d && d[0]){ CACHE_KATA[kata]=d[0]; return d[0]; }
-  return null;
-}
-// AMBIL PER KATEGORI, CUMA 20 - BUKAN 16.000
-async function ambilPerKategori(cocok, jenis, limit=20){
-  let url = `${SUPABASE_URL}/rest/v1/mona_kata?cocok_untuk=eq.${encodeURIComponent(cocok)}&limit=${limit}&select=kata,jenis,rasa,cocok_untuk,arti`;
-  if(jenis) url += `&jenis=ilike.%${encodeURIComponent(jenis)}%`;
-  const r = await fetch(url, {headers:H});
-  const d = await r.json();
-  d.forEach(row=>{ CACHE_KATA[row.kata]=row; });
-  return d;
-}
-// CARI MIRIP - CUMA 20 KANDIDAT
-async function cariMiripDiDB(kata){
-  if(kata.length<3) return null;
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=ilike.%${encodeURIComponent(kata.slice(0,3))}%&limit=20&select=kata,jenis,rasa,cocok_untuk,arti`, {headers:H});
-  const d = await r.json();
+function cariMirip(kata){
   let terbaik=null, min=99;
-  d.forEach(row=>{ const j=jarakKata(kata,row.kata); if(j<min){ min=j; terbaik=row; } });
-  if(terbaik && min>0 && min<=2) return terbaik;
+  Object.keys(DB_KATA).forEach(k=>{ if(k.length<3) return; const j=jarakKata(kata,k); if(j<min){min=j; terbaik=k;} });
+  if(terbaik && min>0 && min<=2) return DB_KATA[terbaik];
   return null;
 }
-// AMBIL KATA BUAT MERANGKAI - DARI CACHE DULU, KALO GAK ADA BARU KE DB
-async function ambilKata(filter){
-  let list = Object.values(CACHE_KATA).filter(r=>{
+function ambilKata(filter){
+  const list = Object.values(DB_KATA).filter(r=>{
     if(filter.jenis && !(r.jenis||"").includes(filter.jenis)) return false;
     if(filter.cocok && r.cocok_untuk!==filter.cocok) return false;
     if(filter.rasa && r.rasa!==filter.rasa) return false;
@@ -97,200 +81,198 @@ async function ambilKata(filter){
     if(filter.kecuali && filter.kecuali.includes(r.kata)) return false;
     return true;
   });
-  if(!list.length && filter.cocok){
-    list = await ambilPerKategori(filter.cocok, filter.jenis, 20);
-    if(filter.rasa) list = list.filter(r=>r.rasa===filter.rasa);
-    if(filter.peran) list = list.filter(r=>DB_PERAN[r.jenis]===filter.peran);
-  }
-  if(!list.length && filter.jenis){
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?jenis=ilike.%${encodeURIComponent(filter.jenis)}%&limit=20&select=kata,jenis,rasa,cocok_untuk,arti`, {headers:H});
-    list = await r.json();
-    list.forEach(row=>{ CACHE_KATA[row.kata]=row; });
-    if(filter.rasa) list = list.filter(r=>r.rasa===filter.rasa);
-  }
   if(!list.length) return null;
-  return list[Math.floor(Math.random()*list.length)];
+  list.sort((a,b)=>(b.arti||"").length - (a.arti||"").length);
+  return list[Math.floor(Math.random()*Math.min(3, list.length))];
+}
+function bacaPesan(teks){
+  const bersih=normalisasi(teks);
+  const kataList=bersih.split(" ").filter(Boolean);
+  const detail=kataList.map(k=>{
+    const row=DB_KATA[k]||null;
+    return { kata:k, ada:!!row, jenis:row?.jenis||null, arti:row?.arti||null, cocok:row?.cocok_untuk||null, rasa:row?.rasa||null, peran:DB_PERAN[row?.jenis]||null, mirip:!row?cariMirip(k):null };
+  });
+  const skorKategori={};
+  detail.forEach(d=>{ if(d.cocok) skorKategori[d.cocok]=(skorKategori[d.cocok]||0)+2; });
+  const strukturUser = detail.map(d=>d.jenis).filter(Boolean);
+  let kategori=null, max=0; Object.keys(skorKategori).forEach(k=>{ if(skorKategori[k]>max){max=skorKategori[k]; kategori=k;} });
+  if(!kategori) kategori=RIWAYAT.kategori;
+  const kataKerja = detail.find(d=>(d.jenis||"").includes("kerja"))?.kata || null;
+  const kataBenda = detail.find(d=>(d.jenis||"").includes("benda"))?.kata || null;
+  const kataSifat = detail.find(d=>(d.jenis||"").includes("sifat"))?.kata || null;
+  const kataTanya = detail.find(d=>(d.jenis||"").includes("tanya"))?.kata || null;
+  return { bersih, kataList, detail, strukturUser, kategori, kataKerja, kataBenda, kataSifat, kataTanya, skorKategori };
 }
 
-async function bacaPesan(teks){
-  const bersih = normalisasi(teks);
-  const kataList = bersih.split(" ").filter(Boolean);
-  const detail = [];
-  for(let k of kataList){
-    const row = await ambilKataDariDB(k);
-    const mirip = !row ? await cariMiripDiDB(k) : null;
-    detail.push({
-      kata:k, ada:!!row, jenis:row?.jenis||null, arti:row?.arti||null,
-      cocok:row?.cocok_untuk||null, rasa:row?.rasa||"netral",
-      peran: DB_PERAN[row?.jenis]||null, mirip
-    });
-  }
-  const skor={}; detail.forEach(d=>{ if(d.cocok) skor[d.cocok]=(skor[d.cocok]||0)+2; });
-  let kategori=null, max=0;
-  Object.keys(skor).forEach(k=>{ if(skor[k]>max){ max=skor[k]; kategori=k; } });
-  if(!kategori) kategori = RIWAYAT.kategori;
-  return {
-    bersih, kataList, detail, kategori,
-    kataKerja: detail.find(d=>(d.jenis||"").includes("kata kerja"))?.kata||null,
-    kataBenda: detail.find(d=>(d.jenis||"").includes("kata benda"))?.kata||null,
-    kataSifat: detail.find(d=>(d.jenis||"").includes("kata sifat"))?.kata||null,
-    kataTanya: detail.find(d=>(d.jenis||"").includes("kata tanya"))?.kata||null,
-    kataKeterangan: detail.find(d=>(d.jenis||"").includes("kata keterangan"))?.kata||null
-  };
-}
-
-// BELAJAR KATA BARU - TEBAK 13 JENIS ASLI DB LO, SIMPAN 1 BARIS KATA AJA, GAK SIMPAN KALIMAT
+// OTAK BELAJAR - INI INTINYA. BUKAN CUMA INSERT, TAPI NEBAK JENIS + ARTI + KATEGORI + RASA DARI KONTEKS
 async function belajarKataBaru(baca){
+  let adaBaru=false;
   for(let i=0;i<baca.kataList.length;i++){
-    const k = baca.kataList[i];
-    if(CACHE_KATA[k] || baca.detail[i].ada) continue;
+    const k=baca.kataList[i];
+    if(DB_KATA[k]) {
+      // KATA LAMA TAPI KONTEKS BARU - PERKAYA ARTI / KATEGORINYA
+      // Contoh: kata "kopi" awalnya cocok_untuk=null, tapi sering muncul bareng "minum", lama-lama MONA belajar kopi = minuman
+      const row=DB_KATA[k];
+      if(!row.cocok_untuk && baca.kategori){
+        const tetanggaCocok = baca.detail.some(d=>d.cocok===baca.kategori);
+        if(tetanggaCocok){
+          row.cocok_untuk=baca.kategori;
+          try{ await updateDB(k, { cocok_untuk:baca.kategori }); }catch(e){}
+        }
+      }
+      continue;
+    }
     if(k.length<=2) continue;
-    if(!isNaN(k)) continue;
-    const sebelum = baca.detail[i-1];
-    const sesudah = baca.detail[i+1];
-    const sebelum2 = baca.detail[i-2];
+    const sebelum=DB_KATA[baca.kataList[i-1]]||null;
+    const sesudah=DB_KATA[baca.kataList[i+1]]||null;
+    const sebelum2=DB_KATA[baca.kataList[i-2]]||null;
+    const sesudah2=DB_KATA[baca.kataList[i+2]]||null;
 
-    let skor = {
-      "kata kerja":0, "kata benda":0, "kata sifat":0, "kata keterangan":0, "kata sehari hari":0,
-      "kata penunjuk":0, "kata sapa":0, "kata ganti":0, "kata depan":0,
-      "kata sambung":0, "kata tanya":0, "kata seru":0, "penghubung":0
-    };
-    // Aturan posisi - dari tetangga
-    if(sebelum?.jenis?.includes("penunjuk")) skor["kata kerja"]+=3;
-    if(sebelum?.jenis?.includes("sapa")) skor["kata kerja"]+=2;
-    if(sebelum?.jenis?.includes("ganti")) skor["kata kerja"]+=2;
-    if(sebelum?.jenis?.includes("kata kerja")) skor["kata benda"]+=3;
-    if(sebelum?.jenis?.includes("kata depan")) skor["kata benda"]+=3;
-    if(sesudah?.jenis?.includes("kata tanya")){ skor["kata benda"]+=2; skor["kata sifat"]+=2; }
-    if(sebelum?.jenis?.includes("kata benda") && sesudah?.jenis?.includes("kata benda")) skor["kata sambung"]+=2;
-    if(sebelum?.jenis?.includes("kata benda") && !sesudah) skor["kata sifat"]+=3;
-    if(sesudah?.jenis?.includes("kata kerja")){ skor["kata penunjuk"]+=2; skor["kata ganti"]+=2; skor["kata benda"]+=1; }
-    if(sebelum?.jenis?.includes("kata kerja") && sesudah?.jenis?.includes("kata sifat")) skor["kata benda"]+=3;
-    if(sebelum?.jenis?.includes("kata sifat") && !sesudah) skor["kata keterangan"]+=2;
-    if(i===0 && sesudah?.jenis?.includes("kata kerja")) skor["kata sapa"]+=2;
-    if(!sebelum && !sesudah) skor["kata sehari hari"]+=1;
+    // 1. TEBAK JENIS DARI POSISI + TETANGGA - ALGORITMA TATA BAHASA
+    let jenis="kata benda";
+    let skorJenis={ "kata kerja":0, "kata benda":0, "kata sifat":0, "kata penunjuk":0, "kata sambung":0, "kata tanya":0 };
+    // Aturan 1: abis penunjuk -> kerja. Contoh: "kak [makan]" -> makan = kerja
+    if(sebelum && (sebelum.jenis||"").includes("penunjuk")) skorJenis["kata kerja"]+=3;
+    // Aturan 2: abis kerja -> benda. Contoh: "makan [nasi]" -> nasi = benda
+    if(sebelum && (sebelum.jenis||"").includes("kerja")) skorJenis["kata benda"]+=3;
+    // Aturan 3: sebelum tanya -> benda / sifat. Contoh: "[enak] apa" -> enak = sifat
+    if(sesudah && (sesudah.jenis||"").includes("tanya")) { skorJenis["kata benda"]+=2; skorJenis["kata sifat"]+=2; }
+    // Aturan 4: diapit benda + benda -> sambung / sifat. Contoh: "nasi [dan] ayam"
+    if(sebelum && sesudah && (sebelum.jenis||"").includes("benda") && (sesudah.jenis||"").includes("benda")) skorJenis["kata sambung"]+=2;
+    // Aturan 5: abis benda, sebelum habis kalimat -> sifat. Contoh: "nasi [goreng]"
+    if(sebelum && (sebelum.jenis||"").includes("benda") && !sesudah) skorJenis["kata sifat"]+=3;
+    // Aturan 6: sebelum kerja -> penunjuk / benda. Contoh: "[kakak] makan"
+    if(sesudah && (sesudah.jenis||"").includes("kerja")) { skorJenis["kata penunjuk"]+=2; skorJenis["kata benda"]+=1; }
+    // Aturan 7: diapit kerja + sifat -> benda. Contoh: "makan [nasi] enak"
+    if(sebelum && sesudah && (sebelum.jenis||"").includes("kerja") && (sesudah.jenis||"").includes("sifat")) skorJenis["kata benda"]+=3;
+    let maxSkor=0; Object.keys(skorJenis).forEach(j=>{ if(skorJenis[j]>maxSkor){maxSkor=skorJenis[j]; jenis=j;} });
+    if(maxSkor===0){
+      // Kalo gak ada petunjuk, liat tetangga yang punya cocok_untuk -> ikut kategorinya, jenisnya benda
+      const kk=[sebelum,sesudah,sebelum2,sesudah2].find(r=>r && r.cocok_untuk);
+      if(kk) jenis="kata benda";
+    }
 
-    let jenis="kata benda", maxS=0;
-    Object.keys(skor).forEach(j=>{ if(skor[j]>maxS){ maxS=skor[j]; jenis=j; } });
+    // 2. TEBAK KATEGORI DARI TOPIK OBROLAN + TETANGGA
+    let cocok=baca.kategori || null;
+    const tetanggaCocok=[sebelum,sesudah].find(r=>r && r.cocok_untuk);
+    if(tetanggaCocok) cocok=tetanggaCocok.cocok_untuk;
+    // Kalo jenisnya bukan benda / kerja, kategori gak perlu
+    if(jenis.includes("sambung") || jenis.includes("tanya") || jenis.includes("penunjuk")) cocok=null;
 
-    let cocok = baca.kategori||null;
-    if(sebelum?.cocok) cocok = sebelum.cocok;
-    if(sesudah?.cocok) cocok = sesudah.cocok;
-    // Jembatan gak perlu kategori
-    if(DB_PERAN[jenis]==="jembatan") cocok = null;
+    // 3. TEBAK RASA DARI CARA USER NGOMONG + KATA DI SEKITARNYA
+    let rasa="netral";
+    const rasaTetangga=[sebelum,sesudah].find(r=>r && r.rasa && r.rasa!=="netral");
+    if(rasaTetangga) rasa=rasaTetangga.rasa;
+    else if(RIWAYAT.mood && RIWAYAT.mood!=="netral") rasa=RIWAYAT.mood;
 
-    let rasa = "netral";
-    if(sebelum?.rasa && sebelum.rasa!=="netral") rasa = sebelum.rasa;
-    else if(sesudah?.rasa && sesudah.rasa!=="netral") rasa = sesudah.rasa;
-    else if(RIWAYAT.mood && RIWAYAT.mood!=="netral") rasa = RIWAYAT.mood;
+    // 4. TEBAK ARTI DARI KATA SIFAT / KERJA DI SEBELAHNYA - BUKAN KARANG, TAPI GABUNGIN ARTI TETANGGA
+    let arti="";
+    const kataArti=[sebelum,sesudah].filter(r=>r && r.arti).map(r=>r.arti);
+    if(kataArti.length) arti=kataArti.join(" ");
+    // Arti disimpan mentah, nanti diperkaya lagi kalo kata ini muncul lagi di konteks lain
 
-    const arti = [sebelum?.arti, sesudah?.arti].filter(Boolean).join(" ");
-
-    const baru = { kata:k, jenis, rasa, cocok_untuk:cocok, arti:arti };
-    CACHE_KATA[k] = baru;
+    // 5. CEK DULU KE DB BIAR GAK DOBEL
     try{
-      await fetch(`${SUPABASE_URL}/rest/v1/mona_kata`, {method:"POST", headers:H, body:JSON.stringify([baru])});
+      const cek=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=eq.${k}&select=*`,{headers:H});
+      const ada=await cek.json(); if(ada&&ada.length){ DB_KATA[k]=ada[0]; continue; }
     }catch(e){}
+
+    // 6. SIMPAN KE DB + KE MEMORI - LANGSUNG BISA DIPAKE BUAT RANGKAI KALIMAT BERIKUTNYA
+    const baru={kata:k,jenis,rasa,cocok_untuk:cocok,arti:arti};
+    DB_KATA[k]=baru; adaBaru=true;
+    try{ await postDB('mona_kata',[baru]); }catch(e){}
   }
+  if(adaBaru){
+    document.getElementById('infoKata').innerText = Object.keys(DB_KATA).length+" kata dari DB";
+  }
+  return adaBaru;
 }
 
-// RANGKAI KALIMAT - CUMA PAKE KATA DARI DB, GAK ADA KALIMAT HARDCODE
-async function rangkaiKalimat(baca, mood){
-  const sapa = await ambilKata({ jenis:"kata sapa", rasa:mood }) || await ambilKata({ jenis:"kata sapa" });
-  const penunjuk = await ambilKata({ jenis:"kata penunjuk", rasa:mood }) || await ambilKata({ jenis:"kata penunjuk" });
-  const ganti = await ambilKata({ jenis:"kata ganti" });
-  const depan = await ambilKata({ jenis:"kata depan" });
-  const kerja = baca.kataKerja ? CACHE_KATA[baca.kataKerja] : (await ambilKata({ jenis:"kata kerja", cocok:baca.kategori, rasa:mood }) || await ambilKata({ jenis:"kata kerja" }));
-  const benda = baca.kataBenda ? CACHE_KATA[baca.kataBenda] : (await ambilKata({ jenis:"kata benda", cocok:baca.kategori }) || await ambilKata({ jenis:"kata benda" }));
-  const saran = await ambilKata({ jenis:"kata benda", cocok:baca.kategori, kecuali:[benda?.kata] });
-  const sifat = baca.kataSifat ? CACHE_KATA[baca.kataSifat] : (await ambilKata({ jenis:"kata sifat", rasa:mood }) || await ambilKata({ jenis:"kata sifat" }));
-  const keterangan = baca.kataKeterangan ? CACHE_KATA[baca.kataKeterangan] : await ambilKata({ jenis:"kata keterangan" });
-  const tanya = baca.kataTanya ? CACHE_KATA[baca.kataTanya] : await ambilKata({ jenis:"kata tanya" });
-  const sambung = await ambilKata({ jenis:"kata sambung" }) || await ambilKata({ jenis:"penghubung" });
-  const seru = await ambilKata({ jenis:"kata seru", rasa:mood });
-
-  const parts = [];
-  if(sapa) parts.push(sapa.kata);
+function rangkaiKalimat(baca, mood){
+  const rasaFilter = mood || "netral";
+  const penunjuk = ambilKata({ jenis:"penunjuk", rasa:rasaFilter }) || ambilKata({ jenis:"penunjuk" });
+  const sambung = ambilKata({ jenis:"sambung" });
+  const kerja = baca.kataKerja ? DB_KATA[baca.kataKerja] : (ambilKata({ jenis:"kerja", cocok:baca.kategori, rasa:rasaFilter }) || ambilKata({ jenis:"kerja" }));
+  const benda = baca.kataBenda ? DB_KATA[baca.kataBenda] : (ambilKata({ jenis:"benda", cocok:baca.kategori }) || ambilKata({ jenis:"benda" }));
+  const sifat = baca.kataSifat ? DB_KATA[baca.kataSifat] : (ambilKata({ jenis:"sifat", rasa:rasaFilter }) || ambilKata({ jenis:"sifat" }));
+  const tanya = baca.kataTanya ? DB_KATA[baca.kataTanya] : ambilKata({ jenis:"tanya" });
+  const saran = ambilKata({ jenis:"benda", cocok:baca.kategori });
+  const parts=[];
   if(penunjuk) parts.push(penunjuk.kata);
-  if(ganti) parts.push(ganti.kata);
   if(kerja) parts.push(kerja.kata);
-  if(depan) parts.push(depan.kata);
   if(benda) parts.push(benda.kata);
   if(saran && saran.kata!==benda?.kata) parts.push(saran.kata);
   if(sifat) parts.push(sifat.kata);
-  if(keterangan) parts.push(keterangan.kata);
-  if(sambung && parts.length>4) parts.splice(3,0,sambung.kata);
   if(tanya) parts.push(tanya.kata);
-  if(seru) parts.push(seru.kata);
+  if(sambung && parts.length>4) parts.splice(3,0,sambung.kata);
   return parts.join(" ");
 }
-
-async function rangkaiKoreksi(salah, benarRow, baca){
-  const sapa = await ambilKata({ jenis:"kata sapa", rasa:"cerewet" }) || await ambilKata({ jenis:"kata sapa" });
-  const penunjuk = await ambilKata({ jenis:"kata penunjuk", rasa:"cerewet" }) || await ambilKata({ jenis:"kata penunjuk" });
-  const kerja = await ambilKata({ jenis:"kata kerja", rasa:"cerewet" }) || await ambilKata({ jenis:"kata kerja" });
-  const sambung = await ambilKata({ jenis:"kata sambung" }) || await ambilKata({ jenis:"penghubung" });
-  const tanya = await ambilKata({ jenis:"kata tanya" });
+function rangkaiKoreksi(salah, benarRow, baca){
+  const penunjuk = ambilKata({ jenis:"penunjuk", rasa:"cerewet" }) || ambilKata({ jenis:"penunjuk" });
+  const kerjaBenerin = ambilKata({ jenis:"kerja", rasa:"cerewet" }) || ambilKata({ jenis:"kerja" });
+  const sambung = ambilKata({ jenis:"sambung" });
+  const tanya = ambilKata({ jenis:"tanya" });
   const kalimatBenar = baca.bersih.replace(salah.kata, benarRow.kata);
-  return [sapa?.kata, penunjuk?.kata, kerja?.kata, salah.kata, benarRow.kata, sambung?.kata, benarRow.arti||benarRow.cocok_untuk||"", kalimatBenar, tanya?.kata].filter(Boolean).join(" ");
+  const parts=[penunjuk?.kata, kerjaBenerin?.kata, salah.kata, benarRow.kata, sambung?.kata, benarRow.arti||benarRow.cocok_untuk||"", kalimatBenar, tanya?.kata].filter(Boolean);
+  return parts.join(" ");
 }
-
-async function rangkaiSales(baca){
+function rangkaiSales(baca){
   const dicari = baca.kataBenda || baca.kataKerja;
-  const adaDiDB = dicari ? CACHE_KATA[dicari] : null;
-  const penunjuk = await ambilKata({ jenis:"kata penunjuk", rasa:"sales" }) || await ambilKata({ jenis:"kata penunjuk" });
-  const sapa = await ambilKata({ jenis:"kata sapa", rasa:"sales" }) || await ambilKata({ jenis:"kata sapa" });
-  const kerja = await ambilKata({ jenis:"kata kerja", rasa:"sales" }) || await ambilKata({ jenis:"kata kerja" });
-  const sambung = await ambilKata({ jenis:"kata sambung" }) || await ambilKata({ jenis:"penghubung" });
+  const adaDiDB = dicari ? DB_KATA[dicari] : null;
   if(adaDiDB && adaDiDB.cocok_untuk===baca.kategori){
-    return [sapa?.kata, penunjuk?.kata, kerja?.kata, adaDiDB.kata, adaDiDB.arti||""].filter(Boolean).join(" ");
+    const penunjuk=ambilKata({ jenis:"penunjuk", rasa:"sales" }) || ambilKata({ jenis:"penunjuk" });
+    const kerja=ambilKata({ jenis:"kerja", rasa:"sales" }) || ambilKata({ jenis:"kerja" });
+    return [penunjuk?.kata, kerja?.kata, adaDiDB.kata, adaDiDB.arti||""].filter(Boolean).join(" ");
   }
-  const alt = await ambilKata({ jenis:"kata benda", cocok:baca.kategori });
-  return [sapa?.kata, penunjuk?.kata, dicari||"", kerja?.kata, sambung?.kata, alt?.kata||"", alt?.arti||""].filter(Boolean).join(" ");
+  const alt = ambilKata({ jenis:"benda", cocok:baca.kategori });
+  const penunjuk=ambilKata({ jenis:"penunjuk", rasa:"sales" }) || ambilKata({ jenis:"penunjuk" });
+  const kerja=ambilKata({ jenis:"kerja", rasa:"sales" }) || ambilKata({ jenis:"kerja" });
+  const sambung=ambilKata({ jenis:"sambung" });
+  return [penunjuk?.kata, dicari||"", kerja?.kata, sambung?.kata, alt?.kata||"", alt?.arti||""].filter(Boolean).join(" ");
 }
-
-async function jawab(baca){
-  const mood = baca.detail.find(d=>d.rasa && d.rasa!=="netral")?.rasa || RIWAYAT.mood || "netral";
-  const kategoriPakai = baca.kategori || RIWAYAT.kategori;
-  const bacaPakai = { ...baca, kategori:kategoriPakai };
-
-  const salah = baca.detail.find(d=>!d.ada && d.mirip);
-  if(salah){
-    RIWAYAT = { kategori:kategoriPakai, mood, kataKunci:salah.mirip.kata };
-    return await rangkaiKoreksi(salah, salah.mirip, baca);
+function tentuinMood(baca){
+  const rasaDitemukan = baca.detail.find(d=>d.rasa && d.rasa!=="netral")?.rasa || null;
+  if(rasaDitemukan) return rasaDitemukan;
+  return RIWAYAT.mood || "netral";
+}
+function jawab(baca){
+  const mood=tentuinMood(baca);
+  const adaKategori=!!baca.kategori;
+  const lanjut=!adaKategori && RIWAYAT.kategori;
+  const gantiKategori=adaKategori && RIWAYAT.kategori && baca.kategori!==RIWAYAT.kategori;
+  let kategoriPakai=baca.kategori;
+  if(lanjut) kategoriPakai=RIWAYAT.kategori;
+  const bacaPakai={ ...baca, kategori:kategoriPakai };
+  const salah=baca.detail.find(d=>!d.ada && d.mirip);
+  if(salah) return rangkaiKoreksi(salah, salah.mirip, baca);
+  const isBarang = baca.detail.some(d=>(d.jenis||"").includes("benda") && d.cocok) || baca.detail.some(d=>(d.jenis||"").includes("tanya"));
+  if(isBarang && baca.kategori) {
+    const hasilSales=rangkaiSales(bacaPakai);
+    RIWAYAT={ struktur:baca.strukturUser, kategori:kategoriPakai, kataKunci:baca.kataBenda||baca.kataKerja, mood:mood, kalimatTerakhir:baca.bersih };
+    return hasilSales;
   }
-  const isBarang = baca.detail.some(d=>(d.jenis||"").includes("kata benda") && d.cocok) || baca.detail.some(d=>(d.jenis||"").includes("kata tanya"));
-  if(isBarang && baca.kategori){
-    const hasil = await rangkaiSales(bacaPakai);
-    RIWAYAT = { kategori:kategoriPakai, mood, kataKunci:baca.kataBenda||baca.kataKerja };
-    return hasil;
-  }
-  const hasil = await rangkaiKalimat(bacaPakai, mood);
-  RIWAYAT = { kategori:kategoriPakai, mood, kataKunci:baca.kataBenda||baca.kataKerja };
+  const hasil=rangkaiKalimat(bacaPakai, mood);
+  RIWAYAT={ struktur:baca.strukturUser, kategori:kategoriPakai, kataKunci:baca.kataBenda||baca.kataKerja, mood:mood, kalimatTerakhir:baca.bersih };
   return hasil;
 }
-
-function tambahBubble(teks, cls){
-  const c=document.getElementById('chat');
-  const d=document.createElement('div');
-  d.className="b "+cls; d.innerText=teks; c.appendChild(d); c.scrollTop=c.scrollHeight;
-}
+function tambahBubble(teks, cls){ const c=document.getElementById('chat'); const d=document.createElement('div'); d.className="b "+cls; d.innerText=teks; c.appendChild(d); c.scrollTop=c.scrollHeight; }
 async function kirim(){
-  const inp=document.getElementById('inp');
-  const teks=inp.value.trim(); if(!teks) return;
+  const inp=document.getElementById('inp'); const teks=inp.value.trim(); if(!teks) return;
   tambahBubble(teks,"me"); inp.value="";
-  const baca = await bacaPesan(teks);
+  const baca=bacaPesan(teks);
+  // BELAJAR DULU, BARU JAWAB - BIAR KATA BARU LANGSUNG BISA DIPAKE
   await belajarKataBaru(baca);
-  const baca2 = await bacaPesan(teks);
-  tambahBubble(await jawab(baca2), "mona");
+  // Baca ulang setelah belajar, karena DB udah nambah kata baru
+  const baca2=bacaPesan(teks);
+  tambahBubble(jawab(baca2),"mona");
 }
 document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==="Enter") kirim(); });
-
-loadPeran().then(async ()=>{
-  const sapa = await ambilKata({ jenis:"kata sapa" });
-  const kerja = await ambilKata({ jenis:"kata kerja" });
-  tambahBubble([sapa?.kata, kerja?.kata].filter(Boolean).join(" "), "mona");
-});
+function sapaanAwal(){
+  const penunjuk=ambilKata({ jenis:"penunjuk" });
+  const kerja=ambilKata({ jenis:"kerja" });
+  return [penunjuk?.kata, kerja?.kata].filter(Boolean).join(" ");
+}
+loadDB().then(()=>{ setTimeout(()=>{ tambahBubble(sapaanAwal(),"mona"); }, 500); });
 </script>
 </body>
 </html>

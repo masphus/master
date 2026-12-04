@@ -16,12 +16,19 @@
   .input{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}
   input{flex:1;padding:12px;border:1px solid #ddd;border-radius:999px;outline:none}
   button{background:#ff6fa5;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;cursor:pointer}
+  .copybar{display:flex;gap:8px;padding:8px 12px;background:#fff5f8;border-top:1px solid #eee}
+  .copybar button{flex:1;background:#fff;color:#ff6fa5;border:1px solid #ff6fa5;padding:9px;font-size:13px}
+  .jam{display:none} /* jam disembunyiin di layar */
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="head">Mona 💕<small>temen ngobrol kamu</small></div>
   <div id="chat"></div>
+  <div class="copybar">
+    <button onclick="copyChat()">📋 COPY Chat Buat AI (ada jamnya)</button>
+    <button onclick="bersihin()" style="flex:0 0 80px;background:#eee;color:#333;border-color:#ddd">Bersihin</button>
+  </div>
   <div class="input">
     <input id="teks" placeholder="Chat sama Mona..." autocomplete="off" />
     <button onclick="kirim()">Kirim</button>
@@ -34,23 +41,34 @@
 
   const chatEl = document.getElementById('chat');
   const inputEl = document.getElementById('teks');
+  let lagiLoading = false;
+
+  function jamSekarang(){
+    return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit", second:"2-digit", day:"2-digit", month:"2-digit", year:"numeric"});
+  }
 
   function tambahPesan(teks, siapa){
     const d = document.createElement('div');
     d.className = 'msg ' + siapa;
+    // Simpen jam di dataset, tapi JANGAN ditampilin di layar
+    d.dataset.jam = jamSekarang();
+    d.dataset.siapa = siapa === 'me' ? 'KAKAK' : 'MONA';
+    d.dataset.teks = teks;
     d.textContent = teks;
     chatEl.appendChild(d);
     chatEl.scrollTop = chatEl.scrollHeight;
+    return d;
   }
 
   async function kirim(){
     const teks = inputEl.value.trim();
-    if(!teks) return;
+    if(!teks || lagiLoading) return;
+    lagiLoading = true;
     tambahPesan(teks, 'me');
     inputEl.value = '';
+    inputEl.focus();
 
-    tambahPesan('Mona lagi ngetik...', 'mona');
-    const loading = chatEl.lastChild;
+    const loading = tambahPesan('Mona lagi ngetik...', 'mona');
 
     try {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/mona_jawab_v2`, {
@@ -63,14 +81,43 @@
         body: JSON.stringify({ p_teks: teks })
       });
       const data = await res.json();
-      loading.textContent = data;
+      if(!res.ok) throw new Error(JSON.stringify(data));
+
+      let jawaban = "";
+      if(typeof data === "string") jawaban = data;
+      else if(Array.isArray(data)) jawaban = data[0]?.jawaban || data[0]?.mona_jawab_v2 || JSON.stringify(data[0]);
+      else if(typeof data === "object" && data !== null) jawaban = data.jawaban || data.mona_jawab_v2 || JSON.stringify(data);
+
+      loading.textContent = jawaban || 'Duh Mona bingung kak 🥺';
+      loading.dataset.teks = loading.textContent;
+      loading.dataset.jam = jamSekarang();
     } catch(e){
-      loading.textContent = 'Duh error nih kak, coba lagi ya 🥺';
+      console.log(e);
+      loading.textContent = 'Duh error nih kak, coba lagi ya 🥺 (RPC mona_jawab_v2 belum jalan / namanya salah)';
+      loading.dataset.teks = loading.textContent;
     }
+    lagiLoading = false;
+  }
+
+  // COPY: di layar jam disembunyiin, tapi di COPY jamnya kebawa semua
+  function copyChat(){
+    let isi = "CHAT MONA - COPY BUAT AI - JANGAN DIUBAH JAMNYA\n";
+    isi += "Tanggal COPY: " + jamSekarang() + " WIB\n";
+    isi += "ATURAN: Jam di bawah ini adalah jam ASLI saat chat dikirim. Pakai jam ini untuk koreksi_waktu. Jangan ditebak, jangan dibulatkan.\n";
+    isi += "=".repeat(60) + "\n\n";
+    document.querySelectorAll('#chat .msg').forEach(m=>{
+      isi += `[${m.dataset.jam}] ${m.dataset.siapa}: ${m.dataset.teks}\n`;
+    });
+    isi += "\n=== AKHIR CHAT ===";
+    navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy! Jamnya kebawa semua, paste ke aku ya kak."));
+  }
+
+  function bersihin(){
+    chatEl.innerHTML = "";
+    tambahPesan('Hai kak! Aku Mona 💕 Cerita yuk, kamu lagi apa?', 'mona');
   }
 
   inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') kirim(); });
-
   tambahPesan('Hai kak! Aku Mona 💕 Cerita yuk, kamu lagi apa?', 'mona');
 </script>
 </body>

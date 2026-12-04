@@ -33,16 +33,14 @@
 
 <script>
 const VERSI = "MONA V5.1 - Belajar Mandiri";
-const SUPABASE_URL = "https://URL_SUPABASE_KAMU.supabase.co";
-const SUPABASE_KEY = "ANON_KEY_KAMU";
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
 
-// ===== STATE DARI DB =====
-let GUDANG = {}; // kata -> {kata, jenis, rasa, cocok_untuk, arti}
-let PERAN_JENIS = {}; // jenis -> peran: jembatan / topik / dll
-let POLA_NIAT = []; // [{niat, kata_trigger, bobot}]
+let GUDANG = {};
+let PERAN_JENIS = {};
+let POLA_NIAT = [];
 
-// ===== DB HELPERS =====
 async function fetchDB(table, select="*"){
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=${select}`, {headers:H});
   return await r.json();
@@ -70,7 +68,6 @@ async function loadDB(){
   }
 }
 
-// ===== NORMALISASI =====
 function normalisasi(teks){
   return teks.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
 }
@@ -80,7 +77,6 @@ function isJembatan(kata){
   return PERAN_JENIS[row.jenis] === "jembatan";
 }
 
-// ===== BACA PESAN =====
 function bacaPesan(teks){
   const bersih = normalisasi(teks);
   const kataList = bersih.split(" ").filter(Boolean);
@@ -92,15 +88,12 @@ function bacaPesan(teks){
   const rasaList = detail.filter(d => d.row && d.row.rasa && d.row.rasa !== "netral");
   const bendaList = detail.filter(d => d.row && (d.row.jenis||"").includes("benda"));
 
-  // Hitung niat dari POLA_NIAT di DB (bukan dari daftar kata di script)
   let skor = {};
   POLA_NIAT.forEach(p => {
     if(bersih.includes(p.kata_trigger.toLowerCase())){
       skor[p.niat] = (skor[p.niat]||0) + (p.bobot||0);
     }
   });
-  // Bonus: kalau kata berarti-nya punya cocok_untuk, tambahin skor niat yang cocok
-  // Contoh: kata "batagor" cocok=makanan -> niat makan naik
   detail.forEach(d => {
     if(d.row && d.row.cocok_untuk){
       const niatMap = { makanan:"MAKAN", minuman:"MINUM", jalan:"NANYA_JALAN", pakaian:"PAKAIAN", pesta:"PESTA" };
@@ -115,9 +108,6 @@ function bacaPesan(teks){
   return { bersih, kataList, kataBerarti, detail, kegiatan1, kegiatan2, sifatList, rasaList, bendaList, niat, skor };
 }
 
-// ===== BELAJAR MANDIRI V5.1 =====
-// Kata baru ditebak kategorinya dari TETANGGA-nya yang SUDAH ADA di DB.
-// Kalau gak yakin, arti dikosongin, JANGAN ngarang.
 async function belajarKataBaru(baca, pesanAsli){
   const kataList = baca.kataList;
   for(let i=0; i < kataList.length; i++){
@@ -134,24 +124,18 @@ async function belajarKataBaru(baca, pesanAsli){
     let rasa = "netral";
     let cocok = null;
 
-    // ATURAN 1: Tetangga kata kerja yang punya cocok -> kata baru itu objeknya
-    // Contoh: "makan seblak" -> makan cocok=makanan -> seblak cocok=makanan
     const kataKerjaTetangga = tetangga.find(r => (r.jenis||"").includes("kerja") && r.cocok_untuk);
     if(kataKerjaTetangga){
       jenis = "kata benda";
       cocok = kataKerjaTetangga.cocok_untuk;
     }
-    // ATURAN 2: Di belakang kata benda, di akhir kalimat -> kemungkinan kata sifat
-    // Contoh: "batagor gurihh" -> gurihh = sifat
     else if(sebelum && (sebelum.jenis||"").includes("benda") && !sesudah){
       jenis = "kata sifat";
     }
-    // ATURAN 3: Di depan kata sifat yang punya rasa -> kemungkinan kata kerja / kegiatan
     else if(sesudah && sesudah.rasa && sesudah.rasa !== "netral"){
       jenis = "kata kerja";
       rasa = "netral";
     }
-    // ATURAN 4: Warisin cocok dari sifat yang udah dikenal di kalimat yang sama
     if(!cocok){
       const pewaris = baca.sifatList.find(x => x.cocok_untuk && x.adaDiDB);
       if(pewais) cocok = pewaris.cocok_untuk;
@@ -164,8 +148,6 @@ async function belajarKataBaru(baca, pesanAsli){
   document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB | " + VERSI;
 }
 
-// ===== RAKIT SARAN =====
-// Template kalimat ada di script, BUKAN di DB. DB cuma kasih kata-nya.
 function cariSaran(cocokTarget, kataKunci=""){
   const list = Object.values(GUDANG).filter(r => r.cocok_untuk === cocokTarget && r.kata !== kataKunci);
   if(list.length === 0) return null;
@@ -195,13 +177,11 @@ function jawab(baca, pesanAsli){
   if(baca.niat === "MAKAN") return rakitSaranMakan(baca);
   if(baca.niat === "NANYA_JALAN") return rakitSaranJalan(baca);
   if(baca.niat === "MINUM") return rakitSaranMinum(baca);
-  // NGOBROL: ulangin kata berarti + rasa yang ketangkep
   if(baca.rasaList.length > 0) return "Oh, " + baca.rasaList.map(r=>r.kata).join(" ") + " ya? Ceritain dong, abis " + (baca.kegiatan1||"apa") + " tadi gimana?";
   if(baca.kegiatan1) return "Oke, " + baca.kegiatan1 + ". Terus enaknya ngapain lagi?";
   return "Halo Kak, mau ngapain nih? Mau makan, jalan, atau ngobrol aja?";
 }
 
-// ===== UI =====
 function tambahBubble(teks, cls){
   const c = document.getElementById('chat');
   const d = document.createElement('div');

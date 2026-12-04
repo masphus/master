@@ -6,8 +6,18 @@ body{font-family:sans-serif;background:#111;color:#fff;padding:15px}
 button{background:#222;color:#fff;border:1px solid #444;padding:9px 12px;border-radius:8px;margin:3px;cursor:pointer}
 button:hover{background:#ff5da2;color:#000}
 button.aktif{background:#ff5da2;color:#000;font-weight:bold}
+button:disabled{opacity:.4;cursor:not-allowed}
 pre{background:#000;color:#aaffaa;padding:15px;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.6}
 .copy{background:#ff5da2;color:#000;font-weight:bold;padding:10px 15px;font-size:15px}
+.copy2{background:#fff;color:#000;font-weight:bold;padding:10px 15px;font-size:15px}
+input,select{background:#000;color:#fff;border:1px solid #444;padding:9px;border-radius:8px}
+.wrap{overflow-x:auto;background:#000;border-radius:10px;border:1px solid #333}
+table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
+th,td{border:1px solid #333;padding:8px 10px;text-align:left;vertical-align:top;max-width:300px;overflow:hidden;text-overflow:ellipsis}
+th{background:#222;position:sticky;top:0}
+td{color:#ddd}
+.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
+.bar input{flex:1;min-width:160px}
 </style></head><body>
 
 <h2>📦 Pilih 1 Tabel</h2>
@@ -22,41 +32,103 @@ const H = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY};
 
 const TABEL_LIST = ["anonim","antrian_belajar","aturan_tatar","input_kata","kalimat_hasil","kata","kata_master","mona_aturan","mona_barang","mona_batasan","mona_belajar_kategori","mona_cek_penting","mona_ciri_chat","mona_emosi","mona_frasa","mona_gaya","mona_jenis_peran","mona_karakter","mona_kata","mona_konteks","mona_memory","mona_orang","mona_percakapan","mona_pola","mona_pola_niat","mona_topik","pasangan_kata","perasaan","sinonim","tanda","toko_item","topik_obrolan","tujuan","v_promosi"];
 
-document.getElementById('tombol').innerHTML = TABEL_LIST.map(n=>`<button id="btn-${n}" onclick="lihatSatu('${n}')">${n}</button>`).join("");
+document.getElementById('tombol').innerHTML = TABEL_LIST.map(n=>`<button id="btn-${n}" onclick="lihatSatu('${n}',0)">`+n+`</button>`).join("");
 
 let teksTerakhir = "";
+let jsonTerakhir = "";
+let tabelAktif = "";
+let pageAktif = 0;
+let limitAktif = 20;
+let cariAktif = "";
 
-async function lihatSatu(nama){
-  // tandain tombol yang aktif
+async function lihatSatu(nama, page){
+  tabelAktif = nama; pageAktif = page;
   document.querySelectorAll('#tombol button').forEach(b=>b.classList.remove('aktif'));
   document.getElementById('btn-'+nama).classList.add('aktif');
-
   document.getElementById('hasil').innerHTML = "Lagi ngeload "+nama+"...";
-  let r = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?limit=20&select=*`,{headers:H});
+
+  let offset = page * limitAktif;
+  let url = `${SUPABASE_URL}/rest/v1/${nama}?limit=${limitAktif}&offset=${offset}&select=*`;
+  let r = await fetch(url,{headers:H});
   let data = await r.json();
-  if(!Array.isArray(data) || data.length===0){
-    document.getElementById('hasil').innerHTML = nama + " kosong";
+  if(!Array.isArray(data)){
+    document.getElementById('hasil').innerHTML = "Error: " + JSON.stringify(data).slice(0,500);
     return;
   }
-  let kolom = Object.keys(data[0]);
+  let dataTampil = data;
+  if(cariAktif){
+    let q = cariAktif.toLowerCase();
+    dataTampil = data.filter(row => JSON.stringify(row).toLowerCase().includes(q));
+  }
+  if(dataTampil.length===0){
+    document.getElementById('hasil').innerHTML = `
+      <h3>📦 ${nama}</h3>
+      <div class="bar">
+        <input placeholder="Cari di isi tabel..." value="${cariAktif}" oninput="cariAktif=this.value">
+        <button onclick="lihatSatu('${nama}',0)">🔍 Cari</button>
+        <select onchange="limitAktif=+this.value;lihatSatu('${nama}',0)"><option value="10">10 / hal</option><option value="20" selected>20 / hal</option><option value="50">50 / hal</option></select>
+      </div>
+      <p style="color:#aaa">${nama} kosong / tidak ketemu di halaman ini.</p>
+      <div class="bar"><button onclick="lihatSatu('${nama}',${Math.max(0,page-1)})" ${page===0?'disabled':''}>⬅ Prev</button><button onclick="lihatSatu('${nama}',${page+1})">Next ➡</button></div>`;
+    return;
+  }
 
-  // Bikin teks yang gampang di-copy
-  let teks = `TABEL: ${nama}\nKOLOM: ${kolom.join(", ")}\n\n`;
-  kolom.forEach(c=>{
-    let unik = [...new Set(data.map(row=> row[c]==null||row[c]==="" ? "(kosong)" : String(row[c]) ))].slice(0,5);
-    teks += `${c}:\n${unik.join(" | ")}\n\n`;
-  });
-  teksTerakhir = teks;
+  let kolom = Object.keys(dataTampil[0]);
+  let header = kolom.map(c=>`<th>${c}</th>`).join("");
+  let rows = dataTampil.map(row=>{
+    return `<tr>`+kolom.map(c=>{
+      let v = row[c];
+      if(v===null||v==="") v = "<span style='color:#666'>(kosong)</span>";
+      else if(typeof v==="object") v = JSON.stringify(v);
+      // di layar dipotong, di COPY tidak dipotong
+      return `<td title="${String(v).replace(/"/g,'') }">${String(v).slice(0,200)}</td>`;
+    }).join("")+`</tr>`;
+  }).join("");
+
+  // === COPY TEKS LENGKAP: SEMUA KOLOM, TANPA POTONG ===
+  // Format: id: ... | kata_kerja: ... | kata_benda: ... dst, per baris
+  teksTerakhir = `TABEL: ${nama} | Halaman: ${page+1} | Jumlah di halaman: ${dataTampil.length}\nKOLOM LENGKAP: ${kolom.join(" | ")}\n` + "=".repeat(60) + "\n\n" + dataTampil.map((row,i)=>{
+    let lines = kolom.map(c=>{
+      let v = row[c];
+      if(v===null) v = "(kosong)";
+      else if(typeof v==="object") v = JSON.stringify(v);
+      return `${c}: ${v}`;
+    });
+    return `--- BARIS ${page*limitAktif+i+1} ---\n` + lines.join("\n");
+  }).join("\n\n");
+
+  // === COPY JSON: mentah 100% lengkap, buat backup / paste ke AI lain ===
+  jsonTerakhir = JSON.stringify({tabel: nama, halaman: page+1, kolom: kolom, data: dataTampil}, null, 2);
 
   document.getElementById('hasil').innerHTML = `
-    <h3>📦 ${nama}</h3>
-    <button class="copy" onclick="copyTeks()">📋 COPY ${nama}</button>
-    <pre>${teks}</pre>
+    <h3>📦 ${nama} — Halaman ${page+1} (${dataTampil.length} baris)</h3>
+    <p style="color:#aaa;font-size:13px">Kolom yang ke-copy: ${kolom.join(", ")}</p>
+    <div class="bar">
+      <input placeholder="Cari di isi tabel... (ex: cafe, jalan)" value="${cariAktif}" oninput="cariAktif=this.value">
+      <button onclick="lihatSatu('${nama}',0)">🔍 Cari</button>
+      <button onclick="cariAktif='';lihatSatu('${nama}',0)">Reset</button>
+      <select onchange="limitAktif=+this.value;lihatSatu('${nama}',0)">
+        <option value="10" ${limitAktif==10?'selected':''}>10 / hal</option>
+        <option value="20" ${limitAktif==20?'selected':''}>20 / hal</option>
+        <option value="50" ${limitAktif==50?'selected':''}>50 / hal</option>
+      </select>
+    </div>
+    <button class="copy" onclick="copyTeks()">📋 COPY ${nama} - TEKS LENGKAP (id + semua kolom)</button>
+    <button class="copy2" onclick="copyJson()">📋 COPY JSON (mentah)</button>
+    <div class="wrap" style="margin-top:10px"><table><thead><tr>${header}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="bar" style="margin-top:12px">
+      <button onclick="lihatSatu('${nama}',${Math.max(0,page-1)})" ${page===0?'disabled':''}>⬅ Prev</button>
+      <span>Halaman ${page+1}</span>
+      <button onclick="lihatSatu('${nama}',${page+1})">Next ➡</button>
+    </div>
   `;
 }
 
 function copyTeks(){
-  navigator.clipboard.writeText(teksTerakhir).then(()=>alert("Udah ke-copy! Tinggal paste"));
+  navigator.clipboard.writeText(teksTerakhir).then(()=>alert("Udah ke-copy LENGKAP! Semua kolom termasuk id udah kebawa."));
+}
+function copyJson(){
+  navigator.clipboard.writeText(jsonTerakhir).then(()=>alert("JSON udah ke-copy!"));
 }
 </script>
 </body></html>

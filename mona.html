@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V5.1</title>
+<title>MONA V5.1.2</title>
 <style>
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
   .wrap{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
@@ -20,7 +20,7 @@
 </head>
 <body>
 <div class="wrap">
-  <header><h1>MONA V5.1.1</h1><p id="infoKata">Memuat DB...</p></header>
+  <header><h1>MONA V5.1.2</h1><p id="infoKata">Memuat DB...</p></header>
   <div id="chat"></div>
   <div class="row"><input id="inp" placeholder="Chat MONA..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
 </div>
@@ -30,7 +30,6 @@ const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
 let GUDANG = {}; let PERAN_JENIS = {}; let POLA_NIAT = [];
 
-// FIX 1000 KATA - Ambil semua pake looping offset, bukan cuma 1000 pertama
 async function fetchDB(table, select="*"){
   let semua = [];
   let dari = 0;
@@ -67,20 +66,24 @@ function isJembatan(kata){ const row = GUDANG[kata]; if(!row) return false; retu
 function bacaPesan(teks){
   const bersih = normalisasi(teks);
   const kataList = bersih.split(" ").filter(Boolean);
-  const kataBerarti = kataList.filter(k => !isJembatan(k));
+  const kataBerarti = kataList.filter(k => !isJembatan(k) && !["hai","halo","hei","hi","hey","selamat","pagi","siang","sore","malam"].includes(k));
   const detail = kataBerarti.map(k => ({ kata:k, row: GUDANG[k] || null, adaDiDB: !!GUDANG[k] }));
-  const kegiatan1 = kataBerarti[0] || "";
-  const kegiatan2 = kataBerarti[1] || "";
+  const kegiatanList = detail.filter(d => !(d.row && (d.row.jenis||"").includes("sifat")));
+  const kegiatan1 = kegiatanList[0]?.kata || "";
+  const kegiatan2 = kegiatanList[1]?.kata || "";
   const sifatList = detail.filter(d => d.row && (d.row.jenis||"").includes("sifat"));
   const rasaList = detail.filter(d => d.row && d.row.rasa && d.row.rasa !== "netral");
   let skor = {};
+  if(bersih.includes("makan apa") || bersih.includes("mau makan")) skor["MAKAN"] = 10;
+  if(bersih.includes("jalan kemana") || bersih.includes("jalan ke mana") || bersih.includes("enaknya jalan")) skor["NANYA_JALAN"] = 10;
+  if(bersih.includes("minum apa") || bersih.includes("mau minum")) skor["MINUM"] = 10;
   POLA_NIAT.forEach(p => { if(bersih.includes(p.kata_trigger.toLowerCase())){ skor[p.niat] = (skor[p.niat]||0) + (p.bobot||0); } });
   detail.forEach(d => { if(d.row && d.row.cocok_untuk){ const m={makanan:"MAKAN",minuman:"MINUM",jalan:"NANYA_JALAN"}; const n=m[d.row.cocok_untuk]; if(n) skor[n]=(skor[n]||0)+2; } });
   let niat="NGOBROL"; let max=0; Object.keys(skor).forEach(n=>{ if(skor[n]>max){max=skor[n]; niat=n;} });
+  if(bersih.includes("enaknya ngapain") && max < 10) niat = "NGOBROL";
   return { bersih, kataList, kataBerarti, detail, kegiatan1, kegiatan2, sifatList, rasaList, niat };
 }
 
-// FIX ANTI-DOBEL - Kalo kata udah ada, jangan ditimpa, jangan insert lagi
 async function belajarKataBaru(baca){
   for(let i=0;i<baca.kataList.length;i++){
     const k=baca.kataList[i];
@@ -95,17 +98,11 @@ async function belajarKataBaru(baca){
     if(kk){ cocok=kk.cocok_untuk; }
     else if(sebelum&&(sebelum.jenis||"").includes("benda")&&!sesudah){ jenis="kata sifat"; }
     else if(sesudah&&sesudah.rasa&&sesudah.rasa!=="netral"){ jenis="kata kerja"; }
-
-    // Cek ke DB dulu
     try{
       const cek = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=eq.${k}&select=kata,jenis,rasa,cocok_untuk,arti`, {headers:H});
       const ada = await cek.json();
-      if(ada && ada.length > 0){
-        GUDANG[k] = ada[0];
-        continue;
-      }
+      if(ada && ada.length > 0){ GUDANG[k] = ada[0]; continue; }
     }catch(e){}
-
     const baru={kata:k,jenis,rasa,cocok_untuk:cocok,arti:""};
     GUDANG[k]=baru;
     try{ await postDB('mona_kata',[baru]); }catch(e){}
@@ -113,7 +110,12 @@ async function belajarKataBaru(baca){
   document.getElementById('infoKata').innerText = Object.keys(GUDANG).length + " kata dari DB";
 }
 
-function cariSaran(target){ const list=Object.values(GUDANG).filter(r=>r.cocok_untuk===target); if(!list.length) return null; return list[Math.floor(Math.random()*list.length)]; }
+function cariSaran(target){
+  const stop = ["yuk","kak","setelah","nanti","mau","apa","oke","cuaca","bagus","begini"];
+  const list=Object.values(GUDANG).filter(r=>r.cocok_untuk===target && !stop.includes(r.kata) && r.kata.length > 2);
+  if(!list.length) return null;
+  return list[Math.floor(Math.random()*list.length)];
+}
 function rakitSaranMakan(baca){
   const s=cariSaran("makanan");
   if(!s) return "Abis "+(baca.kegiatan1||"itu")+" enaknya makan apa ya?";
@@ -143,6 +145,9 @@ function jawab(baca){
   if(baca.niat==="MAKAN") return rakitSaranMakan(baca);
   if(baca.niat==="NANYA_JALAN") return rakitSaranJalan(baca);
   if(baca.niat==="MINUM") return rakitSaranMinum(baca);
+  if(baca.bersih.includes("cuaca") && baca.bersih.includes("bagus")){
+    return "Iya, cuaca bagus gini enaknya jalan santai dulu Kak, abis itu baru makan yang seger-seger. Mau jalan kemana?";
+  }
   if(baca.rasaList.length>0) return "Oh, "+baca.rasaList.map(r=>r.kata).join(" ")+" ya? Ceritain dong, abis "+(baca.kegiatan1||"apa")+" tadi gimana?";
   if(baca.kegiatan1) return "Oke, "+baca.kegiatan1+". Terus enaknya ngapain lagi?";
   return "Hai Kak! 👋";

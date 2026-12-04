@@ -3,265 +3,75 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA</title>
+<title>Chat Mona 💕</title>
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
-  .wrap{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
-  header{padding:14px 16px;border-bottom:1px solid #1e293b}
-  header h1{margin:0;font-size:18px} header p{margin:4px 0 0;color:#94a3b8;font-size:12px}
-  #chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
-  .b{max-width:85%;padding:10px 12px;border-radius:14px;line-height:1.45;font-size:14px;white-space:pre-wrap}
-  .me{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
-  .mona{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
-  .row{display:flex;gap:8px;padding:12px;border-top:1px solid #1e293b}
-  input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;outline:none}
-  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700}
+  *{box-sizing:border-box} body{margin:0;font-family:sans-serif;background:#ffeef5;display:flex;justify-content:center;height:100vh}
+  .wrap{width:100%;max-width:420px;background:#fff;display:flex;flex-direction:column;height:100vh}
+  .head{background:#ff6fa5;color:#fff;padding:16px;font-weight:700;font-size:18px;text-align:center}
+  .head small{display:block;font-weight:400;font-size:12px;opacity:.9}
+  #chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fff5f8}
+  .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5;word-wrap:break-word}
+  .me{align-self:flex-end;background:#ff6fa5;color:#fff;border-bottom-right-radius:4px}
+  .mona{align-self:flex-start;background:#fff;border:1px solid #ffd1e0;color:#333;border-bottom-left-radius:4px}
+  .input{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}
+  input{flex:1;padding:12px;border:1px solid #ddd;border-radius:999px;outline:none}
+  button{background:#ff6fa5;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>MONA V.1.7 MURNI</h1><p id="infoKata"></p></header>
+  <div class="head">Mona 💕<small>temen ngobrol kamu</small></div>
   <div id="chat"></div>
-  <div class="row"><input id="inp" placeholder="..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
+  <div class="input">
+    <input id="teks" placeholder="Chat sama Mona..." autocomplete="off" />
+    <button onclick="kirim()">Kirim</button>
+  </div>
 </div>
+
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
-const H_UPSERT = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "resolution=merge-duplicates,return=minimal" };
+  const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 
-let CACHE_KATA = {};
-let DB_PERAN = {};
-let TRANSISI = {};
-let POLA_DB = {};
-let CACHE_FRASA = [];
-let CACHE_BATASAN = [];
+  const chatEl = document.getElementById('chat');
+  const inputEl = document.getElementById('teks');
 
-async function loadAwal(){
-  try{
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?select=*`, {headers:H});
-    const d = await r.json();
-    d.forEach(row => { DB_PERAN[row.jenis] = row.peran; });
-  }catch(e){}
-  try{
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_frasa?select=frasa,arti&limit=200`, {headers:H});
-    CACHE_FRASA = await r.json();
-  }catch(e){}
-  try{
-    const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_batasan?select=*`, {headers:H});
-    CACHE_BATASAN = await r.json();
-  }catch(e){}
-}
-
-function normalisasi(t){ return t.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
-
-// JAM LOKAL USER - BUKAN BANDUNG, BUKAN PATOKAN KOTA MANAPUN
-function waktuLokal(){ return new Date().getHours(); }
-function sapaanBenarDariJam(jam){
-  if(jam < 11) return "pagi";
-  if(jam < 15) return "siang";
-  if(jam < 19) return "sore";
-  return "malam";
-}
-
-async function cariDiDB(kata){
-  if(CACHE_KATA[kata]) return CACHE_KATA[kata];
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=eq.${encodeURIComponent(kata)}&select=*`, {headers:H});
-  const d = await r.json();
-  if(d && d[0]){ CACHE_KATA[kata]=d[0]; return d[0]; }
-  return null;
-}
-
-// === BELAJAR MURNI DARI CHAT USER ===
-// Belajar urutan kata + pola jenis kata dari apa yang user ketik
-function belajarDariChat(kataList, detail){
-  for(let i=0;i<kataList.length-1;i++){
-    const a = kataList[i], b = kataList[i+1];
-    if(!TRANSISI[a]) TRANSISI[a]=[];
-    if(!TRANSISI[a].includes(b)) TRANSISI[a].push(b);
+  function tambahPesan(teks, siapa){
+    const d = document.createElement('div');
+    d.className = 'msg ' + siapa;
+    d.textContent = teks;
+    chatEl.appendChild(d);
+    chatEl.scrollTop = chatEl.scrollHeight;
   }
-  const urutanJenis = detail.map(d=>d.jenis || "kata benda").join("|");
-  POLA_DB[urutanJenis] = (POLA_DB[urutanJenis]||0)+1;
-}
 
-// Belajar kata baru dari konteks chat, tanpa diajarin manual
-async function belajarKataBaru(kataList, detail){
-  for(let i=0;i<kataList.length;i++){
-    const k = kataList[i];
-    if(CACHE_KATA[k] || detail[i].ada) continue;
-    if(k.length<=2) continue;
-    if(!isNaN(k)) continue;
-    const sebelum = detail[i-1];
-    const sesudah = detail[i+1];
-    let skor = { "kata kerja":0, "kata benda":0, "kata sifat":0, "kata keterangan":0, "kata sehari hari":0, "kata penunjuk":0, "kata sapa":0, "kata ganti":0, "kata depan":0, "kata sambung":0, "kata tanya":0, "kata seru":0, "penghubung":0 };
-    if(sebelum?.jenis?.includes("penunjuk")) skor["kata kerja"]+=3;
-    if(sebelum?.jenis?.includes("kata kerja")) skor["kata benda"]+=3;
-    if(sebelum?.jenis?.includes("kata depan")) skor["kata benda"]+=3;
-    if(sebelum?.jenis?.includes("kata benda") && !sesudah) skor["kata sifat"]+=3;
-    if(sesudah?.jenis?.includes("kata kerja")) skor["kata penunjuk"]+=2;
-    let jenis="kata benda", maxS=0;
-    Object.keys(skor).forEach(j=>{ if(skor[j]>maxS){ maxS=skor[j]; jenis=j; } });
-    let cocok = null;
-    if(sebelum?.cocok) cocok = sebelum.cocok;
-    if(sesudah?.cocok) cocok = sesudah.cocok;
-    if(DB_PERAN[jenis]==="jembatan") cocok = null;
-    const baru = { kata:k, jenis, rasa:"netral", cocok_untuk:cocok, arti:"" };
-    CACHE_KATA[k] = baru;
-    try{ await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?on_conflict=kata`, {method:"POST", headers:H_UPSERT, body:JSON.stringify([baru])}); }catch(e){}
-  }
-}
+  async function kirim(){
+    const teks = inputEl.value.trim();
+    if(!teks) return;
+    tambahPesan(teks, 'me');
+    inputEl.value = '';
 
-// Cari frasa HANYA dari yang sudah ada di DB (hasil belajar / yang sudah kamu isi dulu)
-// TIDAK ada lagi kalimat tempelan di kode
-function cariFrasa(keyword){
-  if(!CACHE_FRASA.length) return null;
-  const kw = keyword.toLowerCase();
-  const ketemu = CACHE_FRASA.find(x => (x.frasa||"").toLowerCase().includes(kw));
-  return ketemu ? ketemu.frasa : null;
-}
+    tambahPesan('Mona lagi ngetik...', 'mona');
+    const loading = chatEl.lastChild;
 
-// Koreksi waktu - susun dari kata yang dia tau, bukan kalimat hafalan
-function cekKoreksiWaktu(bersih){
-  const jam = waktuLokal();
-  const benar = sapaanBenarDariJam(jam);
-  const sapaanUser = ["selamat pagi","selamat siang","selamat sore","selamat malam"].find(s => bersih.includes(s));
-  if(!sapaanUser) return null;
-  if(sapaanUser === `selamat ${benar}`) return null;
-  // Coba cari di memori frasa dulu
-  const frasaDB = cariFrasa(`selamat ${benar}`) || cariFrasa(benar);
-  if(frasaDB) return frasaDB;
-  // Kalau belum pernah belajar frasa itu, susun sendiri dari kata dasar
-  return `eh maaf ya, sekarang kan masih ${benar}, bukan ${sapaanUser.replace("selamat ","")}. selamat ${benar}, apa kabar?`;
-}
-
-// Susun jawaban dari kata + pola yang dipelajari dari chat
-async function jawab(kataList, detail, target){
-  let polaTerpilih = null, skorTerbaik = -1;
-  const awalJenis = detail.slice(0,2).map(d=>d.jenis||"kata benda").join("|");
-  Object.keys(POLA_DB).forEach(pola=>{
-    let skor = POLA_DB[pola];
-    if(pola.startsWith(awalJenis)) skor += 10;
-    if(skor > skorTerbaik){ skorTerbaik = skor; polaTerpilih = pola; }
-  });
-  if(!polaTerpilih) polaTerpilih = detail.map(d=>d.jenis||"kata benda").join("|");
-  let jenisList = polaTerpilih.split("|");
-  while(jenisList.length < target){ jenisList = jenisList.concat(jenisList); }
-  jenisList = jenisList.slice(0, target);
-  const hasil = [];
-  const sudah = new Set();
-  let kataSebelumnya = null;
-  for(let idx=0; idx<jenisList.length; idx++){
-    const jenisMau = jenisList[idx];
-    let kataPilih = null;
-    if(kataSebelumnya && TRANSISI[kataSebelumnya] && TRANSISI[kataSebelumnya].length){
-      const calonList = TRANSISI[kataSebelumnya].filter(c=>!sudah.has(c));
-      for(let calon of calonList){
-        const rowCalon = await cariDiDB(calon);
-        if(!rowCalon) continue;
-        if((rowCalon.jenis||"").includes(jenisMau)){
-          kataPilih = calon;
-          break;
-        }
-      }
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/mona_jawab_v2`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_KEY,
+          'Authorization': 'Bearer ' + SUPABASE_KEY,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ p_teks: teks })
+      });
+      const data = await res.json();
+      loading.textContent = data;
+    } catch(e){
+      loading.textContent = 'Duh error nih kak, coba lagi ya 🥺';
     }
-    if(!kataPilih && idx===0){
-      for(let i=kataList.length-1;i>=0;i--){
-        const rowAwal = await cariDiDB(kataList[i]);
-        if(rowAwal && (rowAwal.jenis||"").includes(jenisMau) && !sudah.has(kataList[i])){
-          kataPilih = kataList[i];
-          break;
-        }
-      }
-    }
-    if(!kataPilih) break;
-    hasil.push(kataPilih);
-    sudah.add(kataPilih);
-    kataSebelumnya = kataPilih;
-  }
-  return hasil.join(" ");
-}
-
-function tambahBubble(teks, cls){
-  const c=document.getElementById('chat');
-  const d=document.createElement('div');
-  d.className="b "+cls; d.innerText=teks; c.appendChild(d); c.scrollTop=c.scrollHeight;
-}
-
-async function simpanPercakapan(pesan_user, jawab_mona){
-  try{
-    await fetch(`${SUPABASE_URL}/rest/v1/mona_percakapan`, {method:"POST", headers:H, body:JSON.stringify([{pesan_user, jawab_mona}])});
-  }catch(e){}
-}
-
-async function kirim(){
-  const inp=document.getElementById('inp');
-  const teks=inp.value.trim(); if(!teks) return;
-  tambahBubble(teks,"me"); inp.value="";
-  const bersih = normalisasi(teks);
-
-  // 1. Belajar dulu dari apa yang user ketik - SEBELUM jawab
-  const kataListAwal = bersih.split(" ").filter(Boolean);
-  const detailAwal = [];
-  for(let k of kataListAwal){
-    const row = await cariDiDB(k);
-    detailAwal.push({ kata:k, ada:!!row, jenis:row?.jenis||null, cocok:row?.cocok_untuk||null, rasa:row?.rasa||"netral" });
-  }
-  belajarDariChat(kataListAwal, detailAwal);
-  await belajarKataBaru(kataListAwal, detailAwal);
-
-  // 2. Koreksi waktu - kalau salah sebut pagi/siang/sore/malam
-  const koreksi = cekKoreksiWaktu(bersih);
-  if(koreksi){
-    tambahBubble(koreksi, "mona");
-    await simpanPercakapan(teks, koreksi);
-    return;
   }
 
-  // 3. Kalau sapaan sudah benar, coba jawab dari memori frasa yang sudah dipelajari
-  if(bersih.includes("selamat pagi") || bersih.includes("selamat siang") || bersih.includes("selamat sore") || bersih.includes("selamat malam")){
-    const frasa = cariFrasa(bersih);
-    if(frasa){
-      tambahBubble(frasa, "mona");
-      await simpanPercakapan(teks, frasa);
-      return;
-    }
-    // Kalau belum pernah belajar frasa itu, susun sendiri
-    const frasaBaru = `selamat ${sapaanBenarDariJam(waktuLokal())}, apa kabar?`;
-    tambahBubble(frasaBaru, "mona");
-    await simpanPercakapan(teks, frasaBaru);
-    return;
-  }
+  inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') kirim(); });
 
-  // 4. Jawaban umum - susun dari kata + pola yang dipelajari dari chat
-  // TIDAK ada lagi kasus khusus jalan / cerah / dll. Semua lewat belajar.
-  const detail2 = [];
-  for(let k of kataListAwal){
-    const row = await cariDiDB(k);
-    detail2.push({ kata:k, ada:!!row, jenis:row?.jenis||null, cocok:row?.cocok_untuk||null });
-  }
-  let target = 8;
-  const m = bersih.match(/panjang\s+(\d+)/) || bersih.match(/(\d+)\s*kata/);
-  if(m) target = Math.min(200, Math.max(5, parseInt(m[1])));
-  const hasil = await jawab(kataListAwal, detail2, target);
-
-  // Kalau masih belum bisa nyusun kalimat yang layak, jujur bilang belum ngerti
-  // Biar next chat dia udah belajar kata yang tadi kamu pake
-  let finalJawaban = hasil;
-  if(!hasil || hasil.split(" ").length < 3){
-    finalJawaban = cariFrasa(bersih) || "maaf ya, aku belum ngerti, boleh jelasin lagi dengan contoh?";
-  }
-  tambahBubble(finalJawaban, "mona");
-  await simpanPercakapan(teks, finalJawaban);
-}
-
-document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==="Enter") kirim(); });
-
-loadAwal().then(async ()=>{
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?jenis=eq.${encodeURIComponent("kata sapa")}&limit=20&select=kata`, {headers:H});
-  const list = await r.json();
-  if(list.length) tambahBubble(list[Math.floor(Math.random()*list.length)].kata, "mona");
-  document.getElementById('infoKata').innerText = `Frasa di memori: ${CACHE_FRASA.length} | Batasan aktif: ${CACHE_BATASAN.length} | Jam lokal: ${waktuLokal()}:00 - ${sapaanBenarDariJam(waktuLokal())}`;
-});
+  tambahPesan('Hai kak! Aku Mona 💕 Cerita yuk, kamu lagi apa?', 'mona');
 </script>
 </body>
 </html>

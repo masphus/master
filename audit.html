@@ -1,30 +1,159 @@
 <!DOCTYPE html>
-<html><body>
-<pre id="out">Memuat...</pre>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MONA</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+  .wrap{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
+  header{padding:14px 16px;border-bottom:1px solid #1e293b}
+  header h1{margin:0;font-size:18px} header p{margin:4px 0 0;color:#94a3b8;font-size:12px}
+  #chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .b{max-width:85%;padding:10px 12px;border-radius:14px;line-height:1.45;font-size:14px;white-space:pre-wrap}
+  .me{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
+  .mona{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
+  .row{display:flex;gap:8px;padding:12px;border-top:1px solid #1e293b}
+  input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#fff;outline:none}
+  button{padding:12px 18px;border:0;border-radius:999px;background:#2563eb;color:#fff;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>MONA</h1><p id="infoKata">Memuat...</p></header>
+  <div id="chat"></div>
+  <div class="row"><input id="inp" placeholder="..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
+</div>
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY };
-async function cek(){
-  const out=document.getElementById('out');
-  let hasil="=== CEK DB LAMA LO ===\n\n";
-  try{
-    // Ambil 5 kata aja buat liat strukturnya
-    const r1=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?limit=5&select=*`,{headers:H});
-    const d1=await r1.json();
-    hasil+="1. JUMLAH CONTOH: "+d1.length+"\n";
-    hasil+="2. KOLOM YANG ADA: "+(d1[0]?Object.keys(d1[0]).join(" | "):"KOSONG")+"\n\n";
-    hasil+="3. ISI 5 KATA PERTAMA:\n"+JSON.stringify(d1,null,2)+"\n\n";
-    // Cek total
-    const r2=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?select=kata&limit=1`,{headers:H});
-    hasil+="4. STATUS: "+r2.status+" (200 = nyambung)\n\n";
-    // Cek tabel jenis_peran ada gak
-    const r3=await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?limit=5&select=*`,{headers:H});
-    const d3=await r3.json();
-    hasil+="5. TABEL mona_jenis_peran: "+(r3.status===200?JSON.stringify(d3):"GAK ADA / ERROR "+r3.status)+"\n";
-  }catch(e){ hasil+="ERROR: "+e.message; }
-  out.innerText=hasil;
+const H = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json", "Prefer": "return=minimal" };
+let CACHE_KATA={}; let DB_PERAN={}; let RIWAYAT={kategori:null,mood:"netral",kataKunci:null};
+
+async function loadPeran(){
+  const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_jenis_peran?select=*`,{headers:H});
+  const d=await r.json();
+  DB_PERAN={}; d.forEach(row=>{ DB_PERAN[row.jenis]=row.peran; });
+  document.getElementById('infoKata').innerText = "DB 16.000 kata siap | Peran: "+Object.keys(DB_PERAN).length+" jenis";
 }
-cek();
+async function ambilKataDariDB(kata){
+  if(CACHE_KATA[kata]) return CACHE_KATA[kata];
+  const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=eq.${encodeURIComponent(kata)}&select=*`,{headers:H});
+  const d=await r.json();
+  if(d && d[0]){ CACHE_KATA[kata]=d[0]; return d[0]; }
+  return null;
+}
+async function ambilPerKategori(cocok, jenis, limit=20){
+  let url=`${SUPABASE_URL}/rest/v1/mona_kata?cocok_untuk=eq.${encodeURIComponent(cocok)}&limit=${limit}&select=kata,jenis,rasa,cocok_untuk,arti`;
+  if(jenis) url+=`&jenis=ilike.%${encodeURIComponent(jenis)}%`;
+  const r=await fetch(url,{headers:H}); const d=await r.json();
+  d.forEach(row=>{ CACHE_KATA[row.kata]=row; });
+  return d;
+}
+async function cariMiripDiDB(kata){
+  if(kata.length<3) return null;
+  const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?kata=ilike.%${encodeURIComponent(kata.slice(0,3))}%&limit=20&select=kata,jenis,rasa,cocok_untuk,arti`,{headers:H});
+  const d=await r.json(); let terbaik=null,min=99;
+  d.forEach(row=>{ const j=jarakKata(kata,row.kata); if(j<min){min=j; terbaik=row;} });
+  if(terbaik && min>0 && min<=2) return terbaik;
+  return null;
+}
+function jarakKata(a,b){
+  const m=a.length,n=b.length; const dp=Array.from({length:m+1},()=>Array(n+1).fill(0));
+  for(let i=0;i<=m;i++) dp[i][0]=i; for(let j=0;j<=n;j++) dp[0][j]=j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){ const c=a[i-1]===b[j-1]?0:1; dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+c); }
+  return dp[m][n];
+}
+function normalisasi(t){ return t.toLowerCase().replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim(); }
+async function bacaPesan(teks){
+  const bersih=normalisasi(teks); const kataList=bersih.split(" ").filter(Boolean);
+  const detail=[];
+  for(let k of kataList){
+    const row=await ambilKataDariDB(k);
+    const mirip=!row?await cariMiripDiDB(k):null;
+    detail.push({kata:k,ada:!!row,jenis:row?.jenis||null,arti:row?.arti||null,cocok:row?.cocok_untuk||null,rasa:row?.rasa||"netral",peran:DB_PERAN[row?.jenis]||null,mirip});
+  }
+  const skor={}; detail.forEach(d=>{ if(d.cocok) skor[d.cocok]=(skor[d.cocok]||0)+2; });
+  let kategori=null,max=0; Object.keys(skor).forEach(k=>{ if(skor[k]>max){max=skor[k]; kategori=k;} });
+  if(!kategori) kategori=RIWAYAT.kategori;
+  return {bersih,kataList,detail,kategori,kataKerja:detail.find(d=>(d.jenis||"").includes("kerja"))?.kata||null,kataBenda:detail.find(d=>(d.jenis||"").includes("benda"))?.kata||null,kataSifat:detail.find(d=>(d.jenis||"").includes("sifat"))?.kata||null,kataTanya:detail.find(d=>(d.jenis||"").includes("tanya"))?.kata||null};
+}
+async function belajarKataBaru(baca){
+  for(let i=0;i<baca.kataList.length;i++){
+    const k=baca.kataList[i]; if(CACHE_KATA[k]||baca.detail[i].ada) continue; if(k.length<=2) continue;
+    const sebelum=baca.detail[i-1]; const sesudah=baca.detail[i+1];
+    let skor={"kata kerja":0,"kata benda":0,"kata sifat":0,"kata penunjuk":0,"kata sambung":0,"kata tanya":0};
+    if(sebelum?.jenis?.includes("penunjuk")) skor["kata kerja"]+=3;
+    if(sebelum?.jenis?.includes("kerja")) skor["kata benda"]+=3;
+    if(sesudah?.jenis?.includes("tanya")){ skor["kata benda"]+=2; skor["kata sifat"]+=2; }
+    if(sebelum?.jenis?.includes("benda")&&sesudah?.jenis?.includes("benda")) skor["kata sambung"]+=2;
+    if(sebelum?.jenis?.includes("benda")&&!sesudah) skor["kata sifat"]+=3;
+    if(sesudah?.jenis?.includes("kerja")) skor["kata penunjuk"]+=2;
+    let jenis="kata benda",maxS=0; Object.keys(skor).forEach(j=>{ if(skor[j]>maxS){maxS=skor[j]; jenis=j;} });
+    let cocok=baca.kategori||null; if(sebelum?.cocok) cocok=sebelum.cocok; if(sesudah?.cocok) cocok=sesudah.cocok;
+    if(jenis.includes("sambung")||jenis.includes("tanya")||jenis.includes("penunjuk")) cocok=null;
+    let rasa=sebelum?.rasa&&sebelum.rasa!=="netral"?sebelum.rasa:(sesudah?.rasa&&sesudah.rasa!=="netral"?sesudah.rasa:"netral");
+    const arti=[sebelum?.arti,sesudah?.arti].filter(Boolean).join(" ");
+    const baru={kata:k,jenis,rasa,cocok_untuk:cocok,arti:arti};
+    CACHE_KATA[k]=baru;
+    try{ await fetch(`${SUPABASE_URL}/rest/v1/mona_kata`,{method:"POST",headers:H,body:JSON.stringify([baru])}); }catch(e){}
+  }
+}
+async function ambilKata(filter){
+  // Ambil dari cache dulu, kalo gak ada ambil per kategori dari DB - hemat, gak load 16.000
+  let list=Object.values(CACHE_KATA).filter(r=>{
+    if(filter.jenis && !(r.jenis||"").includes(filter.jenis)) return false;
+    if(filter.cocok && r.cocok_untuk!==filter.cocok) return false;
+    if(filter.rasa && r.rasa!==filter.rasa) return false;
+    return true;
+  });
+  if(!list.length && filter.cocok){
+    list=await ambilPerKategori(filter.cocok, filter.jenis, 20);
+    list=list.filter(r=>{ if(filter.rasa && r.rasa!==filter.rasa) return false; return true; });
+  }
+  if(!list.length && filter.jenis){
+    // Fallback: ambil 20 kata jenis itu aja
+    const r=await fetch(`${SUPABASE_URL}/rest/v1/mona_kata?jenis=ilike.%${encodeURIComponent(filter.jenis)}%&limit=20&select=kata,jenis,rasa,cocok_untuk,arti`,{headers:H});
+    list=await r.json(); list.forEach(row=>{ CACHE_KATA[row.kata]=row; });
+  }
+  if(!list.length) return null;
+  return list[Math.floor(Math.random()*list.length)];
+}
+async function jawab(baca){
+  const mood=baca.detail.find(d=>d.rasa&&d.rasa!=="netral")?.rasa||RIWAYAT.mood||"netral";
+  const salah=baca.detail.find(d=>!d.ada&&d.mirip);
+  if(salah){
+    const penunjuk=await ambilKata({jenis:"penunjuk",rasa:"cerewet"})||await ambilKata({jenis:"penunjuk"});
+    const kerja=await ambilKata({jenis:"kerja",rasa:"cerewet"})||await ambilKata({jenis:"kerja"});
+    const sambung=await ambilKata({jenis:"sambung"});
+    const tanya=await ambilKata({jenis:"tanya"});
+    const kalimatBenar=baca.bersih.replace(salah.kata,salah.mirip.kata);
+    return [penunjuk?.kata,kerja?.kata,salah.kata,salah.mirip.kata,sambung?.kata,salah.mirip.arti||salah.mirip.cocok_untuk||"",kalimatBenar,tanya?.kata].filter(Boolean).join(" ");
+  }
+  const penunjuk=await ambilKata({jenis:"penunjuk",rasa:mood})||await ambilKata({jenis:"penunjuk"});
+  const kerja=baca.kataKerja?CACHE_KATA[baca.kataKerja]:await ambilKata({jenis:"kerja",cocok:baca.kategori,rasa:mood})||await ambilKata({jenis:"kerja"});
+  const benda=baca.kataBenda?CACHE_KATA[baca.kataBenda]:await ambilKata({jenis:"benda",cocok:baca.kategori});
+  const saran=await ambilKata({jenis:"benda",cocok:baca.kategori});
+  const sifat=baca.kataSifat?CACHE_KATA[baca.kataSifat]:await ambilKata({jenis:"sifat",rasa:mood})||await ambilKata({jenis:"sifat"});
+  const tanya=baca.kataTanya?CACHE_KATA[baca.kataTanya]:await ambilKata({jenis:"tanya"});
+  const sambung=await ambilKata({jenis:"sambung"});
+  const parts=[penunjuk?.kata,kerja?.kata,benda?.kata,saran&&saran.kata!==benda?.kata?saran.kata:null,sifat?.kata,tanya?.kata].filter(Boolean);
+  if(sambung&&parts.length>4) parts.splice(3,0,sambung.kata);
+  RIWAYAT={kategori:baca.kategori,mood,kataKunci:benda?.kata||kerja?.kata};
+  return parts.join(" ");
+}
+function tambahBubble(t,cls){ const c=document.getElementById('chat'); const d=document.createElement('div'); d.className="b "+cls; d.innerText=t; c.appendChild(d); c.scrollTop=c.scrollHeight; }
+async function kirim(){
+  const inp=document.getElementById('inp'); const teks=inp.value.trim(); if(!teks) return;
+  tambahBubble(teks,"me"); inp.value="";
+  const baca=await bacaPesan(teks); await belajarKataBaru(baca);
+  const baca2=await bacaPesan(teks); tambahBubble(await jawab(baca2),"mona");
+}
+document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==="Enter") kirim(); });
+loadPeran().then(async ()=>{
+  const penunjuk=await ambilKata({jenis:"penunjuk"}); const kerja=await ambilKata({jenis:"kerja"});
+  tambahBubble([penunjuk?.kata,kerja?.kata].filter(Boolean).join(" "),"mona");
+});
 </script>
-</body></html>
+</body>
+</html>

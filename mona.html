@@ -78,9 +78,14 @@
     if(filterKata) list = list.filter(x => x.kata === filterKata);
     if(!list.length) list = ATOM.filter(x => x.jenis === jenis);
     if(filterKata) list = list.filter(x => x.kata === filterKata);
-    if(!list.length) return filterKata || null;
+    if(!list.length) return null;
     const p = list[Math.floor(Math.random()*list.length)];
     kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
+  }
+
+  // Cek apakah kata O itu tempat, dari jenis di DB
+  function isTempat(kataO){
+    return ATOM.some(a => a.kata === kataO && a.jenis === 'O_tempat');
   }
 
   function monaMikir(teksUser){
@@ -88,7 +93,7 @@
     const h = jamAsliJakarta().getHours();
     const waktuSekarang = waktuDariJam(h);
 
-    // LANGKAH 1: BACA KALIMAT UTUH - tentukan ARAH dari kombinasi kata, bukan 1 kata
+    // LANGKAH 1: BACA KALIMAT UTUH - ARAH
     let arah = 'umum';
     if(t.includes('selamat')) arah = 'sapaan';
     else if(t.includes('enaknya') || t.includes('mending') || t.includes('saran') || t.includes('bagusnya') || t.includes('kemana') || t.includes('dimana') || t.includes('apa ya') || t.includes('gimana') || t.includes('bagaimana')) arah = 'minta_saran';
@@ -98,66 +103,74 @@
     else if(t.includes('sudah') || t.includes('udah') || t.includes('belum')) arah = 'status';
     else if(t.includes('kenapa') || t.includes('mengapa')) arah = 'alasan';
 
-    // LANGKAH 2: WAKTU TARGET dari kalimat utuh
-    // Kalau kakak sebut waktu, pakai itu. Kalau tidak disebut, baru pakai jam sekarang.
+    // LANGKAH 2: WAKTU TARGET dari kalimat
     let waktuTarget = waktuSekarang;
     for(let w of ['pagi','siang','sore','malam']){
       if(t.includes(w)) waktuTarget = w;
     }
-    // Penanda masa: nanti / besok / tadi / kemarin tidak mengubah waktuTarget, waktuTarget tetap dari kata waktu
 
-    // LANGKAH 3: TOPIK dari kalimat utuh
-    // Ambil P yang paling panjang / paling spesifik yang ada di kalimat
-    let pUser = null;
-    let bestLen = 0;
+    // LANGKAH 3: TOPIK dari kalimat utuh - ambil yang paling panjang
+    let pUser = null; let bestLen = 0;
     for(let a of ATOM.filter(x => x.jenis === 'P')){
-      if(t.includes(a.kata) && a.kata.length > bestLen){
-        pUser = a.kata; bestLen = a.kata.length;
-      }
+      if(t.includes(a.kata) && a.kata.length > bestLen){ pUser = a.kata; bestLen = a.kata.length; }
     }
-    // O yang disebut kakak di kalimat utuh, jangan diganti
-    let oUser = null;
-    let bestOLen = 0;
-    for(let a of ATOM.filter(x => x.jenis === 'O')){
-      if(t.includes(a.kata) && a.kata.length > bestOLen){
-        oUser = a.kata; bestOLen = a.kata.length;
-      }
+    let oUser = null; let bestOLen = 0;
+    for(let a of ATOM.filter(x => x.jenis === 'O' || x.jenis === 'O_tempat' || x.jenis === 'O_benda')){
+      if(t.includes(a.kata) && a.kata.length > bestOLen){ oUser = a.kata; bestOLen = a.kata.length; }
     }
 
-    // LANGKAH 4: SAPAAN - koreksi pakai waktuSekarang, bukan waktuTarget
+    // LANGKAH 4: SAPAAN
     if(arah === 'sapaan'){
       let sapaanDisebut = null;
       for(let w of ['pagi','siang','sore','malam']) if(t.includes('selamat '+w)) sapaanDisebut = w;
       if(sapaanDisebut && sapaanDisebut !== waktuSekarang){
-        const s = pilihAtom('S');
+        const s = pilihAtom('S_dewasa') || pilihAtom('S');
         const kBenar = pilihAtom('K', waktuSekarang);
         const koreksi = pilihAtom('koreksi');
         const kSalah = pilihAtom('K', sapaanDisebut);
         return [s, kBenar, koreksi, kSalah].filter(Boolean).join(' ');
       }
-      const s = pilihAtom('S'); const p = pilihAtom('P'); const sapaan = pilihAtom('sapaan');
+      const s = pilihAtom('S_dewasa') || pilihAtom('S');
+      const p = pilihAtom('P');
+      const sapaan = pilihAtom('sapaan');
       return [s, p, sapaan].filter(Boolean).join(' ');
     }
 
-    // LANGKAH 5: MINTA SARAN / KEINGINAN / BOSEN - jawab sesuai arah + topik + waktuTarget
+    // LANGKAH 5: MINTA SARAN / KEINGINAN / BOSEN - INI YANG DIPERBAIKI
     if(arah === 'minta_saran' || arah === 'keinginan' || arah === 'bosen'){
-      const s = pilihAtom('S');
+      // S harus yang BISA jalan / bisa diajak, bukan bayi
+      let s = pilihAtom('S_dewasa');
+      if(!s) s = pilihAtom('S');
+
       let pasanganBoleh = [];
       if(pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser && x.keterangan === waktuTarget);
       if(!pasanganBoleh.length && pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
       if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.keterangan === waktuTarget);
+
       let oPilihan = null;
-      if(oUser) oPilihan = oUser;
-      else if(pasanganBoleh.length) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-      else oPilihan = pilihAtom('O');
+      const nanyaTempat = t.includes('kemana') || t.includes('dimana') || t.includes('mana');
+      if(nanyaTempat){
+        // WAJIB TEMPAT, bukan sifat kayak "rame"
+        if(oUser && isTempat(oUser)) oPilihan = oUser;
+        else {
+          let pasanganTempat = pasanganBoleh.filter(x => isTempat(x.kata_benda));
+          if(pasanganTempat.length) oPilihan = pasanganTempat[Math.floor(Math.random()*pasanganTempat.length)].kata_benda;
+          else oPilihan = pilihAtom('O_tempat') || pilihAtom('O');
+        }
+      } else {
+        if(oUser) oPilihan = oUser;
+        else if(pasanganBoleh.length) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+        else oPilihan = pilihAtom('O');
+      }
+
       const k = pilihAtom('K', waktuTarget);
       const ajakan = pilihAtom('ajakan');
       return [s, pUser, oPilihan, k, ajakan].filter(Boolean).join(' ');
     }
 
-    // LANGKAH 6: LARANGAN / STATUS / ALASAN - tetap dari atom + pasangan, pakai waktuTarget
+    // LANGKAH 6: LARANGAN / STATUS / ALASAN
     if(arah === 'larangan' || arah === 'status' || arah === 'alasan'){
-      const s = pilihAtom('S');
+      const s = pilihAtom('S_dewasa') || pilihAtom('S');
       const p = pUser || pilihAtom('P');
       let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
       if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
@@ -169,8 +182,8 @@
       return [s, p, o, k, ajakan].filter(Boolean).join(' ');
     }
 
-    // LANGKAH 7: UMUM - fallback, tetap pakai waktuTarget
-    const s = pilihAtom('S');
+    // LANGKAH 7: UMUM
+    const s = pilihAtom('S_dewasa') || pilihAtom('S');
     const p = pUser || pilihAtom('P');
     let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
     if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);

@@ -72,127 +72,169 @@
     d.textContent = teks; chatEl.appendChild(d); chatEl.scrollTop = chatEl.scrollHeight; return d;
   }
 
-  function ambilAcak(list){
+  // ===== OTAK MONA: BUKAN TEMPLATE, TAPI BELAJAR NYAMBUNGIN KATA =====
+
+  function semuaKata(){
+    return Object.entries(DB).flatMap(([tabel, list]) => list.map(r => ({...r, tabel})));
+  }
+
+  function cariKata(kata){
+    return semuaKata().find(r => r.kata && r.kata.toLowerCase() === kata.toLowerCase());
+  }
+
+  // Cari kata user di tabel, ambil kategori + tujuan-nya buat ngerti niat
+  function pahamiUser(teks){
+    const t = teks.toLowerCase();
+    const kataUser = teks.toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    let ditemukan = [];
+    for(let k of kataUser){
+      let row = cariKata(k);
+      if(row) ditemukan.push(row);
+    }
+    let niat = 'ngobrol';
+    if(t.includes('selamat') || t.includes('halo') || t.includes('hai') || t.includes('hei')) niat = 'sapaan';
+    else if(t.includes('gimana') || t.includes('bagaimana') || t.includes('kenapa') || t.includes('mengapa') || t.includes('apa')) niat = 'bertanya';
+    else if(t.includes('bosen') || t.includes('bosan') || t.includes('gabut')) niat = 'bosen';
+    else if(t.includes('mau') || t.includes('pengen') || t.includes('ingin') || t.includes('enaknya') || t.includes('mending') || t.includes('saran')) niat = 'keinginan';
+    else if(t.includes('jangan') || t.includes('gak boleh') || t.includes('tidak boleh')) niat = 'larangan';
+    else if(t.includes('sedih') || t.includes('capek') || t.includes('lelah') || t.includes('galau')) niat = 'curhat';
+    return { niat, ditemukan, teks: t };
+  }
+
+  // Pilih kata yang nyambung: tujuan-nya mirip sama tujuan kata user / niatnya
+  // Bukan acak, tapi dicari yang tujuan-nya cocok
+  function pilihNyambung(tabel, tujuanTarget, kataUserRows){
+    let list = DB[tabel] || [];
     if(!list.length) return null;
-    const p = list[Math.floor(Math.random()*list.length)];
-    kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
+
+    // 1. Utamakan yang tujuan-nya sama dengan tujuan kata user
+    let tujuanUser = kataUserRows.map(r => (r.tujuan||'').toLowerCase()).filter(Boolean);
+    let cocok = list.filter(r => {
+      let tj = (r.tujuan||'').toLowerCase();
+      return tujuanUser.some(tu => tj && (tj.includes(tu) || tu.includes(tj)));
+    });
+
+    // 2. Kalau gak ada yang cocok, cari yang tujuan-nya sopan / nyaman / bertanya sesuai niat
+    if(!cocok.length && tujuanTarget){
+      cocok = list.filter(r => (r.tujuan||'').toLowerCase().includes(tujuanTarget));
+    }
+
+    // 3. Kalau masih gak ada, ambil yang belum kepake biar gak ngulang
+    let pool = cocok.length ? cocok : list;
+    let belumPakai = pool.filter(r => !kataTerpakai.includes(r.kata));
+    if(!belumPakai.length) belumPakai = pool;
+
+    let pilih = belumPakai[Math.floor(Math.random()*belumPakai.length)];
+    if(!pilih) return null;
+
+    kataTerpakai.push(pilih.kata);
+    if(kataTerpakai.length > 20) kataTerpakai.shift();
+
+    // Pakai sinonim kadang-kadang biar variasi, dari kolom sama yang udah ada
+    if(pilih.sama && Math.random() < 0.3) return pilih.sama;
+    return pilih.kata;
   }
 
-  function pilihAtom(jenis, filterKata){
-    let list = [];
-    if(jenis === 'S') list = DB.kata_ganti || [];
-    else if(jenis === 'P') list = DB.kata_kerja || [];
-    else if(jenis === 'O') list = DB.kata_benda || [];
-    else if(jenis === 'K') list = DB.kata_keterangan || [];
-    else if(jenis === 'sapaan') list = DB.kata_seru || [];
-    else if(jenis === 'koreksi') list = DB.kata_sambung || [];
-    else if(jenis === 'ajakan') list = DB.kata_depan || [];
-    else list = [];
-
-    if(filterKata) list = list.filter(x => x.kata === filterKata);
-    let belumPakai = list.filter(x => !kataTerpakai.includes(x.kata));
-    if(belumPakai.length) return ambilAcak(belumPakai);
-    if(list.length) return ambilAcak(list);
-    if(jenis === 'koreksi') return 'eh';
-    if(jenis === 'ajakan') return 'yuk';
-    if(jenis === 'sapaan') return 'kak';
-    return filterKata || null;
+  function pilihSubjekSopan(kataUserRows){
+    // Subjek sopan: kata_ganti yang kategori-nya orang pertama / kedua sopan
+    let list = (DB.kata_ganti || []).filter(r => {
+      let k = (r.kategori||'').toLowerCase();
+      return k.includes('pertama') || k.includes('kedua') || k.includes('sopan');
+    });
+    if(!list.length) list = DB.kata_ganti || [];
+    let belumPakai = list.filter(r => !kataTerpakai.includes(r.kata));
+    let pool = belumPakai.length ? belumPakai : list;
+    if(!pool.length) return null;
+    let p = pool[Math.floor(Math.random()*pool.length)];
+    kataTerpakai.push(p.kata);
+    return p.kata;
   }
 
-  function pakaiSinonim(kataAsal){
-    if(!kataAsal) return kataAsal;
-    const semua = Object.values(DB).flat();
-    let row = semua.find(x => x.kata === kataAsal && x.sama);
-    if(!row) return kataAsal;
-    if(Math.random() > 0.4) return kataAsal;
-    return row.sama || kataAsal;
-  }
+  // Susun kalimat: urutan natural, bukan dipaksa S-P-O-K semua ada
+  // Tiap niat susunnya beda karena otaknya ngikutin niat, bukan template
+  function susunKalimat(paham){
+    const { niat, ditemukan } = paham;
+    const h = jamAsliJakarta().getHours();
+    const waktu = waktuDariJam(h);
 
-  function pilihRasa(rasaCari){
-    let list = (DB.kata_sifat || []).filter(x => !kataTerpakai.includes(x.kata));
-    if(!list.length) list = DB.kata_sifat || [];
-    if(!list.length) return null;
-    return ambilAcak(list);
+    // Cari waktu yang disebut user, kalau ada
+    let waktuUser = null;
+    for(let w of ['pagi','siang','sore','malam']) if(paham.teks.includes(w)) waktuUser = w;
+    let waktuBenar = waktu;
+
+    // Kalau user salah waktu, otak koreksi pake lawan dari tabel
+    // Misal user bilang selamat pagi padahal malam, cari lawan-nya
+    if(waktuUser && waktuUser !== waktu){
+      let rowWaktu = cariKata(waktuUser);
+      let koreksi = pilihNyambung('kata_sambung', 'menghubungkan', ditemukan);
+      // Susun koreksi: sebut waktu yang bener, pake lawan-nya buat koreksi
+      let parts = [];
+      let s = pilihSubjekSopan(ditemukan); if(s) parts.push(s);
+      let kBener = waktuBenar;
+      if(koreksi) parts.push(kBener, koreksi);
+      else parts.push(kBener);
+      // Tambah kata sifat yang tujuannya sopan biar gak kasar
+      let sifat = pilihNyambung('kata_sifat', 'sopan', ditemukan); if(sifat) parts.push(sifat);
+      return parts.join(' ');
+    }
+
+    if(niat === 'sapaan'){
+      // Otak sapaan: balas sapaan + sebutan sopan + tanya balik biar maju
+      // Bukan S-P-O-K, tapi sapaan balik + subjek + predikat tanya + objek kabar
+      let sapaanBalik = 'Selamat ' + waktuBenar + ' juga';
+      let subjek = pilihSubjekSopan(ditemukan);
+      let predikatTanya = pilihNyambung('kata_kerja', 'bertanya', ditemukan) || pilihNyambung('kata_kerja', 'menanyakan', ditemukan);
+      let objekKabar = pilihNyambung('kata_benda', 'kabar', ditemukan) || pilihNyambung('kata_benda', 'keadaan', ditemukan);
+      let sifatSopan = pilihNyambung('kata_sifat', 'sopan', ditemukan) || pilihNyambung('kata_sifat', 'nyaman', ditemukan);
+      let ket = pilihNyambung('kata_keterangan', 'menguatkan', ditemukan);
+
+      let parts = [sapaanBalik];
+      if(subjek) parts.push(subjek);
+      // Rangkai tanya balik dari kata yang nyambung, bukan kalimat hafalan
+      let tanyaParts = [];
+      if(predikatTanya) tanyaParts.push(predikatTanya);
+      if(objekKabar) tanyaParts.push(objekKabar);
+      if(sifatSopan) tanyaParts.push(sifatSopan);
+      if(ket) tanyaParts.push(ket);
+      if(tanyaParts.length) parts.push(',' + ' ' + tanyaParts.join(' '));
+      let hasil = parts.join(' ').replace(' ,', ',');
+      // Rapihin kapital awal
+      return hasil.charAt(0).toUpperCase() + hasil.slice(1);
+    }
+
+    // Niat lain: ngobrol / bertanya / keinginan / bosen / curhat
+    // Otak nyusun: subjek + predikat yang tujuan-nya nyambung + objek yang tujuan-nya nyambung + keterangan + sifat penutup sopan
+    // Kalau ada bagian yang gak nyambung, ya gak dipaksa ada
+    let subjek = pilihSubjekSopan(ditemukan);
+    let predikat = pilihNyambung('kata_kerja', 'melakukan', ditemukan) || pilihNyambung('kata_kerja', '', ditemukan);
+    let objek = pilihNyambung('kata_benda', '', ditemukan);
+    let ket = pilihNyambung('kata_keterangan', 'menguatkan', ditemukan);
+    let sifat = pilihNyambung('kata_sifat', 'nyaman', ditemukan);
+    let seru = pilihNyambung('kata_seru', '', ditemukan);
+
+    let parts = [];
+    if(seru && Math.random() < 0.3) parts.push(seru);
+    if(subjek) parts.push(subjek);
+    if(predikat) parts.push(predikat);
+    if(objek) parts.push(objek);
+    if(ket) parts.push(ket);
+    if(sifat) parts.push(sifat);
+
+    // Kalau niatnya bertanya / keinginan, tambah ajakan balik biar maju
+    if(niat === 'bertanya' || niat === 'keinginan' || niat === 'bosen'){
+      let sambung = pilihNyambung('kata_sambung', 'menghubungkan', ditemukan);
+      let predikat2 = pilihNyambung('kata_kerja', 'bertanya', ditemukan);
+      if(sambung && predikat2) parts.push(sambung, predikat2);
+    }
+
+    let hasil = parts.join(' ');
+    if(!hasil) return 'Boleh cerita lagi?';
+    return hasil.charAt(0).toUpperCase() + hasil.slice(1);
   }
 
   function monaMikir(teksUser){
-    const t = teksUser.toLowerCase();
-    const h = jamAsliJakarta().getHours();
-    const waktuSekarang = waktuDariJam(h);
-
-    let arah = 'umum';
-    if(t.includes('selamat')) arah = 'sapaan';
-    else if(t.includes('enaknya') || t.includes('mending') || t.includes('saran') || t.includes('bagusnya') || t.includes('kemana') || t.includes('dimana') || t.includes('apa ya') || t.includes('gimana') || t.includes('bagaimana')) arah = 'minta_saran';
-    else if(t.includes('bosen') || t.includes('bosan') || t.includes('gabut')) arah = 'bosen';
-    else if(t.includes('mau') || t.includes('pengen') || t.includes('ingin')) arah = 'keinginan';
-    else if(t.includes('jangan') || t.includes('gak boleh') || t.includes('tidak boleh')) arah = 'larangan';
-    else if(t.includes('sudah') || t.includes('udah') || t.includes('belum')) arah = 'status';
-    else if(t.includes('kenapa') || t.includes('mengapa')) arah = 'alasan';
-
-    let waktuTarget = waktuSekarang;
-    for(let w of ['pagi','siang','sore','malam']){
-      if(t.includes(w)) waktuTarget = w;
-    }
-
-    let pUser = null;
-    let bestLen = 0;
-    for(let a of (DB.kata_kerja || [])){
-      if(t.includes(a.kata) && a.kata.length > bestLen){
-        pUser = a.kata; bestLen = a.kata.length;
-      }
-    }
-
-    let oUser = null;
-    let bestOLen = 0;
-    for(let a of (DB.kata_benda || [])){
-      if(t.includes(a.kata) && a.kata.length > bestOLen){
-        oUser = a.kata; bestOLen = a.kata.length;
-      }
-    }
-
-    if(arah === 'sapaan'){
-      let sapaanDisebut = null;
-      for(let w of ['pagi','siang','sore','malam']) if(t.includes('selamat '+w)) sapaanDisebut = w;
-      if(sapaanDisebut && sapaanDisebut !== waktuSekarang){
-        const s = pilihAtom('S');
-        const kBenar = pilihAtom('K', waktuSekarang);
-        const koreksi = pilihAtom('koreksi');
-        const kSalah = pilihAtom('K', sapaanDisebut);
-        return [s, kBenar, koreksi, kSalah].filter(Boolean).join(' ');
-      }
-      const s = pilihAtom('S'); const p = pilihAtom('P'); const sapaan = pilihAtom('sapaan');
-      const rasa = pilihRasa('sopan');
-      return [s, p, sapaan, rasa].filter(Boolean).join(' ');
-    }
-
-    if(arah === 'minta_saran' || arah === 'keinginan' || arah === 'bosen'){
-      const s = pilihAtom('S');
-      let oPilihan = oUser || pilihAtom('O');
-      oPilihan = pakaiSinonim(oPilihan);
-      const k = pilihAtom('K');
-      const ajakan = pilihAtom('ajakan');
-      const rasa = pilihRasa('manis');
-      return [s, pUser, oPilihan, k, ajakan, rasa].filter(Boolean).join(' ');
-    }
-
-    if(arah === 'larangan' || arah === 'status' || arah === 'alasan'){
-      const s = pilihAtom('S');
-      const p = pUser || pilihAtom('P');
-      let o = oUser || pilihAtom('O');
-      o = pakaiSinonim(o);
-      const k = pilihAtom('K');
-      const ajakan = pilihAtom('ajakan');
-      return [s, p, o, k, ajakan].filter(Boolean).join(' ');
-    }
-
-    const s = pilihAtom('S');
-    const p = pUser || pilihAtom('P');
-    let o = oUser || pilihAtom('O');
-    o = pakaiSinonim(o);
-    const k = pilihAtom('K');
-    const sapaan = pilihAtom('sapaan');
-    const rasa = pilihRasa('manis');
-    return [s, p, o, k, sapaan, rasa].filter(Boolean).join(' ');
+    const paham = pahamiUser(teksUser);
+    return susunKalimat(paham);
   }
 
   async function kirim(){

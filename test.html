@@ -1,122 +1,20 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Selvi</title>
+<html><body>
+<h2>Tes Koneksi Selvi</h2>
+<button id="btn" style="padding:12px 20px">TES KONEKSI</button>
+<pre id="hasil" style="background:#f1f1f1;padding:12px;white-space:pre-wrap"></pre>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-  body { background: #ffeef5; display: flex; justify-content: center; height: 100vh; }
-  .wrap { width: 100%; max-width: 480px; background: white; display: flex; flex-direction: column; }
-  .header { background: #ff5da2; color: white; padding: 16px; text-align: center; font-weight: bold; }
-  .header small { display: block; font-weight: normal; font-size: 12px; }
-  #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
-  .bubble { max-width: 85%; padding: 10px 14px; border-radius: 16px; font-size: 15px; line-height: 1.5; }
-  .user { align-self: flex-end; background: #ff5da2; color: white; }
-  .selvi { align-self: flex-start; background: #f1f1f1; color: #222; }
-  .pedoman { font-size: 11px; color: #888; margin-top: 6px; background: #fff; padding: 6px 8px; border-radius: 8px; border: 1px dashed #ddd; }
-  .input-area { display: flex; gap: 8px; padding: 12px; border-top: 1px solid #eee; }
-  input { flex: 1; padding: 12px; border: 1px solid #ddd; border-radius: 20px; outline: none; font-size: 15px; }
-  button { background: #ff5da2; color: white; border: none; padding: 0 20px; border-radius: 20px; font-weight: bold; cursor: pointer; }
-  button:active { opacity: 0.7; }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div class="header">Selvi 💬<small>Ngomong pake pedoman 8 tabel</small></div>
-  <div id="chat"></div>
-  <div class="input-area">
-    <input id="input" placeholder="Ketik... misal: jalan" autocomplete="off" />
-    <button id="btnKirim" type="button">Kirim</button>
-  </div>
-</div>
-
 <script>
-  const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-  const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-  const chatEl = document.getElementById('chat');
-  const inputEl = document.getElementById('input');
-  const btnEl = document.getElementById('btnKirim');
-
-  function tambahBubble(teks, siapa, pedomanHtml = '') {
-    const div = document.createElement('div');
-    div.className = 'bubble ' + siapa;
-    div.innerHTML = teks + pedomanHtml;
-    chatEl.appendChild(div);
-    chatEl.scrollTop = chatEl.scrollHeight;
-  }
-
-  function pecahKataDepan(kata) {
-    const depan = ['kepada', 'pada', 'dari', 'ke', 'di'];
-    for (const d of depan) {
-      if (kata.startsWith(d) && kata.length > d.length) return d;
-    }
-    return kata;
-  }
-  function ambilSemuaKata(pesan) {
-    return pesan.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
-  }
-  async function cariPedoman(kata) {
-    const { data, error } = await supabase.rpc('cari_pedoman', { kata_input: kata });
-    if (error || !data || data.length === 0) return null;
-    return data[0];
-  }
-  async function cariTemen(p) {
-    const { data } = await supabase.from(p.out_tabel).select('kata, kategori, lawan, sama, tujuan').or(`tujuan.eq.${p.out_tujuan},kategori.eq.${p.out_kategori}`).neq('kata', p.out_kata).limit(3);
-    return data || [];
-  }
-
-  async function selviBalas(pesanUser) {
-    const semuaKata = ambilSemuaKata(pesanUser);
-    let p = null; let kataKetemu = '';
-    for (let i = semuaKata.length - 1; i >= 0; i--) {
-      let k = semuaKata[i]; let kCek = pecahKataDepan(k);
-      let hasil = await cariPedoman(kCek);
-      if (hasil) { p = hasil; kataKetemu = k; break; }
-      if (kCek !== k) { hasil = await cariPedoman(k); if (hasil) { p = hasil; kataKetemu = k; break; } }
-    }
-    if (!p) return { teks: `Hmm, dari "${pesanUser}" aku belum nemu kata yang ada di pedoman. Coba <b>jalan</b> / <b>wah</b> / <b>dan</b> / <b>di</b>`, pedoman: '' };
-    const temen = await cariTemen(p);
-    const mode = Math.random();
-    let kataPilihan, alasan, modeLabel;
-    if (mode < 0.4 && p.out_sama) { kataPilihan = p.out_sama; alasan = `sama kayak "${p.out_kata}"`; modeLabel = 'MODE SAMA'; }
-    else if (mode < 0.7 && p.out_lawan) { kataPilihan = p.out_lawan; alasan = `lawannya "${p.out_kata}"`; modeLabel = 'MODE LAWAN'; }
-    else if (temen.length > 0) { kataPilihan = temen[0].kata; alasan = `tujuannya sama, ${temen[0].tujuan}`; modeLabel = 'MODE TEMEN'; }
-    else { kataPilihan = p.out_sama || p.out_kata; alasan = `sama kayak "${p.out_kata}"`; modeLabel = 'MODE SAMA'; }
-    let teks = '';
-    if (p.out_tabel === 'kata_depan') teks = `Kamu bilang "<b>${kataKetemu}</b>" ya, itu kan ada kata depan "<b>${p.out_kata}</b>" kategori <b>${p.out_kategori}</b>, tujuannya <b>${p.out_tujuan}</b>. Kalau pake "${kataPilihan}" (${alasan}), gimana?`;
-    else if (p.out_tabel === 'kata_seru') teks = `<b>${p.out_kata.toUpperCase()}!</b> Kamu lagi ${p.out_tujuan} ya? Itu kan kata seru kategori <b>${p.out_kategori}</b>. Kalau aku bilang "${kataPilihan}" (${alasan}), masih nyambung gak?`;
-    else if (p.out_tabel === 'kata_sambung') teks = `Kamu pake kata sambung "<b>${p.out_kata}</b>" nih, kategori <b>${p.out_kategori}</b>, tujuannya <b>${p.out_tujuan}</b>. Kalau diganti "${kataPilihan}" (${alasan}), maksudnya masih sama gak?`;
-    else teks = `Kamu bilang "<b>${p.out_kata}</b>" ya, itu kan ${p.out_tabel} kategori <b>${p.out_kategori}</b>, tujuannya <b>${p.out_tujuan}</b>. Kalau pake "<b>${kataPilihan}</b>" (${alasan}), gimana?`;
-    const pedomanHtml = `<div class="pedoman">📖 PEDOMAN: ${p.out_tabel} | kata=${p.out_kata} | kategori=${p.out_kategori} | lawan=${p.out_lawan} | sama=${p.out_sama} | tujuan=${p.out_tujuan} | ${modeLabel} -> "${kataPilihan}"</div>`;
-    return { teks, pedoman: pedomanHtml };
-  }
-
-  async function kirim() {
-    const teks = inputEl.value.trim();
-    if (!teks) { inputEl.focus(); return; }
-    tambahBubble(teks, 'user');
-    inputEl.value = '';
-    tambahBubble('Selvi lagi mikir pake pedoman...', 'selvi');
-    const loading = chatEl.lastChild;
-    try {
-      const hasil = await selviBalas(teks);
-      loading.remove();
-      tambahBubble(hasil.teks, 'selvi', hasil.pedoman);
-    } catch(e) {
-      loading.remove();
-      tambahBubble('Error: ' + e.message, 'selvi');
-      console.error(e);
-    }
-    inputEl.focus();
-  }
-
-  btnEl.addEventListener('click', kirim);
-  inputEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') kirim(); });
-  tambahBubble('Hai! Aku Selvi. Coba ketik <b>jalan</b> 👇', 'selvi');
+const supabase = window.supabase.createClient("https://msfzsebownnsrpyjusoc.supabase.co", "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq");
+document.getElementById('btn').addEventListener('click', async () => {
+  const el = document.getElementById('hasil');
+  el.textContent = "Lagi ngetes...\n";
+  try {
+    const r1 = await supabase.rpc('cari_pedoman', { kata_input: 'jalan' });
+    el.textContent += "TEST 1 - cari_pedoman('jalan'):\n" + JSON.stringify(r1, null, 2) + "\n\n";
+    const r2 = await supabase.from('kata_kerja').select('*').limit(1);
+    el.textContent += "TEST 2 - select kata_kerja:\n" + JSON.stringify(r2, null, 2);
+  } catch(e) { el.textContent += "ERROR: " + e.message; }
+});
 </script>
-</body>
-</html>
+</body></html>

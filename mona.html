@@ -83,77 +83,101 @@
     kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
   }
 
-  function cariAtomDiTeks(t, jenis){
-    for(let a of ATOM.filter(x => x.jenis === jenis)){
-      if(t.includes(a.kata)) return a.kata;
-    }
-    return null;
-  }
-
   function monaMikir(teksUser){
     const t = teksUser.toLowerCase();
     const h = jamAsliJakarta().getHours();
-    const waktuBenar = waktuDariJam(h);
+    const waktuSekarang = waktuDariJam(h);
 
-    // 1. KOREKSI SAPAAN - dirakit 100% dari atom, tanpa template
-    // Butuh di DB: jenis='S' , jenis='K' isi pagi/siang/sore/malam, jenis='koreksi' isi kata penanda salah, jenis='sapaan'
-    // Contoh atom koreksi di DB: bukan, salah, masih, sekarang
-    let sapaanDisebut = null;
+    // LANGKAH 1: BACA KALIMAT UTUH - tentukan ARAH dari kombinasi kata, bukan 1 kata
+    let arah = 'umum';
+    if(t.includes('selamat')) arah = 'sapaan';
+    else if(t.includes('enaknya') || t.includes('mending') || t.includes('saran') || t.includes('bagusnya') || t.includes('kemana') || t.includes('dimana') || t.includes('apa ya') || t.includes('gimana') || t.includes('bagaimana')) arah = 'minta_saran';
+    else if(t.includes('bosen') || t.includes('bosan') || t.includes('gabut')) arah = 'bosen';
+    else if(t.includes('mau') || t.includes('pengen') || t.includes('ingin')) arah = 'keinginan';
+    else if(t.includes('jangan') || t.includes('gak boleh') || t.includes('tidak boleh')) arah = 'larangan';
+    else if(t.includes('sudah') || t.includes('udah') || t.includes('belum')) arah = 'status';
+    else if(t.includes('kenapa') || t.includes('mengapa')) arah = 'alasan';
+
+    // LANGKAH 2: WAKTU TARGET dari kalimat utuh
+    // Kalau kakak sebut waktu, pakai itu. Kalau tidak disebut, baru pakai jam sekarang.
+    let waktuTarget = waktuSekarang;
     for(let w of ['pagi','siang','sore','malam']){
-      if(t.includes('selamat '+w)) sapaanDisebut = w;
+      if(t.includes(w)) waktuTarget = w;
     }
-    if(sapaanDisebut && sapaanDisebut !== waktuBenar){
-      const s = pilihAtom('S');
-      const kBenar = pilihAtom('K', waktuBenar);
-      const koreksi = pilihAtom('koreksi');
-      const kSalah = pilihAtom('K', sapaanDisebut);
-      return [s, kBenar, koreksi, kSalah].filter(Boolean).join(' ');
+    // Penanda masa: nanti / besok / tadi / kemarin tidak mengubah waktuTarget, waktuTarget tetap dari kata waktu
+
+    // LANGKAH 3: TOPIK dari kalimat utuh
+    // Ambil P yang paling panjang / paling spesifik yang ada di kalimat
+    let pUser = null;
+    let bestLen = 0;
+    for(let a of ATOM.filter(x => x.jenis === 'P')){
+      if(t.includes(a.kata) && a.kata.length > bestLen){
+        pUser = a.kata; bestLen = a.kata.length;
+      }
     }
-    if(sapaanDisebut && sapaanDisebut === waktuBenar){
-      const s = pilihAtom('S');
-      const p = pilihAtom('P');
-      const sapaan = pilihAtom('sapaan');
+    // O yang disebut kakak di kalimat utuh, jangan diganti
+    let oUser = null;
+    let bestOLen = 0;
+    for(let a of ATOM.filter(x => x.jenis === 'O')){
+      if(t.includes(a.kata) && a.kata.length > bestOLen){
+        oUser = a.kata; bestOLen = a.kata.length;
+      }
+    }
+
+    // LANGKAH 4: SAPAAN - koreksi pakai waktuSekarang, bukan waktuTarget
+    if(arah === 'sapaan'){
+      let sapaanDisebut = null;
+      for(let w of ['pagi','siang','sore','malam']) if(t.includes('selamat '+w)) sapaanDisebut = w;
+      if(sapaanDisebut && sapaanDisebut !== waktuSekarang){
+        const s = pilihAtom('S');
+        const kBenar = pilihAtom('K', waktuSekarang);
+        const koreksi = pilihAtom('koreksi');
+        const kSalah = pilihAtom('K', sapaanDisebut);
+        return [s, kBenar, koreksi, kSalah].filter(Boolean).join(' ');
+      }
+      const s = pilihAtom('S'); const p = pilihAtom('P'); const sapaan = pilihAtom('sapaan');
       return [s, p, sapaan].filter(Boolean).join(' ');
     }
 
-    // 2. BOSEN - dirakit dari atom + pasangan, tanpa template
-    // Butuh di DB: jenis='bosen' dan pasangan untuk kata_kerja yang cocok dengan waktuBenar
-    if(t.includes('bosen') || t.includes('bosan')){
+    // LANGKAH 5: MINTA SARAN / KEINGINAN / BOSEN - jawab sesuai arah + topik + waktuTarget
+    if(arah === 'minta_saran' || arah === 'keinginan' || arah === 'bosen'){
       const s = pilihAtom('S');
-      const p = pilihAtom('P');
-      let pasanganWaktu = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuBenar);
-      if(!pasanganWaktu.length) pasanganWaktu = PASANGAN.filter(x => x.kata_kerja === p);
-      let o = pasanganWaktu.length ? pasanganWaktu[Math.floor(Math.random()*pasanganWaktu.length)].kata_benda : pilihAtom('O');
-      const k = pilihAtom('K', waktuBenar);
-      const bosen = pilihAtom('bosen');
-      return [s, p, o, k, bosen].filter(Boolean).join(' ');
-    }
-
-    // 3. UMUM P + O dari pasangan, filter keterangan = waktuBenar dulu biar nyambung jam
-    let pUser = cariAtomDiTeks(t, 'P');
-    let oUser = cariAtomDiTeks(t, 'O');
-
-    if(pUser){
-      let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser && x.keterangan === waktuBenar);
-      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
-      let oPilihan = oUser;
-      if(!oPilihan && pasanganBoleh.length) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-      if(oUser && pasanganBoleh.length && !pasanganBoleh.some(x => x.kata_benda === oUser)){
-        oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-      }
-      const s = pilihAtom('S');
-      const k = pilihAtom('K', waktuBenar);
+      let pasanganBoleh = [];
+      if(pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser && x.keterangan === waktuTarget);
+      if(!pasanganBoleh.length && pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
+      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.keterangan === waktuTarget);
+      let oPilihan = null;
+      if(oUser) oPilihan = oUser;
+      else if(pasanganBoleh.length) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+      else oPilihan = pilihAtom('O');
+      const k = pilihAtom('K', waktuTarget);
       const ajakan = pilihAtom('ajakan');
       return [s, pUser, oPilihan, k, ajakan].filter(Boolean).join(' ');
     }
 
-    // 4. Fallback - tetap dari atom + pasangan, bukan kalimat jadi
+    // LANGKAH 6: LARANGAN / STATUS / ALASAN - tetap dari atom + pasangan, pakai waktuTarget
+    if(arah === 'larangan' || arah === 'status' || arah === 'alasan'){
+      const s = pilihAtom('S');
+      const p = pUser || pilihAtom('P');
+      let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
+      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
+      let o = oUser;
+      if(!o && pasanganBoleh.length) o = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+      if(!o) o = pilihAtom('O');
+      const k = pilihAtom('K', waktuTarget);
+      const ajakan = pilihAtom('ajakan');
+      return [s, p, o, k, ajakan].filter(Boolean).join(' ');
+    }
+
+    // LANGKAH 7: UMUM - fallback, tetap pakai waktuTarget
     const s = pilihAtom('S');
-    const p = pilihAtom('P');
-    let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuBenar);
+    const p = pUser || pilihAtom('P');
+    let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
     if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
-    let o = pasanganBoleh.length ? pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda : pilihAtom('O');
-    const k = pilihAtom('K', waktuBenar);
+    let o = oUser;
+    if(!o && pasanganBoleh.length) o = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+    if(!o) o = pilihAtom('O');
+    const k = pilihAtom('K', waktuTarget);
     const sapaan = pilihAtom('sapaan');
     return [s, p, o, k, sapaan].filter(Boolean).join(' ');
   }

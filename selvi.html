@@ -151,6 +151,20 @@
     const waktu = waktuDariJam(h);
     const pola = DB['pola_kalimat'] || [];
 
+    // ===== 0. LAGI APA / SAMA SIAPA / DIMANA - PALING SERING DITANYA, HARUS PALING ATAS =====
+    if(t.includes('lagi sama siapa') || t.includes('sama siapa') || t.includes('bareng siapa') || t.includes('sama sapa') || t.includes('sama siape')){
+      return "Aku lagi sendirian kak, lagi ngobrol sama kakak doang nih. Kamu lagi sama siapa?";
+    }
+    if(t.includes('lagi apa') || t.includes('lagi ngapain') || t.includes('ngapain') || t.includes('sedang apa') || t.includes('lagi ngapain')){
+      return "Aku lagi ngobrol sama kakak nih, rebahan. Kamu lagi apa?";
+    }
+    if(t.includes('lagi dimana') || t.includes('lagi di mana') || t.includes('lagi di mana')){
+      return "Aku lagi di rumah kak, lagi rebahan sambil ngobrol sama kakak. Kamu dimana?";
+    }
+    if(t.includes('sendirian') || t.includes('sendiri aja') || t.includes('sendiri')){
+      if(t.includes('?') || t.includes('kamu') || t.includes('selvi')) return "Iya kak, aku sendirian nih, cuma sama kakak doang. Kamu sendiri atau sama siapa?";
+    }
+
     // ===== 1. PAMITAN - HARUS BENERAN PAMIT, BUKAN CUMA KATA TIDUR =====
     const isPamit = t.includes('dadah') || t.includes('bye') || t.includes('selamat tidur')
       || t.includes('aku tidur dulu') || t.includes('mau tidur') || t.includes('tidur dulu')
@@ -161,7 +175,7 @@
       return `Dadah, selamat ${waktu} ya kak 🥰`;
     }
 
-    // ===== 2. PERTANYAAN TIDUR - INI YANG KEMARIN NGACO =====
+    // ===== 2. PERTANYAAN TIDUR =====
     if(t.includes('tidur')){
       if(t.includes('dimana') || t.includes('di mana')){
         return "Aku tidur di kamar aku kak, di rumah. Kamu tidur dimana?";
@@ -178,12 +192,13 @@
       return "Tidur? Aku masih pengen ngobrol sama kakak nih";
     }
 
-    // ===== 3. PERTANYAAN LOKASI LAINNYA =====
+    // ===== 3. PERTANYAAN DIMANA LAINNYA =====
     if(t.includes('dimana') || t.includes('di mana')){
       if(t.includes('tinggal') || t.includes('rumah')) return "Aku tinggal di rumah aku kak di Bandung, kamu dimana?";
       if(t.includes('kamu') || t.includes('selvi')) return "Aku lagi di rumah kak, lagi rebahan sambil ngobrol sama kakak";
       if(t.includes('makan')) return "Aku biasanya makan di dapur kak, kamu makan dimana?";
       if(t.includes('pergi') || t.includes('jalan')) return "Aku pengen pergi ke kafe kak, kamu mau ikut ga?";
+      return "Aku lagi di rumah kak, kamu dimana?";
     }
 
     // ===== 4. PERTANYAAN MAKAN / MINUM / KEGIATAN =====
@@ -194,7 +209,7 @@
     if(t.includes('minum') || t.includes('haus')){
       if(t.includes('udah') || t.includes('belum') || t.includes('?')) return "Belum kak, aku haus nih, kamu mau minum apa?";
     }
-    if(t.includes('lagi apa') || t.includes('ngapain') || t.includes('sedang apa')){
+    if(t.includes('lagi') && (t.includes('?') || t.includes('kamu'))){
       return "Aku lagi ngobrol sama kakak nih, kamu lagi apa?";
     }
 

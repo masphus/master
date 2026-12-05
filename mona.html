@@ -43,11 +43,13 @@
   let ATOM = [], PASANGAN = [], SINONIM = [], KATA = [];
   let sudahLoad = false;
   let kataTerpakai = [];
+
   async function ambilTabel(nama){
     const res = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, { headers: HEADERS });
     if(!res.ok) return [];
     return await res.json();
   }
+
   async function loadDB(){
     const [atom, pasangan, sinonim, kata] = await Promise.all([
       ambilTabel('kata_atom_v2'), ambilTabel('pasangan_kata_v2'),
@@ -55,67 +57,122 @@
     ]);
     ATOM = atom; PASANGAN = pasangan; SINONIM = sinonim; KATA = kata; sudahLoad = true;
   }
+
   function jamSekarang(){ return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit", second:"2-digit", day:"2-digit", month:"2-digit", year:"numeric"}); }
   function jamAsliJakarta(){ return new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Jakarta"})); }
+  function waktuDariJam(h){
+    if(h >= 11 && h < 15) return 'siang';
+    if(h >= 15 && h < 18) return 'sore';
+    if(h >= 18 || h < 5) return 'malam';
+    return 'pagi';
+  }
+
   function tambahPesan(teks, siapa){
     const d = document.createElement('div'); d.className = 'msg ' + siapa;
     d.dataset.jam = jamSekarang(); d.dataset.siapa = siapa === 'me' ? 'KAKAK' : 'MONA'; d.dataset.teks = teks;
     d.textContent = teks; chatEl.appendChild(d); chatEl.scrollTop = chatEl.scrollHeight; return d;
   }
-  function pilihAtom(jenis){
+
+  function pilihAtom(jenis, filterKata){
     let list = ATOM.filter(x => x.jenis === jenis && !kataTerpakai.includes(x.kata));
+    if(filterKata) list = list.filter(x => x.kata === filterKata);
     if(!list.length) list = ATOM.filter(x => x.jenis === jenis);
-    if(!list.length) return null;
+    if(filterKata) list = list.filter(x => x.kata === filterKata);
+    if(!list.length) return filterKata || null;
     const p = list[Math.floor(Math.random()*list.length)];
     kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
   }
+
+  function cariAtomDiTeks(t, jenis){
+    for(let a of ATOM.filter(x => x.jenis === jenis)){
+      if(t.includes(a.kata)) return a.kata;
+    }
+    return null;
+  }
+
   function monaMikir(teksUser){
     const t = teksUser.toLowerCase();
-    let pUser = null;
-    for(let a of ATOM.filter(x => x.jenis === 'P')){ if(t.includes(a.kata)){ pUser = a.kata; break; } }
-    let oUser = null;
-    for(let a of ATOM.filter(x => x.jenis === 'O')){ if(t.includes(a.kata)){ oUser = a.kata; break; } }
-    const sapaanWaktu = ['pagi','siang','sore','malam'];
-    let sapaanDisebut = sapaanWaktu.find(w => t.includes('selamat '+w));
-    if(sapaanDisebut){
-      const h = jamAsliJakarta().getHours();
-      let waktuBenar = 'pagi';
-      if(h >= 11 && h < 15) waktuBenar = 'siang'; else if(h >= 15 && h < 18) waktuBenar = 'sore'; else if(h >= 18 || h < 5) waktuBenar = 'malam';
-      if(sapaanDisebut !== waktuBenar){
-        const s = pilihAtom('S'); const kBenar = waktuBenar; const kSalah = sapaanDisebut;
-        return [s, kBenar, kSalah].join(' ');
-      }
-      const s = pilihAtom('S'); const p = pilihAtom('P'); const sapaan = pilihAtom('sapaan');
+    const h = jamAsliJakarta().getHours();
+    const waktuBenar = waktuDariJam(h);
+
+    // 1. KOREKSI SAPAAN - dirakit 100% dari atom, tanpa template
+    // Butuh di DB: jenis='S' , jenis='K' isi pagi/siang/sore/malam, jenis='koreksi' isi kata penanda salah, jenis='sapaan'
+    // Contoh atom koreksi di DB: bukan, salah, masih, sekarang
+    let sapaanDisebut = null;
+    for(let w of ['pagi','siang','sore','malam']){
+      if(t.includes('selamat '+w)) sapaanDisebut = w;
+    }
+    if(sapaanDisebut && sapaanDisebut !== waktuBenar){
+      const s = pilihAtom('S');
+      const kBenar = pilihAtom('K', waktuBenar);
+      const koreksi = pilihAtom('koreksi');
+      const kSalah = pilihAtom('K', sapaanDisebut);
+      return [s, kBenar, koreksi, kSalah].filter(Boolean).join(' ');
+    }
+    if(sapaanDisebut && sapaanDisebut === waktuBenar){
+      const s = pilihAtom('S');
+      const p = pilihAtom('P');
+      const sapaan = pilihAtom('sapaan');
       return [s, p, sapaan].filter(Boolean).join(' ');
     }
+
+    // 2. BOSEN - dirakit dari atom + pasangan, tanpa template
+    // Butuh di DB: jenis='bosen' dan pasangan untuk kata_kerja yang cocok dengan waktuBenar
+    if(t.includes('bosen') || t.includes('bosan')){
+      const s = pilihAtom('S');
+      const p = pilihAtom('P');
+      let pasanganWaktu = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuBenar);
+      if(!pasanganWaktu.length) pasanganWaktu = PASANGAN.filter(x => x.kata_kerja === p);
+      let o = pasanganWaktu.length ? pasanganWaktu[Math.floor(Math.random()*pasanganWaktu.length)].kata_benda : pilihAtom('O');
+      const k = pilihAtom('K', waktuBenar);
+      const bosen = pilihAtom('bosen');
+      return [s, p, o, k, bosen].filter(Boolean).join(' ');
+    }
+
+    // 3. UMUM P + O dari pasangan, filter keterangan = waktuBenar dulu biar nyambung jam
+    let pUser = cariAtomDiTeks(t, 'P');
+    let oUser = cariAtomDiTeks(t, 'O');
+
     if(pUser){
-      const pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
+      let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser && x.keterangan === waktuBenar);
+      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
       let oPilihan = oUser;
       if(!oPilihan && pasanganBoleh.length) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-      if(oUser && pasanganBoleh.length && !pasanganBoleh.some(x => x.kata_benda === oUser)) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-      const s = pilihAtom('S'); const k = pilihAtom('K'); const ajakan = pilihAtom('ajakan');
+      if(oUser && pasanganBoleh.length && !pasanganBoleh.some(x => x.kata_benda === oUser)){
+        oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+      }
+      const s = pilihAtom('S');
+      const k = pilihAtom('K', waktuBenar);
+      const ajakan = pilihAtom('ajakan');
       return [s, pUser, oPilihan, k, ajakan].filter(Boolean).join(' ');
     }
-    const s = pilihAtom('S'); const p = pilihAtom('P');
-    const pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
+
+    // 4. Fallback - tetap dari atom + pasangan, bukan kalimat jadi
+    const s = pilihAtom('S');
+    const p = pilihAtom('P');
+    let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuBenar);
+    if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
     let o = pasanganBoleh.length ? pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda : pilihAtom('O');
-    const k = pilihAtom('K'); const sapaan = pilihAtom('sapaan');
+    const k = pilihAtom('K', waktuBenar);
+    const sapaan = pilihAtom('sapaan');
     return [s, p, o, k, sapaan].filter(Boolean).join(' ');
   }
+
   async function kirim(){
     const teks = inputEl.value.trim(); if(!teks || lagiLoading) return; lagiLoading = true;
     tambahPesan(teks, 'me'); inputEl.value = ''; inputEl.focus();
     const loading = tambahPesan('...', 'mona'); if(!sudahLoad) await loadDB();
     const jawaban = monaMikir(teks); loading.textContent = jawaban; loading.dataset.teks = jawaban; loading.dataset.jam = jamSekarang(); lagiLoading = false;
   }
+
   function copyChat(){
     let isi = "CHAT MONA - COPY BUAT AI - JANGAN DIUBAH JAMNYA\nTanggal COPY: " + jamSekarang() + " WIB\n" + "=".repeat(60) + "\n\n";
     document.querySelectorAll('#chat .msg').forEach(m=>{ isi += `[${m.dataset.jam}] ${m.dataset.siapa}: ${m.dataset.teks}\n`; });
     isi += "\n=== AKHIR CHAT ==="; navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy!"));
   }
-  function bersihin(){ chatEl.innerHTML = ""; tambahPesan('Hai kak!', 'mona'); }
+  function bersihin(){ chatEl.innerHTML = ""; }
   inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') kirim(); });
-  loadDB(); tambahPesan('Hai kak!', 'mona');
+  loadDB();
 </script>
 </body>
 </html>

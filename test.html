@@ -1,62 +1,78 @@
 <!DOCTYPE html>
 <html>
 <body style="font-family:sans-serif;padding:15px;background:#ffeef5">
-<h2>🏠 Rumah Selvi - Pake Semua Bahan</h2>
-<p id="status">Lagi nyambung...</p>
-<div id="chat" style="background:#fff;padding:12px;border-radius:12px;height:340px;overflow:auto"></div>
-<input id="pesan" style="width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #ddd" placeholder="coba: aku sedih / aku capek / aku marah" onkeydown="if(event.key==='Enter')kirim()">
+<h2>🏠 Rumah Selvi - 9 Tabel</h2>
+<p id="status">Lagi nyambung ke 9 tabel...</p>
+<div id="chat" style="background:#fff;padding:12px;border-radius:12px;height:360px;overflow:auto"></div>
+<input id="pesan" style="width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #ddd" placeholder="coba: mau jalan kemana / aku sedih / wah aku senang banget" onkeydown="if(event.key==='Enter')kirim()">
 <button onclick="kirim()" style="width:100%;padding:12px;background:#ff69b4;color:#fff;border:none;border-radius:12px;margin-top:10px">Kirim</button>
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-let DATA=[];
+let DB={}; // DB['kata_sifat'] = [...], DB['kata_kerja'] = [...], dll
+let SEMUA=[]; // gabungan semua kata dari 9 tabel
+const TABELS=["aturan_selvi","kata_benda","kata_depan","kata_ganti","kata_kerja","kata_keterangan","kata_sambung","kata_seru","kata_sifat"];
+
 async function load(){
-  let r=await fetch(`${URL}/rest/v1/kata_sifat?select=kata,lawan,sama,tujuan,kategori`,{headers:{apikey:KEY,Authorization:"Bearer "+KEY}});
-  DATA=await r.json();
-  document.getElementById("status").innerText="✅ Nyambung! Hafal "+DATA.length+" kata dari 13 kategori";
-  document.getElementById("chat").innerHTML="<div>Haii! Sekarang aku pake semua bahan. Coba <b>aku sedih</b> 3x, liat kalimatku beda terus</div>";
+  for(let t of TABELS){
+    let r=await fetch(`${URL}/rest/v1/${t}?select=kata,lawan,sama,tujuan,kategori`,{headers:{apikey:KEY,Authorization:"Bearer "+KEY}});
+    let data=await r.json();
+    DB[t]=data;
+    data.forEach(x=> SEMUA.push({...x, tabel:t}));
+  }
+  document.getElementById("status").innerText=`✅ Nyambung! Total ${SEMUA.length} kata dari 9 tabel`;
+  document.getElementById("chat").innerHTML="<div>Haii! Sekarang aku hafal 9 tabel. Coba <b>mau jalan kemana</b> atau <b>aku sedih</b></div>";
 }
-function acak(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function acak(arr){ return arr.filter(Boolean)[Math.floor(Math.random()*arr.filter(Boolean).length)] || {kata:"",lawan:"",sama:"",tujuan:""}; }
+function cari(kata){ return SEMUA.find(x=> kata.toLowerCase().includes(x.kata.toLowerCase())); }
+function dari(tabel){ return DB[tabel]||[]; }
+
 function kirim(){
   let inp=document.getElementById("pesan"); if(!inp.value) return;
-  let teks=inp.value.toLowerCase();
-  let k = DATA.find(x=>teks.includes(x.kata.toLowerCase()));
+  let teksAsli=inp.value;
+  let teks=teksAsli.toLowerCase();
   let jawab="";
-  if(!k){ jawab="Kata itu belum ada di databaseku"; }
-  else {
-    // BAHAN 1: Kata utama + lawan + sama + tujuan (dari baris itu sendiri)
-    // BAHAN 2: Teman se-kategori (dari 102 kata lainnya!)
-    let teman = DATA.filter(x=> x.kategori===k.kategori && x.kata!==k.kata);
-    let teman1 = teman.length ? acak(teman) : k;
-    let teman2 = teman.length>1 ? acak(teman) : k;
-    
-    // BAHAN 3: Cek positif / negatif dari lawan
-    let isPositif = DATA.some(x=> x.lawan && x.lawan.toLowerCase()===k.kata.toLowerCase());
 
-    // RAKIT dari BANYAK BAHAN, bukan 1 kata:
-    let pembuka = acak([
-      `Kamu lagi ${k.kata} ya, yang di kategori ${k.kategori}`,
-      `Kedengeran kamu ${k.kata}, mirip kayak lagi ${teman1.kata} juga ya`,
-      `Jadi rasanya ${k.kata} gitu, bukan cuma ${teman2.kata} doang ya`
-    ]);
-    let penjelasan = k.sama ? `, rasanya kayak ${k.sama}, yang ${k.tujuan||''}` : `, yang ${k.tujuan||''}`;
-    let tambahan = "";
-    if(teman1 && teman1.lawan){
-      tambahan = acak([
-        `, aku juga liat kamu kadang ${teman1.kata}, tapi lawan-nya kan ${teman1.lawan}`,
-        `, kalau ${teman1.kata} aja bisa jadi ${teman1.lawan}, kamu yang ${k.kata} juga bisa`,
-        `, temennya ${k.kata} itu ${teman1.kata}, dua-duanya di kategori ${k.kategori}`
-      ]);
-    }
-    let penutup = "";
-    if(isPositif){
-      penutup = `. Aku seneng kamu ${k.kata}, pertahanin, jangan sampe jadi ${k.lawan} apalagi jadi ${teman1.kata}`;
-    } else {
-      penutup = `. Gapapa ${k.kata} dulu, nanti kita ubah pelan-pelan jadi ${k.lawan}, biar gak jadi ${teman2.kata} lagi`;
-    }
-    jawab = pembuka + penjelasan + tambahan + penutup;
+  // 1. CARI kata yang user ketik di SEMUA 9 tabel, bukan cuma kata_sifat
+  let ketemuSifat = dari("kata_sifat").find(x=>teks.includes(x.kata.toLowerCase()));
+  let ketemuKerja = dari("kata_kerja").find(x=>teks.includes(x.kata.toLowerCase()));
+  let ketemuBenda = dari("kata_benda").find(x=>teks.includes(x.kata.toLowerCase()));
+  let ketemuSeru = dari("kata_seru").find(x=>teks.includes(x.kata.toLowerCase()));
+  let ketemuKet = dari("kata_keterangan").find(x=>teks.includes(x.kata.toLowerCase()));
+
+  // 2. AMBIL BAHAN ACAK dari 9 tabel buat ngerakit kalimat baru
+  let seru = acak(dari("kata_seru"));
+  let ganti = acak(dari("kata_ganti"));
+  let kerja = acak(dari("kata_kerja"));
+  let benda = acak(dari("kata_benda"));
+  let sifat = acak(dari("kata_sifat"));
+  let ket = acak(dari("kata_keterangan"));
+  let sambung = acak(dari("kata_sambung"));
+  let depan = acak(dari("kata_depan"));
+  let aturan = dari("aturan_selvi").length ? acak(dari("aturan_selvi")) : null;
+
+  // 3. RAKIT BERDASARKAN APA YANG USER KETIK
+  if(ketemuSifat){
+    // Kalau ada kata sifat, pake lawan + sama + tujuan-nya + teman se-kategori
+    let teman = dari("kata_sifat").filter(x=>x.kategori===ketemuSifat.kategori && x.kata!==ketemuSifat.kata);
+    let t1 = teman.length? acak(teman): ketemuSifat;
+    let isPositif = SEMUA.some(x=> x.lawan && x.lawan.toLowerCase()===ketemuSifat.kata.toLowerCase());
+    jawab = `${seru.kata} ${ganti.kata} liat kamu ${ketemuSifat.kata} ${sambung.kata} kayak ${ketemuSifat.sama||t1.kata}, ${ketemuSifat.tujuan||''} ${sambung.kata} aku temenin ${ket} sampe kamu ${isPositif? ketemuSifat.kata : ketemuSifat.lawan} ${depan.kata} ${benda.kata}`;
+  } else if(ketemuKerja || teks.includes("jalan") || teks.includes("pergi") || teks.includes("main") || teks.includes("kemana")){
+    // Kalau ada kata kerja / jalan, pake bahan kata_kerja + kata_benda + kata_depan
+    let kerjaUser = ketemuKerja ? ketemuKerja.kata : "jalan";
+    let bendaUser = ketemuBenda ? ketemuBenda.kata : benda.kata;
+    jawab = `${seru.kata}! Kamu mau ${kerjaUser} ${depan.kata} ${bendaUser} ya? ${ganti.kata} temenin ${ket} ya, ${sambung.kata} kita ${acak(dari("kata_kerja")).kata} bareng sampe ${sifat.kata} jadi ${sifat.lawan}. ${aturan? aturan.kata+' '+aturan.tujuan : ''}`;
+  } else if(ketemuSeru || ketemuKet){
+    jawab = `${seru.kata}! ${ganti.kata} denger kamu ngomong ${ketemuSeru? ketemuSeru.kata : ketemuKet.kata} ${ket} gitu, jadi ${sifat.kata} deh. Cerita dong ${sambung.kata} kita ${kerja.kata} ${depan.kata} ${benda.kata} bareng?`;
+  } else {
+    // Kalau gak ketemu sama sekali, JANGAN bilang "belum ada". Rakit dari 9 tabel aja!
+    jawab = `${seru.kata} "${teksAsli}" ya? ${ganti.kata} dengerin ${ket} kok. Itu bikin kamu ${sifat.kata} ya? ${sambung.kata} kalau ${sifat.kata}, lawan-nya kan ${sifat.lawan}. Mau ${kerja.kata} ${depan.kata} ${benda.kata} biar jadi ${sifat.lawan} gak?`;
   }
-  document.getElementById("chat").innerHTML+=`<div style="text-align:right;background:#ff69b4;color:#fff;padding:8px;border-radius:12px;margin:8px 0">${inp.value}</div><div style="background:#fff0f5;padding:8px;border-radius:12px;margin:8px 0">${jawab}</div>`;
+
+  // Bersihin spasi ganda & kata undefined
+  jawab = jawab.replace(/undefined/g,"").replace(/\s+/g," ").trim();
+  document.getElementById("chat").innerHTML+=`<div style="text-align:right;background:#ff69b4;color:#fff;padding:8px;border-radius:12px;margin:8px 0">${teksAsli}</div><div style="background:#fff0f5;padding:8px;border-radius:12px;margin:8px 0">${jawab}</div>`;
   inp.value="";
 }
 load();

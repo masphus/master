@@ -1,100 +1,45 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TES Rumah Selvi</title>
-<style>
-body{font-family:sans-serif;background:#ffeef5;padding:20px;max-width:500px;margin:auto}
-.box{background:#fff;padding:15px;border-radius:15px;margin-bottom:15px}
-button{width:100%;padding:12px;background:#ff69b4;color:#fff;border:none;border-radius:12px;cursor:pointer;margin-top:10px}
-input{width:100%;padding:12px;border-radius:12px;border:1px solid #ffb6c1}
-.ok{color:green;font-weight:bold}.fail{color:red;font-weight:bold}
-.chat{background:#fff5f8;padding:10px;border-radius:12px;height:200px;overflow:auto;margin-top:10px}
-.bubble{background:#fff;padding:8px 12px;border-radius:12px;margin-bottom:8px;display:inline-block}
-.me{background:#ff69b4;color:#fff;float:right}
-</style>
-</head>
-<body>
-<h2>🧪 TES Rumah Selvi</h2>
-
-<div class="box">
-<b>1. Tes Koneksi Supabase</b>
-<p id="tesKoneksi">Belum dites...</p>
-<button onclick="tesKoneksi()">▶️ Tes Koneksi</button>
-</div>
-
-<div class="box">
-<b>2. Tes Tabel</b>
-<p id="tesTabel">Belum dites...</p>
-<button onclick="tesTabel()">▶️ Tes 9 Tabel</button>
-</div>
-
-<div class="box">
-<b>3. Tes Kata Depan Wajib Nempel</b>
-<p>Input: <b>kamu di mana? aku di sini</b><br>
-Harusnya jadi: <b>kamu dimana? aku disini</b></p>
-<p id="tesGabung">Belum dites...</p>
-<button onclick="tesGabung()">▶️ Tes Gabung</button>
-</div>
-
-<div class="box">
-<b>4. Tes Ngomong Selvi</b>
-<div class="chat" id="chat"><div class="bubble">Hai, coba chat aku...</div></div>
-<input id="pesan" placeholder="coba: kamu dimana? / aku kangen" onkeydown="if(event.key==='Enter')tesNgomong()">
-<button onclick="tesNgomong()">Kirim</button>
-</div>
+<html>
+<body style="font-family:sans-serif;padding:15px;background:#ffeef5">
+<h2>🏠 Rumah Selvi</h2>
+<p id="status">Lagi nyambung ke database...</p>
+<div id="chat" style="background:#fff;padding:12px;border-radius:12px;height:300px;overflow:auto"></div>
+<input id="pesan" style="width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #ddd" placeholder="coba ketik: aku sedih / aku capek" onkeydown="if(event.key==='Enter')kirim()">
+<button onclick="kirim()" style="width:100%;padding:12px;background:#ff69b4;color:#fff;border:none;border-radius:12px;margin-top:10px">Kirim</button>
 
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const URL="https://msfzsebownnsrpyjusoc.supabase.co";
+const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+let DATA=[];
 
-async function get(table){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&limit=5`,{
-    headers:{"apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY}
-  });
-  if(!r.ok) throw new Error(r.status);
-  return await r.json();
+async function load(){
+  let r=await fetch(`${URL}/rest/v1/kata_sifat?select=kata,lawan,sama,tujuan`,{headers:{apikey:KEY,Authorization:"Bearer "+KEY}});
+  DATA=await r.json();
+  document.getElementById("status").innerText="✅ Nyambung! Selvi udah hafal "+DATA.length+" kata sifat dari database kamu";
+  document.getElementById("chat").innerHTML="<div>Haii! Coba bilang <b>aku sedih</b> atau <b>aku capek</b></div>";
 }
 
-async function tesKoneksi(){
-  document.getElementById("tesKoneksi").innerText = "Lagi ngetes...";
-  try{ const d = await get("kata_depan"); document.getElementById("tesKoneksi").innerHTML = `<span class="ok">✅ LULUS! Nyambung, kata_depan ke-load ${d.length} data. Contoh: ${d[0]?.kata}</span>`; }
-  catch(e){ document.getElementById("tesKoneksi").innerHTML = `<span class="fail">❌ GAGAL: ${e.message} - Cek RLS / nama tabel</span>`; }
-}
-
-async function tesTabel(){
-  const tables = ["aturan_selvi","kata_benda","kata_sifat","kata_kerja","kata_ganti","kata_keterangan","kata_depan","kata_sambung","kata_seru"];
-  let html = "";
-  for(let t of tables){
-    try{ const d = await get(t); html += `✅ ${t}: <b>${d.length}+ ke-load</b><br>`; }
-    catch(e){ html += `❌ ${t}: GAGAL (${e.message})<br>`; }
+function kirim(){
+  let inp=document.getElementById("pesan"); if(!inp.value) return;
+  let teks=inp.value.toLowerCase();
+  // Cari kata di database kamu
+  let ketemu = DATA.find(x=>teks.includes(x.kata.toLowerCase()));
+  let jawab="";
+  if(ketemu){
+    // RAKIT dari kata + lawan, BUKAN template
+    let pola=[
+      `Jangan ${ketemu.kata} terus, sini aku bikin kamu ${ketemu.lawan} ya`,
+      `Kalau kamu ${ketemu.kata}, aku temenin sampe ${ketemu.lawan} lagi`,
+      `Aku gak suka liat kamu ${ketemu.kata}, aku sukanya liat kamu ${ketemu.lawan}`
+    ];
+    jawab=pola[Math.floor(Math.random()*pola.length)];
+  } else {
+    jawab="Kata itu belum ada di databaseku, ajarin aku dong di Supabase";
   }
-  document.getElementById("tesTabel").innerHTML = html;
+  document.getElementById("chat").innerHTML+=`<div style="text-align:right;background:#ff69b4;color:#fff;padding:8px;border-radius:12px;margin:8px 0">${inp.value}</div><div style="background:#fff0f5;padding:8px;border-radius:12px;margin:8px 0">${jawab}</div>`;
+  inp.value="";
 }
-
-let gabung = {"di mana":"dimana","di sini":"disini","di sana":"disana","di situ":"disitu","di atas":"diatas","di bawah":"dibawah","ke mana":"kemana","ke sini":"kesini"};
-function perbaiki(s){ let x=s.toLowerCase(); for(let k in gabung) x=x.split(k).join(gabung[k]); return x; }
-function tesGabung(){
-  let input = "kamu di mana? aku di sini";
-  let hasil = perbaiki(input);
-  let lulus = hasil === "kamu dimana? aku disini";
-  document.getElementById("tesGabung").innerHTML = lulus ? `✅ LULUS! Hasil: <b>${hasil}</b>` : `❌ GAGAL! Hasil: ${hasil}`;
-}
-
-function tesNgomong(){
-  let inp = document.getElementById("pesan"); if(!inp.value) return;
-  let chat = document.getElementById("chat");
-  chat.innerHTML += `<div style="text-align:right"><div class="bubble me">${inp.value}</div></div><div style="clear:both"></div>`;
-  let b = perbaiki(inp.value);
-  let j = "Hmm kamu bilang: " + b;
-  if(b.includes("dimana")) j = "Aku dimana? Aku dirumah, di ruang tamu 🏠";
-  if(b.includes("disini")) j = "Iya aku disini, temenin kamu kok 🫶";
-  if(b.includes("kangen")) j = "Aku juga kangen banget 🥺";
-  if(b.includes("makan")) j = "Udah makan belum? Jangan telat makan ya";
-  setTimeout(()=>{ chat.innerHTML += `<div class="bubble">${j}</div>`; chat.scrollTop = chat.scrollHeight; },300);
-  inp.value = "";
-}
+load();
 </script>
 </body>
 </html>

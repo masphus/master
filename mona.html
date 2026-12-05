@@ -40,7 +40,7 @@
   const chatEl = document.getElementById('chat');
   const inputEl = document.getElementById('teks');
   let lagiLoading = false;
-  let ATOM = [], PASANGAN = [], SINONIM = [], KATA = [];
+  let DB = {};
   let sudahLoad = false;
   let kataTerpakai = [];
 
@@ -51,14 +51,10 @@
   }
 
   async function loadDB(){
-    const [atom, pasangan, sinonim, kata] = await Promise.all([
-      ambilTabel('kata_atom_v2'), ambilTabel('pasangan_kata_v2'),
-      ambilTabel('sinonim_v2'), ambilTabel('kata'),
-    ]);
-    ATOM = atom; PASANGAN = pasangan;
-    // FIX 1: nelangsa sudah dihapus (Pilihan A) - filter di sini juga biar aman
-    SINONIM = sinonim.filter(x => x.sinonim !== 'nelangsa' && x.kata !== 'nelangsa');
-    KATA = kata; sudahLoad = true;
+    const names = ['kata_benda','kata_depan','kata_ganti','kata_kerja','kata_keterangan','kata_sambung','kata_seru','kata_sifat'];
+    const results = await Promise.all(names.map(n => ambilTabel(n)));
+    names.forEach((n,i)=>{ DB[n]=results[i]; });
+    sudahLoad = true;
   }
 
   function jamSekarang(){ return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit", second:"2-digit", day:"2-digit", month:"2-digit", year:"numeric"}); }
@@ -76,55 +72,47 @@
     d.textContent = teks; chatEl.appendChild(d); chatEl.scrollTop = chatEl.scrollHeight; return d;
   }
 
-  // FIX 2: pilihAtom sekarang fallback ke tabel KATA kalau di ATOM gak ada
+  function ambilAcak(list){
+    if(!list.length) return null;
+    const p = list[Math.floor(Math.random()*list.length)];
+    kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
+  }
+
   function pilihAtom(jenis, filterKata){
-    // 1. Coba di ATOM dulu
-    let list = ATOM.filter(x => x.jenis === jenis && !kataTerpakai.includes(x.kata));
+    let list = [];
+    if(jenis === 'S') list = DB.kata_ganti || [];
+    else if(jenis === 'P') list = DB.kata_kerja || [];
+    else if(jenis === 'O') list = DB.kata_benda || [];
+    else if(jenis === 'K') list = DB.kata_keterangan || [];
+    else if(jenis === 'sapaan') list = DB.kata_seru || [];
+    else if(jenis === 'koreksi') list = DB.kata_sambung || [];
+    else if(jenis === 'ajakan') list = DB.kata_depan || [];
+    else list = [];
+
     if(filterKata) list = list.filter(x => x.kata === filterKata);
-    if(list.length){
-      const p = list[Math.floor(Math.random()*list.length)];
-      kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
-    }
-    // 2. Kalau ATOM kosong / udah kepakai, coba di tabel KATA
-    // mapping: koreksi -> koreksi / penanda_koreksi, ajakan -> ajakan / ajakan_lembut / rayu, sapaan -> sapaan
-    let kataList = [];
-    if(jenis === 'koreksi') kataList = KATA.filter(x => x.jenis && (x.jenis.includes('koreksi')));
-    else if(jenis === 'ajakan') kataList = KATA.filter(x => x.jenis && (x.jenis.includes('ajakan') || x.jenis.includes('rayu')));
-    else if(jenis === 'sapaan') kataList = KATA.filter(x => x.jenis === 'sapaan');
-    else kataList = KATA.filter(x => x.jenis === jenis);
-    if(filterKata) kataList = kataList.filter(x => x.kata === filterKata);
-    kataList = kataList.filter(x => !kataTerpakai.includes(x.kata));
-    if(kataList.length){
-      const p = kataList[Math.floor(Math.random()*kataList.length)];
-      kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
-    }
-    // 3. Terakhir: fallback manual biar gak null / bolong
+    let belumPakai = list.filter(x => !kataTerpakai.includes(x.kata));
+    if(belumPakai.length) return ambilAcak(belumPakai);
+    if(list.length) return ambilAcak(list);
     if(jenis === 'koreksi') return 'eh';
     if(jenis === 'ajakan') return 'yuk';
     if(jenis === 'sapaan') return 'kak';
     return filterKata || null;
   }
 
-  // FIX 3: SINONIM sekarang dipakai - cari sinonim dari kata, misal sedih -> galau
   function pakaiSinonim(kataAsal){
     if(!kataAsal) return kataAsal;
-    // di sinonim_v2: kolomnya kata / sinonim / kelompok - coba dua kemungkinan nama kolom
-    let list = SINONIM.filter(x => (x.kata === kataAsal || x.kata_asal === kataAsal));
-    if(!list.length) list = SINONIM.filter(x => x.kelompok === kataAsal);
-    if(!list.length) return kataAsal;
-    // 40% chance ganti sinonim, biar gak selalu ganti
+    const semua = Object.values(DB).flat();
+    let row = semua.find(x => x.kata === kataAsal && x.sama);
+    if(!row) return kataAsal;
     if(Math.random() > 0.4) return kataAsal;
-    const p = list[Math.floor(Math.random()*list.length)];
-    return p.sinonim || p.kata_sinonim || kataAsal;
+    return row.sama || kataAsal;
   }
 
-  // FIX 4: KATA dipakai buat rasa - ambil kata yang rasanya manis/sopan
   function pilihRasa(rasaCari){
-    let list = KATA.filter(x => x.rasa === rasaCari && !kataTerpakai.includes(x.kata));
-    if(!list.length) list = KATA.filter(x => x.rasa === rasaCari);
+    let list = (DB.kata_sifat || []).filter(x => !kataTerpakai.includes(x.kata));
+    if(!list.length) list = DB.kata_sifat || [];
     if(!list.length) return null;
-    const p = list[Math.floor(Math.random()*list.length)];
-    return p.kata;
+    return ambilAcak(list);
   }
 
   function monaMikir(teksUser){
@@ -148,27 +136,20 @@
 
     let pUser = null;
     let bestLen = 0;
-    for(let a of ATOM.filter(x => x.jenis === 'P')){
+    for(let a of (DB.kata_kerja || [])){
       if(t.includes(a.kata) && a.kata.length > bestLen){
         pUser = a.kata; bestLen = a.kata.length;
-      }
-    }
-    // Coba juga dari KATA kalau P gak ketemu di ATOM
-    if(!pUser){
-      for(let a of KATA.filter(x => x.jenis && x.jenis.includes('kerja'))){
-        if(t.includes(a.kata) && a.kata.length > bestLen){ pUser = a.kata; bestLen = a.kata.length; }
       }
     }
 
     let oUser = null;
     let bestOLen = 0;
-    for(let a of ATOM.filter(x => x.jenis === 'O')){
+    for(let a of (DB.kata_benda || [])){
       if(t.includes(a.kata) && a.kata.length > bestOLen){
         oUser = a.kata; bestOLen = a.kata.length;
       }
     }
 
-    // SAPAAN
     if(arah === 'sapaan'){
       let sapaanDisebut = null;
       for(let w of ['pagi','siang','sore','malam']) if(t.includes('selamat '+w)) sapaanDisebut = w;
@@ -184,50 +165,31 @@
       return [s, p, sapaan, rasa].filter(Boolean).join(' ');
     }
 
-    // MINTA SARAN / KEINGINAN / BOSEN
     if(arah === 'minta_saran' || arah === 'keinginan' || arah === 'bosen'){
       const s = pilihAtom('S');
-      let pasanganBoleh = [];
-      if(pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser && x.keterangan === waktuTarget);
-      if(!pasanganBoleh.length && pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
-      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.keterangan === waktuTarget);
-      let oPilihan = null;
-      if(oUser) oPilihan = oUser;
-      else if(pasanganBoleh.length) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-      else oPilihan = pilihAtom('O');
-      // Pakai sinonim biar variatif
+      let oPilihan = oUser || pilihAtom('O');
       oPilihan = pakaiSinonim(oPilihan);
-      const k = pilihAtom('K', waktuTarget);
+      const k = pilihAtom('K');
       const ajakan = pilihAtom('ajakan');
       const rasa = pilihRasa('manis');
       return [s, pUser, oPilihan, k, ajakan, rasa].filter(Boolean).join(' ');
     }
 
-    // LARANGAN / STATUS / ALASAN
     if(arah === 'larangan' || arah === 'status' || arah === 'alasan'){
       const s = pilihAtom('S');
       const p = pUser || pilihAtom('P');
-      let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
-      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
-      let o = oUser;
-      if(!o && pasanganBoleh.length) o = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-      if(!o) o = pilihAtom('O');
+      let o = oUser || pilihAtom('O');
       o = pakaiSinonim(o);
-      const k = pilihAtom('K', waktuTarget);
+      const k = pilihAtom('K');
       const ajakan = pilihAtom('ajakan');
       return [s, p, o, k, ajakan].filter(Boolean).join(' ');
     }
 
-    // UMUM
     const s = pilihAtom('S');
     const p = pUser || pilihAtom('P');
-    let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
-    if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
-    let o = oUser;
-    if(!o && pasanganBoleh.length) o = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
-    if(!o) o = pilihAtom('O');
+    let o = oUser || pilihAtom('O');
     o = pakaiSinonim(o);
-    const k = pilihAtom('K', waktuTarget);
+    const k = pilihAtom('K');
     const sapaan = pilihAtom('sapaan');
     const rasa = pilihRasa('manis');
     return [s, p, o, k, sapaan, rasa].filter(Boolean).join(' ');

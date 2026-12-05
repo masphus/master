@@ -1,85 +1,253 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MONA - Bersih</title>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat Mona 💕</title>
 <style>
-body{font-family:system-ui;background:#fff5f7;margin:0;display:flex;flex-direction:column;height:100vh}
-header{background:#ff5c8a;color:#fff;padding:14px;text-align:center;font-weight:800}
-#chat{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-.b{padding:10px 14px;border-radius:16px;max-width:80%;line-height:1.5}
-.me{align-self:flex-end;background:#ff5c8a;color:#fff}
-.mona{align-self:flex-start;background:#ffe0e8}
-#bar{display:flex;padding:10px;gap:8px;border-top:1px solid #eee}
-input{flex:1;padding:12px;border-radius:20px;border:1px solid #ddd;outline:none}
-button{padding:12px 18px;border:none;border-radius:20px;background:#ff5c8a;color:#fff;font-weight:700}
-</style></head>
+  *{box-sizing:border-box} body{margin:0;font-family:sans-serif;background:#ffeef5;display:flex;justify-content:center;height:100vh}
+  .wrap{width:100%;max-width:420px;background:#fff;display:flex;flex-direction:column;height:100vh}
+  .head{background:#ff6fa5;color:#fff;padding:16px;font-weight:700;font-size:18px;text-align:center}
+  .head small{display:block;font-weight:400;font-size:12px;opacity:.9}
+  #chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fff5f8}
+  .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5;word-wrap:break-word}
+  .me{align-self:flex-end;background:#ff6fa5;color:#fff;border-bottom-right-radius:4px}
+  .mona{align-self:flex-start;background:#fff;border:1px solid #ffd1e0;color:#333;border-bottom-left-radius:4px}
+  .input{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}
+  input{flex:1;padding:12px;border:1px solid #ddd;border-radius:999px;outline:none}
+  button{background:#ff6fa5;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;cursor:pointer}
+  .copybar{display:flex;gap:8px;padding:8px 12px;background:#fff5f8;border-top:1px solid #eee}
+  .copybar button{flex:1;background:#fff;color:#ff6fa5;border:1px solid #ff6fa5;padding:9px;font-size:13px}
+</style>
+</head>
 <body>
-<header>MONA 💬 - Database Bersih</header>
-<div id="chat"></div>
-<div id="bar"><input id="inp" placeholder="Tanya Mona..."><button onclick="kirim()">Kirim</button></div>
+<div class="wrap">
+  <div class="head">Mona 💕<small>temen ngobrol kamu</small></div>
+  <div id="chat"></div>
+  <div class="copybar">
+    <button onclick="copyChat()">📋 COPY Chat Buat AI (ada jamnya)</button>
+    <button onclick="bersihin()" style="flex:0 0 80px;background:#eee;color:#333;border-color:#ddd">Bersihin</button>
+  </div>
+  <div class="input">
+    <input id="teks" placeholder="Chat sama Mona..." autocomplete="off" />
+    <button onclick="kirim()">Kirim</button>
+  </div>
+</div>
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-let ATOM=[], PASANGAN=[], SINONIM=[], kataTerpakai=[];
+  const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+  const HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY };
+  const chatEl = document.getElementById('chat');
+  const inputEl = document.getElementById('teks');
+  let lagiLoading = false;
+  let ATOM = [], PASANGAN = [], SINONIM = [], KATA = [];
+  let sudahLoad = false;
+  let kataTerpakai = [];
 
-async function ambil(tabel){
-  const r = await fetch(`${SUPABASE_URL}/rest/v1/${tabel}?select=*`, {headers:{apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`}});
-  return await r.json();
-}
-async function load(){
-  ATOM = await ambil('kata_atom');
-  PASANGAN = await ambil('pasangan');
-  SINONIM = await ambil('sinonim');
-  console.log('ATOM', ATOM.length, 'PASANGAN', PASANGAN.length, 'SINONIM', SINONIM.length);
-}
-function normalisasi(teks){
-  let t = teks.toLowerCase();
-  SINONIM.forEach(s=>{ t = t.split(s.kata_asli).join(s.kata_ganti); });
-  return t;
-}
-function pilihAtom(jenis, filterKata){
-  let list = ATOM.filter(x => x.jenis===jenis && !kataTerpakai.includes(x.kata) && !x.kata.includes(' ') && x.kata!=='rame');
-  if(filterKata) list = list.filter(x=>x.kata===filterKata);
-  if(!list.length) list = ATOM.filter(x=>x.jenis===jenis && !x.kata.includes(' ') && x.kata!=='rame');
-  if(filterKata) list = list.filter(x=>x.kata===filterKata);
-  if(!list.length) return null;
-  const p = list[Math.floor(Math.random()*list.length)];
-  kataTerpakai.push(p.kata); if(kataTerpakai.length>10) kataTerpakai.shift();
-  return p.kata;
-}
-function pilihPasangan(kerja, waktu){
-  let list = PASANGAN.filter(p=>p.kata_kerja===kerja && p.keterangan===waktu);
-  if(!list.length) list = PASANGAN.filter(p=>p.kata_kerja===kerja);
-  if(!list.length) return null;
-  return list[Math.floor(Math.random()*list.length)].kata_benda;
-}
-function balas(pesan){
-  const t = normalisasi(pesan);
-  let waktu = ['pagi','siang','sore','malam'].find(w=>t.includes(w)) || 'sore';
-  let kerja = ['jalan','makan','main','minum'].find(k=>t.includes(k)) || 'jalan';
-  if(t.includes('bukan')) return `bukan ${pilihAtom('O_tempat')}, ${kerja} ${pilihPasangan(kerja,waktu)} ${waktu} yuk`;
-  if(t.includes('masih')) return `masih ${kerja} ${pilihPasangan(kerja,waktu)} ${waktu} yuk`;
-  const tempat = pilihPasangan(kerja, waktu);
-  const S = pilihAtom('S_dewasa');
-  const ajakan = pilihAtom('ajakan') || 'yuk';
-  const sapaan = Math.random()<0.3 ? (pilihAtom('sapaan')+' ') : '';
-  return `${sapaan}${S} ${kerja} ${tempat} ${waktu} ${ajakan}`;
-}
-function tampil(teks, cls){
-  const d=document.createElement('div'); d.className='b '+cls; d.textContent=teks;
-  document.getElementById('chat').appendChild(d);
-  document.getElementById('chat').scrollTop=99999;
-}
-async function simpanChat(pesan, balasan){
-  try{
-    await fetch(`${SUPABASE_URL}/rest/v1/chat_log`, {method:'POST', headers:{apikey:SUPABASE_KEY, Authorization:`Bearer ${SUPABASE_KEY}`, 'Content-Type':'application/json', Prefer:'return=minimal'}, body: JSON.stringify({pesan:pesan, balasan:balasan})});
-  }catch(e){ console.log('chat_log skip', e); }
-}
-async function kirim(){
-  const inp=document.getElementById('inp'); const pesan=inp.value.trim(); if(!pesan) return;
-  tampil(pesan,'me'); inp.value='';
-  const balasan = balas(pesan);
-  setTimeout(()=>{ tampil(balasan,'mona'); simpanChat(pesan, balasan); }, 300);
-}
-document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==='Enter') kirim(); });
-load();
-</script></body></html>
+  async function ambilTabel(nama){
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, { headers: HEADERS });
+    if(!res.ok) return [];
+    return await res.json();
+  }
+
+  async function loadDB(){
+    const [atom, pasangan, sinonim, kata] = await Promise.all([
+      ambilTabel('kata_atom_v2'), ambilTabel('pasangan_kata_v2'),
+      ambilTabel('sinonim_v2'), ambilTabel('kata'),
+    ]);
+    ATOM = atom; PASANGAN = pasangan;
+    // FIX 1: nelangsa sudah dihapus (Pilihan A) - filter di sini juga biar aman
+    SINONIM = sinonim.filter(x => x.sinonim !== 'nelangsa' && x.kata !== 'nelangsa');
+    KATA = kata; sudahLoad = true;
+  }
+
+  function jamSekarang(){ return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit", second:"2-digit", day:"2-digit", month:"2-digit", year:"numeric"}); }
+  function jamAsliJakarta(){ return new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Jakarta"})); }
+  function waktuDariJam(h){
+    if(h >= 11 && h < 15) return 'siang';
+    if(h >= 15 && h < 18) return 'sore';
+    if(h >= 18 || h < 5) return 'malam';
+    return 'pagi';
+  }
+
+  function tambahPesan(teks, siapa){
+    const d = document.createElement('div'); d.className = 'msg ' + siapa;
+    d.dataset.jam = jamSekarang(); d.dataset.siapa = siapa === 'me' ? 'KAKAK' : 'MONA'; d.dataset.teks = teks;
+    d.textContent = teks; chatEl.appendChild(d); chatEl.scrollTop = chatEl.scrollHeight; return d;
+  }
+
+  // FIX 2: pilihAtom sekarang fallback ke tabel KATA kalau di ATOM gak ada
+  function pilihAtom(jenis, filterKata){
+    // 1. Coba di ATOM dulu
+    let list = ATOM.filter(x => x.jenis === jenis && !kataTerpakai.includes(x.kata));
+    if(filterKata) list = list.filter(x => x.kata === filterKata);
+    if(list.length){
+      const p = list[Math.floor(Math.random()*list.length)];
+      kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
+    }
+    // 2. Kalau ATOM kosong / udah kepakai, coba di tabel KATA
+    // mapping: koreksi -> koreksi / penanda_koreksi, ajakan -> ajakan / ajakan_lembut / rayu, sapaan -> sapaan
+    let kataList = [];
+    if(jenis === 'koreksi') kataList = KATA.filter(x => x.jenis && (x.jenis.includes('koreksi')));
+    else if(jenis === 'ajakan') kataList = KATA.filter(x => x.jenis && (x.jenis.includes('ajakan') || x.jenis.includes('rayu')));
+    else if(jenis === 'sapaan') kataList = KATA.filter(x => x.jenis === 'sapaan');
+    else kataList = KATA.filter(x => x.jenis === jenis);
+    if(filterKata) kataList = kataList.filter(x => x.kata === filterKata);
+    kataList = kataList.filter(x => !kataTerpakai.includes(x.kata));
+    if(kataList.length){
+      const p = kataList[Math.floor(Math.random()*kataList.length)];
+      kataTerpakai.push(p.kata); if(kataTerpakai.length > 10) kataTerpakai.shift(); return p.kata;
+    }
+    // 3. Terakhir: fallback manual biar gak null / bolong
+    if(jenis === 'koreksi') return 'eh';
+    if(jenis === 'ajakan') return 'yuk';
+    if(jenis === 'sapaan') return 'kak';
+    return filterKata || null;
+  }
+
+  // FIX 3: SINONIM sekarang dipakai - cari sinonim dari kata, misal sedih -> galau
+  function pakaiSinonim(kataAsal){
+    if(!kataAsal) return kataAsal;
+    // di sinonim_v2: kolomnya kata / sinonim / kelompok - coba dua kemungkinan nama kolom
+    let list = SINONIM.filter(x => (x.kata === kataAsal || x.kata_asal === kataAsal));
+    if(!list.length) list = SINONIM.filter(x => x.kelompok === kataAsal);
+    if(!list.length) return kataAsal;
+    // 40% chance ganti sinonim, biar gak selalu ganti
+    if(Math.random() > 0.4) return kataAsal;
+    const p = list[Math.floor(Math.random()*list.length)];
+    return p.sinonim || p.kata_sinonim || kataAsal;
+  }
+
+  // FIX 4: KATA dipakai buat rasa - ambil kata yang rasanya manis/sopan
+  function pilihRasa(rasaCari){
+    let list = KATA.filter(x => x.rasa === rasaCari && !kataTerpakai.includes(x.kata));
+    if(!list.length) list = KATA.filter(x => x.rasa === rasaCari);
+    if(!list.length) return null;
+    const p = list[Math.floor(Math.random()*list.length)];
+    return p.kata;
+  }
+
+  function monaMikir(teksUser){
+    const t = teksUser.toLowerCase();
+    const h = jamAsliJakarta().getHours();
+    const waktuSekarang = waktuDariJam(h);
+
+    let arah = 'umum';
+    if(t.includes('selamat')) arah = 'sapaan';
+    else if(t.includes('enaknya') || t.includes('mending') || t.includes('saran') || t.includes('bagusnya') || t.includes('kemana') || t.includes('dimana') || t.includes('apa ya') || t.includes('gimana') || t.includes('bagaimana')) arah = 'minta_saran';
+    else if(t.includes('bosen') || t.includes('bosan') || t.includes('gabut')) arah = 'bosen';
+    else if(t.includes('mau') || t.includes('pengen') || t.includes('ingin')) arah = 'keinginan';
+    else if(t.includes('jangan') || t.includes('gak boleh') || t.includes('tidak boleh')) arah = 'larangan';
+    else if(t.includes('sudah') || t.includes('udah') || t.includes('belum')) arah = 'status';
+    else if(t.includes('kenapa') || t.includes('mengapa')) arah = 'alasan';
+
+    let waktuTarget = waktuSekarang;
+    for(let w of ['pagi','siang','sore','malam']){
+      if(t.includes(w)) waktuTarget = w;
+    }
+
+    let pUser = null;
+    let bestLen = 0;
+    for(let a of ATOM.filter(x => x.jenis === 'P')){
+      if(t.includes(a.kata) && a.kata.length > bestLen){
+        pUser = a.kata; bestLen = a.kata.length;
+      }
+    }
+    // Coba juga dari KATA kalau P gak ketemu di ATOM
+    if(!pUser){
+      for(let a of KATA.filter(x => x.jenis && x.jenis.includes('kerja'))){
+        if(t.includes(a.kata) && a.kata.length > bestLen){ pUser = a.kata; bestLen = a.kata.length; }
+      }
+    }
+
+    let oUser = null;
+    let bestOLen = 0;
+    for(let a of ATOM.filter(x => x.jenis === 'O')){
+      if(t.includes(a.kata) && a.kata.length > bestOLen){
+        oUser = a.kata; bestOLen = a.kata.length;
+      }
+    }
+
+    // SAPAAN
+    if(arah === 'sapaan'){
+      let sapaanDisebut = null;
+      for(let w of ['pagi','siang','sore','malam']) if(t.includes('selamat '+w)) sapaanDisebut = w;
+      if(sapaanDisebut && sapaanDisebut !== waktuSekarang){
+        const s = pilihAtom('S');
+        const kBenar = pilihAtom('K', waktuSekarang);
+        const koreksi = pilihAtom('koreksi');
+        const kSalah = pilihAtom('K', sapaanDisebut);
+        return [s, kBenar, koreksi, kSalah].filter(Boolean).join(' ');
+      }
+      const s = pilihAtom('S'); const p = pilihAtom('P'); const sapaan = pilihAtom('sapaan');
+      const rasa = pilihRasa('sopan');
+      return [s, p, sapaan, rasa].filter(Boolean).join(' ');
+    }
+
+    // MINTA SARAN / KEINGINAN / BOSEN
+    if(arah === 'minta_saran' || arah === 'keinginan' || arah === 'bosen'){
+      const s = pilihAtom('S');
+      let pasanganBoleh = [];
+      if(pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser && x.keterangan === waktuTarget);
+      if(!pasanganBoleh.length && pUser) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === pUser);
+      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.keterangan === waktuTarget);
+      let oPilihan = null;
+      if(oUser) oPilihan = oUser;
+      else if(pasanganBoleh.length) oPilihan = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+      else oPilihan = pilihAtom('O');
+      // Pakai sinonim biar variatif
+      oPilihan = pakaiSinonim(oPilihan);
+      const k = pilihAtom('K', waktuTarget);
+      const ajakan = pilihAtom('ajakan');
+      const rasa = pilihRasa('manis');
+      return [s, pUser, oPilihan, k, ajakan, rasa].filter(Boolean).join(' ');
+    }
+
+    // LARANGAN / STATUS / ALASAN
+    if(arah === 'larangan' || arah === 'status' || arah === 'alasan'){
+      const s = pilihAtom('S');
+      const p = pUser || pilihAtom('P');
+      let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
+      if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
+      let o = oUser;
+      if(!o && pasanganBoleh.length) o = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+      if(!o) o = pilihAtom('O');
+      o = pakaiSinonim(o);
+      const k = pilihAtom('K', waktuTarget);
+      const ajakan = pilihAtom('ajakan');
+      return [s, p, o, k, ajakan].filter(Boolean).join(' ');
+    }
+
+    // UMUM
+    const s = pilihAtom('S');
+    const p = pUser || pilihAtom('P');
+    let pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p && x.keterangan === waktuTarget);
+    if(!pasanganBoleh.length) pasanganBoleh = PASANGAN.filter(x => x.kata_kerja === p);
+    let o = oUser;
+    if(!o && pasanganBoleh.length) o = pasanganBoleh[Math.floor(Math.random()*pasanganBoleh.length)].kata_benda;
+    if(!o) o = pilihAtom('O');
+    o = pakaiSinonim(o);
+    const k = pilihAtom('K', waktuTarget);
+    const sapaan = pilihAtom('sapaan');
+    const rasa = pilihRasa('manis');
+    return [s, p, o, k, sapaan, rasa].filter(Boolean).join(' ');
+  }
+
+  async function kirim(){
+    const teks = inputEl.value.trim(); if(!teks || lagiLoading) return; lagiLoading = true;
+    tambahPesan(teks, 'me'); inputEl.value = ''; inputEl.focus();
+    const loading = tambahPesan('...', 'mona'); if(!sudahLoad) await loadDB();
+    const jawaban = monaMikir(teks); loading.textContent = jawaban; loading.dataset.teks = jawaban; loading.dataset.jam = jamSekarang(); lagiLoading = false;
+  }
+
+  function copyChat(){
+    let isi = "CHAT MONA - COPY BUAT AI - JANGAN DIUBAH JAMNYA\nTanggal COPY: " + jamSekarang() + " WIB\n" + "=".repeat(60) + "\n\n";
+    document.querySelectorAll('#chat .msg').forEach(m=>{ isi += `[${m.dataset.jam}] ${m.dataset.siapa}: ${m.dataset.teks}\n`; });
+    isi += "\n=== AKHIR CHAT ==="; navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy!"));
+  }
+  function bersihin(){ chatEl.innerHTML = ""; }
+  inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') kirim(); });
+  loadDB();
+</script>
+</body>
+</html>

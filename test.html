@@ -1,40 +1,60 @@
 <!DOCTYPE html>
 <html>
 <body style="font-family:sans-serif;padding:15px;background:#ffeef5">
-<h2>🏠 Rumah Selvi</h2>
-<p id="status">Lagi nyambung ke database...</p>
-<div id="chat" style="background:#fff;padding:12px;border-radius:12px;height:300px;overflow:auto"></div>
-<input id="pesan" style="width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #ddd" placeholder="coba ketik: aku sedih / aku capek" onkeydown="if(event.key==='Enter')kirim()">
+<h2>🏠 Rumah Selvi - Pake Semua Bahan</h2>
+<p id="status">Lagi nyambung...</p>
+<div id="chat" style="background:#fff;padding:12px;border-radius:12px;height:340px;overflow:auto"></div>
+<input id="pesan" style="width:100%;padding:12px;margin-top:10px;border-radius:12px;border:1px solid #ddd" placeholder="coba: aku sedih / aku capek / aku marah" onkeydown="if(event.key==='Enter')kirim()">
 <button onclick="kirim()" style="width:100%;padding:12px;background:#ff69b4;color:#fff;border:none;border-radius:12px;margin-top:10px">Kirim</button>
-
 <script>
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 let DATA=[];
-
 async function load(){
-  let r=await fetch(`${URL}/rest/v1/kata_sifat?select=kata,lawan,sama,tujuan`,{headers:{apikey:KEY,Authorization:"Bearer "+KEY}});
+  let r=await fetch(`${URL}/rest/v1/kata_sifat?select=kata,lawan,sama,tujuan,kategori`,{headers:{apikey:KEY,Authorization:"Bearer "+KEY}});
   DATA=await r.json();
-  document.getElementById("status").innerText="✅ Nyambung! Selvi udah hafal "+DATA.length+" kata sifat dari database kamu";
-  document.getElementById("chat").innerHTML="<div>Haii! Coba bilang <b>aku sedih</b> atau <b>aku capek</b></div>";
+  document.getElementById("status").innerText="✅ Nyambung! Hafal "+DATA.length+" kata dari 13 kategori";
+  document.getElementById("chat").innerHTML="<div>Haii! Sekarang aku pake semua bahan. Coba <b>aku sedih</b> 3x, liat kalimatku beda terus</div>";
 }
-
+function acak(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
 function kirim(){
   let inp=document.getElementById("pesan"); if(!inp.value) return;
   let teks=inp.value.toLowerCase();
-  // Cari kata di database kamu
-  let ketemu = DATA.find(x=>teks.includes(x.kata.toLowerCase()));
+  let k = DATA.find(x=>teks.includes(x.kata.toLowerCase()));
   let jawab="";
-  if(ketemu){
-    // RAKIT dari kata + lawan, BUKAN template
-    let pola=[
-      `Jangan ${ketemu.kata} terus, sini aku bikin kamu ${ketemu.lawan} ya`,
-      `Kalau kamu ${ketemu.kata}, aku temenin sampe ${ketemu.lawan} lagi`,
-      `Aku gak suka liat kamu ${ketemu.kata}, aku sukanya liat kamu ${ketemu.lawan}`
-    ];
-    jawab=pola[Math.floor(Math.random()*pola.length)];
-  } else {
-    jawab="Kata itu belum ada di databaseku, ajarin aku dong di Supabase";
+  if(!k){ jawab="Kata itu belum ada di databaseku"; }
+  else {
+    // BAHAN 1: Kata utama + lawan + sama + tujuan (dari baris itu sendiri)
+    // BAHAN 2: Teman se-kategori (dari 102 kata lainnya!)
+    let teman = DATA.filter(x=> x.kategori===k.kategori && x.kata!==k.kata);
+    let teman1 = teman.length ? acak(teman) : k;
+    let teman2 = teman.length>1 ? acak(teman) : k;
+    
+    // BAHAN 3: Cek positif / negatif dari lawan
+    let isPositif = DATA.some(x=> x.lawan && x.lawan.toLowerCase()===k.kata.toLowerCase());
+
+    // RAKIT dari BANYAK BAHAN, bukan 1 kata:
+    let pembuka = acak([
+      `Kamu lagi ${k.kata} ya, yang di kategori ${k.kategori}`,
+      `Kedengeran kamu ${k.kata}, mirip kayak lagi ${teman1.kata} juga ya`,
+      `Jadi rasanya ${k.kata} gitu, bukan cuma ${teman2.kata} doang ya`
+    ]);
+    let penjelasan = k.sama ? `, rasanya kayak ${k.sama}, yang ${k.tujuan||''}` : `, yang ${k.tujuan||''}`;
+    let tambahan = "";
+    if(teman1 && teman1.lawan){
+      tambahan = acak([
+        `, aku juga liat kamu kadang ${teman1.kata}, tapi lawan-nya kan ${teman1.lawan}`,
+        `, kalau ${teman1.kata} aja bisa jadi ${teman1.lawan}, kamu yang ${k.kata} juga bisa`,
+        `, temennya ${k.kata} itu ${teman1.kata}, dua-duanya di kategori ${k.kategori}`
+      ]);
+    }
+    let penutup = "";
+    if(isPositif){
+      penutup = `. Aku seneng kamu ${k.kata}, pertahanin, jangan sampe jadi ${k.lawan} apalagi jadi ${teman1.kata}`;
+    } else {
+      penutup = `. Gapapa ${k.kata} dulu, nanti kita ubah pelan-pelan jadi ${k.lawan}, biar gak jadi ${teman2.kata} lagi`;
+    }
+    jawab = pembuka + penjelasan + tambahan + penutup;
   }
   document.getElementById("chat").innerHTML+=`<div style="text-align:right;background:#ff69b4;color:#fff;padding:8px;border-radius:12px;margin:8px 0">${inp.value}</div><div style="background:#fff0f5;padding:8px;border-radius:12px;margin:8px 0">${jawab}</div>`;
   inp.value="";

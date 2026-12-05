@@ -10,6 +10,7 @@
   body{background:#ffeef5;display:flex;justify-content:center;height:100vh}
   .wrap{width:100%;max-width:480px;background:white;display:flex;flex-direction:column}
   .header{background:#ff5da2;color:white;padding:16px;text-align:center;font-weight:bold}
+  .header small{display:block;font-weight:normal;font-size:12px}
   #debug{background:#fff3cd;padding:8px;font-size:12px;border-bottom:1px solid #ffe08a;display:none}
   #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
   .bubble{max-width:85%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.5}
@@ -19,21 +20,21 @@
   .input-area{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}
   input{flex:1;padding:12px;border:1px solid #ddd;border-radius:20px;outline:none;font-size:15px}
   button{background:#ff5da2;color:white;border:none;padding:0 20px;border-radius:20px;font-weight:bold;cursor:pointer}
+  button:active{opacity:.7}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="header">Selvi 💬</div>
+  <div class="header">Selvi 💬<small>Ngomong pake pedoman 8 tabel</small></div>
   <div id="debug"></div>
   <div id="chat"></div>
   <div class="input-area">
-    <input id="input" placeholder="Ketik jalan / wah / dan / di" autocomplete="off" />
+    <input id="input" placeholder="Ketik apa aja..." autocomplete="off" />
     <button id="btnKirim" type="button">Kirim</button>
   </div>
 </div>
 
 <script>
-// TAMPILIN ERROR DI LAYAR, BIAR KETAHUAN
 function showDebug(msg){
   var d = document.getElementById('debug');
   d.style.display = 'block';
@@ -45,7 +46,7 @@ var chatEl = document.getElementById('chat');
 var inputEl = document.getElementById('input');
 var btnEl = document.getElementById('btnKirim');
 
-// DATA CADANGAN LOKAL - BIAR TOMBOL TETEP JALAN WALAU SUPABASE ERROR
+// CADANGAN LOKAL - kalau Supabase error, tombol tetep jalan
 var LOKAL = {
   'jalan': {out_tabel:'kata_kerja', out_kata:'jalan', out_kategori:'gerak', out_lawan:'diam', out_sama:'melangkah', out_tujuan:'berpindah'},
   'wah': {out_tabel:'kata_seru', out_kata:'wah', out_kategori:'kagum', out_lawan:'ah', out_sama:'wow', out_tujuan:'kagum'},
@@ -56,11 +57,8 @@ var LOKAL = {
 
 var supabaseClient = null;
 try {
-  if (typeof window.supabase === 'undefined') {
-    showDebug('Supabase CDN gagal load, pake data lokal dulu');
-  } else {
-    supabaseClient = window.supabase.createClient("https://msfzsebownnsrpyjusoc.supabase.co", "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq");
-  }
+  if (typeof window.supabase === 'undefined') showDebug('CDN Supabase gagal load, pake lokal dulu');
+  else supabaseClient = window.supabase.createClient("https://msfzsebownnsrpyjusoc.supabase.co", "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq");
 } catch(e) { showDebug('Supabase init error: ' + e.message); }
 
 function tambahBubble(teks, siapa, pedomanHtml){
@@ -70,11 +68,29 @@ function tambahBubble(teks, siapa, pedomanHtml){
   chatEl.appendChild(div);
   chatEl.scrollTop = chatEl.scrollHeight;
 }
-
 function pecahKataDepan(kata){
   var depan = ['kepada','pada','dari','ke','di'];
   for(var i=0;i<depan.length;i++){ if(kata.indexOf(depan[i])===0 && kata.length>depan[i].length) return depan[i]; }
   return kata;
+}
+
+async function cariPedoman(kata){
+  if(!supabaseClient) return null;
+  try{
+    var res = await supabaseClient.rpc('cari_pedoman', {kata_input: kata});
+    if(res.error){ showDebug('RPC error: ' + res.error.message); return null; }
+    if(res.data && res.data.length>0) return res.data[0];
+  }catch(e){ showDebug('RPC catch: ' + e.message); }
+  return null;
+}
+
+async function cariTemen(p){
+  if(!supabaseClient) return [];
+  try{
+    var res = await supabaseClient.from(p.out_tabel).select('kata, kategori, lawan, sama, tujuan').or('tujuan.eq.'+p.out_tujuan+',kategori.eq.'+p.out_kategori).neq('kata', p.out_kata).limit(3);
+    if(res.error){ showDebug('Temen error (RLS?): ' + res.error.message); return []; }
+    return res.data || [];
+  }catch(e){ return []; }
 }
 
 async function selviBalas(pesanUser){
@@ -82,21 +98,29 @@ async function selviBalas(pesanUser){
   var p = null; var kataKetemu = '';
   for(var i=kataList.length-1;i>=0;i--){
     var k = kataList[i]; var kCek = pecahKataDepan(k);
-    // 1. Coba Supabase dulu
-    if(supabaseClient){
-      try{
-        var res = await supabaseClient.rpc('cari_pedoman', {kata_input: kCek});
-        if(res.data && res.data.length>0){ p=res.data[0]; kataKetemu=k; break; }
-      }catch(e){ showDebug('RPC error: '+e.message+' -> pake lokal'); }
-    }
-    // 2. Kalau gagal, pake lokal
+    var hasil = await cariPedoman(kCek);
+    if(hasil){ p=hasil; kataKetemu=k; break; }
+    if(kCek!==k){ hasil = await cariPedoman(k); if(hasil){ p=hasil; kataKetemu=k; break; } }
     if(LOKAL[kCek]){ p=LOKAL[kCek]; kataKetemu=k; break; }
     if(LOKAL[k]){ p=LOKAL[k]; kataKetemu=k; break; }
   }
-  if(!p) return {teks:'Hmm, kata itu belum ada. Coba ketik <b>jalan / wah / dan / di / ke</b>', pedoman:''};
-  var kataPilihan = p.out_sama || p.out_kata;
-  var teks = 'Kamu bilang "<b>'+p.out_kata+'</b>" ya, itu kan '+p.out_tabel+' kategori <b>'+p.out_kategori+'</b>, tujuannya <b>'+p.out_tujuan+'</b>. Kalau pake "<b>'+kataPilihan+'</b>" (sama kayak "'+p.out_kata+'"), gimana?';
-  var pedomanHtml = '<div class="pedoman">📖 PEDOMAN: '+p.out_tabel+' | kata='+p.out_kata+' | kategori='+p.out_kategori+' | lawan='+p.out_lawan+' | sama='+p.out_sama+' | tujuan='+p.out_tujuan+'</div>';
+  if(!p) return {teks:'Hmm, dari "'+pesanUser+'" aku belum nemu kata yang ada di pedoman. Coba kata lain yang ada di database kamu.', pedoman:''};
+
+  var temen = await cariTemen(p);
+  var mode = Math.random();
+  var kataPilihan, alasan, modeLabel;
+  if(mode < 0.4 && p.out_sama){ kataPilihan=p.out_sama; alasan='sama kayak "'+p.out_kata+'"'; modeLabel='MODE SAMA'; }
+  else if(mode < 0.7 && p.out_lawan){ kataPilihan=p.out_lawan; alasan='lawannya "'+p.out_kata+'"'; modeLabel='MODE LAWAN'; }
+  else if(temen.length>0){ kataPilihan=temen[0].kata; alasan='tujuannya sama, '+temen[0].tujuan; modeLabel='MODE TEMEN'; }
+  else { kataPilihan=p.out_sama || p.out_kata; alasan='sama kayak "'+p.out_kata+'"'; modeLabel='MODE SAMA'; }
+
+  var teks = '';
+  if(p.out_tabel==='kata_depan') teks='Kamu bilang "<b>'+kataKetemu+'</b>" ya, itu kan ada kata depan "<b>'+p.out_kata+'</b>" kategori <b>'+p.out_kategori+'</b>, tujuannya <b>'+p.out_tujuan+'</b>. Kalau pake "'+kataPilihan+'" ('+alasan+'), gimana?';
+  else if(p.out_tabel==='kata_seru') teks='<b>'+p.out_kata.toUpperCase()+'!</b> Kamu lagi '+p.out_tujuan+' ya? Itu kan kata seru kategori <b>'+p.out_kategori+'</b>. Kalau aku bilang "'+kataPilihan+'" ('+alasan+'), masih nyambung gak?';
+  else if(p.out_tabel==='kata_sambung') teks='Kamu pake kata sambung "<b>'+p.out_kata+'</b>" nih, kategori <b>'+p.out_kategori+'</b>, tujuannya <b>'+p.out_tujuan+'</b>. Kalau diganti "'+kataPilihan+'" ('+alasan+'), maksudnya masih sama gak?';
+  else teks='Kamu bilang "<b>'+p.out_kata+'</b>" ya, itu kan '+p.out_tabel+' kategori <b>'+p.out_kategori+'</b>, tujuannya <b>'+p.out_tujuan+'</b>. Kalau pake "<b>'+kataPilihan+'</b>" ('+alasan+'), gimana?';
+
+  var pedomanHtml = '<div class="pedoman">📖 PEDOMAN: '+p.out_tabel+' | kata='+p.out_kata+' | kategori='+p.out_kategori+' | lawan='+p.out_lawan+' | sama='+p.out_sama+' | tujuan='+p.out_tujuan+' | '+modeLabel+' -> "'+kataPilihan+'"</div>';
   return {teks:teks, pedoman:pedomanHtml};
 }
 
@@ -105,14 +129,22 @@ async function kirim(){
   if(!teks) return;
   tambahBubble(teks,'user');
   inputEl.value='';
-  var hasil = await selviBalas(teks);
-  tambahBubble(hasil.teks,'selvi',hasil.pedoman);
+  tambahBubble('Selvi lagi mikir pake pedoman...','selvi');
+  var loading = chatEl.lastChild;
+  try{
+    var hasil = await selviBalas(teks);
+    loading.remove();
+    tambahBubble(hasil.teks,'selvi',hasil.pedoman);
+  }catch(e){
+    loading.remove();
+    tambahBubble('Error: '+e.message,'selvi');
+  }
   inputEl.focus();
 }
 
 btnEl.addEventListener('click', kirim);
 inputEl.addEventListener('keydown', function(e){ if(e.key==='Enter') kirim(); });
-tambahBubble('Hai! Aku Selvi. Coba ketik <b>jalan</b> 👇','selvi');
+tambahBubble('Hai! Aku Selvi. Coba ketik kata apa aja yang ada di database kamu 👇','selvi');
 </script>
 </body>
 </html>

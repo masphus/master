@@ -1,20 +1,118 @@
 <!DOCTYPE html>
-<html><body>
-<h2>Tes Koneksi Selvi</h2>
-<button id="btn" style="padding:12px 20px">TES KONEKSI</button>
-<pre id="hasil" style="background:#f1f1f1;padding:12px;white-space:pre-wrap"></pre>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Selvi</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
+  body{background:#ffeef5;display:flex;justify-content:center;height:100vh}
+  .wrap{width:100%;max-width:480px;background:white;display:flex;flex-direction:column}
+  .header{background:#ff5da2;color:white;padding:16px;text-align:center;font-weight:bold}
+  #debug{background:#fff3cd;padding:8px;font-size:12px;border-bottom:1px solid #ffe08a;display:none}
+  #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+  .bubble{max-width:85%;padding:10px 14px;border-radius:16px;font-size:15px;line-height:1.5}
+  .user{align-self:flex-end;background:#ff5da2;color:white}
+  .selvi{align-self:flex-start;background:#f1f1f1;color:#222}
+  .pedoman{font-size:11px;color:#888;margin-top:6px;background:#fff;padding:6px 8px;border-radius:8px;border:1px dashed #ddd}
+  .input-area{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}
+  input{flex:1;padding:12px;border:1px solid #ddd;border-radius:20px;outline:none;font-size:15px}
+  button{background:#ff5da2;color:white;border:none;padding:0 20px;border-radius:20px;font-weight:bold;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">Selvi 💬</div>
+  <div id="debug"></div>
+  <div id="chat"></div>
+  <div class="input-area">
+    <input id="input" placeholder="Ketik jalan / wah / dan / di" autocomplete="off" />
+    <button id="btnKirim" type="button">Kirim</button>
+  </div>
+</div>
+
 <script>
-const supabase = window.supabase.createClient("https://msfzsebownnsrpyjusoc.supabase.co", "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq");
-document.getElementById('btn').addEventListener('click', async () => {
-  const el = document.getElementById('hasil');
-  el.textContent = "Lagi ngetes...\n";
-  try {
-    const r1 = await supabase.rpc('cari_pedoman', { kata_input: 'jalan' });
-    el.textContent += "TEST 1 - cari_pedoman('jalan'):\n" + JSON.stringify(r1, null, 2) + "\n\n";
-    const r2 = await supabase.from('kata_kerja').select('*').limit(1);
-    el.textContent += "TEST 2 - select kata_kerja:\n" + JSON.stringify(r2, null, 2);
-  } catch(e) { el.textContent += "ERROR: " + e.message; }
-});
+// TAMPILIN ERROR DI LAYAR, BIAR KETAHUAN
+function showDebug(msg){
+  var d = document.getElementById('debug');
+  d.style.display = 'block';
+  d.innerHTML += msg + '<br>';
+}
+window.addEventListener('error', function(e){ showDebug('ERROR JS: ' + e.message); });
+
+var chatEl = document.getElementById('chat');
+var inputEl = document.getElementById('input');
+var btnEl = document.getElementById('btnKirim');
+
+// DATA CADANGAN LOKAL - BIAR TOMBOL TETEP JALAN WALAU SUPABASE ERROR
+var LOKAL = {
+  'jalan': {out_tabel:'kata_kerja', out_kata:'jalan', out_kategori:'gerak', out_lawan:'diam', out_sama:'melangkah', out_tujuan:'berpindah'},
+  'wah': {out_tabel:'kata_seru', out_kata:'wah', out_kategori:'kagum', out_lawan:'ah', out_sama:'wow', out_tujuan:'kagum'},
+  'dan': {out_tabel:'kata_sambung', out_kata:'dan', out_kategori:'penjumlahan', out_lawan:'atau', out_sama:'serta', out_tujuan:'menambah'},
+  'di': {out_tabel:'kata_depan', out_kata:'di', out_kategori:'tempat', out_lawan:'ke', out_sama:'pada', out_tujuan:'menunjukkan tempat'},
+  'ke': {out_tabel:'kata_depan', out_kata:'ke', out_kategori:'arah', out_lawan:'dari', out_sama:'kepada', out_tujuan:'menunjukkan arah'}
+};
+
+var supabaseClient = null;
+try {
+  if (typeof window.supabase === 'undefined') {
+    showDebug('Supabase CDN gagal load, pake data lokal dulu');
+  } else {
+    supabaseClient = window.supabase.createClient("https://msfzsebownnsrpyjusoc.supabase.co", "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq");
+  }
+} catch(e) { showDebug('Supabase init error: ' + e.message); }
+
+function tambahBubble(teks, siapa, pedomanHtml){
+  var div = document.createElement('div');
+  div.className = 'bubble ' + siapa;
+  div.innerHTML = teks + (pedomanHtml || '');
+  chatEl.appendChild(div);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function pecahKataDepan(kata){
+  var depan = ['kepada','pada','dari','ke','di'];
+  for(var i=0;i<depan.length;i++){ if(kata.indexOf(depan[i])===0 && kata.length>depan[i].length) return depan[i]; }
+  return kata;
+}
+
+async function selviBalas(pesanUser){
+  var kataList = pesanUser.toLowerCase().replace(/[^a-z\s]/g,' ').split(/\s+/).filter(Boolean);
+  var p = null; var kataKetemu = '';
+  for(var i=kataList.length-1;i>=0;i--){
+    var k = kataList[i]; var kCek = pecahKataDepan(k);
+    // 1. Coba Supabase dulu
+    if(supabaseClient){
+      try{
+        var res = await supabaseClient.rpc('cari_pedoman', {kata_input: kCek});
+        if(res.data && res.data.length>0){ p=res.data[0]; kataKetemu=k; break; }
+      }catch(e){ showDebug('RPC error: '+e.message+' -> pake lokal'); }
+    }
+    // 2. Kalau gagal, pake lokal
+    if(LOKAL[kCek]){ p=LOKAL[kCek]; kataKetemu=k; break; }
+    if(LOKAL[k]){ p=LOKAL[k]; kataKetemu=k; break; }
+  }
+  if(!p) return {teks:'Hmm, kata itu belum ada. Coba ketik <b>jalan / wah / dan / di / ke</b>', pedoman:''};
+  var kataPilihan = p.out_sama || p.out_kata;
+  var teks = 'Kamu bilang "<b>'+p.out_kata+'</b>" ya, itu kan '+p.out_tabel+' kategori <b>'+p.out_kategori+'</b>, tujuannya <b>'+p.out_tujuan+'</b>. Kalau pake "<b>'+kataPilihan+'</b>" (sama kayak "'+p.out_kata+'"), gimana?';
+  var pedomanHtml = '<div class="pedoman">📖 PEDOMAN: '+p.out_tabel+' | kata='+p.out_kata+' | kategori='+p.out_kategori+' | lawan='+p.out_lawan+' | sama='+p.out_sama+' | tujuan='+p.out_tujuan+'</div>';
+  return {teks:teks, pedoman:pedomanHtml};
+}
+
+async function kirim(){
+  var teks = inputEl.value.trim();
+  if(!teks) return;
+  tambahBubble(teks,'user');
+  inputEl.value='';
+  var hasil = await selviBalas(teks);
+  tambahBubble(hasil.teks,'selvi',hasil.pedoman);
+  inputEl.focus();
+}
+
+btnEl.addEventListener('click', kirim);
+inputEl.addEventListener('keydown', function(e){ if(e.key==='Enter') kirim(); });
+tambahBubble('Hai! Aku Selvi. Coba ketik <b>jalan</b> 👇','selvi');
 </script>
-</body></html>
+</body>
+</html>

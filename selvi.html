@@ -6,41 +6,46 @@
 <title>Selvi 💕</title>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#0f0f12;display:flex;justify-content:center;height:100dvh}
-  .wrap{width:100%;max-width:430px;background:#efe9e3;display:flex;flex-direction:column;height:100dvh;position:relative;overflow:hidden}
-  /* HEADER */
-  .head{background:#1e1e24;color:#fff;padding:12px 14px;display:flex;align-items:center;gap:11px;box-shadow:0 2px 12px rgba(0,0,0,.25);z-index:10}
-  .avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#ff6fa5,#ff9a8b);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;border:2px solid #fff}
-  .head-info{flex:1;min-width:0}
-  .head-info b{font-size:16px;display:block;letter-spacing:.2px}
-  .head-info span{font-size:12px;color:#7ee787;display:flex;align-items:center;gap:5px}
-  .dot{width:7px;height:7px;background:#7ee787;border-radius:50%;display:inline-block}
-  .head-btn{width:36px;height:36px;border-radius:50%;background:#2a2a33;color:#fff;border:none;font-size:16px;cursor:pointer}
-  /* CHAT */
-  #chat{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:8px;background:#efe9e3;background-image:radial-gradient(#d9d0c8 1px, transparent 1px);background-size:22px 22px}
-  .row{display:flex;flex-direction:column;max-width:85%}
-  .row.me{align-self:flex-end;align-items:flex-end}
-  .row.selvi{align-self:flex-start;align-items:flex-start}
-  .msg{padding:10px 13px;border-radius:18px;font-size:15px;line-height:1.45;word-wrap:break-word;box-shadow:0 1px 2px rgba(0,0,0,.08);animation:muncul .2s ease}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;display:flex;justify-content:center;height:100dvh;transition:.3s}
+  body[data-theme="pink"]{background:#ffd6e7} body[data-theme="ungu"]{background:#e2d4ff} body[data-theme="biru"]{background:#cfe8ff} body[data-theme="hitam"]{background:#111} body[data-theme="mint"]{background:#c8f5dd}
+  .wrap{width:100%;max-width:430px;display:flex;flex-direction:column;height:100dvh;overflow:hidden;transition:.3s}
+  body[data-theme="pink"] .wrap{background:#fff5f8} body[data-theme="ungu"] .wrap{background:#faf5ff} body[data-theme="biru"] .wrap{background:#f2f8ff} body[data-theme="hitam"] .wrap{background:#1a1a1a} body[data-theme="mint"] .wrap{background:#f0fff5}
+  .head{padding:12px 14px;display:flex;align-items:center;gap:11px;z-index:10;transition:.3s}
+  body[data-theme="pink"] .head{background:linear-gradient(135deg,#ff6fa5,#ffb6c1);color:#fff}
+  body[data-theme="ungu"] .head{background:linear-gradient(135deg,#8b5cf6,#c084fc);color:#fff}
+  body[data-theme="biru"] .head{background:linear-gradient(135deg,#3b82f6,#60a5fa);color:#fff}
+  body[data-theme="hitam"] .head{background:#000;color:#fff}
+  body[data-theme="mint"] .head{background:linear-gradient(135deg,#10b981,#6ee7b7);color:#fff}
+  .avatar{width:44px;height:44px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;flex-shrink:0}
+  .head-info{flex:1;min-width:0} .head-info b{font-size:17px;display:block} .head-info span{font-size:12px;opacity:.95;display:flex;align-items:center;gap:5px}
+  .dot{width:7px;height:7px;background:#a8ffbd;border-radius:50%;display:inline-block;box-shadow:0 0 6px #a8ffbd}
+  .head-btn{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.25);color:#fff;border:none;font-size:16px;cursor:pointer}
+  .themes{display:flex;gap:6px;padding:8px 12px;background:rgba(255,255,255,.6);align-items:center}
+  .themes button{width:26px;height:26px;border-radius:50%;border:2px solid #fff;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+  #chat{flex:1;overflow-y:auto;padding:16px 12px;display:flex;flex-direction:column;gap:8px}
+  .row{display:flex;flex-direction:column;max-width:85%} .row.me{align-self:flex-end;align-items:flex-end} .row.selvi{align-self:flex-start;align-items:flex-start}
+  .msg{padding:11px 14px;border-radius:20px;font-size:15px;line-height:1.45;word-wrap:break-word;box-shadow:0 2px 8px rgba(0,0,0,.08);animation:muncul .2s ease}
   @keyframes muncul{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-  .me .msg{background:#ff6fa5;color:#fff;border-bottom-right-radius:5px}
-  .selvi .msg{background:#fff;color:#222;border-bottom-left-radius:5px}
-  .jam{font-size:10px;color:#999;margin-top:3px;padding:0 4px}
-  .typing{display:none;gap:4px;padding:12px 14px;background:#fff;border-radius:18px;border-bottom-left-radius:5px}
-  .typing i{width:7px;height:7px;background:#bbb;border-radius:50%;display:block;animation:blink 1s infinite}
+  .me .msg{color:#fff;border-bottom-right-radius:6px}
+  body[data-theme="pink"] .me .msg{background:linear-gradient(135deg,#ff6fa5,#ff8a8b)}
+  body[data-theme="ungu"] .me .msg{background:linear-gradient(135deg,#8b5cf6,#a78bfa)}
+  body[data-theme="biru"] .me .msg{background:linear-gradient(135deg,#3b82f6,#60a5fa)}
+  body[data-theme="hitam"] .me .msg{background:#333}
+  body[data-theme="mint"] .me .msg{background:linear-gradient(135deg,#10b981,#34d399)}
+  .selvi .msg{background:#fff;color:#333;border-bottom-left-radius:6px;border:1px solid #eee}
+  .jam{font-size:10px;color:#aaa;margin-top:3px;padding:0 4px}
+  .typing{display:none;gap:4px;padding:13px 15px;background:#fff;border-radius:20px;border-bottom-left-radius:6px;border:1px solid #eee;width:fit-content}
+  .typing i{width:7px;height:7px;background:#ff6fa5;border-radius:50%;display:block;animation:blink 1s infinite}
   .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
   @keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
-  /* INPUT */
-  .inputbar{display:flex;gap:8px;padding:10px 12px 12px;background:#f7f3ef;align-items:center;border-top:1px solid #e5ddd5}
-  .inputwrap{flex:1;background:#fff;border-radius:999px;display:flex;align-items:center;padding:0 6px 0 16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
-  .inputwrap input{flex:1;border:none;outline:none;padding:12px 0;font-size:15px;background:transparent}
-  .send{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#ff6fa5,#ff8a5c);color:#fff;border:none;font-size:19px;cursor:pointer;flex-shrink:0;box-shadow:0 3px 10px rgba(255,111,165,.4);display:flex;align-items:center;justify-content:center}
-  .send:active{transform:scale(.92)}
-  .copybar{display:flex;gap:8px;padding:8px 12px;background:#f7f3ef;border-top:1px solid #eee}
-  .copybar button{flex:1;background:#fff;color:#ff6fa5;border:1px solid #ffd1e0;padding:9px;font-size:13px;border-radius:999px;font-weight:600}
+  .inputbar{display:flex;gap:8px;padding:10px 12px 12px;align-items:center;background:rgba(255,255,255,.7)}
+  .inputwrap{flex:1;background:#fff;border-radius:999px;display:flex;align-items:center;padding:0 6px 0 16px;border:1px solid #eee}
+  .inputwrap input{flex:1;border:none;outline:none;padding:13px 0;font-size:15px;background:transparent}
+  .send{width:46px;height:46px;border-radius:50%;color:#fff;border:none;font-size:19px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  body[data-theme="pink"] .send{background:#ff6fa5} body[data-theme="ungu"] .send{background:#8b5cf6} body[data-theme="biru"] .send{background:#3b82f6} body[data-theme="hitam"] .send{background:#000} body[data-theme="mint"] .send{background:#10b981}
 </style>
 </head>
-<body>
+<body data-theme="pink">
 <div class="wrap">
   <div class="head">
     <div class="avatar">💕</div>
@@ -48,14 +53,25 @@
     <button class="head-btn" onclick="copyChat()">📋</button>
     <button class="head-btn" onclick="bersihin()">🗑️</button>
   </div>
+  <div class="themes">
+    <span style="font-size:12px;color:#888;line-height:26px">Tema:</span>
+    <button style="background:#ff6fa5" onclick="gantiTema('pink')"></button>
+    <button style="background:#8b5cf6" onclick="gantiTema('ungu')"></button>
+    <button style="background:#3b82f6" onclick="gantiTema('biru')"></button>
+    <button style="background:#111" onclick="gantiTema('hitam')"></button>
+    <button style="background:#10b981" onclick="gantiTema('mint')"></button>
+  </div>
   <div id="chat"></div>
-  <div id="typing" class="typing" style="position:absolute;left:12px;bottom:92px"><i></i><i></i><i></i></div>
+  <div id="typing" class="typing" style="margin:0 12px"><i></i><i></i><i></i></div>
   <div class="inputbar">
     <div class="inputwrap"><input id="teks" placeholder="Chat sama Selvi..." autocomplete="off" /></div>
     <button class="send" onclick="kirim()">➤</button>
   </div>
 </div>
 <script>
+  function gantiTema(t){ document.body.dataset.theme = t; localStorage.setItem('selvi_tema', t); }
+  let simpanTema = localStorage.getItem('selvi_tema'); if(simpanTema) document.body.dataset.theme = simpanTema;
+
   const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
   const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
   const HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY };
@@ -65,13 +81,18 @@
   let lagiLoading = false, DB = {}, sudahLoad = false, kataTerpakai = [];
 
   async function ambilTabel(nama){
-    try{ const res = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, { headers: HEADERS }); if(!res.ok) return []; return await res.json(); }catch(e){ return []; }
+    try{
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, { headers: HEADERS });
+      if(!res.ok) return [];
+      return await res.json();
+    }catch(e){ return []; }
   }
   async function loadDB(){
     const names = ['selvi_sifat','selvi_gaya','selvi_tujuan','selvi_aturan','pola_kalimat','kata_benda','kata_kerja','kata_sifat','kata_ganti','kata_bilangan','kata_keterangan','kata_depan','kata_sambung','kata_seru','kata_sandang'];
     for(let n of names){ DB[n] = await ambilTabel(n); }
     sudahLoad = true;
   }
+
   function jamSekarang(){ return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit", second:"2-digit", day:"2-digit", month:"2-digit", year:"numeric"}); }
   function jamPendek(){ return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit"}); }
   function jamAsliJakarta(){ return new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Jakarta"})); }
@@ -80,39 +101,139 @@
   function tambahPesan(teks, siapa){
     const row = document.createElement('div'); row.className = 'row ' + siapa;
     const d = document.createElement('div'); d.className = 'msg';
-    d.dataset.jam = jamSekarang(); d.dataset.siapa = siapa === 'me' ? 'KAKAK' : 'SELVI'; d.dataset.teks = teks;
-    d.textContent = teks;
+    d.dataset.jam = jamSekarang(); d.dataset.siapa = siapa === 'me' ? 'KAKAK' : 'SELVI'; d.dataset.teks = teks; d.textContent = teks;
     const j = document.createElement('div'); j.className = 'jam'; j.textContent = jamPendek();
     row.appendChild(d); row.appendChild(j); chatEl.appendChild(row); chatEl.scrollTop = chatEl.scrollHeight; return d;
   }
-  function acak(list){ list = list.filter(x => x && x.kata && !kataTerpakai.includes(x.kata)); if(!list.length) return null; const p = list[Math.floor(Math.random()*list.length)]; kataTerpakai.push(p.kata); if(kataTerpakai.length > 12) kataTerpakai.shift(); return p.kata; }
-  function cariKata(tabel, kategoriCari){ let list = DB[tabel] || []; if(kategoriCari) list = list.filter(x => (x.kategori||'').toLowerCase().includes(kategoriCari.toLowerCase())); return acak(list); }
+
+  // ===== LOGIKA ANTI NGACO =====
+  function acakAman(list){
+    list = (list||[]).filter(x => x && x.kata && !kataTerpakai.includes(x.kata));
+    if(!list.length) return null;
+    const p = list[Math.floor(Math.random()*list.length)];
+    kataTerpakai.push(p.kata); if(kataTerpakai.length > 15) kataTerpakai.shift();
+    return p;
+  }
+
+  // Cek apakah benda cocok sama kerja ini, pakai keterangan + larangan + pasangan + cocok kapan/dimana
+  function bendaCocok(benda, kerjaObj, waktu, tempatUser){
+    if(!benda || !benda.kata) return false;
+    const kerja = kerjaObj.kata.toLowerCase();
+    const laranganBenda = (benda.larangan||'').toLowerCase();
+    const laranganKerja = (kerjaObj.larangan||'').toLowerCase();
+    // 1. Kalau ada larangan yang nyebut kerja/benda itu, TOLAK
+    if(laranganBenda.includes(kerja)) return false;
+    if(laranganKerja.includes(benda.kata.toLowerCase())) return false;
+    if(laranganBenda.includes('jangan dimakan') && kerja==='makan' && (benda.keterangan||'').toLowerCase().includes('diminum')) return false;
+    // 2. Kalau kerja punya pasangan_benda, harus ada di situ
+    if(kerjaObj.pasangan_benda && kerjaObj.pasangan_benda.trim() !== ''){
+      if(!kerjaObj.pasangan_benda.toLowerCase().includes(benda.kata.toLowerCase())) return false;
+    }
+    // 3. Kalau benda punya pasangan_kerja, harus cocok
+    if(benda.pasangan_kerja && benda.pasangan_kerja.trim() !== ''){
+      if(!benda.pasangan_kerja.toLowerCase().includes(kerja)) return false;
+    }
+    // 4. Cek cocok_dipakai_kapan (misal payung cuma hujan, tapi kita cek waktu: pagi/siang/sore/malam)
+    if(benda.cocok_dipakai_kapan && benda.cocok_dipakai_kapan.trim() !== ''){
+      if(!benda.cocok_dipakai_kapan.toLowerCase().includes(waktu)) return false;
+    }
+    // 5. Cek keterangan dasar: makan harus benda yang dimakan, minum harus diminum
+    const ket = (benda.keterangan||'').toLowerCase();
+    if(kerja === 'makan' && ket !== '' && !ket.includes('dimakan') && !ket.includes('makan')) return false;
+    if(kerja === 'minum' && ket !== '' && !ket.includes('diminum') && !ket.includes('minum')) return false;
+    if(kerja === 'pergi' && ket !== '' && !ket.includes('dikunjungi') && !ket.includes('tempat') && !ket.includes('kunjungi')) return false;
+    if(kerja === 'pakai' && ket !== '' && !ket.includes('dipakai') && !ket.includes('pakai')) return false;
+    return true;
+  }
+
+  function cariBendaUntukKerja(kerjaObj, waktu){
+    let semuaBenda = DB['kata_benda'] || [];
+    let cocok = semuaBenda.filter(b => bendaCocok(b, kerjaObj, waktu));
+    if(!cocok.length) return null;
+    return acakAman(cocok);
+  }
 
   function selviMikir(teksUser){
-    const t = teksUser.toLowerCase(); const h = jamAsliJakarta().getHours(); const waktu = waktuDariJam(h); const pola = DB['pola_kalimat'] || [];
+    const t = (teksUser||'').toLowerCase();
+    const h = jamAsliJakarta().getHours();
+    const waktu = waktuDariJam(h);
+    const pola = DB['pola_kalimat'] || [];
+
+    // --- Pola khusus yang aman (tidak pakai benda acak) ---
     let p = null;
     if(t.includes('selamat')) p = pola.find(x => x.nama_pola === 'Sapa');
-    else if(t.includes('makan') || t.includes('laper')) p = pola.find(x => x.nama_pola === 'Makan');
-    else if(t.includes('minum') || t.includes('haus')) p = pola.find(x => x.nama_pola === 'Minum');
-    else if(t.includes('beli') || t.includes('jual') || t.includes('harga')) p = pola.find(x => x.nama_pola === 'Beli / Jualan');
-    else if(t.includes('cantik') || t.includes('manis') || t.includes('cakep')) p = pola.find(x => x.nama_pola === 'Pujian');
+    else if(t.includes('cantik') || t.includes('manis') || t.includes('cakep') || t.includes('ganteng')) p = pola.find(x => x.nama_pola === 'Pujian');
     else if(t.includes('cuek') || t.includes('ngambek') || t.includes('marah')) p = pola.find(x => x.nama_pola === 'Ngambek');
-    else if(t.includes('kangen') || t.includes('peluk') || t.includes('manja')) p = pola.find(x => x.nama_pola === 'Manja');
+    else if(t.includes('kangen') || t.includes('peluk') || t.includes('manja') || t.includes('sayang')) p = pola.find(x => x.nama_pola === 'Manja');
     else if(t.includes('dadah') || t.includes('bye') || t.includes('tidur')) p = pola.find(x => x.nama_pola === 'Perpisahan');
     else if(t.includes('tolong')) p = pola.find(x => x.nama_pola === 'Perintah Halus');
-    else if(t.includes('?') || t.includes('udah') || t.includes('belum')) p = pola.find(x => x.nama_pola === 'Tanya');
-    if(p && p.contoh_benar && Math.random() < 0.5) return p.contoh_benar;
-    let subjek = acak(DB['kata_ganti']||[]) || 'Aku';
-    let kerja = acak(DB['kata_kerja']||[]) || 'makan';
-    let benda = null;
-    if(kerja.includes('makan')) benda = cariKata('kata_benda','makan');
-    else if(kerja.includes('minum')) benda = cariKata('kata_benda','minum');
-    else if(kerja.includes('beli')) benda = cariKata('kata_benda','barang');
-    if(!benda) benda = acak(DB['kata_benda']||[]) || 'nasi';
-    let sifat = acak(DB['kata_sifat']||[]) || ''; let seru = acak(DB['kata_seru']||[]) || '';
-    if(p && p.nama_pola === 'Pujian') return `Kamu ${sifat} banget`;
-    if(p && p.nama_pola === 'Ngambek') return `Aku ngambek, kamu cuekin aku ${seru}`;
-    if(p && p.nama_pola === 'Perpisahan') return `Dadah, selamat ${waktu} ya`;
+
+    if(p && p.contoh_benar && Math.random() < 0.6) return p.contoh_benar;
+
+    // --- Tentukan KERJA dari pesan user, kalau tidak ada, acak yang aman ---
+    let kerjaObj = null;
+    // Cari kerja yang disebut user
+    for(let k of (DB['kata_kerja']||[])){
+      if(k.kata && t.includes(k.kata.toLowerCase())){
+        // Cek larangan kerja itu untuk user ini
+        kerjaObj = k; break;
+      }
+    }
+    // Kalau user bilang makan/minum/pergi/pakai, paksa kerja itu
+    if(t.includes('makan') || t.includes('laper')) kerjaObj = (DB['kata_kerja']||[]).find(x => x.kata === 'makan') || kerjaObj;
+    if(t.includes('minum') || t.includes('haus')) kerjaObj = (DB['kata_kerja']||[]).find(x => x.kata === 'minum') || kerjaObj;
+    if(t.includes('pergi') || t.includes('jalan') || t.includes('main')) kerjaObj = (DB['kata_kerja']||[]).find(x => x.kata === 'pergi') || kerjaObj;
+    if(t.includes('beli') || t.includes('jual') || t.includes('harga')) kerjaObj = (DB['kata_kerja']||[]).find(x => x.kata === 'beli') || kerjaObj;
+
+    if(!kerjaObj){
+      // Acak kerja yang punya pasangan_benda jelas, biar tidak ngaco
+      let kerjaAman = (DB['kata_kerja']||[]).filter(x => x.pasangan_benda && x.pasangan_benda.trim() !== '');
+      kerjaObj = acakAman(kerjaAman) || acakAman(DB['kata_kerja']||[]);
+    }
+    if(!kerjaObj) return "Hai kak, aku lagi bingung nih, ngobrol apa lagi ya?";
+
+    const kerja = kerjaObj.kata;
+    // --- Cari BENDA yang COCOK, bukan asal comot ---
+    let bendaObj = cariBendaUntukKerja(kerjaObj, waktu);
+
+    // Fallback AMAN kalau tidak ada yang cocok (JANGAN asal comot)
+    if(!bendaObj){
+      if(kerja === 'makan') return "Aku pengen makan nasi nih kak, laper";
+      if(kerja === 'minum') return "Aku pengen minum air putih nih, haus";
+      if(kerja === 'pergi') return "Aku pengen pergi ke rumah kakak, boleh ga?";
+      if(kerja === 'beli') return "Aku pengen beli baju baru nih";
+      if(kerja === 'pakai') return "Aku lagi pakai baju kesukaan aku nih";
+      return `Aku lagi ${kerja} nih kak`;
+    }
+
+    let benda = bendaObj.kata;
+    let sifatObj = acakAman((DB['kata_sifat']||[]).filter(s => {
+      // Sifat juga dicek larangan
+      const lar = (s.larangan||'').toLowerCase();
+      if(lar.includes(benda.toLowerCase())) return false;
+      return true;
+    }));
+    let sifat = sifatObj ? sifatObj.kata : '';
+    let seruObj = acakAman(DB['kata_seru']||[]);
+    let seru = seruObj ? seruObj.kata : '';
+    let subjekObj = acakAman(DB['kata_ganti']||[]);
+    let subjek = subjekObj ? subjekObj.kata : 'Aku';
+    if(subjek.toLowerCase() === 'kamu') subjek = 'Aku';
+
+    // Rangkai dengan pola yang benar: Subjek + Kerja + Benda + Sifat/Seru
+    // Contoh benar: "Aku makan nasi" bukan "Aku pakai nasi pergi ke air"
+    if(kerja === 'makan' || kerja === 'minum'){
+      return `${subjek} ${kerja} ${benda}${sifat ? ' yang ' + sifat : ''} ${seru}`.trim();
+    }
+    if(kerja === 'pergi'){
+      return `${subjek} pengen ${kerja} ke ${benda} ${seru}`.trim();
+    }
+    if(kerja === 'beli'){
+      return `${subjek} pengen ${kerja} ${benda} ${seru}`.trim();
+    }
+    if(kerja === 'pakai'){
+      return `${subjek} lagi ${kerja} ${benda} ${seru}`.trim();
+    }
     return `${subjek} ${kerja} ${benda} ${seru}`.trim();
   }
 
@@ -121,16 +242,17 @@
     tambahPesan(teks, 'me'); inputEl.value = ''; inputEl.focus();
     typingEl.style.display = 'flex';
     if(!sudahLoad) await loadDB();
-    await new Promise(r => setTimeout(r, 600));
+    await new Promise(r => setTimeout(r, 700));
     typingEl.style.display = 'none';
     const jawaban = selviMikir(teks);
-    const el = tambahPesan(jawaban, 'selvi');
-    el.dataset.teks = jawaban; lagiLoading = false;
+    tambahPesan(jawaban, 'selvi'); lagiLoading = false;
   }
+
   function copyChat(){
     let isi = "CHAT SELVI\nTanggal COPY: " + jamSekarang() + " WIB\n" + "=".repeat(40) + "\n\n";
     document.querySelectorAll('#chat .msg').forEach(m=>{ isi += `[${m.dataset.jam}] ${m.dataset.siapa}: ${m.dataset.teks}\n`; });
-    isi += "\n=== AKHIR CHAT ==="; navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy!"));
+    isi += "\n=== AKHIR CHAT ===";
+    navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy!"));
   }
   function bersihin(){ chatEl.innerHTML = ""; }
   inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') kirim(); });

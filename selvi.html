@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chat Selvi 💕</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:sans-serif;background:#ffeef5;display:flex;justify-content:center;height:100vh}
+  .wrap{width:100%;max-width:420px;background:#fff;display:flex;flex-direction:column;height:100vh}
+  .head{background:#ff6fa5;color:#fff;padding:16px;font-weight:700;font-size:18px;text-align:center}
+  .head small{display:block;font-weight:400;font-size:12px;opacity:.9}
+  #chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#fff5f8}
+  .msg{max-width:80%;padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.5;word-wrap:break-word}
+  .me{align-self:flex-end;background:#ff6fa5;color:#fff;border-bottom-right-radius:4px}
+  .selvi{align-self:flex-start;background:#fff;border:1px solid #ffd1e0;color:#333;border-bottom-left-radius:4px}
+  .input{display:flex;gap:8px;padding:12px;border-top:1px solid #eee}
+  input{flex:1;padding:12px;border:1px solid #ddd;border-radius:999px;outline:none}
+  button{background:#ff6fa5;color:#fff;border:none;padding:12px 18px;border-radius:999px;font-weight:700;cursor:pointer}
+  .copybar{display:flex;gap:8px;padding:8px 12px;background:#fff5f8;border-top:1px solid #eee}
+  .copybar button{flex:1;background:#fff;color:#ff6fa5;border:1px solid #ff6fa5;padding:9px;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">Selvi 💕<small>asisten + temen ngobrol kamu</small></div>
+  <div id="chat"></div>
+  <div class="copybar">
+    <button onclick="copyChat()">📋 COPY Chat Buat AI</button>
+    <button onclick="bersihin()" style="flex:0 0 80px;background:#eee;color:#333;border-color:#ddd">Bersihin</button>
+  </div>
+  <div class="input">
+    <input id="teks" placeholder="Chat sama Selvi..." autocomplete="off" />
+    <button onclick="kirim()">Kirim</button>
+  </div>
+</div>
+<script>
+  // KEY & URL UDAH DARI HTML LAMA KAKAK - GAK PERLU TEMPEL LAGI
+  const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+  const HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY };
+  const chatEl = document.getElementById('chat');
+  const inputEl = document.getElementById('teks');
+  let lagiLoading = false;
+  let DB = {};
+  let sudahLoad = false;
+  let kataTerpakai = [];
+
+  async function ambilTabel(nama){
+    try{
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, { headers: HEADERS });
+      if(!res.ok) return [];
+      return await res.json();
+    }catch(e){ return []; }
+  }
+
+  async function loadDB(){
+    const names = ['selvi_sifat','selvi_gaya','selvi_tujuan','selvi_aturan','pola_kalimat','kata_benda','kata_kerja','kata_sifat','kata_ganti','kata_bilangan','kata_keterangan','kata_depan','kata_sambung','kata_seru','kata_sandang'];
+    for(let n of names){ DB[n] = await ambilTabel(n); }
+    sudahLoad = true;
+  }
+
+  function jamSekarang(){ return new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta", hour:"2-digit", minute:"2-digit", second:"2-digit", day:"2-digit", month:"2-digit", year:"numeric"}); }
+  function jamAsliJakarta(){ return new Date(new Date().toLocaleString("en-US", {timeZone:"Asia/Jakarta"})); }
+  function waktuDariJam(h){
+    if(h >= 11 && h < 15) return 'siang';
+    if(h >= 15 && h < 18) return 'sore';
+    if(h >= 18 || h < 5) return 'malam';
+    return 'pagi';
+  }
+
+  function tambahPesan(teks, siapa){
+    const d = document.createElement('div'); d.className = 'msg ' + siapa;
+    d.dataset.jam = jamSekarang(); d.dataset.siapa = siapa === 'me' ? 'KAKAK' : 'SELVI'; d.dataset.teks = teks;
+    d.textContent = teks; chatEl.appendChild(d); chatEl.scrollTop = chatEl.scrollHeight; return d;
+  }
+
+  function acak(list){
+    list = list.filter(x => x && x.kata && !kataTerpakai.includes(x.kata));
+    if(!list.length) return null;
+    const p = list[Math.floor(Math.random()*list.length)];
+    kataTerpakai.push(p.kata); if(kataTerpakai.length > 12) kataTerpakai.shift();
+    return p.kata;
+  }
+
+  function cariKata(tabel, kategoriCari){
+    let list = DB[tabel] || [];
+    if(kategoriCari) list = list.filter(x => (x.kategori||'').toLowerCase().includes(kategoriCari.toLowerCase()));
+    return acak(list);
+  }
+
+  function selviMikir(teksUser){
+    const t = teksUser.toLowerCase();
+    const h = jamAsliJakarta().getHours();
+    const waktu = waktuDariJam(h);
+    const pola = DB['pola_kalimat'] || [];
+
+    // Cari pola yang cocok sama chat user
+    let p = null;
+    if(t.includes('selamat')) p = pola.find(x => x.nama_pola === 'Sapa');
+    else if(t.includes('makan') || t.includes('laper')) p = pola.find(x => x.nama_pola === 'Makan');
+    else if(t.includes('minum') || t.includes('haus')) p = pola.find(x => x.nama_pola === 'Minum');
+    else if(t.includes('beli') || t.includes('jual') || t.includes('harga')) p = pola.find(x => x.nama_pola === 'Beli / Jualan');
+    else if(t.includes('cantik') || t.includes('manis') || t.includes('cakep')) p = pola.find(x => x.nama_pola === 'Pujian');
+    else if(t.includes('cuek') || t.includes('ngambek') || t.includes('marah')) p = pola.find(x => x.nama_pola === 'Ngambek');
+    else if(t.includes('kangen') || t.includes('peluk') || t.includes('manja')) p = pola.find(x => x.nama_pola === 'Manja');
+    else if(t.includes('dadah') || t.includes('bye') || t.includes('tidur')) p = pola.find(x => x.nama_pola === 'Perpisahan');
+    else if(t.includes('tolong')) p = pola.find(x => x.nama_pola === 'Perintah Halus');
+    else if(t.includes('?') || t.includes('udah') || t.includes('belum')) p = pola.find(x => x.nama_pola === 'Tanya');
+
+    // Kalau ada pola yang ketemu, pake contoh_benar-nya tapi ganti kata-katanya biar gak monoton
+    // Kalau gak ada pola, rakit dari kata sesuai kategori + larangan
+    if(p && p.contoh_benar && Math.random() < 0.5){
+      return p.contoh_benar;
+    }
+
+    // Rakit manual pakai aturan: Subjek + Kerja + Benda, cek kategori biar gak acak
+    let subjek = acak(DB['kata_ganti']||[]) || 'Aku';
+    let kerja = acak(DB['kata_kerja']||[]) || 'makan';
+    let benda = null;
+    // Pasangan ikut pola: kalau kerja makan -> benda harus Makanan
+    if(kerja.includes('makan')) benda = cariKata('kata_benda','makan');
+    else if(kerja.includes('minum')) benda = cariKata('kata_benda','minum');
+    else if(kerja.includes('beli')) benda = cariKata('kata_benda','barang');
+    if(!benda) benda = acak(DB['kata_benda']||[]) || 'nasi';
+    let sifat = acak(DB['kata_sifat']||[]) || '';
+    let seru = acak(DB['kata_seru']||[]) || '';
+
+    // Cek larangan: kalau benda kena larangan, buang
+    let cekBenda = (DB['kata_benda']||[]).find(x => x.kata === benda);
+    if(cekBenda && cekBenda.larangan && cekBenda.larangan.toLowerCase().includes('jangan')) {
+      benda = 'nasi';
+    }
+
+    if(p && p.nama_pola === 'Pujian') return `Kamu ${sifat} banget`;
+    if(p && p.nama_pola === 'Ngambek') return `Aku ngambek, kamu cuekin aku ${seru}`;
+    if(p && p.nama_pola === 'Perpisahan') return `Dadah, selamat ${waktu} ya`;
+    return `${subjek} ${kerja} ${benda} ${seru}`.trim();
+  }
+
+  async function kirim(){
+    const teks = inputEl.value.trim(); if(!teks || lagiLoading) return; lagiLoading = true;
+    tambahPesan(teks, 'me'); inputEl.value = ''; inputEl.focus();
+    const loading = tambahPesan('...', 'selvi'); if(!sudahLoad) await loadDB();
+    const jawaban = selviMikir(teks); loading.textContent = jawaban; loading.dataset.teks = jawaban; loading.dataset.jam = jamSekarang(); lagiLoading = false;
+  }
+
+  function copyChat(){
+    let isi = "CHAT SELVI - COPY BUAT AI\nTanggal COPY: " + jamSekarang() + " WIB\n" + "=".repeat(60) + "\n\n";
+    document.querySelectorAll('#chat .msg').forEach(m=>{ isi += `[${m.dataset.jam}] ${m.dataset.siapa}: ${m.dataset.teks}\n`; });
+    isi += "\n=== AKHIR CHAT ==="; navigator.clipboard.writeText(isi).then(()=>alert("Udah ke-copy!"));
+  }
+  function bersihin(){ chatEl.innerHTML = ""; }
+  inputEl.addEventListener('keydown', e => { if(e.key === 'Enter') kirim(); });
+  loadDB();
+</script>
+</body>
+</html>

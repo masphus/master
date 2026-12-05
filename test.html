@@ -16,9 +16,9 @@ button{width:100%;padding:12px;background:#ff69b4;color:#fff;border:none;border-
 <body>
 <div class="wrap">
 <h2 style="margin:8px 0">🏠 Rumah Selvi - 9 Tabel</h2>
-<p id="status" style="font-size:14px">Lagi nyambung ke 9 tabel...</p>
+<p id="status" style="font-size:14px">Lagi nyambung...</p>
 <div id="chat"></div>
-<input id="pesan" placeholder="coba: kita jalan yuk / aku sedih" onkeydown="if(event.key==='Enter')kirim()">
+<input id="pesan" placeholder="coba: kalau malam gini enaknya kemana ya" onkeydown="if(event.key==='Enter')kirim()">
 <button onclick="kirim()">Kirim</button>
 </div>
 <script>
@@ -29,54 +29,67 @@ const TABELS=["aturan_selvi","kata_benda","kata_depan","kata_ganti","kata_kerja"
 async function load(){
   for(let t of TABELS){
     let r=await fetch(`${URL}/rest/v1/${t}?select=kata,lawan,sama,tujuan,kategori`,{headers:{apikey:KEY,Authorization:"Bearer "+KEY}});
-    let data=await r.json();
-    DB[t]=data;
-    data.forEach(x=> SEMUA.push({...x, tabel:t}));
+    let data=await r.json(); DB[t]=data; data.forEach(x=> SEMUA.push({...x,tabel:t}));
   }
-  document.getElementById("status").innerText=`✅ Nyambung! Total ${SEMUA.length} kata dari 9 tabel`;
-  document.getElementById("chat").innerHTML="<div>Haii! Sekarang aku hafal 9 tabel. Coba <b>kita jalan yuk</b> atau <b>aku sedih</b></div>";
+  document.getElementById("status").innerText=`✅ Nyambung! Total ${SEMUA.length} kata`;
+  document.getElementById("chat").innerHTML="<div>Haii! Coba <b>kalau malam gini enaknya kemana ya</b></div>";
 }
-function acakKata(tabel, kategoriFilter){
-  let arr = DB[tabel] || [];
-  if(kategoriFilter) arr = arr.filter(x=> x.kategori===kategoriFilter);
-  arr = arr.filter(x=> x.kata && x.kata.length>1);
-  if(!arr.length) return "";
+function acakKata(tabel, kategori){
+  let arr=DB[tabel]||[]; if(kategori) arr=arr.filter(x=>x.kategori===kategori);
+  arr=arr.filter(x=>x.kata && x.kata.length>1); if(!arr.length) return "";
   return arr[Math.floor(Math.random()*arr.length)].kata;
 }
-function acakBaris(tabel, kategoriFilter){
-  let arr = DB[tabel] || [];
-  if(kategoriFilter) arr = arr.filter(x=> x.kategori===kategoriFilter);
-  arr = arr.filter(x=> x.kata);
-  if(!arr.length) return {kata:"",lawan:"",sama:"",tujuan:""};
+function acakBaris(tabel, kategori){
+  let arr=DB[tabel]||[]; if(kategori) arr=arr.filter(x=>x.kategori===kategori);
+  arr=arr.filter(x=>x.kata); if(!arr.length) return {kata:"",lawan:"",sama:"",tujuan:""};
   return arr[Math.floor(Math.random()*arr.length)];
 }
+function cari(tabel, teks){ return (DB[tabel]||[]).find(x=> teks.includes(x.kata.toLowerCase())); }
+
 function kirim(){
   let inp=document.getElementById("pesan"); if(!inp.value) return;
   let teksAsli=inp.value; let teks=teksAsli.toLowerCase();
   let jawab="";
-  let ketemuSifat = (DB["kata_sifat"]||[]).find(x=> teks.includes(x.kata.toLowerCase()));
-  let ketemuKerja = (DB["kata_kerja"]||[]).find(x=> teks.includes(x.kata.toLowerCase()));
-  let seru = acakKata("kata_seru");
-  let sambung = acakKata("kata_sambung");
-  let ket = acakKata("kata_keterangan");
-  let depan = acakKata("kata_depan");
-  let sifatPerasaan = acakBaris("kata_sifat","perasaan");
-  let bendaJalan = acakKata("kata_benda");
-  if(ketemuSifat){
-    let teman = (DB["kata_sifat"]||[]).filter(x=>x.kategori===ketemuSifat.kategori && x.kata!==ketemuSifat.kata);
-    let t1 = teman.length? teman[Math.floor(Math.random()*teman.length)] : ketemuSifat;
-    let isPositif = SEMUA.some(x=> x.lawan && x.lawan.toLowerCase()===ketemuSifat.kata.toLowerCase());
-    jawab = `${seru}! Kamu lagi ${ketemuSifat.kata} ya ${sambung} kayak ${ketemuSifat.sama||t1.kata}. ${ketemuSifat.tujuan||''} Aku temenin ${ket} ya, sampe kamu jadi ${isPositif? ketemuSifat.kata : ketemuSifat.lawan}.`;
-  } else if(ketemuKerja || teks.includes("jalan") || teks.includes("pergi") || teks.includes("main")){
-    let kerjaUser = ketemuKerja ? ketemuKerja.kata : "jalan";
-    jawab = `${seru}! Mau ${kerjaUser} yuk? Aku temenin ${ket} deh. Mau ${kerjaUser} ${depan} ${bendaJalan} atau yang bikin ${sifatPerasaan.lawan||'senang'} aja? ${sambung} kita jalan biar kamu jadi ${sifatPerasaan.lawan||'senang'}, gak ${sifatPerasaan.kata} lagi.`;
+  let seru=acakKata("kata_seru"); let sambung=acakKata("kata_sambung"); let ket=acakKata("kata_keterangan");
+  let depan=acakKata("kata_depan"); let benda=acakKata("kata_benda");
+  let sifatPerasaan=acakBaris("kata_sifat","perasaan");
+
+  let isTanyaTempat = teks.includes("kemana") || teks.includes("dimana") || teks.includes("ke mana") || teks.includes("di mana") || teks.includes("enaknya");
+  let isWaktuMalam = teks.includes("malam") || teks.includes("malem");
+  let isWaktu = isWaktuMalam || teks.includes("pagi") || teks.includes("siang") || teks.includes("sore");
+  let ketemuSifat = cari("kata_sifat", teks);
+  let ketemuKerja = cari("kata_kerja", teks);
+  let ketemuBenda = cari("kata_benda", teks);
+  let ketemuKet = cari("kata_keterangan", teks);
+
+  // LOGIKA BARU: Urutan maksud, bukan asal jatuh ke else sedih
+  if(isTanyaTempat){
+    // User nanya saran tempat, JANGAN bilang sedih!
+    let waktuKata = isWaktuMalam ? "malam" : (isWaktu ? "gini" : "gini");
+    let tempat1 = benda; let tempat2 = acakKata("kata_benda");
+    let kerjaSaran = acakKata("kata_kerja");
+    // Ambil kata sifat rasa yang nyambung "enak" -> cari lawan / sama dari kata enak kalau ada
+    let enakBaris = (DB["kata_sifat"]||[]).find(x=> x.kata.toLowerCase()==="enak" || x.kata.toLowerCase().includes("enak"));
+    let rasaEnak = enakBaris ? `, yang rasanya ${enakBaris.sama||'enak'} ${enakBaris.tujuan||''}` : "";
+    jawab = `${seru}! Kalau ${waktuKata} gini enaknya ${kerjaSaran} ${depan} ${tempat1} ${rasaEnak}. ${sambung} kalau gak mau ${depan} ${tempat1}, bisa juga ${depan} ${tempat2}. Kamu mau yang bikin ${sifatPerasaan.lawan||'senang'} atau yang santai aja?`;
+  } else if(ketemuSifat){
+    let teman=(DB["kata_sifat"]||[]).filter(x=>x.kategori===ketemuSifat.kategori && x.kata!==ketemuSifat.kata);
+    let t1=teman.length? teman[Math.floor(Math.random()*teman.length)] : ketemuSifat;
+    let isPositif=SEMUA.some(x=> x.lawan && x.lawan.toLowerCase()===ketemuSifat.kata.toLowerCase());
+    jawab=`${seru}! Kamu lagi ${ketemuSifat.kata} ya ${sambung} kayak ${ketemuSifat.sama||t1.kata}. ${ketemuSifat.tujuan||''} Aku temenin ${ket} ya, sampe kamu jadi ${isPositif? ketemuSifat.kata : ketemuSifat.lawan}.`;
+  } else if(ketemuKerja || teks.includes("jalan") || teks.includes("pergi")){
+    let kerjaUser=ketemuKerja? ketemuKerja.kata : "jalan";
+    jawab=`${seru}! Mau ${kerjaUser} yuk? Aku temenin ${ket} deh. Mau ${kerjaUser} ${depan} ${benda} atau yang bikin ${sifatPerasaan.lawan||'senang'} aja?`;
+  } else if(isWaktu){
+    jawab=`${seru}! ${isWaktuMalam? "Malam gini" : "Gini"} enaknya ${acakKata("kata_kerja")} ${depan} ${benda} ${sambung} santai ${ket}. Kamu mau yang rame atau yang sepi?`;
   } else {
-    jawab = `${seru}! "${teksAsli}" ya? Aku dengerin ${ket} kok. Itu bikin kamu ${sifatPerasaan.kata} ya? ${sambung} nanti kita ubah jadi ${sifatPerasaan.lawan||'senang'} bareng-bareng.`;
+    // Fallback terakhir: JANGAN asal bilang sedih. Tanya balik pake kata user sendiri.
+    jawab=`${seru}! "${teksAsli}" ya? ${sambung} maksudnya kamu mau ${acakKata("kata_kerja")} ${depan} ${benda} atau mau cerita dulu? Aku dengerin ${ket} kok.`;
   }
-  jawab = jawab.replace(/undefined/g,"").replace(/\s+/g," ").trim();
+
+  jawab=jawab.replace(/undefined/g,"").replace(/\s+/g," ").trim();
   document.getElementById("chat").innerHTML+=`<div class="bubble-me">${teksAsli}</div><div class="bubble-selvi">${jawab}</div>`;
-  inp.value="";
-  document.getElementById("chat").scrollTop = document.getElementById("chat").scrollHeight;
+  inp.value=""; document.getElementById("chat").scrollTop=document.getElementById("chat").scrollHeight;
 }
 load();
 </script>

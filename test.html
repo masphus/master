@@ -22,17 +22,17 @@ button{padding:12px 20px;border-radius:24px;border:0;background:#1e88e5;color:#f
 <header>Temen Ngobrol <small id="status">Menyambung...</small></header>
 <div id="chat"></div>
 <form id="form">
-<input id="input" placeholder="Ketik disini... capek, rokok sama aja kayak polusi..." autocomplete="off">
+<input id="input" placeholder="Ketik disini... capek, capek bgt huhu, aku lagi capek sedikit..." autocomplete="off">
 <button>Kirim</button>
 </form>
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const SUPABASE_URL = "GANTI_DENGAN_URL_KAMU";
+const SUPABASE_KEY = "GANTI_DENGAN_KEY_KAMU";
 const headers = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY };
 
 const chatEl = document.getElementById('chat');
 const statusEl = document.getElementById('status');
-let semuaKata=[], facts=[], patterns=[], lang=[];
+let pola = [], gayaList = [];
 
 function addMsg(text, who, tag){
   const d=document.createElement('div'); d.className='msg '+who;
@@ -43,121 +43,56 @@ const acak = a => a[Math.floor(Math.random()*a.length)];
 
 async function loadDB(){
   try{
-    const [r1,r2,r3,r4]=await Promise.all([
-      fetch(SUPABASE_URL+"/rest/v1/semua_kata?select=*&limit=1000",{headers}),
-      fetch(SUPABASE_URL+"/rest/v1/facts?select=*&limit=500",{headers}),
-      fetch(SUPABASE_URL+"/rest/v1/sentence_patterns?select=*&limit=500",{headers}),
-      fetch(SUPABASE_URL+"/rest/v1/language_patterns?select=*&limit=500",{headers}),
+    const [r1,r2]=await Promise.all([
+      fetch(SUPABASE_URL+"/rest/v1/pola_ngobrol?select=*&limit=100",{headers}),
+      fetch(SUPABASE_URL+"/rest/v1/gaya_bicara?select=*&limit=100",{headers}),
     ]);
-    if(!r1.ok||!r2.ok||!r3.ok||!r4.ok){
-      statusEl.textContent=`Gagal: kata ${r1.status} | facts ${r2.status} | pattern ${r3.status} | lang ${r4.status}`;
-      addMsg("Ada tabel yang nolak, tapi chat tetep jalan.", "bot", "DEBUG");
-      return;
-    }
-    semuaKata=await r1.json(); facts=await r2.json(); patterns=await r3.json(); lang=await r4.json();
-    statusEl.textContent=`Nyambung! Kata: ${semuaKata.length} | Fakta: ${facts.length} | Pola: ${patterns.length}`;
-    addMsg("Halo! Aku udah nyambung ke tabel asli kamu. Mau curhat, nongkrong, atau debat? Bebas.", "bot", "DATA: semua_kata + facts + sentence_patterns");
+    if(!r1.ok||!r2.ok){ statusEl.textContent=`Gagal: pola ${r1.status} | gaya ${r2.status}`; return; }
+    pola=await r1.json(); gayaList=await r2.json();
+    statusEl.textContent=`Nyambung! Pola: ${pola.length} | Gaya: ${gayaList.length}`;
+    addMsg("Halo! Aku udah nyambung. Coba ketik: capek / aku lagi capek sedikit / capek bgt huhu","bot","DATA: pola_ngobrol + gaya_bicara");
   }catch(e){ statusEl.textContent="Gagal: "+e.message; }
 }
 
-// FIX: Cari kata yang berdiri sendiri, bukan nempel di dalam kata lain
-// Contoh: "mana" gak boleh ketemu di dalam "gimana", "ya" gak boleh ketemu di mana-mana
-function cariKata(text){
-  const t = " " + text.toLowerCase().replace(/[^a-z0-9 ]/g," ") + " ";
-  const buangKategori = ["ganti","depan","sambung","seru","keterangan"];
-  const buangKata = ["aku","kamu","dia","saya","kita","ini","itu","yang","dan","kalau","jika","sudah","terus","harus","gimana","apa","kalau","terus","aku","harus","gimana","sudah","nyambung"];
-  let hasil=[];
-  for(const k of semuaKata){
-    if(!k.kata) continue;
-    const kataBersih = " " + k.kata.toLowerCase().trim() + " ";
-    if(!t.includes(kataBersih)) continue;
-    if(k.kata.length < 3) continue;
-    if(buangKategori.includes((k.kategori||"").toLowerCase())) continue;
-    if(buangKata.includes(k.kata.toLowerCase())) continue;
-    hasil.push(k);
-  }
-  hasil.sort((a,b)=>{
-    const skor = (k)=>{
-      let s = k.kata.length * 10;
-      if(["fisik","sifat","aktivitas","kecerdasan"].includes((k.kategori||"").toLowerCase())) s += 50;
-      return s;
-    };
-    return skor(b)-skor(a);
-  });
-  return hasil;
-}
-
-function cariPattern(text){
-  const t=text.toLowerCase();
-  let best=null;
-  for(const p of patterns){
-    if(p.trigger_phrase && t.includes(p.trigger_phrase.toLowerCase())){
-      if(!best || p.trigger_phrase.length > best.trigger_phrase.length) best=p;
-    }
-  }
-  return best;
-}
-
-function cariFakta(text){
-  const t=text.toLowerCase();
-  for(const f of facts){
-    if(f.topic && t.includes(f.topic.toLowerCase())) return f;
-    if(f.keywords && f.keywords.split(' ').some(kw=>kw && t.includes(kw.toLowerCase()))) return f;
-  }
-  return null;
-}
-function cariFaktaByTopik(topik){
-  return facts.find(f=>f.topic && f.topic.toLowerCase()===topik.toLowerCase());
-}
-function getLang(tipe){
-  const list=lang.filter(l=>l.pattern_type===tipe);
-  return list.length? acak(list).pattern : "";
+// DETEKSI GAYA DARI CARA USER NGETIK
+function deteksiGaya(t){
+  t=t.toLowerCase();
+  if(t.includes("huhu")||t.includes("plis")||t.includes("dong")||t.includes("yaa")||t.includes("nih")||t.includes("🥺")||t.includes("bgt")||t.includes("bangettt")) return "manja";
+  if(t.includes("aku lagi")||t.includes("sedikit")||t.includes("pelan")||t.includes("gapapa")||t.length<15) return "kalem";
+  return "biasa";
 }
 
 function rakitJawaban(text){
-  const kataList=cariKata(text);
-  const pattern=cariPattern(text);
-  const fakta=cariFakta(text);
-  const pembuka=getLang('pembuka');
-  const penutup=getLang('penutup');
+  const t=text.toLowerCase();
+  const gaya=deteksiGaya(text);
+  // cari kata di pola_ngobrol
+  let p=pola.find(x=>t.includes(x.kata.toLowerCase())) || pola.find(x=>x.kata==="capek");
+  if(!p) return "Hmm, ceritain lebih jauh dong, aku dengerin kok.";
 
-  // KASUS 1: PERBANDINGAN - "rokok sama aja kayak polusi"
-  // Rumus dari DB: PERSAMAAN + TAPI_BEDA
-  if(pattern && pattern.sentence_type==='PERBANDINGAN' && fakta){
-    const f1=fakta;
-    let f2=null;
-    for(const k of kataList){ const ff=cariFaktaByTopik(k.kata); if(ff && ff!==f1){ f2=ff; break; } }
-    const persamaan=(f1&&f1.persamaan)||"Sama-sama bikin sesek";
-    const perbedaan=(f1&&f1.perbedaan)||(f2&&f2.perbedaan)||"tapi cara masuknya ke badan beda";
-    return `${pembuka} ${persamaan}. Tapi bedanya, ${perbedaan}. ${penutup}`;
+  // Kalau gaya biasa, pake rumus lama yang 24 kata itu
+  if(gaya==="biasa"){
+    const pembukaList=[
+      `Kalau kamu ${p.kata}, ${p.saran}. `,
+      `Wah, lagi ${p.kata}? Ya udah ${p.saran} aja. `,
+      `Iya, pasti ga enak banget lagi ${p.kata}. Mending ${p.saran}. `,
+      `Duh, lagi ${p.kata}? Sini sini, ${p.saran}. `,
+      `Oh, kamu lagi ${p.kata}? Coba ${p.saran} deh. `,
+    ];
+    const penutupList=[
+      `Mau ${p.pilihan_a} atau ${p.pilihan_b}?`,
+      `Pilih ${p.pilihan_a} atau ${p.pilihan_b} aja?`,
+      `Enaknya sekarang ${p.pilihan_a} atau ${p.pilihan_b}?`,
+    ];
+    // khusus senang
+    if(p.kata==="senang") return `Wah, lagi senang? Cerita dong apa yang bikin senang. Jangan ${p.larangan}. Mau ${p.pilihan_a} atau ${p.pilihan_b}?`;
+    return acak(pembukaList)+`Jangan ${p.larangan}. Nanti bila sudah ${p.lawan}, baru mulai lagi. `+acak(penutupList);
   }
 
-  // KASUS 1B: PERTANYAAN - "Kalau sudah nyambung terus aku harus gimana"
-  // Jangan dipaksa jadi curhat kalau gak ada kata perasaan
-  if(pattern && pattern.sentence_type && pattern.sentence_type.includes('PERTANYAAN')){
-    if(kataList.length===0){
-      return `${pembuka} Kalau udah nyambung kayak gini, tinggal tes aja. Coba ketik yang ada perasaan / topiknya, contoh: "Capek setelah seharian bawa mobil" atau "rokok sama aja kayak polusi". Nanti aku jawab pakai data dari tabel kamu. ${penutup}`;
-    }
-  }
-
-  // KASUS 2: CURHAT / KATA DITEMUKAN - "Capek setelah seharian bawa mobil"
-  if(kataList.length>0){
-    const k=kataList[0];
-    const k2=kataList[1];
-    let kalimat=`${pembuka} Kamu lagi ${k.kata} ya, berasa ${k.sama} banget. Wajar, itu tandanya badan kamu ${k.tujuan}.`;
-    if(fakta) kalimat+=` Yang aku tau, ${fakta.fact_value}.`;
-    if(k2) kalimat+=` Apalagi habis ${k2.kata}, pantes kerasa.`;
-    kalimat+=` Biar bisa ${k.lawan} lagi, mau istirahat bentar? ${penutup}`;
-    return kalimat;
-  }
-
-  // KASUS 3: CUMA FAKTA KETEMU
-  if(fakta){
-    return `${pembuka} Soal ${fakta.topic} ya, ${fakta.fact_value}. ${penutup}`;
-  }
-
-  // FALLBACK
-  return "Hmm, menarik tuh. Coba ceritain lebih jauh dong, aku dengerin kok.";
+  // Kalau kalem / manja, pake tabel gaya_bicara
+  let g = gayaList.filter(x=>x.gaya===gaya);
+  if(g.length===0) return `Lagi ${p.kata} ya? ${p.saran} dulu aja.`;
+  let tpl = acak(g).pembuka + " " + acak(g).penutup;
+  return tpl.replaceAll("{kata}",p.kata).replaceAll("{saran}",p.saran).replaceAll("{larangan}",p.larangan).replaceAll("{lawan}",p.lawan).replaceAll("{pilihan_a}",p.pilihan_a).replaceAll("{pilihan_b}",p.pilihan_b);
 }
 
 document.getElementById('form').addEventListener('submit',(e)=>{
@@ -166,9 +101,7 @@ document.getElementById('form').addEventListener('submit',(e)=>{
   const text=input.value.trim(); if(!text) return;
   addMsg(text,'me'); input.value='';
   const out=rakitJawaban(text);
-  const kataList=cariKata(text); const pat=cariPattern(text); const fak=cariFakta(text);
-  const debug=`KATA: ${kataList.map(k=>k.kata+'|lawan='+k.lawan+'|sama='+k.sama+'|tujuan='+k.tujuan).join(' ; ')||'-'} | POLA: ${pat?pat.sentence_type+'/'+pat.rumus_jawaban:'-'} | FAKTA: ${fak?fak.topic+'/'+fak.fact_value.slice(0,40):'-'}`;
-  addMsg(out,"bot",debug);
+  addMsg(out,"bot",`GAYA: ${deteksiGaya(text)} | KATA: ${text}`);
 });
 loadDB();
 </script>

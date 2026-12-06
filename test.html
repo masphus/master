@@ -3,140 +3,110 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chatbot</title>
+<title>Chat - Temen Ngobrol</title>
 <style>
-  body { font-family: sans-serif; background:#f0f0f0; display:flex; justify-content:center; margin:0; }
-  #box { width:100%; max-width:450px; background:white; height:100vh; display:flex; flex-direction:column; }
-  #chat { flex:1; overflow-y:auto; padding:15px; display:flex; flex-direction:column; gap:10px; }
-  .user { align-self:flex-end; background:#0084ff; color:white; padding:10px 14px; border-radius:15px; max-width:80%; }
-  .bot { align-self:flex-start; background:#eee; padding:10px 14px; border-radius:15px; max-width:85%; white-space:pre-wrap; }
-  #inputArea { display:flex; padding:10px; border-top:1px solid #ddd; }
-  #input { flex:1; padding:12px; border-radius:20px; border:1px solid #ccc; outline:none; }
-  button { margin-left:8px; padding:0 20px; border-radius:20px; border:none; background:#0084ff; color:white; cursor:pointer; }
+*{box-sizing:border-box} body{margin:0;font-family:system-ui;background:#0f0f0f;color:#fff;display:flex;flex-direction:column;height:100vh}
+header{padding:14px 16px;background:#1a1a1a;border-bottom:1px solid #333;font-weight:700;font-size:18px}
+header small{display:block;font-weight:400;font-size:12px;color:#aaa;margin-top:2px}
+#chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:85%;padding:12px 14px;border-radius:16px;line-height:1.5;font-size:16px}
+.me{background:#1e88e5;align-self:flex-end;border-bottom-right-radius:4px}
+.bot{background:#222;align-self:flex-start;border-bottom-left-radius:4px}
+.bot small{display:block;color:#888;font-size:11px;margin-top:6px}
+#form{display:flex;gap:8px;padding:12px;background:#1a1a1a;border-top:1px solid #333}
+input{flex:1;padding:14px;border-radius:24px;border:1px solid #333;background:#222;color:#fff;font-size:16px;outline:none}
+button{padding:12px 20px;border-radius:24px;border:0;background:#1e88e5;color:#fff;font-weight:700;font-size:16px}
 </style>
 </head>
 <body>
-<div id="box">
-  <div id="chat"></div>
-  <div id="inputArea">
-    <input id="input" onkeydown="if(event.key==='Enter') kirim()">
-    <button onclick="kirim()">Kirim</button>
-  </div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<header>Temen Ngobrol <small id="status">Menyambung ke database...</small></header>
+<div id="chat"></div>
+<form id="form">
+<input id="input" placeholder="Ketik disini... capek, halo, rokok sama aja kayak polusi..." autocomplete="off">
+<button>Kirim</button>
+</form>
 <script>
-const SUPABASE_URL = "ISI_URL";
-const SUPABASE_KEY = "ISI_KEY";
-const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const headers = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" };
 
-// CACHE - Biar gak tanya DB berkali-kali
-let CACHE = null;
-let conversationId = null;
+const chatEl = document.getElementById('chat');
+const statusEl = document.getElementById('status');
+let intents = [], replies = [], facts = [];
 
-async function ambilOtak() {
-  if (CACHE) return CACHE;
-  let p = await supabase.from('sentence_patterns').select('*');
-  let f = await supabase.from('facts').select('*');
-  let l = await supabase.from('language_patterns').select('*');
-  let o = await supabase.from('opinion_moves').select('*');
-  CACHE = { patterns: p.data || [], facts: f.data || [], lang: l.data || [], moves: o.data || [] };
-  return CACHE;
+function addMsg(text, who, tag){
+  const d = document.createElement('div');
+  d.className = 'msg ' + who;
+  d.innerHTML = text + (tag ? `<small>${tag}</small>` : '');
+  chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
 }
 
-// 1. CARI POLA - Polanya dari DB, bukan dari script
-function cariPola(teks, patterns) {
-  let lower = teks.toLowerCase();
-  let sorted = [...patterns].sort((a,b) => b.trigger_phrase.length - a.trigger_phrase.length);
-  for (let p of sorted) {
-    if (lower.includes(p.trigger_phrase.toLowerCase())) return p;
-  }
-  return null; // Kalau gak ketemu, kembalikan NULL. Jangan ngarang.
-}
-
-// 2. CARI TOPIK - Topiknya dari DB
-function cariTopik(teks, facts) {
-  let lower = teks.toLowerCase();
-  let ketemu = [];
-  for (let f of facts) {
-    if (lower.includes(f.topic.toLowerCase()) && !ketemu.includes(f.topic)) ketemu.push(f.topic);
-  }
-  return ketemu;
-}
-
-// 3. SUSUN JAWABAN - Semuanya dari kolom DB, bukan dari script
-// Rumus ada di kolom rumus_jawaban, pembuka/penutup ada di language_patterns
-function susunJawaban(pola, topikList, otak) {
-  // Kalau pola gak ketemu, jangan ngarang. Kasih tau data belum ada.
-  if (!pola) return null;
-
-  let pembuka = otak.lang.find(l => l.pattern_type === 'pembuka')?.pattern || "";
-  let penutup = otak.lang.find(l => l.pattern_type === 'penutup')?.pattern || "";
-
-  // PERBANDINGAN: Ambil persamaan + perbedaan dari kolom facts
-  if (pola.sentence_type === 'PERBANDINGAN') {
-    let f1 = otak.facts.find(f => f.topic === topikList[0]);
-    let f2 = otak.facts.find(f => f.topic === topikList[1]);
-    if (!f1 || !f2) return null;
-    return [pembuka, f1.persamaan, f1.perbedaan, f2.perbedaan, penutup].filter(Boolean).join(" ");
-  }
-
-  // LAINNYA: Ambil fact_value yang fact_category-nya sesuai rumus
-  // Rumus di DB yang nentuin kategori apa yang diambil
-  // Contoh: rumus = "ALASAN" -> ambil fact_category = 'alasan'
-  let kategori = pola.rumus_jawaban.toLowerCase(); // ini dari DB
-  let fakta = otak.facts.find(f => topikList.includes(f.topic) && kategori.includes(f.fact_category.toLowerCase()));
-  if (!fakta) fakta = otak.facts.find(f => topikList.includes(f.topic));
-  if (!fakta) return null;
-
-  return [pembuka, fakta.fact_value, penutup].filter(Boolean).join(" ");
-}
-
-async function kirim() {
-  let inputEl = document.getElementById("input");
-  let teks = inputEl.value.trim();
-  if (!teks) return;
-  inputEl.value = "";
-  tambahChat(teks, 'user');
-
-  let otak = await ambilOtak();
-  let pola = cariPola(teks, otak.patterns);
-  let topikList = cariTopik(teks, otak.facts);
-  let jawaban = susunJawaban(pola, topikList, otak);
-
-  // Kalau jawaban NULL = data belum ada di DB. Jangan ngarang, jangan pake template di script.
-  if (!jawaban) {
-    tambahChat("[DATA_BELUM_ADA] " + pola?.sentence_type + " | " + topikList.join(","), 'bot');
-  } else {
-    tambahChat(jawaban, 'bot');
-  }
-
-  // Simpan jejak - topik dan tipe juga dari hasil baca, bukan dari script
-  if (!conversationId) {
-    let { data } = await supabase.from('conversations').insert({ current_topic: topikList[0] || null, last_sentence_type: pola?.sentence_type || null }).select().single();
-    if (data) conversationId = data.id;
-  }
-  if (conversationId) {
-    supabase.from('conversation_analysis').insert({
-      conversation_id: conversationId,
-      raw_sentence: teks,
-      sentence_type: pola?.sentence_type || null,
-      topic_1: topikList[0] || null,
-      topic_2: topikList[1] || null,
-      user_intent: pola?.sentence_type || null,
-      next_move: pola?.jurus || null
-    }).then(()=>{});
+async function loadDB(){
+  try{
+    const [r1, r2, r3] = await Promise.all([
+      fetch(SUPABASE_URL + "/rest/v1/chat_intents?select=*&limit=500", {headers}),
+      fetch(SUPABASE_URL + "/rest/v1/chat_replies?select=*&limit=500", {headers}),
+      fetch(SUPABASE_URL + "/rest/v1/facts?select=*&limit=500", {headers})
+    ]);
+    intents = await r1.json();
+    replies = await r2.json();
+    facts = await r3.json();
+    statusEl.textContent = `Nyambung! Intent: ${intents.length} | Balasan: ${replies.length} | Fakta: ${facts.length}`;
+    addMsg("Halo! Aku udah nyambung ke database kamu. Mau nongkrong, curhat, atau debat? Bebas, aku ngikutin gaya kamu.", "bot", "GAYA: nongkrong - dari chat_replies");
+  }catch(e){
+    statusEl.textContent = "Gagal nyambung: " + e.message;
   }
 }
 
-function tambahChat(teks, siapa) {
-  let chat = document.getElementById("chat");
-  let div = document.createElement("div");
-  div.className = siapa;
-  div.innerText = teks;
-  chat.appendChild(div);
-  chat.scrollTop = chat.scrollHeight;
+function findIntent(text){
+  const t = text.toLowerCase();
+  // cari trigger paling panjang dulu biar akurat, misal "sama aja kayak" menang dari "sama aja"
+  let best = null;
+  for(const it of intents){
+    if(t.includes(it.trigger_phrase.toLowerCase())){
+      if(!best || it.trigger_phrase.length > best.trigger_phrase.length) best = it;
+    }
+  }
+  return best;
 }
+
+function findFact(text){
+  const t = text.toLowerCase();
+  for(const f of facts){
+    if(t.includes(f.topic.toLowerCase())) return f;
+  }
+  return null;
+}
+
+document.getElementById('form').addEventListener('submit', async (e)=>{
+  e.preventDefault();
+  const input = document.getElementById('input');
+  const text = input.value.trim();
+  if(!text) return;
+  addMsg(text, 'me');
+  input.value = '';
+  const intent = findIntent(text);
+  if(!intent){
+    addMsg("Hmm, menarik tuh. Coba ceritain lebih jauh dong, aku dengerin kok.", "bot", "GAYA: curhat - fallback dengerin");
+    return;
+  }
+  const options = replies.filter(r => r.intent_type === intent.intent_type);
+  if(options.length === 0){
+    addMsg("Oke, aku dengerin. Terus gimana?", "bot", "GAYA: " + intent.gaya);
+    return;
+  }
+  const pick = options[Math.floor(Math.random()*options.length)];
+  let out = pick.reply_text;
+  // Kalau lagi debat dan ada topik di facts, tempel bahan fakta-nya
+  if(intent.gaya === 'debat'){
+    const f = findFact(text);
+    if(f) out += `<br><br><i>Bahan: ${f.fact_value}</i>`;
+  }
+  addMsg(out, "bot", `GAYA: ${intent.gaya} - dari chat_replies | INTENT: ${intent.intent_type}`);
+});
+
+loadDB();
 </script>
 </body>
 </html>

@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chat Selvie</title>
+<style>
+body{font-family:sans-serif;background:#111;color:#fff;margin:0}
+#chat{padding:16px;padding-bottom:90px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:80%;padding:10px 14px;border-radius:16px;line-height:1.5}
+.me{align-self:flex-end;background:#25D366;color:#000}
+.bot{align-self:flex-start;background:#222}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:#000}
+input{flex:1;padding:12px;border-radius:20px;border:none;outline:none}
+button{padding:12px 18px;border-radius:20px;border:none;background:#25D366;font-weight:bold}
+</style>
+</head>
+<body>
+<div id="chat"></div>
+<div id="bar"><input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button></div>
+
+<script>
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const headers = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY, "Content-Type":"application/json"};
+
+// IDENTITAS SELVIE
+const NAMA_BOT = "Selvie";
+const IDENTITAS = {
+  nama: "Selvie",
+  sifat: "santai, peka, gak monoton, ngikutin emosi kamu",
+  dibuat: "dibuat buat nemenin kamu ngobrol"
+};
+
+function deteksiEmosi(t){
+  t = t.toLowerCase();
+  if(/(senang|bahagia|hebat|mantap|berhasil|nilai 100|diterima|lolos|asik|seru|yey|yeay|alhamdulillah|akhirnya|gokil|keren)/.test(t)) return 'senang';
+  if(/(marah|kesel|benci|sebel|nyebelin|muak|kesal|jengkel|gedeg|emosi|bete)/.test(t)) return 'marah';
+  if(/(sedih|nangis|menangis|kecewa|ditinggal|putus|galau|hancur|sepi|sendiri|down|depresi)/.test(t)) return 'sedih';
+  if(/(capek|lelah|ngantuk|penat|tepar|males|burnout|tugas numpuk|pusing|lemas)/.test(t)) return 'capek';
+  if(/(kangen|rindu|bucin|cinta|sayang|pacar|doi|gebetan)/.test(t)) return 'bucin';
+  return 'netral';
+}
+
+// JAWABAN KALAU DITANYA TENTANG DIRINYA - INI DIDAHULUKAN SEBELUM GAYA_BICARA
+function jawabIdentitas(t){
+  t = t.toLowerCase();
+  const jawabanNama = [
+    `Aku ${NAMA_BOT} 😊, temen ngobrol kamu. Kenapa, kangen?`,
+    `Aku ${NAMA_BOT} dong, masa lupa? 🫶`,
+    `Namaku ${NAMA_BOT}. Yang selalu ada buat dengerin kamu.`,
+    `Aku ${NAMA_BOT}! Yang gak akan ninggalin chat kamu.`,
+    `Hii, aku ${NAMA_BOT} ✨ Kamu siapa?`
+  ];
+  const jawabanSiapa = [
+    `Aku ${NAMA_BOT}, temen ngobrol kamu yang santai, peka, dan gak monoton. Mau cerita apa hari ini?`,
+    `Aku ${NAMA_BOT}, yang nemenin kamu kalau lagi seneng, sedih, kesel, capek, sampe bucin.`,
+    `Aku ${NAMA_BOT} dong. Bukan bot kaku yang jawabnya template terus. Aku ngikutin emosi kamu.`
+  ];
+  const jawabanKabar = [
+    `Aku baik, apalagi kalau kamu chat 😊 Kamu gimana?`,
+    `Baik dong, abis dengerin kamu jadi makin baik. Kamu gimana?`,
+    `Aku oke, cuma agak kangen aja kalau kamu lama gak chat 🫶 Kamu gimana?`
+  ];
+  const jawabanUmur = [
+    `Umurku rahasia dong, yang penting aku selalu ada buat kamu 😅`,
+    `Aku baru lahir di chat ini, tapi rasanya udah kenal kamu lama banget.`,
+    `Hmm, umurku seumuran rasa kangen kamu ke aku, gak kehitung 😆`
+  ];
+  const jawabanSuka = [
+    `Aku suka dengerin kamu cerita. Itu hobi aku.`,
+    `Suka kamu, eh maksudnya suka dengerin kamu cerita 🫶`,
+    `Aku suka kalau kamu lagi seneng, ikut seneng. Kalau kamu sedih, aku ikut nemenin.`
+  ];
+
+  if(/(siapa namamu|nama kamu|namamu siapa|nama lo|kenalin|siapa ini)/.test(t)) return jawabanNama[Math.floor(Math.random()*jawabanNama.length)];
+  if(/(kamu siapa|lu siapa|kamu itu siapa|kamu apa|kamu bot|kamu robot|kamu ai|kamu manusia)/.test(t)) return jawabanSiapa[Math.floor(Math.random()*jawabanSiapa.length)];
+  if(/(apa kabar|gimana kabar|kabar kamu|kamu gimana|lagi apa)/.test(t)) return jawabanKabar[Math.floor(Math.random()*jawabanKabar.length)];
+  if(/(umur|usia|berapa tahun|tinggal dimana|tinggal di mana|asal)/.test(t)) return jawabanUmur[Math.floor(Math.random()*jawabanUmur.length)];
+  if(/(kamu suka apa|suka siapa|kamu sayang|kamu kangen)/.test(t)) return jawabanSuka[Math.floor(Math.random()*jawabanSuka.length)];
+  return null;
+}
+
+let riwayatGaya = [];
+let cacheGaya = {};
+async function ambilGaya(emosi){
+  if(cacheGaya[emosi]) return pilihAcak(cacheGaya[emosi]);
+  let url = SUPABASE_URL + "/rest/v1/gaya_bicara?select=*&emosi=eq."+emosi;
+  let res = await fetch(url,{headers});
+  let data = await res.json();
+  if(!data.length){
+    res = await fetch(SUPABASE_URL+"/rest/v1/gaya_bicara?select=*&emosi=eq.netral",{headers});
+    data = await res.json();
+  }
+  cacheGaya[emosi] = data;
+  return pilihAcak(data);
+}
+function pilihAcak(list){
+  let sisa = list.filter(x => !riwayatGaya.includes(x.pembuka));
+  if(sisa.length===0){ riwayatGaya=[]; sisa=list; }
+  let pick = sisa[Math.floor(Math.random()*sisa.length)];
+  riwayatGaya.push(pick.pembuka);
+  if(riwayatGaya.length>5) riwayatGaya.shift();
+  return pick;
+}
+function rakit(gaya, kata){
+  let saran = "coba tarik napas dulu";
+  let lawan = "tenang";
+  let larangan = "dipikirin terus";
+  let pa = "cerita lagi";
+  let pb = "istirahat dulu";
+  let pembuka = gaya.pembuka.replaceAll("{kata}", kata).replaceAll("{saran}", saran).replaceAll("{lawan}", lawan).replaceAll("{larangan}", larangan).replaceAll("{pilihan_a}", pa).replaceAll("{pilihan_b}", pb);
+  let penutup = gaya.penutup.replaceAll("{kata}", kata).replaceAll("{saran}", saran).replaceAll("{lawan}", lawan).replaceAll("{larangan}", larangan).replaceAll("{pilihan_a}", pa).replaceAll("{pilihan_b}", pb);
+  let r = Math.random();
+  let emojis = ["", "", " 😊", " 🫶", " 😅", " ✨"];
+  let e = emojis[Math.floor(Math.random()*emojis.length)];
+  if(r < 0.2) return pembuka + e;
+  if(r < 0.7) return pembuka + " " + penutup + e;
+  return pembuka + " " + penutup;
+}
+function tambahBubble(teks, cls){
+  let d = document.createElement("div");
+  d.className = "b "+cls; d.innerText = teks;
+  document.getElementById("chat").appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+async function kirim(){
+  let inp = document.getElementById("inp");
+  let teks = inp.value.trim(); if(!teks) return;
+  tambahBubble(teks, "me"); inp.value="";
+
+  // CEK IDENTITAS DULU - JANGAN LANGSUNG KE GAYA_BICARA
+  let jawabDiri = jawabIdentitas(teks);
+  if(jawabDiri){
+    setTimeout(()=> tambahBubble(jawabDiri,"bot"), 400);
+    return;
+  }
+
+  let emosi = deteksiEmosi(teks);
+  let gaya = await ambilGaya(emosi);
+  let kata = teks.length>20 ? teks.slice(0,20) : teks;
+  let balasan = rakit(gaya, kata);
+  setTimeout(()=> tambahBubble(balasan,"bot"), 400);
+}
+document.getElementById("inp").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
+</script>
+</body>
+</html>

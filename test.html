@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chatbot Mandiri - Uji Coba</title>
+<title>Chatbot</title>
 <style>
   body { font-family: sans-serif; background:#f0f0f0; display:flex; justify-content:center; margin:0; }
   #box { width:100%; max-width:450px; background:white; height:100vh; display:flex; flex-direction:column; }
@@ -17,20 +17,20 @@
 </head>
 <body>
 <div id="box">
-  <div id="chat"><div class="bot">Halo, saya chatbot mandiri. Coba tanya: "kenapa merokok" atau "rokok sama aja kayak polusi"</div></div>
+  <div id="chat"></div>
   <div id="inputArea">
-    <input id="input" placeholder="Ketik disini..." onkeydown="if(event.key==='Enter') kirim()">
+    <input id="input" onkeydown="if(event.key==='Enter') kirim()">
     <button onclick="kirim()">Kirim</button>
   </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-const SUPABASE_URL = "ISI_PROJECT_URL_KAMU";
-const SUPABASE_KEY = "ISI_ANON_KEY_KAMU";
+const SUPABASE_URL = "ISI_URL";
+const SUPABASE_KEY = "ISI_KEY";
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// CACHE: Ambil 1x, abis itu gak tanya DB lagi -> Gak lelet, DB gratis kuat
+// CACHE - Biar gak tanya DB berkali-kali
 let CACHE = null;
 let conversationId = null;
 
@@ -39,74 +39,57 @@ async function ambilOtak() {
   let p = await supabase.from('sentence_patterns').select('*');
   let f = await supabase.from('facts').select('*');
   let l = await supabase.from('language_patterns').select('*');
-  let b = await supabase.from('banned_words').select('word');
-  CACHE = { patterns: p.data || [], facts: f.data || [], lang: l.data || [], banned: b.data || [] };
+  let o = await supabase.from('opinion_moves').select('*');
+  CACHE = { patterns: p.data || [], facts: f.data || [], lang: l.data || [], moves: o.data || [] };
   return CACHE;
 }
 
-// LANGKAH 1: BACA KALIMAT UTUH DULU, JANGAN DIPECAH
-function bacaKalimatUtuh(teks, patterns) {
+// 1. CARI POLA - Polanya dari DB, bukan dari script
+function cariPola(teks, patterns) {
   let lower = teks.toLowerCase();
-  // Urutkan dari trigger paling panjang dulu, biar "sama aja kayak" menang lawan "sama aja"
   let sorted = [...patterns].sort((a,b) => b.trigger_phrase.length - a.trigger_phrase.length);
   for (let p of sorted) {
     if (lower.includes(p.trigger_phrase.toLowerCase())) return p;
   }
-  return { sentence_type: 'NGOBROL_BIASA', rumus_jawaban: 'FAKTA + CONTOH', jurus: 'jawab_langsung', maksud: 'Ngobrol biasa' };
+  return null; // Kalau gak ketemu, kembalikan NULL. Jangan ngarang.
 }
 
-// LANGKAH 2: CARI TOPIK DARI FAKTA (Bukan pecah asal)
+// 2. CARI TOPIK - Topiknya dari DB
 function cariTopik(teks, facts) {
   let lower = teks.toLowerCase();
   let ketemu = [];
-  facts.forEach(f => {
+  for (let f of facts) {
     if (lower.includes(f.topic.toLowerCase()) && !ketemu.includes(f.topic)) ketemu.push(f.topic);
-  });
+  }
   return ketemu;
 }
 
-// LANGKAH 3: PILIH FAKTA SESUAI KATEGORI (Biar gak ketuker alasan vs bahaya)
-function pilihFakta(pola, topikList, facts) {
-  if (pola.sentence_type === 'TANYA_ALASAN_PERILAKU') {
-    return facts.find(f => f.fact_category === 'alasan' && topikList.includes(f.topic));
-  }
-  if (pola.sentence_type === 'TANYA_BAHAYA') {
-    return facts.find(f => f.fact_category === 'bahaya' && topikList.includes(f.topic));
-  }
+// 3. SUSUN JAWABAN - Semuanya dari kolom DB, bukan dari script
+// Rumus ada di kolom rumus_jawaban, pembuka/penutup ada di language_patterns
+function susunJawaban(pola, topikList, otak) {
+  // Kalau pola gak ketemu, jangan ngarang. Kasih tau data belum ada.
+  if (!pola) return null;
+
+  let pembuka = otak.lang.find(l => l.pattern_type === 'pembuka')?.pattern || "";
+  let penutup = otak.lang.find(l => l.pattern_type === 'penutup')?.pattern || "";
+
+  // PERBANDINGAN: Ambil persamaan + perbedaan dari kolom facts
   if (pola.sentence_type === 'PERBANDINGAN') {
-    // Ambil 2 fakta: topik 1 dan topik 2
-    let f1 = facts.find(f => f.topic === topikList[0]);
-    let f2 = facts.find(f => f.topic === topikList[1]);
-    return { f1, f2, isBanding: true };
+    let f1 = otak.facts.find(f => f.topic === topikList[0]);
+    let f2 = otak.facts.find(f => f.topic === topikList[1]);
+    if (!f1 || !f2) return null;
+    return [pembuka, f1.persamaan, f1.perbedaan, f2.perbedaan, penutup].filter(Boolean).join(" ");
   }
-  // Default: ambil fakta pertama yang topiknya ketemu
-  return facts.find(f => topikList.includes(f.topic));
-}
 
-function susunJawaban(pola, hasilFakta, lang) {
-  let pembuka = lang.find(l => l.pattern_type === 'pembuka')?.pattern || "Nah,";
-  let penutup = lang.find(l => l.pattern_type === 'penutup')?.pattern || "Gimana menurut kamu?";
+  // LAINNYA: Ambil fact_value yang fact_category-nya sesuai rumus
+  // Rumus di DB yang nentuin kategori apa yang diambil
+  // Contoh: rumus = "ALASAN" -> ambil fact_category = 'alasan'
+  let kategori = pola.rumus_jawaban.toLowerCase(); // ini dari DB
+  let fakta = otak.facts.find(f => topikList.includes(f.topic) && kategori.includes(f.fact_category.toLowerCase()));
+  if (!fakta) fakta = otak.facts.find(f => topikList.includes(f.topic));
+  if (!fakta) return null;
 
-  if (pola.sentence_type === 'PERBANDINGAN' && hasilFakta?.isBanding) {
-    let persamaan = hasilFakta.f1?.persamaan || "Sama-sama bikin sesek";
-    let beda1 = hasilFakta.f1?.perbedaan || "";
-    let beda2 = hasilFakta.f2?.perbedaan || "";
-    return `${pembuka} ${persamaan}. Tapi bedanya, ${beda1}, sedangkan ${beda2}. ${penutup}`;
-  }
-  if (pola.sentence_type === 'TANYA_ALASAN_PERILAKU' && hasilFakta) {
-    return `${pembuka} ${hasilFakta.fact_value}. Tapi bahayanya tetep ada ya, kamu nanya buat siapa?`;
-  }
-  if (pola.sentence_type === 'TANYA_BAHAYA' && hasilFakta) {
-    return `${pembuka} ${hasilFakta.fact_value}. ${penutup}`;
-  }
-  if (pola.sentence_type === 'PENGALIHAN') {
-    return "Oke, yang tadi kita buang ya. Sekarang mau bahas yang mana?";
-  }
-  if (pola.sentence_type === 'PENOLAKAN') {
-    return "Oke, aku dengerin dulu. Bagian mana yang menurut kamu bukan begitu?";
-  }
-  if (hasilFakta) return `${pembuka} ${hasilFakta.fact_value}. ${penutup}`;
-  return "Itu menarik. Coba jelasin lagi maksud kamu yang mana, biar saya cariin data yang pas.";
+  return [pembuka, fakta.fact_value, penutup].filter(Boolean).join(" ");
 }
 
 async function kirim() {
@@ -117,29 +100,31 @@ async function kirim() {
   tambahChat(teks, 'user');
 
   let otak = await ambilOtak();
-  let pola = bacaKalimatUtuh(teks, otak.patterns);
+  let pola = cariPola(teks, otak.patterns);
   let topikList = cariTopik(teks, otak.facts);
-  let hasilFakta = pilihFakta(pola, topikList, otak.facts);
-  let jawaban = susunJawaban(pola, hasilFakta, otak.lang);
+  let jawaban = susunJawaban(pola, topikList, otak);
 
-  // Filter kata dilarang
-  otak.banned.forEach(b => { jawaban = jawaban.replaceAll(b.word, ""); });
-  tambahChat(jawaban, 'bot');
+  // Kalau jawaban NULL = data belum ada di DB. Jangan ngarang, jangan pake template di script.
+  if (!jawaban) {
+    tambahChat("[DATA_BELUM_ADA] " + pola?.sentence_type + " | " + topikList.join(","), 'bot');
+  } else {
+    tambahChat(jawaban, 'bot');
+  }
 
-  // Simpan jejak (biar gak lupa arah) - tanpa await biar gak lelet
+  // Simpan jejak - topik dan tipe juga dari hasil baca, bukan dari script
   if (!conversationId) {
-    let { data } = await supabase.from('conversations').insert({ current_topic: topikList[0] || null, last_sentence_type: pola.sentence_type }).select().single();
+    let { data } = await supabase.from('conversations').insert({ current_topic: topikList[0] || null, last_sentence_type: pola?.sentence_type || null }).select().single();
     if (data) conversationId = data.id;
   }
   if (conversationId) {
     supabase.from('conversation_analysis').insert({
       conversation_id: conversationId,
       raw_sentence: teks,
-      sentence_type: pola.sentence_type,
+      sentence_type: pola?.sentence_type || null,
       topic_1: topikList[0] || null,
       topic_2: topikList[1] || null,
-      user_intent: pola.sentence_type,
-      next_move: pola.jurus
+      user_intent: pola?.sentence_type || null,
+      next_move: pola?.jurus || null
     }).then(()=>{});
   }
 }

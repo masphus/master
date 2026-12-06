@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chat - Temen Ngobrol</title>
+<title>Chat - Temen Ngobrol (Tanpa Contekan)</title>
 <style>
 *{box-sizing:border-box} body{margin:0;font-family:system-ui;background:#0f0f0f;color:#fff;display:flex;flex-direction:column;height:100vh}
 header{padding:14px 16px;background:#1a1a1a;border-bottom:1px solid #333;font-weight:700;font-size:18px}
@@ -27,12 +27,13 @@ button{padding:12px 20px;border-radius:24px;border:0;background:#1e88e5;color:#f
 </form>
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+// Paste lagi anon / publishable key kamu yang tadi di sini, jangan pakai service_role
+const SUPABASE_KEY = "PASTE_KEY_KAMU_DI_SINI";
 const headers = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" };
 
 const chatEl = document.getElementById('chat');
 const statusEl = document.getElementById('status');
-let intents = [], replies = [], facts = [];
+let intents = [], facts = [];
 
 function addMsg(text, who, tag){
   const d = document.createElement('div');
@@ -44,16 +45,14 @@ function addMsg(text, who, tag){
 
 async function loadDB(){
   try{
-    const [r1, r2, r3] = await Promise.all([
+    const [r1, r2] = await Promise.all([
       fetch(SUPABASE_URL + "/rest/v1/chat_intents?select=*&limit=500", {headers}),
-      fetch(SUPABASE_URL + "/rest/v1/chat_replies?select=*&limit=500", {headers}),
       fetch(SUPABASE_URL + "/rest/v1/facts?select=*&limit=500", {headers})
     ]);
     intents = await r1.json();
-    replies = await r2.json();
-    facts = await r3.json();
-    statusEl.textContent = `Nyambung! Intent: ${intents.length} | Balasan: ${replies.length} | Fakta: ${facts.length}`;
-    addMsg("Halo! Aku udah nyambung ke database kamu. Mau nongkrong, curhat, atau debat? Bebas, aku ngikutin gaya kamu.", "bot", "GAYA: nongkrong - dari chat_replies");
+    facts = await r2.json();
+    statusEl.textContent = `Nyambung! Intent: ${intents.length} | Fakta: ${facts.length} | chat_replies: TIDAK DIPAKAI (itu contekan)`;
+    addMsg("Halo! Aku udah nyambung, dan sekarang aku gak nyontek kalimat jadi lagi. Aku rakit jawaban dari fakta.", "bot", "GAYA: nongkrong - rakit dari facts");
   }catch(e){
     statusEl.textContent = "Gagal nyambung: " + e.message;
   }
@@ -61,7 +60,6 @@ async function loadDB(){
 
 function findIntent(text){
   const t = text.toLowerCase();
-  // cari trigger paling panjang dulu biar akurat, misal "sama aja kayak" menang dari "sama aja"
   let best = null;
   for(const it of intents){
     if(t.includes(it.trigger_phrase.toLowerCase())){
@@ -79,6 +77,37 @@ function findFact(text){
   return null;
 }
 
+// INI PENGGANTI chat_replies: struktur kecil, isinya SELALU diisi data dari facts, bukan kalimat jadi
+function rakitJawaban(intent, fact, text){
+  const topik = fact ? fact.topic : "itu";
+  const isiFakta = fact ? fact.fact_value : "itu emang bikin badan kerasa beda";
+  const gaya = intent ? intent.gaya : "curhat";
+
+  if(gaya === 'debat'){
+    const pola = [
+      `Oke, kalau ngomongin ${topik}, aku ngertinya gini: ${isiFakta}. Menurut kamu, bagian mana yang gak masuk?`,
+      `Menarik tuh soal ${topik}. Data yang aku punya: ${isiFakta}. Kamu setuju sama itu, atau ada pengalaman lain?`,
+      `Hmm soal ${topik} ya. Yang aku tau: ${isiFakta}. Kalau dari yang kamu rasain, gimana?`
+    ];
+    return pola[Math.floor(Math.random()*pola.length)];
+  }
+  if(gaya === 'curhat'){
+    const pola = [
+      `Dengerin ya, kalau lagi ngerasain ${topik} itu emang berat. Yang aku tau: ${isiFakta}. Mau cerita lebih jauh gak?`,
+      `Aku dengerin kok. Soal ${topik} ini, ${isiFakta}. Terus kamu ngerasanya gimana sekarang?`,
+      `Wajar kok ngerasa gitu soal ${topik}. ${isiFakta}. Mau lanjut cerita?`
+    ];
+    return pola[Math.floor(Math.random()*pola.length)];
+  }
+  // gaya nongkrong / default
+  const pola = [
+    `Eh soal ${topik} ya, ${isiFakta}. Kamu sendiri gimana ngerasainnya?`,
+    `Nah ${topik} itu lucu sih, ${isiFakta}. Kamu pernah ngerasain juga?`,
+    `Oke ${topik}, ${isiFakta}. Lanjut, ceritain versi kamu dong.`
+  ];
+  return pola[Math.floor(Math.random()*pola.length)];
+}
+
 document.getElementById('form').addEventListener('submit', async (e)=>{
   e.preventDefault();
   const input = document.getElementById('input');
@@ -87,23 +116,9 @@ document.getElementById('form').addEventListener('submit', async (e)=>{
   addMsg(text, 'me');
   input.value = '';
   const intent = findIntent(text);
-  if(!intent){
-    addMsg("Hmm, menarik tuh. Coba ceritain lebih jauh dong, aku dengerin kok.", "bot", "GAYA: curhat - fallback dengerin");
-    return;
-  }
-  const options = replies.filter(r => r.intent_type === intent.intent_type);
-  if(options.length === 0){
-    addMsg("Oke, aku dengerin. Terus gimana?", "bot", "GAYA: " + intent.gaya);
-    return;
-  }
-  const pick = options[Math.floor(Math.random()*options.length)];
-  let out = pick.reply_text;
-  // Kalau lagi debat dan ada topik di facts, tempel bahan fakta-nya
-  if(intent.gaya === 'debat'){
-    const f = findFact(text);
-    if(f) out += `<br><br><i>Bahan: ${f.fact_value}</i>`;
-  }
-  addMsg(out, "bot", `GAYA: ${intent.gaya} - dari chat_replies | INTENT: ${intent.intent_type}`);
+  const fact = findFact(text);
+  const out = rakitJawaban(intent, fact, text);
+  addMsg(out, "bot", `GAYA: ${intent ? intent.gaya : 'curhat'} | TOPIK: ${fact ? fact.topic : '-'} | DIRAKIT DARI FACTS, BUKAN chat_replies`);
 });
 
 loadDB();

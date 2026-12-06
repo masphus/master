@@ -4,7 +4,7 @@
 <style>
 body{font-family:sans-serif;background:#111;color:#fff;margin:0}
 #chat{padding:16px;padding-bottom:90px;display:flex;flex-direction:column;gap:10px}
-.b{max-width:80%;padding:10px 14px;border-radius:16px;line-height:1.5}
+.b{max-width:82%;padding:10px 14px;border-radius:16px;line-height:1.55}
 .me{align-self:flex-end;background:#25D366;color:#000}
 .bot{align-self:flex-start;background:#222}
 #bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:#000}
@@ -15,131 +15,90 @@ button{padding:12px 18px;border-radius:20px;border:none;background:#25D366;font-
 <body>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button></div>
-
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const headers = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY, "Content-Type":"application/json"};
+const URL="https://msfzsebownnsrpyjusoc.supabase.co";
+const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
+let DB={gaya:[],pola:[],kata:[],gombal:[]};
+let riwayat=[];
 
-// IDENTITAS SELVIE
-const NAMA_BOT = "Selvie";
-const IDENTITAS = {
-  nama: "Selvie",
-  sifat: "santai, peka, gak monoton, ngikutin emosi kamu",
-  dibuat: "dibuat buat nemenin kamu ngobrol"
-};
-
-function deteksiEmosi(t){
-  t = t.toLowerCase();
-  if(/(senang|bahagia|hebat|mantap|berhasil|nilai 100|diterima|lolos|asik|seru|yey|yeay|alhamdulillah|akhirnya|gokil|keren)/.test(t)) return 'senang';
-  if(/(marah|kesel|benci|sebel|nyebelin|muak|kesal|jengkel|gedeg|emosi|bete)/.test(t)) return 'marah';
-  if(/(sedih|nangis|menangis|kecewa|ditinggal|putus|galau|hancur|sepi|sendiri|down|depresi)/.test(t)) return 'sedih';
-  if(/(capek|lelah|ngantuk|penat|tepar|males|burnout|tugas numpuk|pusing|lemas)/.test(t)) return 'capek';
-  if(/(kangen|rindu|bucin|cinta|sayang|pacar|doi|gebetan)/.test(t)) return 'bucin';
+async function load(){
+  let g=await (await fetch(URL+"/rest/v1/gaya_bicara?select=*&limit=200",{headers:H})).json();
+  let p=await (await fetch(URL+"/rest/v1/pola_ngobrol?select=*&limit=2000",{headers:H})).json();
+  let s=await (await fetch(URL+"/rest/v1/semua_kata?select=*&limit=2000",{headers:H})).json();
+  let gb=await (await fetch(URL+"/rest/v1/gombal?select=*&limit=200",{headers:H})).json();
+  DB.gaya=g; DB.pola=p; DB.kata=s; DB.gombal=gb;
+}
+load();
+function acak(a){return a[Math.floor(Math.random()*a.length)];}
+function cariPola(t){
+  t=t.toLowerCase();
+  // cari kata terpanjang dulu biar "capek banget" dapet "capek" bukan "banget"
+  let cocok=DB.pola.filter(r=>r.kata && t.includes(r.kata.toLowerCase()));
+  cocok.sort((a,b)=>b.kata.length-a.kata.length);
+  return cocok[0];
+}
+function cariKategori(t){
+  t=t.toLowerCase();
+  let cocok=DB.kata.filter(r=>r.kata && t.includes(r.kata.toLowerCase()));
+  cocok.sort((a,b)=>b.kata.length-a.kata.length);
+  return cocok[0];
+}
+function mapEmosi(kategori){
+  if(!kategori) return 'netral';
+  kategori=kategori.toLowerCase();
+  if(kategori.includes('senang')||kategori.includes('syukur')||kategori.includes('pujian')) return 'senang';
+  if(kategori.includes('sedih')||kategori.includes('kecewa')) return 'sedih';
+  if(kategori.includes('kesal')||kategori.includes('kaget / kesal')||kategori.includes('sebel')||kategori.includes('jijik')) return 'marah';
+  if(kategori.includes('fisik')||kategori.includes('capek')) return 'capek';
+  if(kategori.includes('bucin')||kategori.includes('cinta')) return 'bucin';
+  if(kategori.includes('emosi')) return 'netral';
   return 'netral';
 }
-
-// JAWABAN KALAU DITANYA TENTANG DIRINYA - INI DIDAHULUKAN SEBELUM GAYA_BICARA
-function jawabIdentitas(t){
-  t = t.toLowerCase();
-  const jawabanNama = [
-    `Aku ${NAMA_BOT} 😊, temen ngobrol kamu. Kenapa, kangen?`,
-    `Aku ${NAMA_BOT} dong, masa lupa? 🫶`,
-    `Namaku ${NAMA_BOT}. Yang selalu ada buat dengerin kamu.`,
-    `Aku ${NAMA_BOT}! Yang gak akan ninggalin chat kamu.`,
-    `Hii, aku ${NAMA_BOT} ✨ Kamu siapa?`
-  ];
-  const jawabanSiapa = [
-    `Aku ${NAMA_BOT}, temen ngobrol kamu yang santai, peka, dan gak monoton. Mau cerita apa hari ini?`,
-    `Aku ${NAMA_BOT}, yang nemenin kamu kalau lagi seneng, sedih, kesel, capek, sampe bucin.`,
-    `Aku ${NAMA_BOT} dong. Bukan bot kaku yang jawabnya template terus. Aku ngikutin emosi kamu.`
-  ];
-  const jawabanKabar = [
-    `Aku baik, apalagi kalau kamu chat 😊 Kamu gimana?`,
-    `Baik dong, abis dengerin kamu jadi makin baik. Kamu gimana?`,
-    `Aku oke, cuma agak kangen aja kalau kamu lama gak chat 🫶 Kamu gimana?`
-  ];
-  const jawabanUmur = [
-    `Umurku rahasia dong, yang penting aku selalu ada buat kamu 😅`,
-    `Aku baru lahir di chat ini, tapi rasanya udah kenal kamu lama banget.`,
-    `Hmm, umurku seumuran rasa kangen kamu ke aku, gak kehitung 😆`
-  ];
-  const jawabanSuka = [
-    `Aku suka dengerin kamu cerita. Itu hobi aku.`,
-    `Suka kamu, eh maksudnya suka dengerin kamu cerita 🫶`,
-    `Aku suka kalau kamu lagi seneng, ikut seneng. Kalau kamu sedih, aku ikut nemenin.`
-  ];
-
-  if(/(siapa namamu|nama kamu|namamu siapa|nama lo|kenalin|siapa ini)/.test(t)) return jawabanNama[Math.floor(Math.random()*jawabanNama.length)];
-  if(/(kamu siapa|lu siapa|kamu itu siapa|kamu apa|kamu bot|kamu robot|kamu ai|kamu manusia)/.test(t)) return jawabanSiapa[Math.floor(Math.random()*jawabanSiapa.length)];
-  if(/(apa kabar|gimana kabar|kabar kamu|kamu gimana|lagi apa)/.test(t)) return jawabanKabar[Math.floor(Math.random()*jawabanKabar.length)];
-  if(/(umur|usia|berapa tahun|tinggal dimana|tinggal di mana|asal)/.test(t)) return jawabanUmur[Math.floor(Math.random()*jawabanUmur.length)];
-  if(/(kamu suka apa|suka siapa|kamu sayang|kamu kangen)/.test(t)) return jawabanSuka[Math.floor(Math.random()*jawabanSuka.length)];
-  return null;
-}
-
-let riwayatGaya = [];
-let cacheGaya = {};
-async function ambilGaya(emosi){
-  if(cacheGaya[emosi]) return pilihAcak(cacheGaya[emosi]);
-  let url = SUPABASE_URL + "/rest/v1/gaya_bicara?select=*&emosi=eq."+emosi;
-  let res = await fetch(url,{headers});
-  let data = await res.json();
-  if(!data.length){
-    res = await fetch(SUPABASE_URL+"/rest/v1/gaya_bicara?select=*&emosi=eq.netral",{headers});
-    data = await res.json();
-  }
-  cacheGaya[emosi] = data;
-  return pilihAcak(data);
-}
-function pilihAcak(list){
-  let sisa = list.filter(x => !riwayatGaya.includes(x.pembuka));
-  if(sisa.length===0){ riwayatGaya=[]; sisa=list; }
-  let pick = sisa[Math.floor(Math.random()*sisa.length)];
-  riwayatGaya.push(pick.pembuka);
-  if(riwayatGaya.length>5) riwayatGaya.shift();
+function ambilGaya(emosi){
+  let list=DB.gaya.filter(g=>g.emosi===emosi);
+  if(list.length===0) list=DB.gaya.filter(g=>g.emosi==='netral');
+  let sisa=list.filter(x=>!riwayat.includes(x.pembuka));
+  if(sisa.length===0){riwayat=[];sisa=list;}
+  let pick=acak(sisa); riwayat.push(pick.pembuka);
+  if(riwayat.length>6) riwayat.shift();
   return pick;
 }
-function rakit(gaya, kata){
-  let saran = "coba tarik napas dulu";
-  let lawan = "tenang";
-  let larangan = "dipikirin terus";
-  let pa = "cerita lagi";
-  let pb = "istirahat dulu";
-  let pembuka = gaya.pembuka.replaceAll("{kata}", kata).replaceAll("{saran}", saran).replaceAll("{lawan}", lawan).replaceAll("{larangan}", larangan).replaceAll("{pilihan_a}", pa).replaceAll("{pilihan_b}", pb);
-  let penutup = gaya.penutup.replaceAll("{kata}", kata).replaceAll("{saran}", saran).replaceAll("{lawan}", lawan).replaceAll("{larangan}", larangan).replaceAll("{pilihan_a}", pa).replaceAll("{pilihan_b}", pb);
-  let r = Math.random();
-  let emojis = ["", "", " 😊", " 🫶", " 😅", " ✨"];
-  let e = emojis[Math.floor(Math.random()*emojis.length)];
-  if(r < 0.2) return pembuka + e;
-  if(r < 0.7) return pembuka + " " + penutup + e;
-  return pembuka + " " + penutup;
+function isi(template,row){
+  if(!template) return "";
+  return template
+    .replaceAll("{kata}",row?.kata||"")
+    .replaceAll("{lawan}",row?.lawan||"")
+    .replaceAll("{saran}",row?.saran||"")
+    .replaceAll("{larangan}",row?.larangan||"")
+    .replaceAll("{pilihan_a}",row?.pilihan_a||"")
+    .replaceAll("{pilihan_b}",row?.pilihan_b||"");
 }
-function tambahBubble(teks, cls){
-  let d = document.createElement("div");
-  d.className = "b "+cls; d.innerText = teks;
-  document.getElementById("chat").appendChild(d);
-  window.scrollTo(0, document.body.scrollHeight);
+function tambah(teks,cls){
+  let d=document.createElement("div");d.className="b "+cls;d.innerText=teks;
+  document.getElementById("chat").appendChild(d);window.scrollTo(0,document.body.scrollHeight);
 }
 async function kirim(){
-  let inp = document.getElementById("inp");
-  let teks = inp.value.trim(); if(!teks) return;
-  tambahBubble(teks, "me"); inp.value="";
-
-  // CEK IDENTITAS DULU - JANGAN LANGSUNG KE GAYA_BICARA
-  let jawabDiri = jawabIdentitas(teks);
-  if(jawabDiri){
-    setTimeout(()=> tambahBubble(jawabDiri,"bot"), 400);
-    return;
+  let inp=document.getElementById("inp");let teks=inp.value.trim();if(!teks)return;
+  tambah(teks,"me");inp.value="";
+  let low=teks.toLowerCase();
+  // 1. GOMBAL - dari tabel gombal, bukan dummy
+  if(low.includes("gombal")){
+    let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
   }
-
-  let emosi = deteksiEmosi(teks);
-  let gaya = await ambilGaya(emosi);
-  let kata = teks.length>20 ? teks.slice(0,20) : teks;
-  let balasan = rakit(gaya, kata);
-  setTimeout(()=> tambahBubble(balasan,"bot"), 400);
+  // 2. CARI KATA DI pola_ngobrol + semua_kata
+  let pola=cariPola(low);
+  let kat=cariKategori(low);
+  let emosi=mapEmosi(kat?.kategori);
+  // Kalau kategori sapaan -> tetap pakai gaya_bicara netral + pola, bukan kalimat hardcode
+  let gaya=ambilGaya(emosi);
+  let row=pola || {kata:kat?.kata||"", lawan:kat?.lawan||"", saran:"", larangan:"", pilihan_a:"", pilihan_b:""};
+  // Kalau saran kosong, ambil dari semua_kata tujuan
+  if(!row.saran && kat?.tujuan) row.saran=kat.tujuan;
+  let balasan=isi(gaya.pembuka,row)+" "+isi(gaya.penutup,row);
+  setTimeout(()=>tambah(balasan.trim(),"bot"),400);
 }
-document.getElementById("inp").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
+document.getElementById("inp").addEventListener("keydown",e=>{if(e.key==="Enter")kirim();});
 </script>
 </body>
 </html>

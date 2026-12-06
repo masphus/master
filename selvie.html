@@ -31,9 +31,9 @@ async function load(){
 }
 load();
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
+
 function cariPola(t){
   t=t.toLowerCase();
-  // cari kata terpanjang dulu biar "capek banget" dapet "capek" bukan "banget"
   let cocok=DB.pola.filter(r=>r.kata && t.includes(r.kata.toLowerCase()));
   cocok.sort((a,b)=>b.kata.length-a.kata.length);
   return cocok[0];
@@ -49,10 +49,8 @@ function mapEmosi(kategori){
   kategori=kategori.toLowerCase();
   if(kategori.includes('senang')||kategori.includes('syukur')||kategori.includes('pujian')) return 'senang';
   if(kategori.includes('sedih')||kategori.includes('kecewa')) return 'sedih';
-  if(kategori.includes('kesal')||kategori.includes('kaget / kesal')||kategori.includes('sebel')||kategori.includes('jijik')) return 'marah';
-  if(kategori.includes('fisik')||kategori.includes('capek')) return 'capek';
-  if(kategori.includes('bucin')||kategori.includes('cinta')) return 'bucin';
-  if(kategori.includes('emosi')) return 'netral';
+  if(kategori.includes('kesal')||kategori.includes('sebel')||kategori.includes('jijik')) return 'marah';
+  if(kategori.includes('fisik')) return 'capek';
   return 'netral';
 }
 function ambilGaya(emosi){
@@ -66,13 +64,15 @@ function ambilGaya(emosi){
 }
 function isi(template,row){
   if(!template) return "";
-  return template
+  let t = template
     .replaceAll("{kata}",row?.kata||"")
     .replaceAll("{lawan}",row?.lawan||"")
     .replaceAll("{saran}",row?.saran||"")
     .replaceAll("{larangan}",row?.larangan||"")
     .replaceAll("{pilihan_a}",row?.pilihan_a||"")
     .replaceAll("{pilihan_b}",row?.pilihan_b||"");
+  t = t.replace(/Mau\s+atau\s*\?/gi, "").replace(/Mau aku temenin\s+atau\s*\?/gi, "").replace(/Jangan\s*\./gi, "").replace(/\s{2,}/g," ").trim();
+  return t;
 }
 function tambah(teks,cls){
   let d=document.createElement("div");d.className="b "+cls;d.innerText=teks;
@@ -81,19 +81,40 @@ function tambah(teks,cls){
 async function kirim(){
   let inp=document.getElementById("inp");let teks=inp.value.trim();if(!teks)return;
   tambah(teks,"me");inp.value="";
-  let low=teks.toLowerCase();
-  // 1. GOMBAL - dari tabel gombal, bukan dummy
+  let low=teks.toLowerCase().trim();
+
   if(low.includes("gombal")){
     let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
   }
-  // 2. CARI KATA DI pola_ngobrol + semua_kata
+
+  // 1. SAPAAN DULUAN - frasa panjang dulu
+  let sapaanRow=null;
+  let frasaSapaan=['selamat pagi','selamat siang','selamat sore','selamat malam'];
+  for(let f of frasaSapaan){ if(low.includes(f)){ sapaanRow=DB.kata.find(r=>r.kata===f); break; } }
+  if(!sapaanRow){
+    // cari sapaan dari semua_kata, yang terpanjang menang
+    let sapaanList=DB.kata.filter(r=>r.kategori==='sapaan' && low.includes(r.kata.toLowerCase()));
+    sapaanList.sort((a,b)=>b.kata.length-a.kata.length);
+    sapaanRow=sapaanList[0];
+  }
+  if(sapaanRow){
+    let listBersih=DB.gaya.filter(g=>g.emosi==='netral' && g.pembuka.includes("{kata}") && !g.pembuka.includes("{saran}") && !g.pembuka.includes("{pilihan"));
+    if(listBersih.length===0) listBersih=DB.gaya.filter(g=>g.emosi==='netral');
+    let gaya=acak(listBersih);
+    let rowSapaan={kata:sapaanRow.kata,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:""};
+    let balasan=isi(gaya.pembuka,rowSapaan);
+    if(gaya.penutup && !gaya.penutup.includes("{pilihan") && !gaya.penutup.includes("{saran}")){
+      balasan+=" "+isi(gaya.penutup,rowSapaan);
+    }
+    setTimeout(()=>tambah(balasan.trim(),"bot"),400); return;
+  }
+
+  // 2. BUKAN SAPAAN, baru pola_ngobrol
   let pola=cariPola(low);
   let kat=cariKategori(low);
   let emosi=mapEmosi(kat?.kategori);
-  // Kalau kategori sapaan -> tetap pakai gaya_bicara netral + pola, bukan kalimat hardcode
   let gaya=ambilGaya(emosi);
   let row=pola || {kata:kat?.kata||"", lawan:kat?.lawan||"", saran:"", larangan:"", pilihan_a:"", pilihan_b:""};
-  // Kalau saran kosong, ambil dari semua_kata tujuan
   if(!row.saran && kat?.tujuan) row.saran=kat.tujuan;
   let balasan=isi(gaya.pembuka,row)+" "+isi(gaya.penutup,row);
   setTimeout(()=>tambah(balasan.trim(),"bot"),400);

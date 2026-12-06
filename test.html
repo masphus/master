@@ -1,90 +1,98 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI Ngobrol + Toko Universal</title>
+<html>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chat</title>
 <style>
-body{font-family:system-ui;background:#0f0f12;color:#fff;margin:0;display:flex;flex-direction:column;height:100vh}
-header{padding:12px;background:#1c1c22;display:flex;gap:8px;align-items:center}
-select,input,button{border-radius:10px;border:0;padding:10px}
-#chat{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
-.b{max-width:85%;padding:10px 12px;border-radius:14px;white-space:pre-wrap}
-.me{align-self:flex-end;background:#7c5cff}
-.bot{background:#22232b}
-#box{display:flex;gap:8px;padding:10px;background:#1c1c22}
-#inp{flex:1}
-</style></head>
+body{font-family:sans-serif;background:#111;color:#fff;margin:0}
+#chat{padding:16px;padding-bottom:90px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:80%;padding:10px 14px;border-radius:16px;line-height:1.5}
+.me{align-self:flex-end;background:#25D366;color:#000}
+.bot{align-self:flex-start;background:#222}
+#bar{position:fixed;bottom:0;left:0;right:0;display:flex;gap:8px;padding:10px;background:#000}
+input{flex:1;padding:12px;border-radius:20px;border:none;outline:none}
+button{padding:12px 18px;border-radius:20px;border:none;background:#25D366;font-weight:bold}
+</style>
+</head>
 <body>
-<header>
-<b>🤖 AI Ku</b>
-<select id="mode"><option value="ngobrol">Ngobrol</option><option value="toko">Asisten Toko</option><option value="gombal">Gombal</option></select>
-<select id="gaya"><option value="santai">Santai</option><option value="formal">Formal</option><option value="bucin">Bucin</option></select>
-</header>
 <div id="chat"></div>
-<div id="box"><input id="inp" placeholder="Ketik... capek, kangen, harga, stok..."><button onclick="kirim()">Kirim</button></div>
+<div id="bar"><input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const headers = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY, "Content-Type":"application/json"};
 
-let DB = { pola:[], gombal:[], gaya:[] };
+function deteksiEmosi(t){
+  t = t.toLowerCase();
+  if(/(senang|bahagia|hebat|mantap|berhasil|nilai 100|diterima|lolos|asik|seru|yey|yeay|alhamdulillah|akhirnya|gokil|keren)/.test(t)) return 'senang';
+  if(/(marah|kesel|benci|sebel|nyebelin|anjing|bangsat|muak|kesal|jengkel|gedeg|emosi|bete)/.test(t)) return 'marah';
+  if(/(sedih|nangis|menangis|kecewa|ditinggal|putus|galau|hancur|sepi|sendiri|down|depresi|nangis)/.test(t)) return 'sedih';
+  if(/(capek|lelah|ngantuk|penat|tepar|males|burnout|tugas numpuk|pusing|lemas)/.test(t)) return 'capek';
+  if(/(kangen|rindu|bucin|cinta|sayang|pacar|doi|gebetan|kanget)/.test(t)) return 'bucin';
+  return 'netral';
+}
 
-async function load(){
-  let p = await sb.from('pola_ngobrol').select('*').limit(1000);
-  let g = await sb.from('gombal').select('*').limit(1000);
-  let y = await sb.from('gaya_bicara').select('*');
-  DB.pola = p.data||[]; DB.gombal = g.data||[]; DB.gaya = y.data||[];
-  add("bot","Halo! Aku udah load "+DB.pola.length+" pola + "+DB.gombal.length+" gombal. Mau curhat apa? Coba ketik 'capek banget' / 'harga' / 'stok'");
-}
-function add(who,txt){
-  let d=document.createElement('div'); d.className='b '+(who=='me'?'me':'bot'); d.innerText=txt;
-  document.getElementById('chat').appendChild(d); d.scrollIntoView();
-}
-function rakit(p){
-  let templates = [
-    "Eh {kata} ya? {saran} aja, jangan {larangan}, biar {lawan}.",
-    "Wah {kata} nih. Mending {saran}, daripada {larangan}.",
-    "Aku ngerti kok kalo {kata}. Yuk {saran} bareng, biar {lawan}. Mau {a} atau {b}?",
-    "{kata} itu wajar kok. Coba {saran} dulu ya, jangan {larangan}."
-  ];
-  let t = templates[Math.floor(Math.random()*templates.length)];
-  return t.replaceAll('{kata}',p.kata||'gitu')
-    .replaceAll('{saran}',p.saran||'cerita ke aku')
-    .replaceAll('{larangan}',p.larangan||'dipendam')
-    .replaceAll('{lawan}',p.lawan||'lega')
-    .replaceAll('{a}',p.pilihan_a||'curhat')
-    .replaceAll('{b}',p.pilihan_b||'istirahat');
-}
-function cariPola(teks){
-  teks = teks.toLowerCase();
-  let cocok = DB.pola.filter(p=> teks.includes((p.kata||'').toLowerCase())).sort((a,b)=> b.kata.length - a.kata.length);
-  return cocok[0];
-}
-async function kirim(){
-  let inp=document.getElementById('inp'); let teks=inp.value.trim(); if(!teks) return;
-  add('me',teks); inp.value='';
-  let mode=document.getElementById('mode').value;
-  let jawaban="";
-  if(mode=='gombal'){
-    let g = DB.gombal[Math.floor(Math.random()*DB.gombal.length)];
-    jawaban = g ? g.teks_gombal : "Kamu manis banget sih.";
-  } else if(mode=='toko'){
-    let q = await sb.from('produk').select('*').ilike('nama', '%'+teks+'%').limit(3);
-    if(q.data && q.data.length){
-      jawaban = "Ada nih kak:\n" + q.data.map(p=>`- ${p.nama} - Rp${p.harga} (stok ${p.stok})`).join("\n") + "\nMau yang mana? Bisa COD / transfer.";
-    } else if(teks.includes('harga')||teks.includes('stok')||teks.includes('ongkir')){
-      jawaban = "Boleh kak, mau cari produk apa? Ketik aja namanya, nanti aku cek harga + stoknya di database toko.";
-    } else {
-      let p = cariPola(teks);
-      jawaban = p ? "Siap kak! " + rakit(p) + " Ngomong-ngomong mau cari produk apa?" : "Siap kak, mau tanya produk apa? Ketik nama produknya aja.";
-    }
-  } else {
-    let p = cariPola(teks);
-    if(p) jawaban = rakit(p);
-    else jawaban = `Wah "${teks}" ya? Cerita dong lebih detail, aku dengerin. Kamu maunya curhat atau cari solusi?`;
+let riwayatGaya = [];
+let cacheGaya = {};
+
+async function ambilGaya(emosi){
+  if(cacheGaya[emosi]) return pilihAcak(cacheGaya[emosi]);
+  let url = SUPABASE_URL + "/rest/v1/gaya_bicara?select=*&emosi=eq."+emosi;
+  let res = await fetch(url,{headers});
+  let data = await res.json();
+  if(!data.length){
+    res = await fetch(SUPABASE_URL+"/rest/v1/gaya_bicara?select=*&emosi=eq.netral",{headers});
+    data = await res.json();
   }
-  setTimeout(()=>add('bot',jawaban),300);
+  cacheGaya[emosi] = data;
+  return pilihAcak(data);
 }
-document.getElementById('inp').addEventListener('keydown',e=>{if(e.key=='Enter')kirim()});
-load();
-</script></body></html>
+
+function pilihAcak(list){
+  let sisa = list.filter(x => !riwayatGaya.includes(x.pembuka));
+  if(sisa.length===0){ riwayatGaya=[]; sisa=list; }
+  let pick = sisa[Math.floor(Math.random()*sisa.length)];
+  riwayatGaya.push(pick.pembuka);
+  if(riwayatGaya.length>5) riwayatGaya.shift();
+  return pick;
+}
+
+function rakit(gaya, userText, kata){
+  let saran = "coba tarik napas dulu";
+  let lawan = "tenang";
+  let larangan = "dipikirin terus";
+  let pa = "cerita lagi";
+  let pb = "istirahat dulu";
+
+  let pembuka = gaya.pembuka.replaceAll("{kata}", kata).replaceAll("{saran}", saran).replaceAll("{lawan}", lawan).replaceAll("{larangan}", larangan).replaceAll("{pilihan_a}", pa).replaceAll("{pilihan_b}", pb);
+  let penutup = gaya.penutup.replaceAll("{kata}", kata).replaceAll("{saran}", saran).replaceAll("{lawan}", lawan).replaceAll("{larangan}", larangan).replaceAll("{pilihan_a}", pa).replaceAll("{pilihan_b}", pb);
+
+  let r = Math.random();
+  let emojis = ["", "", " 😊", " 🫶", " 😅", " ✨"];
+  let e = emojis[Math.floor(Math.random()*emojis.length)];
+  if(r < 0.2) return pembuka + e;
+  if(r < 0.7) return pembuka + " " + penutup + e;
+  return pembuka + " " + penutup;
+}
+
+function tambahBubble(teks, cls){
+  let d = document.createElement("div");
+  d.className = "b "+cls; d.innerText = teks;
+  document.getElementById("chat").appendChild(d);
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+async function kirim(){
+  let inp = document.getElementById("inp");
+  let teks = inp.value.trim(); if(!teks) return;
+  tambahBubble(teks, "me"); inp.value="";
+  let emosi = deteksiEmosi(teks);
+  console.log("Emosi terdeteksi:", emosi);
+  let gaya = await ambilGaya(emosi);
+  let kata = teks.length>20 ? teks.slice(0,20) : teks;
+  let balasan = rakit(gaya, teks, kata);
+  setTimeout(()=> tambahBubble(balasan,"bot"), 400);
+}
+document.getElementById("inp").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
+</script>
+</body>
+</html>

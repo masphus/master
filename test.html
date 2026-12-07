@@ -28,7 +28,6 @@ async function load(){
   let s=await (await fetch(URL+"/rest/v1/semua_kata?select=*&limit=2000",{headers:H})).json();
   let gb=await (await fetch(URL+"/rest/v1/gombal?select=*&limit=200",{headers:H})).json();
   DB.gaya=g; DB.pola=p; DB.kata=s; DB.gombal=gb;
-  console.log("DB loaded:", DB.gaya.length, DB.pola.length, DB.kata.length, DB.gombal.length);
 }
 load();
 
@@ -66,6 +65,7 @@ function ambilGaya(emosi){
   return pick;
 }
 
+// Cuma ganti placeholder, gak ada kalimat di sini
 function isi(template,row){
   if(!template) return "";
   let t=template
@@ -75,6 +75,7 @@ function isi(template,row){
     .replaceAll("{larangan}",row?.larangan||"")
     .replaceAll("{pilihan_a}",row?.pilihan_a||"")
     .replaceAll("{pilihan_b}",row?.pilihan_b||"");
+  // Buang kalimat yang placeholder-nya kosong, biar gak jadi "Mau atau ?"
   t=t.replace(/Mau\s+atau\s*\?/gi,"").replace(/Mau aku temenin\s+atau\s*\?/gi,"").replace(/Jangan\s*\./gi,"").replace(/\s{2,}/g," ").trim();
   return t;
 }
@@ -93,27 +94,20 @@ async function kirim(){
     let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
   }
 
-  // KUNCI: cari kata TERPANJANG dulu dari semua_kata
-  // "selamat pagi" (12) harus menang lawan "selamat" (7)
   let kat=cariKategori(low);
-  console.log("INPUT:", low, "KE-DETECT:", kat);
 
-  // 1. SAPAAN - JANGAN pakai gaya_bicara / pola_ngobrol
+  // 1. SAPAAN - ambil template dari gaya_bicara WHERE emosi='sapaan'
+  // 0 kalimat selipan. Kalau mau nambah sapaan baru, tinggal INSERT ke DB, script gak diubah.
   if(kat && kat.kategori==='sapaan'){
+    let listSapaan=DB.gaya.filter(g=>g.emosi==='sapaan');
+    let gaya=acak(listSapaan);
     let kataCantik=kat.kata.charAt(0).toUpperCase()+kat.kata.slice(1);
-    let balasan="";
-    if(kat.tujuan && kat.tujuan.includes("menyapa")){
-      balasan=kataCantik+" juga! Gimana kabarmu?";
-    } else if(kat.tujuan && kat.tujuan.includes("memanggil")){
-      balasan="Iya, aku di sini. "+kataCantik+" juga!";
-    } else {
-      balasan=kataCantik+" juga!";
-    }
-    setTimeout(()=>tambah(balasan,"bot"),400); return;
+    let rowSapaan={kata:kataCantik,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:""};
+    let balasan=isi(gaya.pembuka,rowSapaan)+" "+isi(gaya.penutup,rowSapaan);
+    setTimeout(()=>tambah(balasan.trim(),"bot"),400); return;
   }
 
-  // 2. BUKAN SAPAAN - baru pola_ngobrol + gaya_bicara
-  // Contoh: "selamat ulang tahun" -> kategori emosi, masuk sini
+  // 2. BUKAN SAPAAN - pola_ngobrol + gaya_bicara
   let pola=cariPola(low);
   let emosi=mapEmosi(kat?.kategori);
   let gaya=ambilGaya(emosi);

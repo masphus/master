@@ -22,8 +22,7 @@ const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json
 let DB={gaya:[],pola:[],kata:[],gombal:[]};
 let riwayat=[];
 
-// FIX 1: Supabase motong di 1000, jadi ambil pakai pagination sampai habis
-// Ini yang bikin "selamat pagi" kemarin gak ke-load, cuma "selamat" doang
+// Ambil semua baris, Supabase motong di 1000
 async function fetchAll(table){
   let all=[]; let offset=0;
   while(true){
@@ -35,30 +34,28 @@ async function fetchAll(table){
   }
   return all;
 }
-
 async function load(){
   DB.gaya=await fetchAll("gaya_bicara");
   DB.pola=await fetchAll("pola_ngobrol");
   DB.kata=await fetchAll("semua_kata");
   DB.gombal=await fetchAll("gombal");
-  console.log("DB loaded:", DB.gaya.length, DB.pola.length, DB.kata.length, DB.gombal.length);
+  console.log("DB:",DB.gaya.length,DB.pola.length,DB.kata.length,DB.gombal.length);
 }
 load();
 
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
 
-function cariPola(t){
-  let cocok=DB.pola.filter(r=>r.kata && t.includes(r.kata.toLowerCase().trim()));
-  cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
-  return cocok[0];
-}
-
+// Cari kata TERPANJANG yang cocok, biar "selamat pagi" menang dari "selamat"
 function cariKategori(t){
   let cocok=DB.kata.filter(r=>r.kata && t.includes(r.kata.toLowerCase().trim()));
   cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
   return cocok[0];
 }
-
+function cariPola(t){
+  let cocok=DB.pola.filter(r=>r.kata && t.includes(r.kata.toLowerCase().trim()));
+  cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
+  return cocok[0];
+}
 function mapEmosi(kategori){
   if(!kategori) return 'netral';
   kategori=kategori.toLowerCase();
@@ -69,26 +66,22 @@ function mapEmosi(kategori){
   return 'netral';
 }
 
-function ambilGaya(emosi){
-  let list=DB.gaya.filter(g=>g.emosi===emosi);
-  if(list.length===0) list=DB.gaya.filter(g=>g.emosi==='netral');
-  let sisa=list.filter(x=>!riwayat.includes(x.pembuka));
-  if(sisa.length===0){riwayat=[];sisa=list;}
-  let pick=acak(sisa); riwayat.push(pick.pembuka);
-  if(riwayat.length>6) riwayat.shift();
-  return pick;
-}
-
-function isi(template,row){
+// FUNGSI RAKIT: gabung fragmen DB + bahan DB
+// Contoh: fragmen "Iya, {kata} itu wajar." + bahan saran="istirahat" + larangan="begadang"
+// Hasil: "Iya, capek itu wajar. Coba istirahat ya, jangan begadang."
+function rakit(template, bahan){
   if(!template) return "";
   let t=template
-    .replaceAll("{kata}",row?.kata||"")
-    .replaceAll("{lawan}",row?.lawan||"")
-    .replaceAll("{saran}",row?.saran||"")
-    .replaceAll("{larangan}",row?.larangan||"")
-    .replaceAll("{pilihan_a}",row?.pilihan_a||"")
-    .replaceAll("{pilihan_b}",row?.pilihan_b||"");
-  t=t.replace(/Mau\s+atau\s*\?/gi,"").replace(/Mau aku temenin\s+atau\s*\?/gi,"").replace(/Jangan\s*\./gi,"").replace(/\s{2,}/g," ").trim();
+    .replaceAll("{kata}", bahan.kata||"")
+    .replaceAll("{lawan}", bahan.lawan||"")
+    .replaceAll("{saran}", bahan.saran||"")
+    .replaceAll("{larangan}", bahan.larangan||"")
+    .replaceAll("{pilihan_a}", bahan.pilihan_a||"")
+    .replaceAll("{pilihan_b}", bahan.pilihan_b||"")
+    .replaceAll("{tujuan}", bahan.tujuan||"");
+  // Bersihin sisa kalimat yang bahan-nya kosong
+  // Misal saran kosong, "Coba  ya," -> dibuang, biar gak janggal
+  t=t.replace(/Coba\s+ya,/gi,"").replace(/Coba\s+\./gi,"").replace(/jangan\s*\./gi,"").replace(/jangan\s*,/gi,"").replace(/Lawannya\s*\./gi,"").replace(/Mau\s+atau/gi,"Mau").replace(/\s{2,}/g," ").replace(/\s+\./g,".").replace(/,\s*\./g,".").trim();
   return t;
 }
 
@@ -101,32 +94,54 @@ async function kirim(){
   let inp=document.getElementById("inp");let teks=inp.value.trim();if(!teks)return;
   tambah(teks,"me");inp.value="";
   let low=teks.toLowerCase().trim();
+
   if(low.includes("gombal")){
     let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
   }
-  let kat=cariKategori(low);
 
-  // SAPAAN - 0 kalimat selipan, semua dari DB
-  // FIX 2: cuma ambil template yang ada {kata}-nya
-  // Biar "Selamat pagi" gak pernah dijawab "Halo juga!" lagi
+  let kat=cariKategori(low);
+  let pola=cariPola(low);
+
+  // === 1. RAKIT SAPAAN ===
   if(kat && kat.kategori==='sapaan'){
-    let listSapaan=DB.gaya.filter(g=>g.emosi==='sapaan' && g.pembuka.includes("{kata}"));
-    if(listSapaan.length===0) listSapaan=DB.gaya.filter(g=>g.emosi==='sapaan');
-    let gaya=acak(listSapaan);
+    let list=DB.gaya.filter(g=>g.emosi==='sapaan' && g.pembuka.includes("{kata}"));
+    if(list.length===0) list=DB.gaya.filter(g=>g.emosi==='sapaan');
+    let gaya=acak(list);
     let kataCantik=kat.kata.trim().charAt(0).toUpperCase()+kat.kata.trim().slice(1);
-    let rowSapaan={kata:kataCantik,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:""};
-    let balasan=isi(gaya.pembuka,rowSapaan)+" "+isi(gaya.penutup,rowSapaan);
-    setTimeout(()=>tambah(balasan.trim(),"bot"),400); return;
+    let bahan={kata:kataCantik,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:"",tujuan:""};
+    let hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
+    setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
   }
 
-  // BUKAN SAPAAN
-  let pola=cariPola(low);
+  // === 2. RAKIT CURHAT / TANYA - INI INTINYA MERANGKAI ===
+  // Bahan diambil dari pola_ngobrol + semua_kata, BUKAN dari kalimat jadi
   let emosi=mapEmosi(kat?.kategori);
-  let gaya=ambilGaya(emosi);
-  let row=pola || {kata:kat?.kata||"", lawan:kat?.lawan||"", saran:"", larangan:"", pilihan_a:"", pilihan_b:""};
-  if(!row.saran && kat?.tujuan) row.saran=kat.tujuan;
-  let balasan=isi(gaya.pembuka,row)+" "+isi(gaya.penutup,row);
-  setTimeout(()=>tambah(balasan.trim(),"bot"),400);
+  let listGaya=DB.gaya.filter(g=>g.emosi===emosi);
+  if(listGaya.length===0) listGaya=DB.gaya.filter(g=>g.emosi==='netral');
+  // Anti ngulang fragmen yang sama terus
+  let sisa=listGaya.filter(x=>!riwayat.includes(x.pembuka+"|"+x.penutup));
+  if(sisa.length===0){riwayat=[];sisa=listGaya;}
+  let gaya=acak(sisa); riwayat.push(gaya.pembuka+"|"+gaya.penutup);
+  if(riwayat.length>6) riwayat.shift();
+
+  // Gabungin bahan dari 2 tabel jadi 1 bahan rakitan
+  let bahan={
+    kata: pola?.kata || kat?.kata || "",
+    lawan: pola?.lawan || kat?.lawan || "",
+    saran: pola?.saran || kat?.tujuan || "",
+    larangan: pola?.larangan || "",
+    pilihan_a: pola?.pilihan_a || "",
+    pilihan_b: pola?.pilihan_b || "",
+    tujuan: kat?.tujuan || ""
+  };
+
+  // RAKIT: fragmen pembuka + fragmen penutup
+  // Tiap fragmen diisi bahan yang beda-beda, jadi kalimatnya baru tiap kali
+  let hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
+  hasil=hasil.replace(/\s{2,}/g," ").trim();
+  // Kalau bahan-nya kosong semua, jangan jawab kosong
+  if(!hasil || hasil==="."){ hasil=rakit(gaya.pembuka,{...bahan,kata:teks}); }
+  setTimeout(()=>tambah(hasil,"bot"),400);
 }
 document.getElementById("inp").addEventListener("keydown",e=>{if(e.key==="Enter")kirim();});
 </script>

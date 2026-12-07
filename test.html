@@ -22,8 +22,8 @@ const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json
 let DB={gaya:[],pola:[],kata:[],gombal:[]};
 let riwayat=[];
 
-// FIX AKAR MASALAH: ambil semua baris pakai pagination 1000-1000
-// Supabase motong di 1000 walau minta 2000, makanya "selamat pagi" gak ke-load
+// FIX 1: Supabase motong di 1000, jadi ambil pakai pagination sampai habis
+// Ini yang bikin "selamat pagi" kemarin gak ke-load, cuma "selamat" doang
 async function fetchAll(table){
   let all=[]; let offset=0;
   while(true){
@@ -42,8 +42,6 @@ async function load(){
   DB.kata=await fetchAll("semua_kata");
   DB.gombal=await fetchAll("gombal");
   console.log("DB loaded:", DB.gaya.length, DB.pola.length, DB.kata.length, DB.gombal.length);
-  // Bukti: cek apakah selamat pagi ke-load
-  console.log("cek selamat pagi:", DB.kata.filter(r=>r.kata && r.kata.includes("selamat")));
 }
 load();
 
@@ -107,10 +105,13 @@ async function kirim(){
     let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
   }
   let kat=cariKategori(low);
-  console.log("KE-DETECT:", kat);
 
+  // SAPAAN - 0 kalimat selipan, semua dari DB
+  // FIX 2: cuma ambil template yang ada {kata}-nya
+  // Biar "Selamat pagi" gak pernah dijawab "Halo juga!" lagi
   if(kat && kat.kategori==='sapaan'){
-    let listSapaan=DB.gaya.filter(g=>g.emosi==='sapaan');
+    let listSapaan=DB.gaya.filter(g=>g.emosi==='sapaan' && g.pembuka.includes("{kata}"));
+    if(listSapaan.length===0) listSapaan=DB.gaya.filter(g=>g.emosi==='sapaan');
     let gaya=acak(listSapaan);
     let kataCantik=kat.kata.trim().charAt(0).toUpperCase()+kat.kata.trim().slice(1);
     let rowSapaan={kata:kataCantik,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:""};
@@ -118,6 +119,7 @@ async function kirim(){
     setTimeout(()=>tambah(balasan.trim(),"bot"),400); return;
   }
 
+  // BUKAN SAPAAN
   let pola=cariPola(low);
   let emosi=mapEmosi(kat?.kategori);
   let gaya=ambilGaya(emosi);

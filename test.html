@@ -22,26 +22,42 @@ const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json
 let DB={gaya:[],pola:[],kata:[],gombal:[]};
 let riwayat=[];
 
+// FIX AKAR MASALAH: ambil semua baris pakai pagination 1000-1000
+// Supabase motong di 1000 walau minta 2000, makanya "selamat pagi" gak ke-load
+async function fetchAll(table){
+  let all=[]; let offset=0;
+  while(true){
+    let res=await fetch(URL+"/rest/v1/"+table+"?select=*&limit=1000&offset="+offset,{headers:H});
+    let data=await res.json();
+    all.push(...data);
+    if(data.length<1000) break;
+    offset+=1000;
+  }
+  return all;
+}
+
 async function load(){
-  let g=await (await fetch(URL+"/rest/v1/gaya_bicara?select=*&limit=200",{headers:H})).json();
-  let p=await (await fetch(URL+"/rest/v1/pola_ngobrol?select=*&limit=2000",{headers:H})).json();
-  let s=await (await fetch(URL+"/rest/v1/semua_kata?select=*&limit=2000",{headers:H})).json();
-  let gb=await (await fetch(URL+"/rest/v1/gombal?select=*&limit=200",{headers:H})).json();
-  DB.gaya=g; DB.pola=p; DB.kata=s; DB.gombal=gb;
+  DB.gaya=await fetchAll("gaya_bicara");
+  DB.pola=await fetchAll("pola_ngobrol");
+  DB.kata=await fetchAll("semua_kata");
+  DB.gombal=await fetchAll("gombal");
+  console.log("DB loaded:", DB.gaya.length, DB.pola.length, DB.kata.length, DB.gombal.length);
+  // Bukti: cek apakah selamat pagi ke-load
+  console.log("cek selamat pagi:", DB.kata.filter(r=>r.kata && r.kata.includes("selamat")));
 }
 load();
 
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
 
 function cariPola(t){
-  let cocok=DB.pola.filter(r=>r.kata && t.includes(r.kata.toLowerCase()));
-  cocok.sort((a,b)=>b.kata.length-a.kata.length);
+  let cocok=DB.pola.filter(r=>r.kata && t.includes(r.kata.toLowerCase().trim()));
+  cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
   return cocok[0];
 }
 
 function cariKategori(t){
-  let cocok=DB.kata.filter(r=>r.kata && t.includes(r.kata.toLowerCase()));
-  cocok.sort((a,b)=>b.kata.length-a.kata.length);
+  let cocok=DB.kata.filter(r=>r.kata && t.includes(r.kata.toLowerCase().trim()));
+  cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
   return cocok[0];
 }
 
@@ -65,7 +81,6 @@ function ambilGaya(emosi){
   return pick;
 }
 
-// Cuma ganti placeholder, gak ada kalimat di sini
 function isi(template,row){
   if(!template) return "";
   let t=template
@@ -75,7 +90,6 @@ function isi(template,row){
     .replaceAll("{larangan}",row?.larangan||"")
     .replaceAll("{pilihan_a}",row?.pilihan_a||"")
     .replaceAll("{pilihan_b}",row?.pilihan_b||"");
-  // Buang kalimat yang placeholder-nya kosong, biar gak jadi "Mau atau ?"
   t=t.replace(/Mau\s+atau\s*\?/gi,"").replace(/Mau aku temenin\s+atau\s*\?/gi,"").replace(/Jangan\s*\./gi,"").replace(/\s{2,}/g," ").trim();
   return t;
 }
@@ -89,25 +103,21 @@ async function kirim(){
   let inp=document.getElementById("inp");let teks=inp.value.trim();if(!teks)return;
   tambah(teks,"me");inp.value="";
   let low=teks.toLowerCase().trim();
-
   if(low.includes("gombal")){
     let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
   }
-
   let kat=cariKategori(low);
+  console.log("KE-DETECT:", kat);
 
-  // 1. SAPAAN - ambil template dari gaya_bicara WHERE emosi='sapaan'
-  // 0 kalimat selipan. Kalau mau nambah sapaan baru, tinggal INSERT ke DB, script gak diubah.
   if(kat && kat.kategori==='sapaan'){
     let listSapaan=DB.gaya.filter(g=>g.emosi==='sapaan');
     let gaya=acak(listSapaan);
-    let kataCantik=kat.kata.charAt(0).toUpperCase()+kat.kata.slice(1);
+    let kataCantik=kat.kata.trim().charAt(0).toUpperCase()+kat.kata.trim().slice(1);
     let rowSapaan={kata:kataCantik,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:""};
     let balasan=isi(gaya.pembuka,rowSapaan)+" "+isi(gaya.penutup,rowSapaan);
     setTimeout(()=>tambah(balasan.trim(),"bot"),400); return;
   }
 
-  // 2. BUKAN SAPAAN - pola_ngobrol + gaya_bicara
   let pola=cariPola(low);
   let emosi=mapEmosi(kat?.kategori);
   let gaya=ambilGaya(emosi);
@@ -116,7 +126,6 @@ async function kirim(){
   let balasan=isi(gaya.pembuka,row)+" "+isi(gaya.penutup,row);
   setTimeout(()=>tambah(balasan.trim(),"bot"),400);
 }
-
 document.getElementById("inp").addEventListener("keydown",e=>{if(e.key==="Enter")kirim();});
 </script>
 </body>

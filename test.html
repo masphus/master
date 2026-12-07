@@ -16,11 +16,11 @@ button{padding:12px 18px;border-radius:20px;border:none;background:#25D366;font-
 </style>
 </head>
 <body>
-<div id="top"><b>Chat Selvie</b><span id="ver">V.1.1.4</span></div>
+<div id="top"><b>Chat Selvie</b><span id="ver">V.1.1.5</span></div>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button></div>
 <script>
-const VERSI="V.1.1.4";
+const VERSI="V.1.1.5";
 document.getElementById("ver").innerText=VERSI;
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
@@ -58,10 +58,8 @@ async function load(){
     let res=await fetch(URL+"/rest/v1/rpc/get_struktur_db",{method:"POST",headers:H,body:"{}"});
     STRUKTUR=await res.json();
     let namaTabelUnik=[...new Set(STRUKTUR.map(s=>s.nama_tabel))];
-    for(let t of namaTabelUnik){
-      DB_DINAMIS[t]=await fetchAll(t);
-    }
-  }catch(e){ console.log("Gak bisa baca struktur",e); }
+    for(let t of namaTabelUnik){ DB_DINAMIS[t]=await fetchAll(t); }
+  }catch(e){}
 }
 load();
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
@@ -80,7 +78,6 @@ function cekBatasan(low){
   list.sort((a,b)=>b.pemicu.length-a.pemicu.length);
   return list[0] || null;
 }
-// V.1.1.4 FIX: Nama harus gabung pembeda: nama + warna + jenis + varian + ukuran
 function cariKolomNama(row){
   let parts=[];
   for(let k in row){
@@ -98,11 +95,14 @@ function cariKolomStok(row){
   }
   return null;
 }
-// V.1.1.4 FIX: Jangan asal nyangkut kalau ada kata yang gak ada di DB
-function cariDiSemuaTabel(low){
+// V.1.1.5: Ambil KATA KUNCI doang, bukan kalimat utuh
+function ambilKataKunci(teksAsli){
+  let buang=["ada","yang","dong","kah","ya","tolong","mau","cari","punya","jual","apa","apakah","masih","gak","ga","tidak","dan","buat","untuk","itu","ini","nya","di","ke","dari","kalo","kalau"];
+  let kata=teksAsli.toLowerCase().replace(/[?.,!]/g,"").split(" ").filter(k=>k.length>2 && !buang.includes(k));
+  return kata;
+}
+function cariDiSemuaTabel(kataUser){
   let hasil=[];
-  let buang=["ada","yang","dong","kah","ya","tolong","mau","cari","punya","jual","apa","apakah","masih"];
-  let kataUser=low.trim().split(" ").filter(k=>k.length>2 && !buang.includes(k));
   if(kataUser.length===0) return [];
   for(let namaTabel in DB_DINAMIS){
     for(let row of DB_DINAMIS[namaTabel]){
@@ -114,6 +114,21 @@ function cariDiSemuaTabel(low){
   }
   hasil.sort((a,b)=> (b.skor/b.totalKata) - (a.skor/a.totalKata));
   return hasil;
+}
+// V.1.1.5: Niat belanja atau ngobrol? Ini yang bikin dia gak jadi sales mulu
+function isNiatBarang(low){
+  // Kalau nanya fungsi / alasan / cerita, itu NGOBROL, bukan belanja. Jangan ke tabel.
+  let tandaNgobrol=["buat apa","untuk apa","kenapa","mengapa","apa itu","cerita","gimana","bagaimana","kenapa sih"];
+  if(tandaNgobrol.some(k=>low.includes(k))) return false;
+  // Kalau ada kata belanja, baru boleh ke tabel
+  let tandaBarang=["ada ","jual","stok","harga","berapa","punya ","beli","pesan","order","ready","sedia","cariin"];
+  if(tandaBarang.some(k=>low.includes(k))) return true;
+  // Kalau cuma 1-2 kata doang, misal "bantal merah", kemungkinan nanya barang
+  if(low.trim().split(" ").length<=3) return true;
+  return false;
+}
+function isNiatBeli(low){
+  return ["mau","beli","pesan","order","ambil","siapin","booking","gas"].some(k=>low.includes(k));
 }
 function updateSifatUser(low, teks){
   if(low.includes("hehe")||low.includes("makasih")||low.includes("haha")||low.includes("selamat")||low.includes("halo")) sifatUser.manja++;
@@ -190,43 +205,51 @@ async function kirim(){
     setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
   } else { hitungPaksa=0; batasanAktif=null; }
 
-  // V.1.1.4: CEK SEMUA TABEL DINAMIS
-  let temuan=cariDiSemuaTabel(low);
-  if(temuan.length>0){
-    let terbaik=temuan[0];
-    // Kalau ada kata user yang gak ketemu di row terbaik (misal guling gak ada), jangan ngarang
-    if(terbaik.skor < terbaik.totalKata){
-      // Kasih daftar yang beneran ada, biar user pilih
-      let daftarAda=[...new Set(temuan.map(t=>cariKolomNama(t.row)))].slice(0,3).join(", ");
-      let hasil=`Yang ${teks.trim()} gak ada. Yang ada cuma ${daftarAda}. Mau yang mana?`;
-      setTimeout(()=>tambah(hasil,"bot"),400); return;
-    }
-    let pertama=terbaik;
-    let nama=cariKolomNama(pertama.row);
-    let stokInfo=cariKolomStok(pertama.row);
-    let deskripsi=Object.values(pertama.row).join(" | ");
-    if(stokInfo && Number(stokInfo.nilai)===0){
-      let alternatif=DB_DINAMIS[pertama.tabel].find(r=>{
-        let s=cariKolomStok(r);
-        return s && Number(s.nilai)>0 && JSON.stringify(r)!==JSON.stringify(pertama.row);
-      });
-      if(alternatif){
-        let namaAlt=cariKolomNama(alternatif);
-        let stokAlt=cariKolomStok(alternatif);
-        let hasil=`Yang ${nama} abis, tapi yang ${namaAlt} masih ada ${stokAlt.nilai}. Mau yang itu aja? Bahannya sama kok.`;
+  // V.1.1.5: Cek tabel HANYA kalau niatnya emang nanya barang
+  if(isNiatBarang(low)){
+    let kataKunci=ambilKataKunci(teks);
+    let temuan=cariDiSemuaTabel(kataKunci);
+    if(temuan.length>0){
+      let terbaik=temuan[0];
+      let kataTampil=kataKunci.join(" ");
+      if(terbaik.skor < terbaik.totalKata){
+        let daftarAda=[...new Set(temuan.map(t=>cariKolomNama(t.row)))].slice(0,3).join(", ");
+        let hasil=`Hmm, ${kataTampil} kayaknya gak ada. Yang ada cuma ${daftarAda}. Mau liat yang mana?`;
+        setTimeout(()=>tambah(hasil,"bot"),400); return;
+      }
+      let pertama=terbaik;
+      let nama=cariKolomNama(pertama.row);
+      let stokInfo=cariKolomStok(pertama.row);
+      let deskripsi=Object.values(pertama.row).join(" | ");
+      if(stokInfo && Number(stokInfo.nilai)===0){
+        let alternatif=DB_DINAMIS[pertama.tabel].find(r=>{
+          let s=cariKolomStok(r);
+          return s && Number(s.nilai)>0 && JSON.stringify(r)!==JSON.stringify(pertama.row);
+        });
+        if(alternatif){
+          let namaAlt=cariKolomNama(alternatif);
+          let stokAlt=cariKolomStok(alternatif);
+          let hasil=`Yang ${nama} lagi abis. Tapi yang ${namaAlt} masih ada ${stokAlt.nilai}.`;
+          if(isNiatBeli(low)) hasil+=` Mau aku siapin yang itu aja?`;
+          konteks={niatTerakhir:"data",kataTerakhir:nama};
+          setTimeout(()=>tambah(hasil,"bot"),400); return;
+        } else {
+          setTimeout(()=>tambah(`Waduh, ${nama} lagi abis. Nanti kalau udah ada lagi aku kabarin ya.`,"bot"),400); return;
+        }
+      } else {
+        // V.1.1.5: Jangan langsung nawarin siapin kalau user cuma nanya ada gak
+        let hasil=`Ada, ${deskripsi}.`;
+        if(isNiatBeli(low)) hasil+=` Mau aku siapin?`;
+        ingatanUser.pesananTerakhir=nama;
         konteks={niatTerakhir:"data",kataTerakhir:nama};
         setTimeout(()=>tambah(hasil,"bot"),400); return;
-      } else {
-        setTimeout(()=>tambah(`Waduh, ${nama} lagi abis. Mau aku cariin yang lain?`,"bot"),400); return;
       }
     } else {
-      let hasil=`Ada, ${deskripsi}. Mau aku siapin?`;
-      if(karakter==="manja") hasil=`Ada dong, ${deskripsi}. Mau aku siapin buat kamu?`;
-      ingatanUser.pesananTerakhir=nama;
-      konteks={niatTerakhir:"data",kataTerakhir:nama};
-      setTimeout(()=>tambah(hasil,"bot"),400); return;
+      // Niat barang tapi gak ketemu sama sekali di DB -> jangan ngarang, lempar ke ngobrol
+      // Biarkan jatuh ke bawah, ke pengetahuan / curhat
     }
   }
+
   let tahu=DB.pengetahuan.find(p=>p.kata_kunci && low.includes(p.kata_kunci.toLowerCase()));
   if(tahu){
     let prefix = ingatanUser.sudahPernahTanya.includes(tahu.kata_kunci) ? "Kemarin kan udah nanya ini, tapi aku jawab lagi ya. " : "";

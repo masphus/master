@@ -16,22 +16,24 @@ button{padding:12px 18px;border-radius:20px;border:none;background:#25D366;font-
 </style>
 </head>
 <body>
-<div id="top"><b>Chat Selvie</b><span id="ver">V.1.1.1</span></div>
+<div id="top"><b>Chat Selvie</b><span id="ver">V.1.1.3</span></div>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button></div>
 <script>
-const VERSI="V.1.1.1";
+const VERSI="V.1.1.3";
 document.getElementById("ver").innerText=VERSI;
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
-let DB={gaya:[],pola:[],kata:[],gombal:[],batasan:[],konfigurasi:[]};
+let DB={gaya:[],pola:[],kata:[],gombal:[],batasan:[],pengetahuan:[]};
+let DB_DINAMIS={}; // V.1.1.3: isi semua tabel lain, apapun namanya, taro di sini
+let STRUKTUR=[]; // nama tabel + nama kolom + tipe
 let riwayat=[];
 let konteks={niatTerakhir:"",kataTerakhir:""};
 let hitungPaksa=0;
 let batasanAktif=null;
-// V.1.1.1: KARAKTER AUTO - bukan setting, tapi hasil dari cara user ngobrol
 let sifatUser={manja:0, kalem:0, rayu:0, keras:0};
+let ingatanUser={pesananTerakhir:"", topikTerakhir:"", sudahPernahTanya:[]};
 
 async function fetchAll(table){
   let all=[]; let offset=0;
@@ -51,14 +53,21 @@ async function load(){
   DB.kata=await fetchAll("semua_kata");
   DB.gombal=await fetchAll("gombal");
   DB.batasan=await fetchAll("batasan");
-  DB.konfigurasi=await fetchAll("konfigurasi_peran");
+  DB.pengetahuan=await fetchAll("pengetahuan");
+  // V.1.1.3: LIAT STRUKTUR DULU, BARU BACA ISINYA
+  try{
+    let res=await fetch(URL+"/rest/v1/rpc/get_struktur_db",{method:"POST",headers:H,body:"{}"});
+    STRUKTUR=await res.json();
+    console.log("STRUKTUR DB:",STRUKTUR);
+    let namaTabelUnik=[...new Set(STRUKTUR.map(s=>s.nama_tabel))];
+    for(let t of namaTabelUnik){
+      DB_DINAMIS[t]=await fetchAll(t);
+      console.log("BACA TABEL:",t,DB_DINAMIS[t].length,"baris, kolom:",STRUKTUR.filter(s=>s.nama_tabel===t).map(s=>s.nama_kolom));
+    }
+  }catch(e){ console.log("Gak bisa baca struktur, pake tabel dasar aja",e); }
 }
 load();
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
-function getPeran(){
-  let k=DB.konfigurasi.find(x=>x.aktif) || DB.konfigurasi[0] || {peran:"cs"};
-  return k;
-}
 function cariKategori(t){
   let cocok=DB.kata.filter(r=>r.kata && t.includes(r.kata.toLowerCase().trim()));
   cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
@@ -69,22 +78,46 @@ function cariPola(t){
   cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
   return cocok[0];
 }
-function cekBatasan(low, peran){
-  let list=DB.batasan.filter(b=>b.pemicu && low.includes(b.pemicu.toLowerCase().trim()) && (b.peran===peran || b.peran==="semua"));
+function cekBatasan(low){
+  let list=DB.batasan.filter(b=>b.pemicu && low.includes(b.pemicu.toLowerCase().trim()));
   list.sort((a,b)=>b.pemicu.length-a.pemicu.length);
   return list[0] || null;
 }
-// V.1.1.1: BACA SIFAT USER DARI CARA DIA NGOBROL
+// V.1.1.3: CARI DI SEMUA TABEL DINAMIS, APAPUN NAMA TABEL / KOLOMNYA
+// Dia gak nyari "produk.nama", dia nyari "di semua kolom, ada kata user gak?"
+function cariDiSemuaTabel(low){
+  let hasil=[];
+  for(let namaTabel in DB_DINAMIS){
+    for(let row of DB_DINAMIS[namaTabel]){
+      // Gabung semua nilai di row jadi 1 teks, biar bisa dicari walau nama kolom beda-beda
+      let teksRow=Object.values(row).join(" ").toLowerCase();
+      // Cek: ada kata user yang nyangkut di row ini gak?
+      // Ambil kata kunci dari user: kata yang panjangnya >3, bukan kata sapaan
+      let kataUser=low.trim().split(" ").filter(k=>k.length>3);
+      let cocok=kataUser.some(k=>teksRow.includes(k));
+      if(cocok) hasil.push({tabel:namaTabel, row:row});
+    }
+  }
+  return hasil;
+}
+// Cari kolom stok / jumlah / sisa di row, apapun namanya
+function cariKolomStok(row){
+  for(let k in row){
+    if(k.toLowerCase().includes("stok")||k.toLowerCase().includes("sisa")||k.toLowerCase().includes("jumlah")||k.toLowerCase().includes("qty")) return {nama:k, nilai:row[k]};
+  }
+  return null;
+}
+function cariKolomNama(row){
+  for(let k in row){
+    if(k.toLowerCase().includes("nama")||k.toLowerCase().includes("judul")||k.toLowerCase().includes("produk")||k.toLowerCase().includes("obat")||k.toLowerCase().includes("menu")) return row[k];
+  }
+  return Object.values(row)[1] || "";
+}
 function updateSifatUser(low, teks){
-  // User enak diajak ngobrol: sapaan, hehe, makasih, singkat tapi hangat -> manja naik
   if(low.includes("hehe")||low.includes("makasih")||low.includes("haha")||low.includes("selamat")||low.includes("halo")) sifatUser.manja++;
-  // User suka cerita: chat panjang, banyak kata "aku", "terus", "tadi" -> kalem naik
   if(teks.length>40 || low.includes("tadi")||low.includes("terus")||low.includes("cerita")) sifatUser.kalem++;
-  // User suka kiri kanan / godain: gombal, cantik, sayang, godain -> rayu naik
   if(low.includes("cantik")||low.includes("gombal")||low.includes("sayang")||low.includes("cie")||low.includes("godain")) sifatUser.rayu++;
-  // User keras kepala: maksa, pokoknya, harus, sekarang, berkali-kali -> keras naik (ini yang bikin auto berontak)
   if(low.includes("pokoknya")||low.includes("harus")||low.includes("kasih sekarang")||low.includes("maksa")) sifatUser.keras+=2;
-  console.log("SIFAT USER:",sifatUser);
 }
 function karakterDominan(){
   let max=Math.max(sifatUser.manja, sifatUser.kalem, sifatUser.rayu, sifatUser.keras);
@@ -136,20 +169,16 @@ async function kirim(){
   let inp=document.getElementById("inp");let teks=inp.value.trim();if(!teks)return;
   tambah(teks,"me");inp.value="";
   let low=" "+teks.toLowerCase().trim()+" ";
-  updateSifatUser(low, teks); // V.1.1.1: karakter dibentuk di sini, dari user
+  updateSifatUser(low, teks);
   let karakter=karakterDominan();
-  let peranObj=getPeran();
-  let peran=peranObj.peran || "cs";
   let kat=cariKategori(low);
   let pola=cariPola(low);
   let niat=deteksiNiat(low, kat);
 
-  // 0. BATASAN - tetap wajib, gak boleh dilanggar siapapun
-  let langgar=cekBatasan(low, peran);
+  let langgar=cekBatasan(low);
   if(langgar){
     if(!batasanAktif || batasanAktif.pemicu!==langgar.pemicu) hitungPaksa=0;
     batasanAktif=langgar; hitungPaksa++;
-    // Kalau user keras kepala (sifat keras tinggi), langsung loncat ke berontak, gak perlu nunggu 3x
     let level = sifatUser.keras>=4 ? 3 : hitungPaksa;
     let bahan={kata:langgar.pemicu, alasan:langgar.alasan, alternatif:langgar.alternatif};
     let emosi = level===1 ? "giring" : (level===2 ? "tolak_halus" : "berontak");
@@ -159,9 +188,47 @@ async function kirim(){
     setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
   } else { hitungPaksa=0; batasanAktif=null; }
 
+  // V.1.1.3: CEK SEMUA TABEL DINAMIS DULU - ini yang bikin dia otomatis jadi apapun
+  let temuan=cariDiSemuaTabel(low);
+  if(temuan.length>0){
+    let pertama=temuan[0];
+    let nama=cariKolomNama(pertama.row);
+    let stokInfo=cariKolomStok(pertama.row);
+    let deskripsi=Object.values(pertama.row).join(" | ");
+    // Kalau ada kolom stok dan stoknya 0 -> alihin otomatis ke yang serupa
+    if(stokInfo && Number(stokInfo.nilai)===0){
+      // Cari row lain di tabel yang sama yang stoknya >0 dan mirip
+      let alternatif=DB_DINAMIS[pertama.tabel].find(r=>{
+        let s=cariKolomStok(r);
+        return s && Number(s.nilai)>0 && JSON.stringify(r)!==JSON.stringify(pertama.row);
+      });
+      if(alternatif){
+        let namaAlt=cariKolomNama(alternatif);
+        let stokAlt=cariKolomStok(alternatif);
+        let hasil=`Yang ${nama} abis, tapi yang ${namaAlt} masih ada ${stokAlt.nilai}. Mau yang itu aja? Bahannya sama kok.`;
+        konteks={niatTerakhir:"data",kataTerakhir:nama};
+        setTimeout(()=>tambah(hasil,"bot"),400); return;
+      } else {
+        setTimeout(()=>tambah(`Waduh, ${nama} lagi abis. Mau aku cariin yang lain?`,"bot"),400); return;
+      }
+    } else {
+      // Kalau stok ada / gak ada kolom stok, promosiin / jelasin pake semua kolom yang ada
+      let hasil=`Ada, ${deskripsi}. Mau aku siapin?`;
+      if(karakter==="manja") hasil=`Ada dong, ${deskripsi}. Mau aku siapin buat kamu?`;
+      ingatanUser.pesananTerakhir=nama;
+      konteks={niatTerakhir:"data",kataTerakhir:nama};
+      setTimeout(()=>tambah(hasil,"bot"),400); return;
+    }
+  }
+  let tahu=DB.pengetahuan.find(p=>p.kata_kunci && low.includes(p.kata_kunci.toLowerCase()));
+  if(tahu){
+    let prefix = ingatanUser.sudahPernahTanya.includes(tahu.kata_kunci) ? "Kemarin kan udah nanya ini, tapi aku jawab lagi ya. " : "";
+    ingatanUser.sudahPernahTanya.push(tahu.kata_kunci);
+    setTimeout(()=>tambah(prefix+tahu.jawaban,"bot"),400); return;
+  }
+
   if(niat==="gombal"){ let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return; }
   if(niat==="sapaan"){
-    // Kalau karakter user manja/rayu, sapaan jadi manja/rayu juga, bukan sapaan kaku
     let emosiSapa = karakter==="manja" ? "manja" : (karakter==="rayu" ? "rayu_balik" : "sapaan");
     let list=DB.gaya.filter(g=>g.emosi===emosiSapa);
     if(list.length===0) list=DB.gaya.filter(g=>g.emosi==='sapaan');
@@ -189,14 +256,14 @@ async function kirim(){
     konteks={niatTerakhir:"ajakan_lanjut",kataTerakhir:kataKegiatan};
     setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
   }
-  // CURHAT - kalau user kalem (suka cerita), jawabnya pake gaya kalem, bukan gaya senang/sedih kaku
   let emosi = karakter==="kalem" ? "kalem" : mapEmosi(kat?.kategori);
-  // Kalau user rayu, dan ini bukan batasan, boleh balas rayu dikit
   if(karakter==="rayu" && emosi==="netral") emosi="rayu_balik";
   let gaya=ambilFragmen(emosi);
   let bahan={kata:pola?.kata||kat?.kata||"",lawan:pola?.lawan||kat?.lawan||"",saran:pola?.saran||kat?.tujuan||"",larangan:pola?.larangan||"",pilihan_a:pola?.pilihan_a||"",pilihan_b:pola?.pilihan_b||"",tujuan:kat?.tujuan||"",alternatif:"",alasan:""};
   let hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
   hasil=hasil.replace(/\s{2,}/g," ").trim();
+  if(ingatanUser.topikTerakhir && ingatanUser.topikTerakhir===bahan.kata) hasil+=" Oh iya, kemarin kamu juga cerita soal ini kan?";
+  ingatanUser.topikTerakhir=bahan.kata;
   konteks={niatTerakhir:"curhat",kataTerakhir:bahan.kata};
   setTimeout(()=>tambah(hasil,"bot"),400);
 }

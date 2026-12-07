@@ -16,18 +16,18 @@ button{padding:12px 18px;border-radius:20px;border:none;background:#25D366;font-
 </style>
 </head>
 <body>
-<div id="top"><b>Chat Selvie</b><span id="ver">V.1.1.3</span></div>
+<div id="top"><b>Chat Selvie</b><span id="ver">V.1.1.4</span></div>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button></div>
 <script>
-const VERSI="V.1.1.3";
+const VERSI="V.1.1.4";
 document.getElementById("ver").innerText=VERSI;
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
 let DB={gaya:[],pola:[],kata:[],gombal:[],batasan:[],pengetahuan:[]};
-let DB_DINAMIS={}; // V.1.1.3: isi semua tabel lain, apapun namanya, taro di sini
-let STRUKTUR=[]; // nama tabel + nama kolom + tipe
+let DB_DINAMIS={};
+let STRUKTUR=[];
 let riwayat=[];
 let konteks={niatTerakhir:"",kataTerakhir:""};
 let hitungPaksa=0;
@@ -54,17 +54,14 @@ async function load(){
   DB.gombal=await fetchAll("gombal");
   DB.batasan=await fetchAll("batasan");
   DB.pengetahuan=await fetchAll("pengetahuan");
-  // V.1.1.3: LIAT STRUKTUR DULU, BARU BACA ISINYA
   try{
     let res=await fetch(URL+"/rest/v1/rpc/get_struktur_db",{method:"POST",headers:H,body:"{}"});
     STRUKTUR=await res.json();
-    console.log("STRUKTUR DB:",STRUKTUR);
     let namaTabelUnik=[...new Set(STRUKTUR.map(s=>s.nama_tabel))];
     for(let t of namaTabelUnik){
       DB_DINAMIS[t]=await fetchAll(t);
-      console.log("BACA TABEL:",t,DB_DINAMIS[t].length,"baris, kolom:",STRUKTUR.filter(s=>s.nama_tabel===t).map(s=>s.nama_kolom));
     }
-  }catch(e){ console.log("Gak bisa baca struktur, pake tabel dasar aja",e); }
+  }catch(e){ console.log("Gak bisa baca struktur",e); }
 }
 load();
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
@@ -83,35 +80,40 @@ function cekBatasan(low){
   list.sort((a,b)=>b.pemicu.length-a.pemicu.length);
   return list[0] || null;
 }
-// V.1.1.3: CARI DI SEMUA TABEL DINAMIS, APAPUN NAMA TABEL / KOLOMNYA
-// Dia gak nyari "produk.nama", dia nyari "di semua kolom, ada kata user gak?"
-function cariDiSemuaTabel(low){
-  let hasil=[];
-  for(let namaTabel in DB_DINAMIS){
-    for(let row of DB_DINAMIS[namaTabel]){
-      // Gabung semua nilai di row jadi 1 teks, biar bisa dicari walau nama kolom beda-beda
-      let teksRow=Object.values(row).join(" ").toLowerCase();
-      // Cek: ada kata user yang nyangkut di row ini gak?
-      // Ambil kata kunci dari user: kata yang panjangnya >3, bukan kata sapaan
-      let kataUser=low.trim().split(" ").filter(k=>k.length>3);
-      let cocok=kataUser.some(k=>teksRow.includes(k));
-      if(cocok) hasil.push({tabel:namaTabel, row:row});
+// V.1.1.4 FIX: Nama harus gabung pembeda: nama + warna + jenis + varian + ukuran
+function cariKolomNama(row){
+  let parts=[];
+  for(let k in row){
+    let kl=k.toLowerCase();
+    if(kl.includes("nama")||kl.includes("warna")||kl.includes("jenis")||kl.includes("varian")||kl.includes("ukuran")||kl.includes("rasa")||kl.includes("model")||kl.includes("tipe")){
+      if(row[k]) parts.push(row[k]);
     }
   }
-  return hasil;
+  if(parts.length>0) return parts.join(" ");
+  return Object.values(row)[1] || "";
 }
-// Cari kolom stok / jumlah / sisa di row, apapun namanya
 function cariKolomStok(row){
   for(let k in row){
     if(k.toLowerCase().includes("stok")||k.toLowerCase().includes("sisa")||k.toLowerCase().includes("jumlah")||k.toLowerCase().includes("qty")) return {nama:k, nilai:row[k]};
   }
   return null;
 }
-function cariKolomNama(row){
-  for(let k in row){
-    if(k.toLowerCase().includes("nama")||k.toLowerCase().includes("judul")||k.toLowerCase().includes("produk")||k.toLowerCase().includes("obat")||k.toLowerCase().includes("menu")) return row[k];
+// V.1.1.4 FIX: Jangan asal nyangkut kalau ada kata yang gak ada di DB
+function cariDiSemuaTabel(low){
+  let hasil=[];
+  let buang=["ada","yang","dong","kah","ya","tolong","mau","cari","punya","jual","apa","apakah","masih"];
+  let kataUser=low.trim().split(" ").filter(k=>k.length>2 && !buang.includes(k));
+  if(kataUser.length===0) return [];
+  for(let namaTabel in DB_DINAMIS){
+    for(let row of DB_DINAMIS[namaTabel]){
+      let teksRow=Object.values(row).join(" ").toLowerCase();
+      let skor=0;
+      kataUser.forEach(k=>{ if(teksRow.includes(k)) skor++; });
+      if(skor>0) hasil.push({tabel:namaTabel, row:row, skor:skor, totalKata:kataUser.length});
+    }
   }
-  return Object.values(row)[1] || "";
+  hasil.sort((a,b)=> (b.skor/b.totalKata) - (a.skor/a.totalKata));
+  return hasil;
 }
 function updateSifatUser(low, teks){
   if(low.includes("hehe")||low.includes("makasih")||low.includes("haha")||low.includes("selamat")||low.includes("halo")) sifatUser.manja++;
@@ -188,16 +190,22 @@ async function kirim(){
     setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
   } else { hitungPaksa=0; batasanAktif=null; }
 
-  // V.1.1.3: CEK SEMUA TABEL DINAMIS DULU - ini yang bikin dia otomatis jadi apapun
+  // V.1.1.4: CEK SEMUA TABEL DINAMIS
   let temuan=cariDiSemuaTabel(low);
   if(temuan.length>0){
-    let pertama=temuan[0];
+    let terbaik=temuan[0];
+    // Kalau ada kata user yang gak ketemu di row terbaik (misal guling gak ada), jangan ngarang
+    if(terbaik.skor < terbaik.totalKata){
+      // Kasih daftar yang beneran ada, biar user pilih
+      let daftarAda=[...new Set(temuan.map(t=>cariKolomNama(t.row)))].slice(0,3).join(", ");
+      let hasil=`Yang ${teks.trim()} gak ada. Yang ada cuma ${daftarAda}. Mau yang mana?`;
+      setTimeout(()=>tambah(hasil,"bot"),400); return;
+    }
+    let pertama=terbaik;
     let nama=cariKolomNama(pertama.row);
     let stokInfo=cariKolomStok(pertama.row);
     let deskripsi=Object.values(pertama.row).join(" | ");
-    // Kalau ada kolom stok dan stoknya 0 -> alihin otomatis ke yang serupa
     if(stokInfo && Number(stokInfo.nilai)===0){
-      // Cari row lain di tabel yang sama yang stoknya >0 dan mirip
       let alternatif=DB_DINAMIS[pertama.tabel].find(r=>{
         let s=cariKolomStok(r);
         return s && Number(s.nilai)>0 && JSON.stringify(r)!==JSON.stringify(pertama.row);
@@ -212,7 +220,6 @@ async function kirim(){
         setTimeout(()=>tambah(`Waduh, ${nama} lagi abis. Mau aku cariin yang lain?`,"bot"),400); return;
       }
     } else {
-      // Kalau stok ada / gak ada kolom stok, promosiin / jelasin pake semua kolom yang ada
       let hasil=`Ada, ${deskripsi}. Mau aku siapin?`;
       if(karakter==="manja") hasil=`Ada dong, ${deskripsi}. Mau aku siapin buat kamu?`;
       ingatanUser.pesananTerakhir=nama;

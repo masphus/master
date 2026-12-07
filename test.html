@@ -16,26 +16,27 @@ button{padding:12px 18px;border-radius:20px;border:none;background:#25D366;font-
 </style>
 </head>
 <body>
-<div id="top"><b>Chat Selvie</b><span id="ver">V.1.0.1</span></div>
+<div id="top"><b>Chat Selvie</b><span id="ver">V.1.1.0</span></div>
 <div id="chat"></div>
 <div id="bar"><input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button></div>
 <script>
-const VERSI="V.1.0.1";
+const VERSI="V.1.1.0";
 document.getElementById("ver").innerText=VERSI;
-console.log("VERSI:",VERSI);
-
 const URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
-let DB={gaya:[],pola:[],kata:[],gombal:[]};
+let DB={gaya:[],pola:[],kata:[],gombal:[],batasan:[],konfigurasi:[]};
 let riwayat=[];
-let konteks={niatTerakhir:"", kataTerakhir:""}; // V.1.0.1: INGATAN
+let konteks={niatTerakhir:"",kataTerakhir:""};
+let hitungPaksa=0; // V.1.1.0: hitungan dipaksa, reset kalau ganti topik
+let batasanAktif=null;
 
 async function fetchAll(table){
   let all=[]; let offset=0;
   while(true){
     let res=await fetch(URL+"/rest/v1/"+table+"?select=*&limit=1000&offset="+offset,{headers:H});
     let data=await res.json();
+    if(!Array.isArray(data)) break;
     all.push(...data);
     if(data.length<1000) break;
     offset+=1000;
@@ -47,11 +48,16 @@ async function load(){
   DB.pola=await fetchAll("pola_ngobrol");
   DB.kata=await fetchAll("semua_kata");
   DB.gombal=await fetchAll("gombal");
-  console.log("DB:",DB.gaya.length,DB.pola.length,DB.kata.length,DB.gombal.length);
+  DB.batasan=await fetchAll("batasan");
+  DB.konfigurasi=await fetchAll("konfigurasi_peran");
+  console.log("V.1.1.0 DB:",DB.gaya.length,DB.pola.length,DB.kata.length,DB.batasan.length,DB.konfigurasi.length);
 }
 load();
-
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
+function getPeran(){
+  let k=DB.konfigurasi.find(x=>x.aktif) || DB.konfigurasi[0] || {peran:"cs",level_rayu:2,toleransi_paksaan:3};
+  return k;
+}
 function cariKategori(t){
   let cocok=DB.kata.filter(r=>r.kata && t.includes(r.kata.toLowerCase().trim()));
   cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
@@ -62,15 +68,16 @@ function cariPola(t){
   cocok.sort((a,b)=>b.kata.trim().length-a.kata.trim().length);
   return cocok[0];
 }
-function deteksiNiat(low, kat){
+// V.1.1.0: CEK BATASAN DULU, SEBELUM JAWAB APAPUN
+function cekBatasan(low, peran){
+  let list=DB.batasan.filter(b=>b.pemicu && low.includes(b.pemicu.toLowerCase().trim()) && (b.peran===peran || b.peran==="semua"));
+  list.sort((a,b)=>b.pemicu.length-a.pemicu.length);
+  return list[0] || null;
+}
+function deteksiNiat(low, kat, peran){
   if(low.includes("gombal")) return "gombal";
-  // V.1.0.1: LANJUTAN AJAKAN - cek dulu sebelum yang lain
-  // Kalau chat sebelumnya ajakan jalan, dan sekarang nanya "kemana / enaknya / menurut kamu"
-  // berarti ini masih ngomongin jalan, BUKAN ngomongin kata "enak"
-  let tanyaLanjut=["kemana","dimana","dimana","enaknya","menurut kamu","terserah","bebas","yang mana"];
-  if(konteks.niatTerakhir==="ajakan" && tanyaLanjut.some(k=>low.includes(k))) return "ajakan_lanjut";
-  if(konteks.niatTerakhir==="ajakan_lanjut" && tanyaLanjut.some(k=>low.includes(k))) return "ajakan_lanjut";
-
+  let tanyaLanjut=["kemana","dimana","enaknya","menurut kamu","terserah","bebas","yang mana"];
+  if((konteks.niatTerakhir==="ajakan"||konteks.niatTerakhir==="ajakan_lanjut") && tanyaLanjut.some(k=>low.includes(k))) return "ajakan_lanjut";
   let kataAjak=[" yuk"," ayo"," gas"," mari"," yok"," jalan jalan"," main yuk"," makan yuk"," nongkrong yuk"," ajak kamu"];
   if(kataAjak.some(k=>low.includes(k))) return "ajakan";
   if(kat && kat.kategori==='sapaan') return "sapaan";
@@ -92,10 +99,12 @@ function rakit(template, bahan){
     .replaceAll("{lawan}", bahan.lawan||"")
     .replaceAll("{saran}", bahan.saran||"")
     .replaceAll("{larangan}", bahan.larangan||"")
+    .replaceAll("{alternatif}", bahan.alternatif||"")
+    .replaceAll("{alasan}", bahan.alasan||"")
     .replaceAll("{pilihan_a}", bahan.pilihan_a||"")
     .replaceAll("{pilihan_b}", bahan.pilihan_b||"")
     .replaceAll("{tujuan}", bahan.tujuan||"");
-  t=t.replace(/Coba\s+ya,/gi,"").replace(/Coba\s+\./gi,"").replace(/jangan\s*\./gi,"").replace(/jangan\s*,/gi,"").replace(/Lawannya\s*\./gi,"").replace(/\s{2,}/g," ").replace(/\s+\./g,".").replace(/,\s*\./g,".").trim();
+  t=t.replace(/\s{2,}/g," ").replace(/\s+\./g,".").replace(/,\s*\./g,".").trim();
   return t;
 }
 function ambilFragmen(emosi){
@@ -115,10 +124,44 @@ async function kirim(){
   let inp=document.getElementById("inp");let teks=inp.value.trim();if(!teks)return;
   tambah(teks,"me");inp.value="";
   let low=" "+teks.toLowerCase().trim()+" ";
+  let peranObj=getPeran();
+  let peran=peranObj.peran || "cs";
   let kat=cariKategori(low);
   let pola=cariPola(low);
-  let niat=deteksiNiat(low, kat);
-  console.log("NIAT:",niat,"KONTEKS SEBELUM:",konteks);
+  let niat=deteksiNiat(low, kat, peran);
+
+  // 0. CEK BATASAN - ini paling atas, gak boleh dilanggar
+  let langgar=cekBatasan(low, peran);
+  if(langgar){
+    // Kalau topiknya beda dari batasan sebelumnya, reset hitungan
+    if(!batasanAktif || batasanAktif.pemicu!==langgar.pemicu) hitungPaksa=0;
+    batasanAktif=langgar;
+    hitungPaksa++;
+    let bahan={kata:langgar.pemicu, alasan:langgar.alasan, alternatif:langgar.alternatif};
+    let emosi="";
+    let hasil="";
+    if(hitungPaksa===1){
+      // LEVEL 1: RAYU + GIRING ke alternatif yang aman, jangan langsung galak
+      emosi="giring";
+      let gaya=ambilFragmen(emosi);
+      hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
+    } else if(hitungPaksa < (peranObj.toleransi_paksaan || 3)){
+      // LEVEL 2: TOLAK HALUS, tetep sopan
+      emosi="tolak_halus";
+      let gaya=ambilFragmen(emosi);
+      hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
+    } else {
+      // LEVEL 3: BERONTAK - jawab seperlunya, gak ngikutin permintaan yang bertentangan
+      emosi="berontak";
+      let gaya=ambilFragmen(emosi);
+      hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
+    }
+    konteks={niatTerakhir:"batasan",kataTerakhir:langgar.pemicu};
+    setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
+  } else {
+    // Gak langgar batasan, reset hitungan paksa
+    hitungPaksa=0; batasanAktif=null;
+  }
 
   if(niat==="gombal"){
     let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
@@ -128,7 +171,7 @@ async function kirim(){
     if(list.length===0) list=DB.gaya.filter(g=>g.emosi==='sapaan');
     let gaya=acak(list);
     let kataCantik=kat.kata.trim().charAt(0).toUpperCase()+kat.kata.trim().slice(1);
-    let bahan={kata:kataCantik,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:"",tujuan:""};
+    let bahan={kata:kataCantik};
     let hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
     konteks={niatTerakhir:"sapaan",kataTerakhir:kat.kata};
     setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
@@ -137,25 +180,23 @@ async function kirim(){
     let gaya=ambilFragmen("ajakan");
     let kataKegiatan=(pola?.kata || kat?.kata || "jalan").toLowerCase().trim();
     if(kataKegiatan==="jalan jalan") kataKegiatan="jalan";
-    // "Lagi mau ajak kamu jalan jalan" -> kataKegiatan harus "jalan", bukan "ajak"
     if(low.includes("jalan")) kataKegiatan="jalan";
     if(low.includes("makan")) kataKegiatan="makan";
     if(low.includes("main")) kataKegiatan="main";
-    let bahan={kata:kataKegiatan,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:"",tujuan:""};
+    let bahan={kata:kataKegiatan};
     let hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
     konteks={niatTerakhir:"ajakan",kataTerakhir:kataKegiatan};
     setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
   }
-  // V.1.0.1: AJAKAN LANJUT - pake kata dari konteks, BUKAN dari kata "enak" di kalimat ini
   if(niat==="ajakan_lanjut"){
     let gaya=ambilFragmen("ajakan_lanjut");
     let kataKegiatan=konteks.kataTerakhir || "jalan";
-    let bahan={kata:kataKegiatan,lawan:"",saran:"",larangan:"",pilihan_a:"",pilihan_b:"",tujuan:""};
+    let bahan={kata:kataKegiatan};
     let hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
     konteks={niatTerakhir:"ajakan_lanjut",kataTerakhir:kataKegiatan};
     setTimeout(()=>tambah(hasil.trim(),"bot"),400); return;
   }
-
+  // CURHAT / TANYA BIASA - pake gaya + pola + kata seperti biasa
   let emosi=mapEmosi(kat?.kategori);
   let gaya=ambilFragmen(emosi);
   let bahan={
@@ -165,7 +206,8 @@ async function kirim(){
     larangan: pola?.larangan || "",
     pilihan_a: pola?.pilihan_a || "",
     pilihan_b: pola?.pilihan_b || "",
-    tujuan: kat?.tujuan || ""
+    tujuan: kat?.tujuan || "",
+    alternatif:"", alasan:""
   };
   let hasil=rakit(gaya.pembuka,bahan)+" "+rakit(gaya.penutup,bahan);
   hasil=hasil.replace(/\s{2,}/g," ").trim();

@@ -28,19 +28,24 @@ async function load(){
   let s=await (await fetch(URL+"/rest/v1/semua_kata?select=*&limit=2000",{headers:H})).json();
   let gb=await (await fetch(URL+"/rest/v1/gombal?select=*&limit=200",{headers:H})).json();
   DB.gaya=g; DB.pola=p; DB.kata=s; DB.gombal=gb;
+  console.log("DB loaded:", DB.gaya.length, DB.pola.length, DB.kata.length, DB.gombal.length);
 }
 load();
+
 function acak(a){return a[Math.floor(Math.random()*a.length)];}
+
 function cariPola(t){
   let cocok=DB.pola.filter(r=>r.kata && t.includes(r.kata.toLowerCase()));
   cocok.sort((a,b)=>b.kata.length-a.kata.length);
   return cocok[0];
 }
+
 function cariKategori(t){
   let cocok=DB.kata.filter(r=>r.kata && t.includes(r.kata.toLowerCase()));
   cocok.sort((a,b)=>b.kata.length-a.kata.length);
   return cocok[0];
 }
+
 function mapEmosi(kategori){
   if(!kategori) return 'netral';
   kategori=kategori.toLowerCase();
@@ -50,6 +55,7 @@ function mapEmosi(kategori){
   if(kategori.includes('fisik')) return 'capek';
   return 'netral';
 }
+
 function ambilGaya(emosi){
   let list=DB.gaya.filter(g=>g.emosi===emosi);
   if(list.length===0) list=DB.gaya.filter(g=>g.emosi==='netral');
@@ -59,6 +65,7 @@ function ambilGaya(emosi){
   if(riwayat.length>6) riwayat.shift();
   return pick;
 }
+
 function isi(template,row){
   if(!template) return "";
   let t=template
@@ -71,22 +78,27 @@ function isi(template,row){
   t=t.replace(/Mau\s+atau\s*\?/gi,"").replace(/Mau aku temenin\s+atau\s*\?/gi,"").replace(/Jangan\s*\./gi,"").replace(/\s{2,}/g," ").trim();
   return t;
 }
+
 function tambah(teks,cls){
   let d=document.createElement("div");d.className="b "+cls;d.innerText=teks;
   document.getElementById("chat").appendChild(d);window.scrollTo(0,document.body.scrollHeight);
 }
+
 async function kirim(){
   let inp=document.getElementById("inp");let teks=inp.value.trim();if(!teks)return;
   tambah(teks,"me");inp.value="";
   let low=teks.toLowerCase().trim();
+
   if(low.includes("gombal")){
     let g=acak(DB.gombal); setTimeout(()=>tambah(g.balasan,"bot"),400); return;
   }
 
-  // CARI KATA TERPANJANG DULU - ini kuncinya sekarang DB udah bener
+  // KUNCI: cari kata TERPANJANG dulu dari semua_kata
+  // "selamat pagi" (12) harus menang lawan "selamat" (7)
   let kat=cariKategori(low);
+  console.log("INPUT:", low, "KE-DETECT:", kat);
 
-  // 1. KALAU KATEGORI = SAPAAN -> JANGAN PAKAI gaya_bicara / pola_ngobrol
+  // 1. SAPAAN - JANGAN pakai gaya_bicara / pola_ngobrol
   if(kat && kat.kategori==='sapaan'){
     let kataCantik=kat.kata.charAt(0).toUpperCase()+kat.kata.slice(1);
     let balasan="";
@@ -100,8 +112,8 @@ async function kirim(){
     setTimeout(()=>tambah(balasan,"bot"),400); return;
   }
 
-  // 2. KALAU BUKAN SAPAAN -> baru pola_ngobrol + gaya_bicara
-  // Contoh: "selamat ulang tahun" -> kategori emosi, jadi masuk sini, bukan ke sapaan
+  // 2. BUKAN SAPAAN - baru pola_ngobrol + gaya_bicara
+  // Contoh: "selamat ulang tahun" -> kategori emosi, masuk sini
   let pola=cariPola(low);
   let emosi=mapEmosi(kat?.kategori);
   let gaya=ambilGaya(emosi);
@@ -110,6 +122,7 @@ async function kirim(){
   let balasan=isi(gaya.pembuka,row)+" "+isi(gaya.penutup,row);
   setTimeout(()=>tambah(balasan.trim(),"bot"),400);
 }
+
 document.getElementById("inp").addEventListener("keydown",e=>{if(e.key==="Enter")kirim();});
 </script>
 </body>

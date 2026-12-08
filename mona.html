@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bot Harian 95%</title>
+<title>Bot Harian</title>
 <style>
 body{font-family:system-ui;background:#111;color:#eee;padding:20px;max-width:600px;margin:auto}
 #chat{background:#222;border-radius:12px;padding:15px;height:400px;overflow:auto}
@@ -18,66 +18,33 @@ button{background:#4caf50;color:#fff}
 <body>
 <h3>Bot Harian</h3>
 <div id="chat"></div>
-<input id="inp" placeholder="Ketik... misal: lagi bete">
+<input id="inp" placeholder="Ketik...">
 <button onclick="kirim()">Kirim</button>
-
 <script>
-const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
-const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H = {apikey:KEY, Authorization:"Bearer "+KEY, "Content-Type":"application/json"};
-
-function add(txt,cls){
-  chat.innerHTML += `<div class="msg ${cls}">${txt}</div>`;
-  chat.scrollTop = chat.scrollHeight;
+const URL="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
+const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
+function add(t,c){chat.innerHTML+=`<div class="msg ${c}">${t}</div>`;chat.scrollTop=chat.scrollHeight}
+function mapping(i){
+ if(i.startsWith("curhat"))return "curhat_harian";
+ if(i==="butuh_semangat")return "capek_harian";
+ if(i==="minta_kenyang")return "makan_harian";
+ if(i==="ngobrol")return "gabut_harian";
+ return "ngobrol_harian";
 }
-
-function mapping(intent){
-  if(intent.startsWith("curhat")) return "curhat_harian";
-  if(intent==="butuh_semangat") return "capek_harian";
-  if(intent==="ngobrol") return "gabut_harian";
-  return "ngobrol_harian";
-}
-
-function emosi(kalimat){
-  const n = kalimat.trim().split(/\s+/).length;
-  if(n<4) return {s:"KETUTUP", max:2};
-  if(n<=7) return {s:"STABIL", max:3};
-  return {s:"KEBUKA", max:3};
-}
-
-async function cariFrasa(mapped, blok, isAngka){
-  // blok kata atau angka
-  const q = `frasa?user_intent=eq.${mapped}&blok=eq.${blok}&select=teks&limit=20`;
-  const r = await fetch(URL+q,{headers:H});
-  const d = await r.json();
-  if(!d.length) return "";
-  return d[Math.floor(Math.random()*d.length)].teks;
-}
-
+function emosi(k){const n=k.trim().split(/\s+/).length;if(n<4)return{s:"KETUTUP",max:2};if(n<=7)return{s:"STABIL",max:3};return{s:"KEBUKA",max:3}}
+async function cari(m,b){const r=await fetch(URL+`frasa?user_intent=eq.${m}&blok=eq.${b}&select=teks&limit=20`,{headers:H});const d=await r.json();return d.length?d[Math.floor(Math.random()*d.length)].teks:""}
 async function kirim(){
-  const teks = inp.value.trim();
-  if(!teks) return;
-  add(teks,"user"); inp.value="";
-
-  // 1. Simpan ke conversation_analysis (intent sederhana)
-  let intent = "ngobrol";
-  if(/bete|sedih|curhat|mumet/.test(teks)) intent="curhat";
-  if(/capek|lelah|ngantuk/.test(teks)) intent="butuh_semangat";
-  if(/laper|kenyang|makan/.test(teks)) intent="minta_kenyang";
-
-  await fetch(URL+"conversation_analysis",{method:"POST",headers:H,body:JSON.stringify({user_intent:intent, raw_sentence:teks})});
-
-  const mapped = mapping(intent);
-  const em = emosi(teks);
-  const isAngka = mapped==="ngobrol_harian";
-
-  const blokList = isAngka ? ["1","2","3"] : ["pembuka","isi","tanya"];
-  let hasil = [];
-  for(let i=0;i<em.max;i++){
-    const t = await cariFrasa(mapped, blokList[i], isAngka);
-    if(t) hasil.push(t);
-  }
-  add(hasil.join(" ") || "Hmm... gak nemu frasa", "bot");
+ const teks=inp.value.trim();if(!teks)return;add(teks,"user");inp.value="";
+ let intent="ngobrol";
+ if(/bete|sedih|mumet|curhat/.test(teks))intent="curhat";
+ if(/capek|lelah|ngantuk|berat/.test(teks))intent="butuh_semangat";
+ if(/makan|laper|kenyang|jajan/.test(teks))intent="minta_kenyang";
+ await fetch(URL+"conversation_analysis",{method:"POST",headers:H,body:JSON.stringify({user_intent:intent,raw_sentence:teks})});
+ const mapped=mapping(intent), em=emosi(teks);
+ const blok=mapped==="ngobrol_harian"?["1","2","3"]:["pembuka","isi","tanya"];
+ let h=[];for(let i=0;i<em.max;i++){const t=await cari(mapped,blok[i]);if(t)h.push(t)}
+ add(h.join(" ")||"Hmm...","bot");
 }
 </script>
 </body>

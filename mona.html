@@ -24,8 +24,8 @@ button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:wh
 <button id="btn">Kirim</button>
 </div>
 <script>
-const URL='https://ganti-project.supabase.co';
-const KEY='ganti-anon-key';
+const URL='https://msfzsebownnsrpyjusoc.supabase.co';
+const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let DB={tujuan:[],sifat:[],gaya:[],emosi:[]};
 const $=id=>document.getElementById(id);
 async function loadDB(){
@@ -42,9 +42,8 @@ async function loadDB(){
  }
 }
 function norm(s){return s.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
-function best(tokens,list,key){
+function best(tokens,list){
  let b=null,bs=0;
- for(const r of list){const m=new Map(); for(const t of tokens)m.set(t,(m.get(t)||0)+(r.skor||1));}
  for(const r of list){let s=0; for(const t of tokens) if(t===r.kata) s+=r.skor||1; if(s>bs){bs=s;b=r;}}
  return bs>0?b:null;
 }

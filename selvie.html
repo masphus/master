@@ -9,105 +9,75 @@
 body{background:#ece5dd;height:100dvh;display:flex;flex-direction:column}
 .header{background:#075e54;color:white;padding:12px 16px;display:flex;align-items:center;gap:10px}
 .avatar{width:40px;height:40px;background:#25d366;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px}
-.header b{font-size:16px}.header small{opacity:.8;font-size:12px}
 #chat{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
 .bubble{max-width:80%;padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.4;box-shadow:0 1px 1px rgba(0,0,0,.1)}
-.user{align-self:flex-end;background:#dcf8c6;border-bottom-right-radius:2px}
-.bot{align-self:flex-start;background:white;border-bottom-left-radius:2px}
+.user{align-self:flex-end;background:#dcf8c6}.bot{align-self:flex-start;background:white}
 .inputbar{background:#f0f0f0;padding:8px;display:flex;gap:8px}
 input{flex:1;border:none;border-radius:20px;padding:12px 16px;font-size:15px;outline:none}
-button{background:#25d366;border:none;color:white;border-radius:50%;width:48px;height:48px;font-size:18px;cursor:pointer}
+button{background:#25d366;border:none;color:white;border-radius:50%;width:48px;height:48px;font-size:18px}
 </style>
 </head>
 <body>
-<div class="header">
-  <div class="avatar">🍞</div>
-  <div><b id="shopName">RotiKita</b><br><small>online • balas cepat</small></div>
-</div>
+<div class="header"><div class="avatar">🍞</div><div><b id="shopName">RotiKita</b><br><small>online</small></div></div>
 <div id="chat"></div>
-<div class="inputbar">
-  <input id="msg" placeholder="Tulis pesan..." onkeypress="if(event.key==='Enter')kirim()">
-  <button onclick="kirim()">➤</button>
-</div>
+<div class="inputbar"><input id="msg" placeholder="Tulis pesan..." onkeypress="if(event.key==='Enter')kirim()"><button onclick="kirim()">➤</button></div>
 
 <script>
 const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-let convId = null, shopId = null, historyChat = [];
+let convId=null, shopId=null, historyChat=[];
 
-function addChat(text, cls){
-  const c=document.getElementById('chat');
-  c.innerHTML+=`<div class="bubble ${cls}">${text}</div>`;
-  c.scrollTop=c.scrollHeight;
-}
-function rupiah(n){ return "Rp" + Number(n).toLocaleString('id-ID'); }
+function addChat(t,c){const el=document.getElementById('chat');el.innerHTML+=`<div class="bubble ${c}">${t}</div>`;el.scrollTop=el.scrollHeight;}
+function rupiah(n){return "Rp"+Number(n).toLocaleString('id-ID');}
 
-async function api(path, method="GET", body=null){
-  const res = await fetch(URL+path, {
-    method,
-    headers: {"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json","Prefer":"return=representation"},
-    body: body ? JSON.stringify(body) : null
-  });
-  const txt = await res.text();
-  if(!res.ok) throw new Error(txt);
+async function api(path,method="GET",body=null){
+  const r=await fetch(URL+path,{method,headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json","Prefer":"return=representation"},body:body?JSON.stringify(body):null});
+  const txt=await r.text();
+  if(!r.ok) throw new Error(txt.slice(0,200));
   return JSON.parse(txt);
 }
 
 async function init(){
   try{
-    const shops = await api("shops?select=id,nama_toko&limit=1");
-    shopId = shops[0].id;
-    document.getElementById('shopName').innerText = shops[0].nama_toko || "RotiKita";
-    const conv = await api("conversations","POST",{shop_id:shopId, current_topic:"pembuka", mood_user:"bete"});
-    convId = conv[0].id;
-    addChat("Halo! Lagi panas + bete ya? Cerita dulu aja.", "bot");
-    historyChat.push({role:"assistant", content:"Halo! Lagi panas + bete ya? Cerita dulu aja."});
-  }catch(e){
-    addChat("❌ Gagal connect Supabase: "+e.message.slice(0,80), "bot");
-  }
+    const shops=await api("shops?select=*&limit=1");
+    if(!shops[0]) throw new Error("shops kosong, insert 1 baris dulu");
+    shopId=shops[0].id;
+    document.getElementById('shopName').innerText=shops[0].nama_toko;
+    const conv=await api("conversations","POST",{shop_id:shopId,current_topic:"pembuka",mood_user:"bete",jumlah_nawarin:0});
+    convId=conv[0].id;
+    addChat("Halo! Lagi panas + bete ya? Cerita dulu aja.","bot");
+    historyChat.push({role:"assistant",content:"Halo! Lagi panas + bete ya? Cerita dulu aja."});
+  }catch(e){addChat("❌ DB error: "+e.message,"bot");}
 }
 init();
 
 async function kirim(){
-  const inp = document.getElementById('msg');
-  const text = inp.value.trim(); if(!text) return;
-  addChat(text,"user"); inp.value="";
-  historyChat.push({role:"user", content:text});
-
+  const inp=document.getElementById('msg'); const text=inp.value.trim(); if(!text)return;
+  addChat(text,"user"); inp.value=""; historyChat.push({role:"user",content:text});
   try{
-    const conv = await api(`conversations?id=eq.${convId}&select=jumlah_nawarin`);
-    const shop = await api(`shops?id=eq.${shopId}&select=nama_toko,max_nawarin_per_sesi,gaya_bahasa`);
-    const prod = await api("products?stok=gt.0&order=stok.desc");
+    const conv=await api(`conversations?id=eq.${convId}&select=*`);
+    const shop=await api(`shops?id=eq.${shopId}&select=*`);
+    const prod=await api(`products?shop_id=eq.${shopId}&stok=gt.0&select=nama,harga,deskripsi,kategori,stok,pengganti_id`);
+    const trig=await api(`triggers?shop_id=eq.${shopId}&select=nama_pemicu,contoh_situasi`);
 
-    const system = `Kamu admin chat ${shop[0].nama_toko}. Tujuan awal: temenin user yang lagi bete/panas dulu, jangan langsung jualan. Dilarang nawarin lebih dari ${shop[0].max_nawarin_per_sesi} kali per sesi, sekarang sudah ${conv[0].jumlah_nawarin} kali. Gaya: ${shop[0].gaya_bahasa || 'santai, hangat, tidak kaku, bahasa Indonesia casual'}. Produk asli dari database: ${JSON.stringify(prod.map(p=>({nama:p.nama,harga:rupiah(p.harga),stok:p.stok})))}. Aturan: kalau user cuma curhat, next_move=temenin dan jangan sebut produk. Kalau user jelas minta makan/minum/beli, next_move=tawarin dan sebut 1 produk saja. Jawab HANYA JSON valid tanpa markdown: {"reply":"...","intent":"...","next_move":"temenin/tawarin/kasih_rekomendasi"}`;
+    const system=`Kamu admin chat ${shop[0].nama_toko}. Tujuan: temenin dulu, jangan maksa jualan. Max nawarin ${shop[0].max_nawarin_per_sesi} kali, sudah ${conv[0].jumlah_nawarin} kali. Gaya: ${shop[0].gaya_bahasa}. Boleh rayu: ${shop[0].boleh_rayu}. Produk: ${JSON.stringify(prod)}. Contoh situasi dari triggers: ${JSON.stringify(trig)}. Aturan: curhat saja -> next_move temenin, jangan sebut produk. Minta makan/minum -> tawarkan 1 produk sesuai kategori. Stok 0 -> pakai pengganti_id. Jawab HANYA JSON: {"reply":"...","intent":"...","next_move":"temenin/tawarin/kasih_rekomendasi"}`;
 
-    const res = await fetch("https://text.pollinations.ai/openai", {
-      method:"POST",
-      headers: {"Content-Type":"application/json"},
-      body: JSON.stringify({
-        model:"openai",
-        messages:[{role:"system",content:system}, ...historyChat.slice(-6)],
-        response_format:{type:"json_object"}
-      })
-    });
-    const data = await res.json();
-    const ai = JSON.parse(data.choices[0].message.content);
+    const res=await fetch("https://text.pollinations.ai/openai",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"openai",messages:[{role:"system",content:system+"\nJawab HANYA JSON."},...historyChat.slice(-6)]})});
+    const data=await res.json();
+    let raw=data.choices?.[0]?.message?.content || data.message?.content || "";
+    if(!raw) throw new Error("AI kosong: "+JSON.stringify(data).slice(0,200));
+    const ai=JSON.parse(raw.replace(/```json|```/g,"").trim());
 
-    await api("conversation_analysis","POST",{conversation_id:convId, raw_sentence:text, sentence_type:"chat", user_intent:ai.intent, next_move:ai.next_move});
+    await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"chat",user_intent:ai.intent,next_move:ai.next_move});
 
-    if(ai.next_move==="tawarin" || ai.next_move==="kasih_rekomendasi"){
+    if(ai.next_move!=="temenin"){
       if(conv[0].jumlah_nawarin >= shop[0].max_nawarin_per_sesi){
-        addChat("Cerita aja dulu ya, aku dengerin.", "bot");
-        historyChat.push({role:"assistant", content:"Cerita aja dulu ya, aku dengerin."});
-        return;
+        addChat("Cerita aja dulu ya, aku dengerin.","bot"); return;
       }
-      await api(`conversations?id=eq.${convId}`,"PATCH",{jumlah_nawarin: conv[0].jumlah_nawarin+1});
+      await api(`conversations?id=eq.${convId}`,"PATCH",{jumlah_nawarin:conv[0].jumlah_nawarin+1,last_nawarin_at:new Date().toISOString()});
     }
-    addChat(ai.reply, "bot");
-    historyChat.push({role:"assistant", content:ai.reply});
-  }catch(e){
-    addChat("❌ AI error: "+e.message.slice(0,120), "bot");
-  }
+    addChat(ai.reply,"bot"); historyChat.push({role:"assistant",content:ai.reply});
+  }catch(e){addChat("❌ "+e.message.slice(0,150),"bot");}
 }
 </script>
 </body>

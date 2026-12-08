@@ -3,149 +3,79 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chat</title>
+<title>Chat AI</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}
-body{font-family:system-ui;background:#0b141a;color:#fff;margin:0;height:100vh;display:flex;flex-direction:column}
-header{background:#1f2c34;padding:14px;font-weight:bold}
-#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
-.row{display:flex}
-.row.user{justify-content:flex-end}
-.row.bot{justify-content:flex-start}
-.bubble{max-width:78%;padding:10px 12px;border-radius:12px;line-height:1.4;font-size:15px}
-.user .bubble{background:#005c4b}
-.bot .bubble{background:#1f2c34}
-#bar{display:flex;gap:8px;padding:10px;background:#1f2c34}
-#inp{flex:1;padding:12px;border-radius:24px;border:none;font-size:15px}
-#btn{background:#00a884;border:none;color:#fff;padding:0 18px;border-radius:24px;font-weight:bold}
-.typing{opacity:.6;font-style:italic}
+body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:10px}
+#box{height:70vh;overflow:auto;background:#222;padding:10px;border-radius:10px}
+.u{text-align:right;color:#8f8;margin:5px}
+.b{text-align:left;color:#adf;margin:5px}
+input{width:80%;padding:10px;border-radius:20px;border:none}
+button{padding:10px 15px;border-radius:20px;border:none;background:#0f0}
 </style>
 </head>
 <body>
-<header>Temen Chat</header>
-<div id="chat"></div>
-<div id="bar">
-  <input id="inp" placeholder="Ketik di sini..." onkeydown="if(event.key==='Enter')kirim()">
-  <button id="btn" onclick="kirim()">Kirim</button>
-</div>
-
+<h3>Chat</h3>
+<div id="box"></div>
+<input id="in" placeholder="Ketik...">
+<button onclick="kirim()">Kirim</button>
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-let DB = {tujuan:{}, sifat:{}, gaya:{}, emosi:{}};
-let ready=false;
-
+const URL='https://msfzsebownnsrpyjusoc.supabase.co';
+const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
+const sb=supabase.createClient(URL,KEY);
+let DB={tujuan:{},sifat:{},gaya:{},emosi:{}};
 async function load(){
-  const [a,b,c,d] = await Promise.all([
-    sb.from('kata_tujuan').select('*'),
-    sb.from('kata_sifat').select('*'),
-    sb.from('kata_gaya').select('*'),
-    sb.from('kata_emosi').select('*')
-  ]);
-  a.data?.forEach(r=> DB.tujuan[r.kata]=r);
-  b.data?.forEach(r=> DB.sifat[r.kata]=r);
-  c.data?.forEach(r=> DB.gaya[r.kata]=r);
-  d.data?.forEach(r=> DB.emosi[r.kata]=r);
-  ready=true;
-  botSay('Halo! Cerita aja, pengen apa? Contoh: pengen makan sambil rebahan');
+  let {data}=await sb.from('kata_tujuan').select('*');
+  data.forEach(r=>DB.tujuan[r.kata]=r);
+  ({data}=await sb.from('kata_sifat').select('*'));
+  data.forEach(r=>DB.sifat[r.kata]=r);
+  ({data}=await sb.from('kata_gaya').select('*'));
+  data.forEach(r=>DB.gaya[r.kata]=r);
+  ({data}=await sb.from('kata_emosi').select('*'));
+  data.forEach(r=>DB.emosi[r.kata]=r);
 }
-load();
-
-function best(map, tokens){
-  let best=null, skor=-999;
-  tokens.forEach(t=>{ if(map[t] && map[t].skor>skor){skor=map[t].skor; best=map[t];} });
+function best(tokens,map){
+  let best=null,skor=0;
+  tokens.forEach(t=>{
+    let r=map[t];
+    if(r && r.skor>skor){skor=r.skor;best=r;}
+  });
   return best;
 }
-
-function manual(tokens){
-  const txt = tokens.join(' ');
-  let T=null, S=null, E=null;
-  if(txt.includes('jalan') || txt.includes('yuk') || txt.includes('ayo')) T={tujuan:'PERGI', skor:5};
-  if(txt.includes('kenapa')) E={emosi:'BINGUNG', skor:5};
-  if(txt.includes('makan')) T={tujuan:'MAKAN', skor:5};
-  if(txt.includes('tidur') || txt.includes('ngantuk')) T={tujuan:'TIDUR', skor:5};
-  if(txt.includes('sedih')) E={emosi:'SEDIH', skor:5};
-  if(txt.includes('capek')) E={emosi:'CAPEK', skor:5};
-  if(txt.includes('rebahan')) S={sifat:'REBAHAN', skor:5};
-  if(txt.includes('lapar') || txt.includes('laper')) S={sifat:'LAPER', skor:5};
-  if(txt.includes('kerja')) T={tujuan:'KERJA', skor:5};
-  if(txt.includes('main')) T={tujuan:'MAIN', skor:5};
-  if(txt.includes('belajar')) T={tujuan:'BELAJAR', skor:5};
-  if(txt.includes('pulang')) T={tujuan:'PULANG', skor:5};
-  if(txt.includes('senang') || txt.includes('bahagia')) E={emosi:'SENANG', skor:5};
-  if(txt.includes('marah') || txt.includes('sebel')) E={emosi:'MARAH', skor:5};
-  return {T,S,E};
+function jawab(T,S,E,txt){
+  const q=txt.toLowerCase();
+  if(q.includes('makan apa')||q.includes('enaknya makan')){
+    if(q.includes('malam')) return 'Malam gini enaknya mie rebus, nasi goreng, atau sate? Pedes atau creamy?';
+    return 'Mie, nasi, gorengan? Pilih 1, aku pilihin.';
+  }
+  if(T==='MAKAN' && S==='REBAHAN') return 'Makan sambil rebahan? Paling bener mie anget, gorengan, atau kerupuk. Mau yang mana?';
+  if(T==='MAKAN') return 'Makan apa? Mie, nasi, gorengan?';
+  if(S==='REBAHAN') return 'Rebahan dulu aja. Mau ditemenin ngobrol?';
+  if(E==='SEDIH') return 'Duh, sedih ya... Cerita sini, kenapa?';
+  if(E==='MARAH') return 'Lagi sebel ya. Siapa yang bikin sebel?';
+  if(E==='SENANG') return 'Seneng apa nih? Cerita dong.';
+  if(E==='CAPEK') return 'Capek ya. Rebahan 5 menit dulu.';
+  if(T==='TIDUR') return 'Ngantuk? Tidur aja.';
+  if(T==='MAIN') return 'Main apa? Game atau nongkrong?';
+  if(T==='BELAJAR') return 'Belajar apa? Susahnya di mana?';
+  return 'Oke, terus gimana? Cerita lagi.';
 }
-
-function jawab(T,S,E){
-  const t=T?T.tujuan:'', s=S?S.sifat:'', e=E?E.emosi:'NETRAL';
-  if(e=='BINGUNG' && !T) return 'Haha, kamu nanya kenapa. Aku juga bingung mau jawab apa. Cerita dulu dong, kamu lagi pengen apa?';
-  let prefix='';
-  if(e=='SEDIH') prefix='Duh, sedih ya. Sini cerita dulu. ';
-  else if(e=='MARAH') prefix='Iya, kebayang sebelnya. Wajar banget marah. ';
-  else if(e=='SENANG') prefix='Asik dong! Ikut senang dengernya. ';
-  else if(e=='CAPEK') prefix='Pasti capek banget ya. ';
-  else if(e=='TAKUT') prefix='Tenang, gak apa-apa takut. ';
-  else if(e=='KANGEN') prefix='Kangen ya. Sama siapa? ';
-  else if(e=='STRESS') prefix='Pusing ya kepala. ';
-
-  let body='';
-  if(t=='MAKAN') body='Ya udah makan dulu aja. ';
-  else if(t=='TIDUR') body='Tidur dulu aja, biar fresh. ';
-  else if(t=='KERJA') body='Kerjaan emang gak ada habisnya, cicil aja. ';
-  else if(t=='MAIN') body='Gas main, refreshing dulu. ';
-  else if(t=='BELAJAR') body='Belajar dikit-dikit aja, gak usah langsung semua. ';
-  else if(t=='PULANG') body='Pulang aja, istirahat di rumah. ';
-  else if(t=='PERGI') body='Gas, jalan-jalan aja. ';
-  else if(t=='BELANJA') body='Belanja aja, mumpung pengen. ';
-  else if(t=='NONGKRONG') body='Nongkrong aja, ketemu orang biar gak sumpek. ';
-  else if(t=='MASAK') body='Masak aja, sekalian healing. ';
-  else if(t=='MANDI') body='Mandi dulu, segerin badan. ';
-  else if(t=='BERES') body='Beresin dikit aja, gak usah perfect. ';
-
-  let suffix='';
-  if(s=='SANTAI') suffix='Sambil santai aja, gak usah buru-buru.';
-  else if(s=='REBAHAN') suffix='Rebahan dulu, scroll dikit, baru lanjut.';
-  else if(s=='CAPEK') suffix='Jangan dipaksa, istirahat dulu.';
-  else if(s=='LAPER') suffix='Perut kosong emang bikin mood jelek.';
-  else if(s=='NGANTUK') suffix='Mata udah berat itu, merem dikit.';
-  else if(s=='SIBUK') suffix='Padat ya, cari celah 5 menit buat napas.';
-  else if(s=='MACET') suffix='Macet emang nyebelin, sabar ya.';
-  else suffix='Pelan-pelan aja.';
-
-  if(!T && !S && !E) return 'Hmm, aku gak kebaca maksudnya. Coba bilang: pengen makan, aku sedih, aku capek, pengen tidur.';
-  return prefix+body+suffix;
+function add(txt,cls){
+  let d=document.createElement('div');
+  d.className=cls; d.textContent=txt;
+  document.getElementById('box').appendChild(d);
 }
-
-function addRow(who, text){
-  const chat=document.getElementById('chat');
-  const row=document.createElement('div');
-  row.className='row '+who;
-  row.innerHTML=`<div class="bubble">${text}</div>`;
-  chat.appendChild(row);
-  chat.scrollTop=chat.scrollHeight;
-  return row;
+async function kirim(){
+  let inp=document.getElementById('in');
+  let text=inp.value.trim(); if(!text) return;
+  add(text,'u'); inp.value='';
+  let tokens=text.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ');
+  let T=best(tokens,DB.tujuan);
+  let S=best(tokens,DB.sifat);
+  let E=best(tokens,DB.emosi);
+  add(jawab(T?T.tujuan:'',S?S.sifat:'',E?E.emosi:'',text),'b');
 }
-function botSay(text){
-  const t=addRow('bot','<span class="typing">ngetik...</span>');
-  setTimeout(()=>{ t.querySelector('.bubble').textContent=text; document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight; }, 600);
-}
-
-function kirim(){
-  const inp=document.getElementById('inp');
-  const text=inp.value.trim();
-  if(!text) return;
-  if(!ready){ botSay('Bentar, lagi loading...'); return; }
-  addRow('user', text);
-  inp.value='';
-  const tokens=text.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
-  let T=best(DB.tujuan,tokens), S=best(DB.sifat,tokens), E=best(DB.emosi,tokens);
-  const m=manual(tokens);
-  if(m.T) T=m.T; if(m.S) S=m.S; if(m.E) E=m.E;
-  botSay(jawab(T,S,E));
-}
+load();
 </script>
 </body>
 </html>

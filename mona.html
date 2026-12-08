@@ -2,85 +2,74 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Chat AI</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mas Phus AI</title>
 <style>
-body{font-family:sans-serif;background:#111;color:#fff;margin:0;padding:10px}
-#box{height:70vh;overflow:auto;background:#222;padding:10px;border-radius:10px}
-.u{text-align:right;color:#8f8;margin:5px}
-.b{text-align:left;color:#adf;margin:5px}
-input{width:80%;padding:10px;border-radius:20px;border:none}
-button{padding:10px 15px;border-radius:20px;border:none;background:#0f0}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
+#DB{padding:8px 12px;font-size:12px;color:#94a3b8;background:#020617}
+#chat{padding:12px;height:62vh;overflow:auto}
+.msg{margin:8px 0;padding:10px 12px;border-radius:12px;max-width:85%}
+.user{background:#1d4ed8;margin-left:auto;color:white}
+.bot{background:#1e293b}
+.row{display:flex;gap:8px;padding:10px;position:sticky;bottom:0;background:#0f172a}
+input{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:white}
+button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:white;font-weight:700}
 </style>
 </head>
 <body>
-<h3>Chat</h3>
-<div id="box"></div>
-<input id="in" placeholder="Ketik...">
-<button onclick="kirim()">Kirim</button>
+<div id="DB">DB: loading...</div>
+<div id="chat"></div>
+<div class="row">
+<input id="in" placeholder="Ketik di sini..." autocomplete="off">
+<button id="btn">Kirim</button>
+</div>
 <script>
-const URL='https://msfzsebownnsrpyjusoc.supabase.co';
-const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const sb=supabase.createClient(URL,KEY);
-var DB={tujuan:{},sifat:{},gaya:{},emosi:{}};
-async function load(){
-  try{
-    let {data}=await sb.from('kata_tujuan').select('*');
-    (data||[]).forEach(r=>DB.tujuan[r.kata]=r);
-    ({data}=await sb.from('kata_sifat').select('*'));
-    (data||[]).forEach(r=>DB.sifat[r.kata]=r);
-    ({data}=await sb.from('kata_gaya').select('*'));
-    (data||[]).forEach(r=>DB.gaya[r.kata]=r);
-    ({data}=await sb.from('kata_emosi').select('*'));
-    (data||[]).forEach(r=>DB.emosi[r.kata]=r);
-    add('DB loaded: '+Object.keys(DB.tujuan).length,'b');
-  }catch(e){ add('DB error: '+e.message,'b'); }
+const URL='https://ganti-project.supabase.co';
+const KEY='ganti-anon-key';
+let DB={tujuan:[],sifat:[],gaya:[],emosi:[]};
+const $=id=>document.getElementById(id);
+async function loadDB(){
+ try{
+  const h={apikey:KEY,Authorization:'Bearer '+KEY};
+  const get=async t=>{const r=await fetch(URL+'/rest/v1/'+t+'?select=kata,tujuan,skor,emosi,sifat,gaya',{headers:h}); if(!r.ok) throw new Error(t+' '+r.status); return r.json();};
+  DB.tujuan=await get('kata_tujuan');
+  DB.sifat=await get('kata_sifat');
+  DB.gaya=await get('kata_gaya');
+  DB.emosi=await get('kata_emosi');
+  $('DB').textContent='DB loaded: '+DB.tujuan.length+' | '+DB.sifat.length+' | '+DB.gaya.length+' | '+DB.emosi.length;
+ }catch(e){
+  $('DB').textContent='DB ERROR: '+e.message;
+ }
 }
-function best(tokens,map){
-  let best=null,skor=0;
-  tokens.forEach(t=>{
-    let r=map[t];
-    if(r && (r.skor||0)>skor){skor=r.skor;best=r;}
-  });
-  return best;
+function norm(s){return s.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
+function best(tokens,list,key){
+ let b=null,bs=0;
+ for(const r of list){const m=new Map(); for(const t of tokens)m.set(t,(m.get(t)||0)+(r.skor||1));}
+ for(const r of list){let s=0; for(const t of tokens) if(t===r.kata) s+=r.skor||1; if(s>bs){bs=s;b=r;}}
+ return bs>0?b:null;
 }
-function jawab(T,S,E,txt){
-  const q=txt.toLowerCase();
-  if(q.includes('makan apa')||q.includes('enaknya makan')){
-    if(q.includes('malam')) return 'Malam gini enaknya mie rebus, nasi goreng, atau sate? Pedes atau creamy?';
-    return 'Mie, nasi, gorengan? Pilih 1, aku pilihin.';
-  }
-  if(T==='MAKAN' && S==='REBAHAN') return 'Makan sambil rebahan? Paling bener mie anget, gorengan, atau kerupuk. Mau yang mana?';
-  if(T==='MAKAN') return 'Makan apa? Mie, nasi, gorengan?';
-  if(S==='REBAHAN') return 'Rebahan dulu aja. Mau ditemenin ngobrol?';
-  if(E==='SEDIH') return 'Duh, sedih ya... Cerita sini, kenapa?';
-  if(E==='MARAH') return 'Lagi sebel ya. Siapa yang bikin sebel?';
-  if(E==='SENANG') return 'Seneng apa nih? Cerita dong.';
-  if(E==='CAPEK') return 'Capek ya. Rebahan 5 menit dulu.';
-  if(T==='TIDUR') return 'Ngantuk? Tidur aja.';
-  if(T==='MAIN') return 'Main apa? Game atau nongkrong?';
-  if(T==='BELAJAR') return 'Belajar apa? Susahnya di mana?';
-  return 'Oke, terus gimana? Cerita lagi.';
+function jawab(teks){
+ const tokens=norm(teks);
+ const T=best(tokens,DB.tujuan);
+ const S=best(tokens,DB.sifat);
+ const G=best(tokens,DB.gaya);
+ const E=best(tokens,DB.emosi);
+ let out='';
+ if(T) out+=T.tujuan+' ';
+ if(S) out+='sifat '+S.sifat+' ';
+ if(G) out+='gaya '+G.gaya+' ';
+ if(E) out+='emosi '+E.emosi+' ';
+ return out.trim()||'Hmm, aku belum paham. Coba kata lain.';
 }
-function add(txt,cls){
-  let d=document.createElement('div');
-  d.className=cls; d.textContent=txt;
-  document.getElementById('box').appendChild(d);
-}
+function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
 function kirim(){
-  try{
-    let inp=document.getElementById('in');
-    let text=inp.value.trim(); if(!text) return;
-    add(text,'u'); inp.value='';
-    let tokens=text.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ');
-    let T=best(tokens,DB.tujuan);
-    let S=best(tokens,DB.sifat);
-    let E=best(tokens,DB.emosi);
-    add(jawab(T?T.tujuan:'',S?S.sifat:'',E?E.emosi:'',text),'b');
-  }catch(e){ add('Error: '+e.message,'b'); }
+ const v=$('in').value.trim(); if(!v)return;
+ add(v,'user'); $('in').value='';
+ setTimeout(()=>add(jawab(v),'bot'),150);
 }
-load();
+$('btn').onclick=kirim;
+$('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
+loadDB();
 </script>
 </body>
 </html>

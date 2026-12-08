@@ -31,7 +31,7 @@ const $=id=>document.getElementById(id);
 async function loadDB(){
  try{
   const h={apikey:KEY,Authorization:'Bearer '+KEY};
-  const get=async t=>{const r=await fetch(URL+'/rest/v1/'+t+'?select=kata,tujuan,skor,emosi,sifat,gaya',{headers:h}); if(!r.ok) throw new Error(t+' '+r.status); return r.json();};
+  const get=async t=>{const r=await fetch(URL+'/rest/v1/'+t+'?select=*',{headers:h}); if(!r.ok) throw new Error(t+' '+r.status); return r.json();};
   DB.tujuan=await get('kata_tujuan');
   DB.sifat=await get('kata_sifat');
   DB.gaya=await get('kata_gaya');

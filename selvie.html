@@ -18,7 +18,7 @@ body{background:#ece5dd;height:100dvh;display:flex;flex-direction:column}
 .inputbar{background:#f0f0f0;padding:8px;display:flex;gap:8px}
 input{flex:1;border:none;border-radius:20px;padding:12px 16px;font-size:15px;outline:none}
 button{background:#25d366;border:none;color:white;border-radius:50%;width:48px;height:48px;font-size:18px;cursor:pointer}
-#debug{background:#111;color:#0f0;font-size:11px;padding:8px;max-height:120px;overflow:auto;display:none;white-space:pre-wrap}
+#debug{background:#111;color:#0f0;font-size:11px;padding:8px;max-height:100px;overflow:auto;display:none;white-space:pre-wrap}
 </style>
 </head>
 <body>
@@ -38,18 +38,18 @@ const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 let convId = null, shopId = null;
 
-function log(t){ const d=document.getElementById('debug'); d.style.display='block'; d.innerText+=t+"\n"; d.scrollTop=d.scrollHeight; }
+function log(t){ const d=document.getElementById('debug'); d.style.display='block'; d.innerText+=t+"\n"; }
 function addChat(text, cls){ const c=document.getElementById('chat'); c.innerHTML+=`<div class="bubble ${cls}">${text}</div>`; c.scrollTop=c.scrollHeight; }
+function rupiah(n){ return "Rp" + Number(n).toLocaleString('id-ID'); }
 
 async function api(path, method="GET", body=null){
-  log("→ "+method+" "+path);
   const res = await fetch(URL+path, {
     method,
     headers: {"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json","Prefer":"return=representation"},
     body: body ? JSON.stringify(body) : null
   });
   const txt = await res.text();
-  log("← "+res.status+" "+txt.slice(0,200));
+  log(method+" "+path+" -> "+res.status);
   if(!res.ok) throw new Error(txt);
   return JSON.parse(txt);
 }
@@ -63,7 +63,7 @@ async function init(){
     convId = conv[0].id;
     addChat("Halo! Lagi panas + bete ya? Cerita dulu aja.", "bot");
   }catch(e){
-    addChat("❌ Gagal connect. Buka panel hijau di bawah buat liat errornya. Kemungkinan RLS nyala.", "bot");
+    addChat("❌ Gagal connect. Liat panel hijau di bawah.", "bot");
     log("ERROR: "+e.message);
   }
 }
@@ -76,8 +76,10 @@ async function kirim(){
 
   let intent="butuh_semangat", next="temenin", type="curhat";
   const t=text.toLowerCase();
-  if(t.includes("es")||t.includes("laper")||t.includes("makan")||t.includes("haus")){intent="mau_makan";next="tawarin";type="minta";}
-  if(t.includes("beli")||t.includes("laris")||t.includes("bungkus")){intent="mau_beli";next="kasih_rekomendasi";type="mau_beli";}
+  const has = (word) => new RegExp(`\\b${word}\\b`).test(t);
+
+  if(has("es")||has("laper")||has("makan")||has("haus")||has("pengen")){intent="mau_makan";next="tawarin";type="minta";}
+  if(has("beli")||has("laris")||has("bungkus")||has("berapa")){intent="mau_beli";next="kasih_rekomendasi";type="mau_beli";}
 
   try{
     await api("conversation_analysis","POST",{conversation_id:convId, raw_sentence:text, sentence_type:type, user_intent:intent, next_move:next});
@@ -90,15 +92,15 @@ async function kirim(){
     } else if(next==="tawarin" && boleh){
       const prod = await api("products?stok=gt.0&order=stok.desc&limit=1");
       await api(`conversations?id=eq.${convId}`,"PATCH",{jumlah_nawarin: conv[0].jumlah_nawarin+1});
-      addChat(`Nah, pas banget. <b>${prod[0].nama}</b> ${prod[0].harga}rb gimana? Stok ${prod[0].stok}. Es tehnya sekalian?`, "bot");
+      addChat(`Nah, pas banget. <b>${prod[0].nama}</b> ${rupiah(prod[0].harga)} gimana? Stok ${prod[0].stok}.`, "bot");
     } else if(next==="kasih_rekomendasi"){
       const prod = await api("products?stok=gt.0&order=harga.desc&limit=1");
-      addChat(`Oke, yang paling laris <b>${prod[0].nama}</b> ${prod[0].harga}rb. Bungkus 1?`, "bot");
+      addChat(`Oke, yang paling laris <b>${prod[0].nama}</b> ${rupiah(prod[0].harga)}. Bungkus 1?`, "bot");
     } else {
       addChat("(Rem nyala, gak maksa jualan) Cerita aja dulu, aku dengerin.", "bot");
     }
   }catch(e){
-    addChat("❌ Error: "+e.message.slice(0,100), "bot");
+    addChat("❌ Error: "+e.message.slice(0,120), "bot");
   }
 }
 </script>

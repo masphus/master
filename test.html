@@ -1,60 +1,84 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bot V2</title>
-<style>body{font-family:sans-serif;max-width:480px;margin:auto;padding:12px} #chat{border:1px solid #ddd;height:420px;overflow:auto;padding:10px;border-radius:10px} .u{text-align:right;margin:6px} .b{background:#f1f1f1;padding:8px;border-radius:10px;margin:6px} input{width:78%;padding:10px} button{padding:10px}</style>
-</head><body>
-<h3>Bot V2 - Paham Maksud</h3>
-<div id="chat"></div><br>
-<input id="inp" placeholder="Ketik..."><button onclick="kirim()">Kirim</button>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Admin Toko</title>
+<style>
+body{font-family:sans-serif;max-width:600px;margin:20px auto;padding:10px}
+input,textarea{width:100%;padding:8px;margin:5px 0}
+button{padding:10px;width:100%;margin:5px 0}
+</style>
+</head>
+<body>
+<h3>Ganti Nama Toko</h3>
+<input id="nama_toko" placeholder="Nama toko baru">
+<input id="gaya" placeholder="Gaya bahasa: santai, hangat...">
+<input id="max" type="number" placeholder="Max nawarin per sesi (1)">
+<button onclick="updateShop()">Simpan Toko</button>
+
+<hr>
+<h3>Tambah Barang</h3>
+<input id="p_nama" placeholder="Nama barang">
+<input id="p_harga" type="number" placeholder="Harga">
+<input id="p_stok" type="number" placeholder="Stok">
+<input id="p_desc" placeholder="Deskripsi">
+<button onclick="addProduct()">Tambah Barang</button>
+
+<hr>
+<h3>Tambah Pemicu</h3>
+<input id="t_nama" placeholder="Nama pemicu: mau_makan">
+<input id="t_contoh" placeholder="Contoh: laper, haus, pengen es">
+<button onclick="addTrigger()">Tambah Pemicu</button>
+
+<p id="status"></p>
+
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H = {apikey: SUPABASE_KEY, Authorization: "Bearer "+SUPABASE_KEY, "Content-Type":"application/json"};
-let DB = {patterns:[], facts:[], pembuka:[], penutup:[], synonyms:{}, stopwords:new Set()};
-async function loadDB(){
-  let q = async(t)=>{let r=await fetch(SUPABASE_URL+"/rest/v1/"+t+"?select=*",{headers:H}); return r.json()};
-  DB.patterns = await q("sentence_patterns");
-  DB.facts = await q("facts");
-  let lang = await q("language_patterns");
-  DB.pembuka = lang.filter(x=>x.pattern_type=="pembuka").map(x=>x.pattern);
-  DB.penutup = lang.filter(x=>x.pattern_type=="penutup").map(x=>x.pattern);
-  let syn = await q("synonyms"); syn.forEach(s=>DB.synonyms[s.kata_user]=s.kata_kanonis);
-  let st = await q("stopwords"); st.forEach(s=>DB.stopwords.add(s.word));
+const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
+const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+
+async function api(path, method="GET", body=null){
+  const res = await fetch(URL+path, {
+    method,
+    headers: {"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json","Prefer":"return=representation"},
+    body: body ? JSON.stringify(body) : null
+  });
+  return res.json();
 }
-function bersihin(teks){
-  return teks.toLowerCase().replace(/[^\w\s]/g," ").split(/\s+/).map(w=>DB.synonyms[w]||w).filter(w=>w && !DB.stopwords.has(w));
+async function getShopId(){
+  const s = await api("shops?select=id&limit=1");
+  return s[0].id;
 }
-function mirip(a,b){ // Jaccard - ngitung miripnya berapa persen
-  let A=new Set(a), B=new Set(b);
-  let iris=[...A].filter(x=>B.has(x)).length;
-  let gab=new Set([...A,...B]).size;
-  return gab? iris/gab : 0;
+function status(t){ document.getElementById('status').innerText=t; }
+
+async function updateShop(){
+  const id = await getShopId();
+  await api(`shops?id=eq.${id}`,"PATCH",{
+    nama_toko: document.getElementById('nama_toko').value,
+    gaya_bahasa: document.getElementById('gaya').value,
+    max_nawarin_per_sesi: parseInt(document.getElementById('max').value)||1
+  });
+  status("Toko updated!");
 }
-function jawab(userText){
-  let kata = bersihin(userText);
-  let best=null, skor=0;
-  for(let p of DB.patterns){
-    let s = mirip(kata, bersihin(p.trigger_phrase));
-    if(s>skor){skor=s; best=p}
-  }
-  if(!best || skor<0.2) return "Hmm, maksud kamu yang mana? Coba tanya soal rokok atau polusi deh.";
-  let topik = kata.includes("polusi")?"polusi":"rokok";
-  let fakta = DB.facts.find(f=>f.topic==topik && f.fact_category==best.needed_category);
-  let awal = DB.pembuka[Math.floor(Math.random()*DB.pembuka.length)]||"";
-  let akhir = DB.penutup[Math.floor(Math.random()*DB.penutup.length)]||"";
-  if(best.sentence_type=="PERBANDINGAN"){
-    return `${awal} Rokok sama polusi itu ${fakta?.persamaan||"sama-sama bikin sesek"}. Tapi bedanya, ${fakta?.perbedaan||""} ${akhir}`;
-  }
-  return `${awal} ${fakta?.fact_value||"Aku belum punya datanya."} ${akhir}`;
+async function addProduct(){
+  const shop_id = await getShopId();
+  await api("products","POST",{
+    shop_id,
+    nama: document.getElementById('p_nama').value,
+    harga: parseInt(document.getElementById('p_harga').value),
+    stok: parseInt(document.getElementById('p_stok').value),
+    deskripsi: document.getElementById('p_desc').value
+  });
+  status("Barang ditambah!");
 }
-function tampil(teks, cls){let d=document.createElement("div"); d.className=cls; d.innerText=teks; document.getElementById("chat").appendChild(d)}
-async function kirim(){
-  let inp=document.getElementById("inp"); let t=inp.value.trim(); if(!t) return;
-  tampil(t,"u"); inp.value="";
-  tampil(jawab(t),"b");
-  // simpan chat
-  await fetch(SUPABASE_URL+"/rest/v1/conversations",{method:"POST",headers:H,body:JSON.stringify({user_message:t, bot_reply:document.querySelectorAll(".b").length?jawab(t):"", intent:"chat"})}).catch(()=>{});
+async function addTrigger(){
+  const shop_id = await getShopId();
+  await api("triggers","POST",{
+    shop_id,
+    nama_pemicu: document.getElementById('t_nama').value,
+    contoh_situasi: document.getElementById('t_contoh').value
+  });
+  status("Pemicu ditambah!");
 }
-loadDB().then(()=>tampil("Halo! Tanya soal rokok / polusi ya.","b"));
-document.getElementById("inp").addEventListener("keydown",e=>{if(e.key=="Enter") kirim()});
-</script></body></html>
+</script>
+</body>
+</html>

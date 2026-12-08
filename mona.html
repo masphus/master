@@ -8,61 +8,85 @@
 body{font-family:system-ui;background:#111;color:#eee;padding:15px;max-width:650px;margin:auto}
 input{width:100%;padding:12px;border-radius:8px;border:none;box-sizing:border-box}
 button{padding:12px;width:100%;margin-top:8px;background:#4caf50;color:#fff;border:none;border-radius:8px}
-table{width:100%;border-collapse:collapse;margin-top:15px;font-size:13px}
-td,th{border:1px solid #444;padding:6px;text-align:center}
-.win{background:#2b5;color:#fff;font-weight:bold}
-#hasil{margin-top:15px;background:#222;padding:12px;border-radius:10px}
+#out{margin-top:15px;background:#222;padding:12px;border-radius:10px;white-space:pre-wrap}
 </style>
 </head>
 <body>
-<h3>Mesin Skor Kata -> Tujuan</h3>
-<input id="inp" value="Pengen jalan jalan karena lagi gabut">
+<h3>Mesin Skor 4 Tabel</h3>
+<input id="inp" value="pengen makan sambil rebahan">
 <button onclick="proses()">PROSES</button>
-<div id="out"></div>
+<div id="out">Loading tabel...</div>
 
 <script>
-// TABEL SKOR: kata -> poin ke tiap tujuan
-const SKOR = {
-  jalan:{jalan:3, makan:1, ngobrol:0, rebahan:0},
-  gabut:{jalan:1, makan:0, ngobrol:3, rebahan:1},
-  pengen:{jalan:1, makan:1, ngobrol:1, rebahan:1},
-  makan:{jalan:1, makan:3, ngobrol:0, rebahan:0},
-  laper:{jalan:0, makan:3, ngobrol:0, rebahan:0},
-  capek:{jalan:0, makan:0, ngobrol:0, rebahan:3},
-  rebahan:{jalan:0, makan:0, ngobrol:0, rebahan:3},
-  bete:{jalan:1, makan:0, ngobrol:2, rebahan:1},
-  sendiri:{jalan:1, makan:1, ngobrol:2, rebahan:0},
-  siapa:{jalan:1, makan:1, ngobrol:2, rebahan:0},
-  cerita:{jalan:0, makan:0, ngobrol:3, rebahan:0},
-  ngobrol:{jalan:0, makan:0, ngobrol:3, rebahan:0},
-};
-const JAWAB = {
-  jalan:"Gabut ya... Jalan bentar biar fresh. Sendiri aja?",
-  makan:"Laper ya... Mau jalan cari makan? Bareng siapa?",
-  ngobrol:"Hampa... Ngobrol yuk, ada cerita apa?",
-  rebahan:"Capek... Rebahan dulu, gak usah kemana-mana."
-};
+const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
+const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const H = {apikey: KEY, Authorization: "Bearer " + KEY};
 
-function proses(){
-  const kalimat = inp.value.toLowerCase();
-  const kata = kalimat.split(/\s+/);
-  let total = {jalan:0, makan:0, ngobrol:0, rebahan:0};
-  let rows = "";
+async function ambil(table, col){
+  const r = await fetch(URL + table + "?select=kata," + col + ",skor&limit=1000", {headers: H});
+  return await r.json();
+}
 
-  kata.forEach(k=>{
-    const s = SKOR[k] || {jalan:0,makan:0,ngobrol:0,rebahan:0};
-    total.jalan+=s.jalan; total.makan+=s.makan; total.ngobrol+=s.ngobrol; total.rebahan+=s.rebahan;
-    rows += `<tr><td>${k}</td><td>${s.jalan}</td><td>${s.makan}</td><td>${s.ngobrol}</td><td>${s.rebahan}</td></tr>`;
+let DB = {};
+async function load(){
+  DB.tujuan = await ambil("kata_tujuan", "tujuan");
+  DB.sifat = await ambil("kata_sifat", "sifat");
+  DB.gaya = await ambil("kata_gaya", "gaya");
+  DB.emosi = await ambil("kata_emosi", "emosi");
+  out.textContent = "Siap. Ketik lalu PROSES.";
+}
+
+function skorKata(list, kata, col){
+  let s = {};
+  list.filter(x => x.kata === kata).forEach(x => {
+    s[x[col]] = (s[x[col]] || 0) + x.skor;
+  });
+  return s;
+}
+
+function pemenang(obj){
+  let max = -1, win = "-";
+  for(let k in obj){ if(obj[k] > max){ max = obj[k]; win = k; } }
+  return win + " (" + max + ")";
+}
+
+async function proses(){
+  const teks = inp.value.toLowerCase();
+  const kataList = teks.match(/[a-z]+/g) || [];
+  let t = {}, s = {}, g = {}, e = {};
+
+  kataList.forEach(k => {
+    Object.assign(t, tambah(t, skorKata(DB.tujuan, k, "tujuan")));
+    Object.assign(s, tambah(s, skorKata(DB.sifat, k, "sifat")));
+    Object.assign(g, tambah(g, skorKata(DB.gaya, k, "gaya")));
+    Object.assign(e, tambah(e, skorKata(DB.emosi, k, "emosi")));
   });
 
-  const pemenang = Object.keys(total).sort((a,b)=>total[b]-total[a])[0];
+  if(kataList.length <= 3 && !teks.includes(".")){
+    e["CUEK"] = (e["CUEK"]||0) + 2;
+    e["CAPEK"] = (e["CAPEK"]||0) + 1;
+  }
+  if(kataList.length > 15 && !teks.includes(".")){
+    e["SENANG"] = (e["SENANG"]||0) + 2;
+    e["MARAH"] = (e["MARAH"]||0) + 2;
+    e["TANPA_TUJUAN"] = (e["TANPA_TUJUAN"]||0) + 2;
+  }
 
-  out.innerHTML = `
-  <table><tr><th>Kata</th><th>Jalan</th><th>Makan</th><th>Ngobrol</th><th>Rebahan</th></tr>${rows}
-  <tr><td><b>TOTAL</b></td><td>${total.jalan}</td><td>${total.makan}</td><td>${total.ngobrol}</td><td>${total.rebahan}</td></tr></table>
-  <div id="hasil"><b>Pemenang: ${pemenang.toUpperCase()} (${total[pemenang]} poin)</b><br><br>${JAWAB[pemenang]}</div>`;
+  out.textContent =
+    "Kata: " + kataList.join(", ") + "\n\n" +
+    "Tujuan: " + pemenang(t) + "\n" +
+    "Sifat: " + pemenang(s) + "\n" +
+    "Gaya: " + pemenang(g) + "\n" +
+    "Emosi: " + pemenang(e);
 }
-proses();
+
+function tambah(a, b){
+  let r = {...a};
+  for(let k in b){ r[k] = (r[k]||0) + b[k]; }
+  return r;
+}
+
+load();
 </script>
 </body>
 </html>

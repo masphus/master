@@ -3,160 +3,82 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona - Teman Ngobrol</title>
+<title>Bot Harian 95%</title>
 <style>
-  *{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
-  body{background:#f0f2f5;display:flex;justify-content:center;min-height:100vh}
-  .wrap{width:100%;max-width:480px;background:#fff;display:flex;flex-direction:column;min-height:100vh}
-  header{background:#7c5cff;color:#fff;padding:16px 18px}
-  header h1{font-size:18px}
-  header p{font-size:12px;opacity:.85;margin-top:2px}
-  .debug{font-size:11px;background:#f5f3ff;color:#4c3a9e;padding:8px 12px;border-bottom:1px solid #e5e0ff;white-space:pre-wrap;word-break:break-word;min-height:18px}
-  #chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;background:#f8f7ff}
-  .msg{max-width:85%;padding:10px 13px;border-radius:16px;font-size:15px;line-height:1.45;white-space:pre-wrap}
-  .user{align-self:flex-end;background:#7c5cff;color:#fff;border-bottom-right-radius:4px}
-  .mona{align-self:flex-start;background:#fff;color:#222;border:1px solid #e8e5ff;border-bottom-left-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
-  .meta{font-size:11px;opacity:.6;margin-top:4px}
-  .chips{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;background:#fff;border-top:1px solid #eee}
-  .chips button{border:1px solid #ddd;background:#f8f8f8;border-radius:999px;padding:6px 11px;font-size:12px;cursor:pointer}
-  .chips button:active{background:#eceaff}
-  form{display:flex;gap:8px;padding:12px;background:#fff;border-top:1px solid #eee}
-  input{flex:1;padding:12px 14px;border:1px solid #ddd;border-radius:999px;font-size:15px;outline:none}
-  input:focus{border-color:#7c5cff}
-  button.send{background:#7c5cff;color:#fff;border:none;width:46px;height:46px;border-radius:50%;font-size:18px;cursor:pointer;flex-shrink:0}
-  .label{font-size:11px;font-weight:700;color:#7c5cff;letter-spacing:.04em;margin-bottom:2px}
+body{font-family:system-ui;background:#111;color:#eee;padding:20px;max-width:600px;margin:auto}
+#chat{background:#222;border-radius:12px;padding:15px;height:400px;overflow:auto}
+.msg{margin:8px 0;padding:8px 12px;border-radius:10px;max-width:80%}
+.user{background:#2b5;color:#fff;margin-left:auto}
+.bot{background:#333}
+input,button{padding:10px;border-radius:8px;border:none}
+input{width:70%}
+button{background:#4caf50;color:#fff}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <h1>Mona 💬</h1>
-    <p>Mode bertanya — belum masukin kata ke database</p>
-  </header>
-  <div class="debug" id="debug">Debug: belum ada pertanyaan. Coba klik contoh di bawah.</div>
-  <div id="chat"></div>
-  <div class="chips" id="chips"></div>
-  <form id="form">
-    <input id="input" type="text" placeholder="Tanya Mona..." autocomplete="off" />
-    <button class="send" type="submit">➤</button>
-  </form>
-</div>
+<h3>Bot Harian</h3>
+<div id="chat"></div>
+<input id="inp" placeholder="Ketik... misal: lagi bete">
+<button onclick="kirim()">Kirim</button>
 
 <script>
-// === CUMA BAGIAN INI YANG BERUBAH: dari data tiruan -> langsung Supabase ===
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const TABEL_GABUNGAN = "semua_kata";
+const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
+const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const H = {apikey:KEY, Authorization:"Bearer "+KEY, "Content-Type":"application/json"};
 
-async function cariKataDiSupabase(teks) {
-  const kataList = [...new Set(teks.toLowerCase().replace(/[?!. ,]/g, " ").split(/\s+/).filter(Boolean))];
-  if (!kataList.length) return [];
-  const inFilter = `in.(${kataList.map(k => encodeURIComponent(k)).join(",")})`;
-  const url = `${SUPABASE_URL}/rest/v1/${TABEL_GABUNGAN}?select=kata,kategori,lawan,sama,tujuan&kata=${inFilter}`;
-  const res = await fetch(url, { headers: { "apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + SUPABASE_ANON_KEY } });
-  if (!res.ok) throw new Error("Supabase " + res.status + " — cek View semua_kata & GRANT SELECT ke anon");
-  return await res.json();
-}
-// === SAMPE SINI AJA YANG BERUBAH ===
-
-function rakitJawabanDariDB(teks, rows) {
-  const teksLower = teks.toLowerCase();
-  const tujuanList = rows.map(r => r.tujuan).filter(Boolean);
-  const frasa = [];
-  if (teksLower.includes("tidak apa apa")) frasa.push("menanyakan keadaan");
-  if (teksLower.includes("mau makan")) frasa.push("menanyakan makanan");
-  if (teksLower.includes("tidak lagi marah")) frasa.push("menanyakan perasaan");
-  if (teksLower.includes("apa kabar")) frasa.push("menanyakan kabar");
-  if (teksLower.includes("kenapa")) frasa.push("menanyakan alasan");
-  if (teksLower.includes("tapi")) frasa.push("ada tapi");
-  let jenisKalau = "tidak ada";
-  if (teksLower.startsWith("kalau selamat") || teksLower.startsWith("kalau halo")) jenisKalau = "pembuka";
-  else if (teksLower.includes("kalau kamu")) jenisKalau = "bersyarat";
-  const adaLaranganSiapa = teksLower.includes("jangan") && teksLower.includes("siapa");
-  const adaSapaan = tujuanList.includes("memberi selamat") || tujuanList.includes("menyapa");
-  let waktu = "";
-  if (teksLower.includes("pagi")) waktu = "pagi";
-  else if (teksLower.includes("siang")) waktu = "siang";
-  else if (teksLower.includes("sore")) waktu = "sore";
-  else if (teksLower.includes("malam")) waktu = "malam";
-  const parts = [];
-  if (adaSapaan) {
-    if (waktu) parts.push(`selamat ${waktu} juga kakak`);
-    else parts.push("halo juga kakak");
-  }
-  if (frasa.includes("menanyakan keadaan")) parts.push("aku baik-baik aja kok");
-  if (frasa.includes("menanyakan makanan")) parts.push("aku mau makan nasi, kamu mau apa?");
-  if (frasa.includes("menanyakan perasaan")) parts.push("aku enggak marah kok");
-  if (frasa.includes("menanyakan kabar")) parts.push("aku baik");
-  if (frasa.includes("menanyakan alasan")) parts.push("kenapa ya, coba cerita");
-  if (tujuanList.includes("menanyakan tempat")) {
-    if (jenisKalau === "bersyarat") parts.push("kalau aku di rumah, kamu mau kesini?");
-    else parts.push("aku lagi di rumah, kamu dimana?");
-  }
-  if (tujuanList.includes("menanyakan orang") && !adaLaranganSiapa) parts.push("kamu sama siapa?");
-  if (adaLaranganSiapa) parts.push("oke aku enggak bilang siapa-siapa kok");
-  if (tujuanList.includes("menanyakan benda") && !frasa.includes("menanyakan makanan")) parts.push("kamu mau apa?");
-  let jawaban = parts.join(", ");
-  if (!jawaban) jawaban = "hmm, coba cerita lagi dong, aku dengerin kok";
-  const debug = `Kata yang ketemu di DB (${rows.length}):\n` + rows.map(r => `- ${r.kata} | tujuan=${r.tujuan} | kategori=${r.kategori || "-"} | lawan=${r.lawan || "-"} | sama=${r.sama || "-"}`).join("\n")
-    + `\nfrasa: ${frasa.join(", ") || "-"}\njenis kalau: ${jenisKalau} | larangan siapa: ${adaLaranganSiapa ? "YA" : "tidak"}`;
-  return { jawaban, debug };
+function add(txt,cls){
+  chat.innerHTML += `<div class="msg ${cls}">${txt}</div>`;
+  chat.scrollTop = chat.scrollHeight;
 }
 
-const chatEl = document.getElementById("chat");
-const debugEl = document.getElementById("debug");
-const inputEl = document.getElementById("input");
-const formEl = document.getElementById("form");
-const chipsEl = document.getElementById("chips");
-
-const contoh = [
-  "Kamu lagi dimana sama siapa",
-  "Selamat malam kamu lagi apa",
-  "Kamu tidak apa apa",
-  "Kamu kenapa tidak apa apa",
-  "Aku mau makan tapi kamu lagi dimana",
-  "Kalau kamu lagi dimana aku kesana",
-  "Kalau selamat malam kamu lagi apa",
-  "Kamu lagi dimana tapi jangan bilang siapa siapa",
-];
-contoh.forEach(t => {
-  const b = document.createElement("button");
-  b.textContent = t;
-  b.onclick = () => kirim(t);
-  chipsEl.appendChild(b);
-});
-
-function tambahPesan(teks, siapa) {
-  const div = document.createElement("div");
-  div.className = "msg " + siapa;
-  if (siapa === "mona") {
-    div.innerHTML = `<div class="label">MONA</div>${teks.replace(/\n/g, "<br>")}`;
-  } else {
-    div.textContent = teks;
-  }
-  chatEl.appendChild(div);
-  chatEl.scrollTop = chatEl.scrollHeight;
+function mapping(intent){
+  if(intent.startsWith("curhat")) return "curhat_harian";
+  if(intent==="butuh_semangat") return "capek_harian";
+  if(intent==="ngobrol") return "gabut_harian";
+  return "ngobrol_harian";
 }
 
-async function kirim(teks) {
-  const t = (teks ?? inputEl.value).trim();
-  if (!t) return;
-  tambahPesan(t, "user");
-  debugEl.textContent = "Debug: lagi query Supabase...";
-  try {
-    const rows = await cariKataDiSupabase(t);
-    const hasil = rakitJawabanDariDB(t, rows);
-    debugEl.textContent = "Debug:\n" + hasil.debug;
-    setTimeout(() => tambahPesan(hasil.jawaban, "mona"), 250);
-  } catch (e) {
-    debugEl.textContent = "Debug: " + e.message;
-    tambahPesan("aku gagal tanya Supabase. Cek View semua_kata & GRANT SELECT ke anon ya", "mona");
-  }
-  inputEl.value = "";
-  inputEl.focus();
+function emosi(kalimat){
+  const n = kalimat.trim().split(/\s+/).length;
+  if(n<4) return {s:"KETUTUP", max:2};
+  if(n<=7) return {s:"STABIL", max:3};
+  return {s:"KEBUKA", max:3};
 }
-formEl.addEventListener("submit", e => { e.preventDefault(); kirim(); });
-tambahPesan("halo juga kakak, aku Mona. Coba tanya aku pake contoh di bawah ya", "mona");
+
+async function cariFrasa(mapped, blok, isAngka){
+  // blok kata atau angka
+  const q = `frasa?user_intent=eq.${mapped}&blok=eq.${blok}&select=teks&limit=20`;
+  const r = await fetch(URL+q,{headers:H});
+  const d = await r.json();
+  if(!d.length) return "";
+  return d[Math.floor(Math.random()*d.length)].teks;
+}
+
+async function kirim(){
+  const teks = inp.value.trim();
+  if(!teks) return;
+  add(teks,"user"); inp.value="";
+
+  // 1. Simpan ke conversation_analysis (intent sederhana)
+  let intent = "ngobrol";
+  if(/bete|sedih|curhat|mumet/.test(teks)) intent="curhat";
+  if(/capek|lelah|ngantuk/.test(teks)) intent="butuh_semangat";
+  if(/laper|kenyang|makan/.test(teks)) intent="minta_kenyang";
+
+  await fetch(URL+"conversation_analysis",{method:"POST",headers:H,body:JSON.stringify({user_intent:intent, raw_sentence:teks})});
+
+  const mapped = mapping(intent);
+  const em = emosi(teks);
+  const isAngka = mapped==="ngobrol_harian";
+
+  const blokList = isAngka ? ["1","2","3"] : ["pembuka","isi","tanya"];
+  let hasil = [];
+  for(let i=0;i<em.max;i++){
+    const t = await cariFrasa(mapped, blokList[i], isAngka);
+    if(t) hasil.push(t);
+  }
+  add(hasil.join(" ") || "Hmm... gak nemu frasa", "bot");
+}
 </script>
 </body>
 </html>

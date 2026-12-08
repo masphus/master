@@ -10,7 +10,7 @@ body{font-family:system-ui;background:#0f172a;color:#fff;padding:20px;max-width:
 input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
 button{background:#22c55e;font-weight:bold;cursor:pointer}
 .card{background:#1e293b;padding:14px;border-radius:12px;margin:10px 0}
-.big{font-size:20px;font-weight:bold}
+.big{font-size:20px;font-weight:bold;line-height:1.4}
 </style>
 </head>
 <body>
@@ -46,19 +46,57 @@ function best(map, tokens){
   return best;
 }
 
+function jawab(T,S,G,E){
+  const t = T ? T.tujuan : '';
+  const s = S ? S.sifat : '';
+  const e = E ? E.emosi : 'NETRAL';
+  let prefix='';
+  if(e=='SEDIH') prefix='Duh, sedih ya. Sini cerita dulu. ';
+  else if(e=='MARAH') prefix='Iya, kebayang sebelnya. Wajar banget marah. ';
+  else if(e=='SENANG') prefix='Asik dong! Ikut senang dengernya. ';
+  else if(e=='CAPEK') prefix='Pasti capek banget ya. ';
+  else if(e=='TAKUT') prefix='Tenang, gak apa-apa takut. ';
+  else if(e=='KANGEN') prefix='Kangen ya. Sama siapa? ';
+  else if(e=='BINGUNG') prefix='Bingung ya, wajar. ';
+  else if(e=='STRESS') prefix='Pusing ya kepala. ';
+
+  let body='';
+  if(t=='MAKAN') body='Ya udah makan dulu aja. ';
+  else if(t=='TIDUR') body='Tidur dulu aja, biar fresh. ';
+  else if(t=='KERJA') body='Kerjaan emang gak ada habisnya, cicil aja. ';
+  else if(t=='MAIN') body='Gas main, refreshing dulu. ';
+  else if(t=='BELAJAR') body='Belajar dikit-dikit aja, gak usah langsung semua. ';
+  else if(t=='PULANG') body='Pulang aja, istirahat di rumah. ';
+  else if(t=='PERGI') body='Pergi aja, jalan-jalan dikit biar gak sumpek. ';
+  else if(t=='BELANJA') body='Belanja aja, mumpung pengen. ';
+  else if(t=='NONGKRONG') body='Nongkrong aja, ketemu orang biar gak sumpek. ';
+  else if(t=='MASAK') body='Masak aja, sekalian healing. ';
+  else if(t=='MANDI') body='Mandi dulu, segerin badan. ';
+  else if(t=='BERES') body='Beresin dikit aja, gak usah perfect. ';
+
+  let suffix='';
+  if(s=='SANTAI') suffix='Sambil santai aja, gak usah buru-buru.';
+  else if(s=='REBAHAN') suffix='Rebahan dulu, scroll dikit, baru lanjut.';
+  else if(s=='CAPEK') suffix='Jangan dipaksa, istirahat dulu.';
+  else if(s=='LAPER') suffix='Perut kosong emang bikin mood jelek.';
+  else if(s=='NGANTUK') suffix='Mata udah berat itu, merem dikit.';
+  else if(s=='SIBUK') suffix='Padat ya, cari celah 5 menit buat napas.';
+  else if(s=='MACET') suffix='Macet emang nyebelin, sabar ya.';
+  else suffix='Pelan-pelan aja.';
+
+  if(!T && !S && !E) return 'Hmm, aku gak kebaca maksudnya. Coba bilang: pengen makan, aku sedih, aku capek, pengen tidur.';
+  return prefix + body + suffix;
+}
+
 function proses(){
   const tokens = document.getElementById('inp').value.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
   const T=best(DB.tujuan,tokens), S=best(DB.sifat,tokens), G=best(DB.gaya,tokens), E=best(DB.emosi,tokens);
-  const tLabel=T?T.tujuan:'-', sLabel=S?S.sifat:'-', gLabel=G?G.gaya:'-', eLabel=E?E.emosi:'NETRAL';
-  let jawaban = `Kamu pengen ${tLabel.toLowerCase()}`;
-  if(S) jawaban += ` sambil ${sLabel.toLowerCase()}`;
-  jawaban += `. Gaya ${gLabel.toLowerCase()}, emosi ${eLabel.toLowerCase()}.`;
-  if(!T && !S && !G && !E) jawaban = "Gak kebaca. Coba: pengen makan sambil rebahan";
+  const jawaban = jawab(T,S,G,E);
   document.getElementById('out').innerHTML = `
-    <div class="card">Tujuan: <b>${tLabel}</b> (${T?T.skor:0})</div>
-    <div class="card">Sifat: <b>${sLabel}</b> (${S?S.skor:0})</div>
-    <div class="card">Gaya: <b>${gLabel}</b> (${G?G.skor:0})</div>
-    <div class="card">Emosi: <b>${eLabel}</b> (${E?E.skor:-1})</div>
+    <div class="card">Tujuan: <b>${T?T.tujuan:'-'}</b> (${T?T.skor:0})</div>
+    <div class="card">Sifat: <b>${S?S.sifat:'-'}</b> (${S?S.skor:0})</div>
+    <div class="card">Gaya: <b>${G?G.gaya:'-'}</b> (${G?G.skor:0})</div>
+    <div class="card">Emosi: <b>${E?E.emosi:'NETRAL'}</b> (${E?E.skor:-1})</div>
     <div class="card big">JAWABAN: ${jawaban}</div>`;
 }
 </script>

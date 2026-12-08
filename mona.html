@@ -3,27 +3,39 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mesin Skor 4 Tabel</title>
+<title>Chat</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-body{font-family:system-ui;background:#0f172a;color:#fff;padding:20px;max-width:600px;margin:auto}
-input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
-button{background:#22c55e;font-weight:bold;cursor:pointer}
-.card{background:#1e293b;padding:14px;border-radius:12px;margin:10px 0}
-.big{font-size:20px;font-weight:bold;line-height:1.4}
+*{box-sizing:border-box}
+body{font-family:system-ui;background:#0b141a;color:#fff;margin:0;height:100vh;display:flex;flex-direction:column}
+header{background:#1f2c34;padding:14px;font-weight:bold}
+#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.row{display:flex}
+.row.user{justify-content:flex-end}
+.row.bot{justify-content:flex-start}
+.bubble{max-width:78%;padding:10px 12px;border-radius:12px;line-height:1.4;font-size:15px}
+.user .bubble{background:#005c4b}
+.bot .bubble{background:#1f2c34}
+#bar{display:flex;gap:8px;padding:10px;background:#1f2c34}
+#inp{flex:1;padding:12px;border-radius:24px;border:none;font-size:15px}
+#btn{background:#00a884;border:none;color:#fff;padding:0 18px;border-radius:24px;font-weight:bold}
+.typing{opacity:.6;font-style:italic}
 </style>
 </head>
 <body>
-<h2>Mesin Skor 4 Tabel</h2>
-<input id="inp" value="pengen makan sambil rebahan">
-<button onclick="proses()">PROSES</button>
-<div id="out">Loading...</div>
+<header>Temen Chat</header>
+<div id="chat"></div>
+<div id="bar">
+  <input id="inp" placeholder="Ketik di sini..." onkeydown="if(event.key==='Enter')kirim()">
+  <button id="btn" onclick="kirim()">Kirim</button>
+</div>
 
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 let DB = {tujuan:{}, sifat:{}, gaya:{}, emosi:{}};
+let ready=false;
 
 async function load(){
   const [a,b,c,d] = await Promise.all([
@@ -36,7 +48,8 @@ async function load(){
   b.data?.forEach(r=> DB.sifat[r.kata]=r);
   c.data?.forEach(r=> DB.gaya[r.kata]=r);
   d.data?.forEach(r=> DB.emosi[r.kata]=r);
-  document.getElementById('out').innerHTML = `<div class="card">Loaded: ${Object.keys(DB.tujuan).length} / ${Object.keys(DB.sifat).length} / ${Object.keys(DB.gaya).length} / ${Object.keys(DB.emosi).length}</div>`;
+  ready=true;
+  botSay('Halo! Cerita aja, pengen apa? Contoh: pengen makan sambil rebahan');
 }
 load();
 
@@ -46,10 +59,8 @@ function best(map, tokens){
   return best;
 }
 
-function jawab(T,S,G,E){
-  const t = T ? T.tujuan : '';
-  const s = S ? S.sifat : '';
-  const e = E ? E.emosi : 'NETRAL';
+function jawab(T,S,E){
+  const t=T?T.tujuan:'', s=S?S.sifat:'', e=E?E.emosi:'NETRAL';
   let prefix='';
   if(e=='SEDIH') prefix='Duh, sedih ya. Sini cerita dulu. ';
   else if(e=='MARAH') prefix='Iya, kebayang sebelnya. Wajar banget marah. ';
@@ -85,19 +96,33 @@ function jawab(T,S,G,E){
   else suffix='Pelan-pelan aja.';
 
   if(!T && !S && !E) return 'Hmm, aku gak kebaca maksudnya. Coba bilang: pengen makan, aku sedih, aku capek, pengen tidur.';
-  return prefix + body + suffix;
+  return prefix+body+suffix;
 }
 
-function proses(){
-  const tokens = document.getElementById('inp').value.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
-  const T=best(DB.tujuan,tokens), S=best(DB.sifat,tokens), G=best(DB.gaya,tokens), E=best(DB.emosi,tokens);
-  const jawaban = jawab(T,S,G,E);
-  document.getElementById('out').innerHTML = `
-    <div class="card">Tujuan: <b>${T?T.tujuan:'-'}</b> (${T?T.skor:0})</div>
-    <div class="card">Sifat: <b>${S?S.sifat:'-'}</b> (${S?S.skor:0})</div>
-    <div class="card">Gaya: <b>${G?G.gaya:'-'}</b> (${G?G.skor:0})</div>
-    <div class="card">Emosi: <b>${E?E.emosi:'NETRAL'}</b> (${E?E.skor:-1})</div>
-    <div class="card big">JAWABAN: ${jawaban}</div>`;
+function addRow(who, text){
+  const chat=document.getElementById('chat');
+  const row=document.createElement('div');
+  row.className='row '+who;
+  row.innerHTML=`<div class="bubble">${text}</div>`;
+  chat.appendChild(row);
+  chat.scrollTop=chat.scrollHeight;
+  return row;
+}
+function botSay(text){
+  const t=addRow('bot','<span class="typing">ngetik...</span>');
+  setTimeout(()=>{ t.querySelector('.bubble').textContent=text; document.getElementById('chat').scrollTop=document.getElementById('chat').scrollHeight; }, 600);
+}
+
+function kirim(){
+  const inp=document.getElementById('inp');
+  const text=inp.value.trim();
+  if(!text) return;
+  if(!ready){ botSay('Bentar, lagi loading...'); return; }
+  addRow('user', text);
+  inp.value='';
+  const tokens=text.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
+  const T=best(DB.tujuan,tokens), S=best(DB.sifat,tokens), E=best(DB.emosi,tokens);
+  botSay(jawab(T,S,E));
 }
 </script>
 </body>

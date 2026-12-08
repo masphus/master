@@ -37,35 +37,36 @@ async function loadDB(){
   DB.gaya=await get('kata_gaya');
   DB.emosi=await get('kata_emosi');
   $('DB').textContent='DB loaded: '+DB.tujuan.length+' | '+DB.sifat.length+' | '+DB.gaya.length+' | '+DB.emosi.length;
- }catch(e){
-  $('DB').textContent='DB ERROR: '+e.message;
- }
+ }catch(e){$('DB').textContent='DB ERROR: '+e.message;}
 }
 function norm(s){return s.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
-function best(tokens,list){
- let b=null,bs=0;
- for(const r of list){let s=0; for(const t of tokens) if(t===r.kata) s+=r.skor||1; if(s>bs){bs=s;b=r;}}
- return bs>0?b:null;
-}
+function best(tokens,list){let b=null,bs=0;for(const r of list){let s=0;for(const t of tokens)if(t===r.kata)s+=r.skor||1;if(s>bs){bs=s;b=r;}}return bs>0?b:null;}
 function jawab(teks){
  const tokens=norm(teks);
  const T=best(tokens,DB.tujuan);
  const S=best(tokens,DB.sifat);
  const G=best(tokens,DB.gaya);
  const E=best(tokens,DB.emosi);
- let out='';
- if(T) out+=T.tujuan+' ';
- if(S) out+='sifat '+S.sifat+' ';
- if(G) out+='gaya '+G.gaya+' ';
- if(E) out+='emosi '+E.emosi+' ';
- return out.trim()||'Hmm, aku belum paham. Coba kata lain.';
+ const gaya=(G?.gaya||'').toUpperCase();
+ const sifat=(S?.sifat||'').toUpperCase();
+ const emosi=(E?.emosi||'').toUpperCase();
+ let core='';
+ if(T){
+   const t=(T.tujuan||T.kata||'').toLowerCase();
+   if(t.includes('makan')||tokens.includes('makan')||tokens.includes('ngemil')) core='gas makan dulu, jangan ditahan';
+   else if(t.includes('tidur')||tokens.includes('rebahan')) core='rebahan dulu bentar, isi tenaga';
+   else core=t;
+ }
+ let open = gaya==='GAUL' ? 'Gas, ' : gaya==='SANTUY' ? 'Santai, ' : '';
+ let tail = '';
+ if(sifat==='REBAHAN') tail=' sambil rebahan santai';
+ if(emosi==='LAPAR') tail+='. Perut udah bunyi tuh';
+ if(emosi==='NGANTUK') tail+='. Mata juga udah berat';
+ if(!core) return 'Hmm, aku belum nangkep maksudnya. Coba bilang pakai kata lain, misalnya makan, tidur, rebahan.';
+ return open+core+tail+'.';
 }
 function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
-function kirim(){
- const v=$('in').value.trim(); if(!v)return;
- add(v,'user'); $('in').value='';
- setTimeout(()=>add(jawab(v),'bot'),150);
-}
+function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';setTimeout(()=>add(jawab(v),'bot'),150);}
 $('btn').onclick=kirim;
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
 loadDB();

@@ -25,20 +25,23 @@ const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 const sb=supabase.createClient(URL,KEY);
 let DB={tujuan:{},sifat:{},gaya:{},emosi:{}};
 async function load(){
-  let {data}=await sb.from('kata_tujuan').select('*');
-  data.forEach(r=>DB.tujuan[r.kata]=r);
-  ({data}=await sb.from('kata_sifat').select('*'));
-  data.forEach(r=>DB.sifat[r.kata]=r);
-  ({data}=await sb.from('kata_gaya').select('*'));
-  data.forEach(r=>DB.gaya[r.kata]=r);
-  ({data}=await sb.from('kata_emosi').select('*'));
-  data.forEach(r=>DB.emosi[r.kata]=r);
+  try{
+    let {data}=await sb.from('kata_tujuan').select('*');
+    (data||[]).forEach(r=>DB.tujuan[r.kata]=r);
+    ({data}=await sb.from('kata_sifat').select('*'));
+    (data||[]).forEach(r=>DB.sifat[r.kata]=r);
+    ({data}=await sb.from('kata_gaya').select('*'));
+    (data||[]).forEach(r=>DB.gaya[r.kata]=r);
+    ({data}=await sb.from('kata_emosi').select('*'));
+    (data||[]).forEach(r=>DB.emosi[r.kata]=r);
+    add('DB loaded: '+Object.keys(DB.tujuan).length,'b');
+  }catch(e){ add('DB error: '+e.message,'b'); }
 }
 function best(tokens,map){
   let best=null,skor=0;
   tokens.forEach(t=>{
     let r=map[t];
-    if(r && r.skor>skor){skor=r.skor;best=r;}
+    if(r && (r.skor||0)>skor){skor=r.skor;best=r;}
   });
   return best;
 }
@@ -65,15 +68,17 @@ function add(txt,cls){
   d.className=cls; d.textContent=txt;
   document.getElementById('box').appendChild(d);
 }
-async function kirim(){
-  let inp=document.getElementById('in');
-  let text=inp.value.trim(); if(!text) return;
-  add(text,'u'); inp.value='';
-  let tokens=text.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ');
-  let T=best(tokens,DB.tujuan);
-  let S=best(tokens,DB.sifat);
-  let E=best(tokens,DB.emosi);
-  add(jawab(T?T.tujuan:'',S?S.sifat:'',E?E.emosi:'',text),'b');
+function kirim(){
+  try{
+    let inp=document.getElementById('in');
+    let text=inp.value.trim(); if(!text) return;
+    add(text,'u'); inp.value='';
+    let tokens=text.toLowerCase().replace(/[^a-z0-9 ]/g,'').split(' ');
+    let T=best(tokens,DB.tujuan);
+    let S=best(tokens,DB.sifat);
+    let E=best(tokens,DB.emosi);
+    add(jawab(T?T.tujuan:'',S?S.sifat:'',E?E.emosi:'',text),'b');
+  }catch(e){ add('Error: '+e.message,'b'); }
 }
 load();
 </script>

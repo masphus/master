@@ -19,7 +19,13 @@ const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = {apikey: KEY, Authorization: "Bearer " + KEY};
 let DB = {};
-async function ambil(t,c){ const r=await fetch(URL+t+"?select=kata,"+c+",skor&limit=1000",{headers:H}); return await r.json(); }
+async function ambil(t,c){
+  const r = await fetch(URL+t+"?select=kata,"+c+",skor&limit=1000",{headers:H});
+  const j = await r.json();
+  if(!r.ok) throw new Error(t + " : " + JSON.stringify(j));
+  if(!Array.isArray(j)) throw new Error(t + " bukan array: " + JSON.stringify(j));
+  return j;
+}
 function tambah(a,b){ let r={...a}; for(let k in b){r[k]=(r[k]||0)+b[k];} return r; }
 function skorKata(list,kata,col){ let s={}; list.filter(x=>x.kata===kata).forEach(x=>{s[x[col]]=(s[x[col]]||0)+x.skor;}); return s; }
 function pemenang(o){ let m=-1,w="-"; for(let k in o){ if(o[k]>m){m=o[k];w=k;} } return w+" ("+m+")"; }
@@ -32,8 +38,22 @@ function proses(){
   if(kataList.length>15 && !teks.includes(".")){ e["SENANG"]=(e["SENANG"]||0)+2; e["MARAH"]=(e["MARAH"]||0)+2; e["TANPA_TUJUAN"]=(e["TANPA_TUJUAN"]||0)+2; }
   document.getElementById("out").textContent="Kata: "+kataList.join(", ")+"\n\nTujuan: "+pemenang(t)+"\nSifat: "+pemenang(s)+"\nGaya: "+pemenang(g)+"\nEmosi: "+pemenang(e);
 }
-document.getElementById("inp").addEventListener("input", proses);
-async function load(){ DB.tujuan=await ambil("kata_tujuan","tujuan"); DB.sifat=await ambil("kata_sifat","sifat"); DB.gaya=await ambil("kata_gaya","gaya"); DB.emosi=await ambil("kata_emosi","emosi"); proses(); }
+document.getElementById("inp").addEventListener("input", ()=>{ if(DB.tujuan) proses(); });
+async function load(){
+  try{
+    document.getElementById("out").textContent = "Loading tabel...";
+    DB.tujuan = await ambil("kata_tujuan","tujuan");
+    document.getElementById("out").textContent = "1/4 ok";
+    DB.sifat = await ambil("kata_sifat","sifat");
+    document.getElementById("out").textContent = "2/4 ok";
+    DB.gaya = await ambil("kata_gaya","gaya");
+    document.getElementById("out").textContent = "3/4 ok";
+    DB.emosi = await ambil("kata_emosi","emosi");
+    proses();
+  }catch(err){
+    document.getElementById("out").textContent = "ERROR:\n" + err.message;
+  }
+}
 load();
 </script>
 </body>

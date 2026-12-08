@@ -7,7 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 body{font-family:system-ui;background:#0f172a;color:#fff;padding:20px;max-width:600px;margin:auto}
-input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:none;font-size:16px}
+input,button{width:100%;padding:14px;margin:8px 0;border-radius:10px;border:none;font-size:16px;box-sizing:border-box}
 button{background:#22c55e;font-weight:bold;cursor:pointer}
 .card{background:#1e293b;padding:14px;border-radius:12px;margin:10px 0}
 .big{font-size:20px;font-weight:bold}
@@ -15,15 +15,14 @@ button{background:#22c55e;font-weight:bold;cursor:pointer}
 </head>
 <body>
 <h2>Mesin Skor 4 Tabel</h2>
-<input id="inp" placeholder="Ketik kalimat... contoh: pengen makan sambil rebahan" value="pengen makan sambil rebahan">
+<input id="inp" value="pengen makan sambil rebahan">
 <button onclick="proses()">PROSES</button>
-<div id="out"></div>
+<div id="out">Loading...</div>
 
 <script>
-const SUPABASE_URL = "https://pmncfdhwjryfuxxsmjqx.supabase.co";
-const SUPABASE_KEY = "eyJREDACTED_CREDENTIALS_JWT";
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
 let DB = {tujuan:{}, sifat:{}, gaya:{}, emosi:{}};
 
 async function load(){
@@ -37,45 +36,30 @@ async function load(){
   b.data?.forEach(r=> DB.sifat[r.kata]=r);
   c.data?.forEach(r=> DB.gaya[r.kata]=r);
   d.data?.forEach(r=> DB.emosi[r.kata]=r);
-  console.log('Loaded', Object.keys(DB.tujuan).length, Object.keys(DB.sifat).length, Object.keys(DB.gaya).length, Object.keys(DB.emosi).length);
+  document.getElementById('out').innerHTML = `<div class="card">Loaded: ${Object.keys(DB.tujuan).length} / ${Object.keys(DB.sifat).length} / ${Object.keys(DB.gaya).length} / ${Object.keys(DB.emosi).length}</div>`;
 }
 load();
 
 function best(map, tokens){
   let best=null, skor=-999;
-  tokens.forEach(t=>{
-    if(map[t] && map[t].skor > skor){ skor=map[t].skor; best=map[t]; }
-  });
+  tokens.forEach(t=>{ if(map[t] && map[t].skor>skor){skor=map[t].skor; best=map[t];} });
   return best;
 }
 
 function proses(){
-  const text = document.getElementById('inp').value.toLowerCase();
-  const tokens = text.replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
-
-  const T = best(DB.tujuan, tokens);
-  const S = best(DB.sifat, tokens);
-  const G = best(DB.gaya, tokens);
-  const E = best(DB.emosi, tokens);
-
-  const tLabel = T ? T.tujuan : '-';
-  const sLabel = S ? S.sifat : '-';
-  const gLabel = G ? G.gaya : '-';
-  const eLabel = E ? E.emosi : 'NETRAL';
-
+  const tokens = document.getElementById('inp').value.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
+  const T=best(DB.tujuan,tokens), S=best(DB.sifat,tokens), G=best(DB.gaya,tokens), E=best(DB.emosi,tokens);
+  const tLabel=T?T.tujuan:'-', sLabel=S?S.sifat:'-', gLabel=G?G.gaya:'-', eLabel=E?E.emosi:'NETRAL';
   let jawaban = `Kamu pengen ${tLabel.toLowerCase()}`;
   if(S) jawaban += ` sambil ${sLabel.toLowerCase()}`;
   jawaban += `. Gaya ${gLabel.toLowerCase()}, emosi ${eLabel.toLowerCase()}.`;
-
-  if(!T && !S && !G && !E) jawaban = "Gak kebaca. Tambah kata dari tabel, contoh: makan, rebahan, santai, sedih, marah.";
-
+  if(!T && !S && !G && !E) jawaban = "Gak kebaca. Coba: pengen makan sambil rebahan";
   document.getElementById('out').innerHTML = `
     <div class="card">Tujuan: <b>${tLabel}</b> (${T?T.skor:0})</div>
     <div class="card">Sifat: <b>${sLabel}</b> (${S?S.skor:0})</div>
     <div class="card">Gaya: <b>${gLabel}</b> (${G?G.skor:0})</div>
     <div class="card">Emosi: <b>${eLabel}</b> (${E?E.skor:-1})</div>
-    <div class="card big">JAWABAN: ${jawaban}</div>
-  `;
+    <div class="card big">JAWABAN: ${jawaban}</div>`;
 }
 </script>
 </body>

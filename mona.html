@@ -23,7 +23,7 @@ button{padding:10px 15px;border-radius:20px;border:none;background:#0f0}
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 const sb=supabase.createClient(URL,KEY);
-let DB={tujuan:{},sifat:{},gaya:{},emosi:{}};
+var DB={tujuan:{},sifat:{},gaya:{},emosi:{}};
 async function load(){
   try{
     let {data}=await sb.from('kata_tujuan').select('*');

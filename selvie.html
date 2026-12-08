@@ -49,36 +49,37 @@ async function proses(text){
   let t=text.toLowerCase();
   let conv=(await api(`conversations?id=eq.${convId}&select=*`))[0];
 
-  // 1. CEK TRIGGER DARI DATABASE KAMU
+  // 0. LAPAR / SEGER DULU - PRIORITAS PALING ATAS
+  if(t.match(/laper|lapar|kenyang|makan|perut/)){
+    let p=cariProduk("makanan");
+    await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"tanya",user_intent:"minta_kenyang",next_move:"kasih_rekomendasi"});
+    await api(`conversations?id=eq.${convId}`,"PATCH",{jumlah_nawarin:conv.jumlah_nawarin+1});
+    return `Biar kenyang, ${p.nama}. ${p.deskripsi||""} Rp${p.harga.toLocaleString('id-ID')}. Mau?`;
+  }
+  if(t.match(/seger|haus|panas/)){
+    let p=cariProduk("minuman");
+    await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"tanya",user_intent:"minta_seger",next_move:"kasih_rekomendasi"});
+    await api(`conversations?id=eq.${convId}`,"PATCH",{jumlah_nawarin:conv.jumlah_nawarin+1});
+    return `Kalau seger, ${p.nama}. ${p.deskripsi||""} Rp${p.harga.toLocaleString('id-ID')}. Gas?`;
+  }
+
+  // 1. CEK TRIGGER DARI DATABASE
   let trig=triggers.find(tr=>t.includes(tr.nama_pemicu.toLowerCase()));
   if(trig){
-    let kat = t.includes("panas")||t.includes("seger")||t.includes("haus") ? "minuman" : "makanan";
-    let p=cariProduk(kat);
+    let p=cariProduk("makanan");
     await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"pemicu",user_intent:trig.nama_pemicu,next_move:"tawarin"});
     await api(`conversations?id=eq.${convId}`,"PATCH",{current_topic:trig.nama_pemicu,jumlah_nawarin:conv.jumlah_nawarin+1});
     return `Oh ${trig.nama_pemicu} ya... Nih ${p.nama} ${p.deskripsi||""} ${p.harga?"Rp"+p.harga.toLocaleString('id-ID'):""}. Mau?`;
   }
 
-  // 2. CEK CURHAT / BETE -> TEMENIN, JANGAN JUALAN
+  // 2. CURHAT / BETE -> TEMENIN
   if(t.match(/bete|sedih|capek|pusing|kesel|galau|curhat/)){
     await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"curhat",user_intent:"curhat",next_move:"temenin"});
     await api(`conversations?id=eq.${convId}`,"PATCH",{mood_user:"bete"});
     return "Dengerin dulu deh... Cerita apa? Aku di sini.";
   }
 
-  // 3. TANYA PRODUK
-  if(t.match(/seger|haus|panas/)){
-    let p=cariProduk("minuman");
-    await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"tanya",user_intent:"minta_seger",next_move:"kasih_rekomendasi"});
-    return `Kalau seger, ${p.nama} aja. ${p.deskripsi||""} Rp${p.harga.toLocaleString('id-ID')}. Gas?`;
-  }
-  if(t.match(/laper|kenyang|makan/)){
-    let p=cariProduk("makanan");
-    await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"tanya",user_intent:"minta_kenyang",next_move:"kasih_rekomendasi"});
-    return `Biar kenyang, ${p.nama}. ${p.deskripsi||""} Rp${p.harga.toLocaleString('id-ID')}. Mau?`;
-  }
-
-  // 4. DEFAULT -> TEMENIN
+  // 3. DEFAULT
   await api("conversation_analysis","POST",{conversation_id:convId,raw_sentence:text,sentence_type:"chat",user_intent:"ngobrol",next_move:"temenin"});
   return "Hmm, terus gimana? Cerita lagi dong.";
 }

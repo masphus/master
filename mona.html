@@ -3,49 +3,66 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bot Harian</title>
+<title>Mesin Skor</title>
 <style>
-body{font-family:system-ui;background:#111;color:#eee;padding:20px;max-width:600px;margin:auto}
-#chat{background:#222;border-radius:12px;padding:15px;height:400px;overflow:auto}
-.msg{margin:8px 0;padding:8px 12px;border-radius:10px;max-width:80%}
-.user{background:#2b5;color:#fff;margin-left:auto}
-.bot{background:#333}
-input,button{padding:10px;border-radius:8px;border:none}
-input{width:70%}
-button{background:#4caf50;color:#fff}
+body{font-family:system-ui;background:#111;color:#eee;padding:15px;max-width:650px;margin:auto}
+input{width:100%;padding:12px;border-radius:8px;border:none;box-sizing:border-box}
+button{padding:12px;width:100%;margin-top:8px;background:#4caf50;color:#fff;border:none;border-radius:8px}
+table{width:100%;border-collapse:collapse;margin-top:15px;font-size:13px}
+td,th{border:1px solid #444;padding:6px;text-align:center}
+.win{background:#2b5;color:#fff;font-weight:bold}
+#hasil{margin-top:15px;background:#222;padding:12px;border-radius:10px}
 </style>
 </head>
 <body>
-<h3>Bot Harian</h3>
-<div id="chat"></div>
-<input id="inp" placeholder="Ketik...">
-<button onclick="kirim()">Kirim</button>
+<h3>Mesin Skor Kata -> Tujuan</h3>
+<input id="inp" value="Pengen jalan jalan karena lagi gabut">
+<button onclick="proses()">PROSES</button>
+<div id="out"></div>
+
 <script>
-const URL="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
-const KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H={apikey:KEY,Authorization:"Bearer "+KEY,"Content-Type":"application/json"};
-function add(t,c){chat.innerHTML+=`<div class="msg ${c}">${t}</div>`;chat.scrollTop=chat.scrollHeight}
-function mapping(i){
- if(i.startsWith("curhat"))return "curhat_harian";
- if(i==="butuh_semangat")return "capek_harian";
- if(i==="minta_kenyang")return "makan_harian";
- if(i==="ngobrol")return "gabut_harian";
- return "ngobrol_harian";
+// TABEL SKOR: kata -> poin ke tiap tujuan
+const SKOR = {
+  jalan:{jalan:3, makan:1, ngobrol:0, rebahan:0},
+  gabut:{jalan:1, makan:0, ngobrol:3, rebahan:1},
+  pengen:{jalan:1, makan:1, ngobrol:1, rebahan:1},
+  makan:{jalan:1, makan:3, ngobrol:0, rebahan:0},
+  laper:{jalan:0, makan:3, ngobrol:0, rebahan:0},
+  capek:{jalan:0, makan:0, ngobrol:0, rebahan:3},
+  rebahan:{jalan:0, makan:0, ngobrol:0, rebahan:3},
+  bete:{jalan:1, makan:0, ngobrol:2, rebahan:1},
+  sendiri:{jalan:1, makan:1, ngobrol:2, rebahan:0},
+  siapa:{jalan:1, makan:1, ngobrol:2, rebahan:0},
+  cerita:{jalan:0, makan:0, ngobrol:3, rebahan:0},
+  ngobrol:{jalan:0, makan:0, ngobrol:3, rebahan:0},
+};
+const JAWAB = {
+  jalan:"Gabut ya... Jalan bentar biar fresh. Sendiri aja?",
+  makan:"Laper ya... Mau jalan cari makan? Bareng siapa?",
+  ngobrol:"Hampa... Ngobrol yuk, ada cerita apa?",
+  rebahan:"Capek... Rebahan dulu, gak usah kemana-mana."
+};
+
+function proses(){
+  const kalimat = inp.value.toLowerCase();
+  const kata = kalimat.split(/\s+/);
+  let total = {jalan:0, makan:0, ngobrol:0, rebahan:0};
+  let rows = "";
+
+  kata.forEach(k=>{
+    const s = SKOR[k] || {jalan:0,makan:0,ngobrol:0,rebahan:0};
+    total.jalan+=s.jalan; total.makan+=s.makan; total.ngobrol+=s.ngobrol; total.rebahan+=s.rebahan;
+    rows += `<tr><td>${k}</td><td>${s.jalan}</td><td>${s.makan}</td><td>${s.ngobrol}</td><td>${s.rebahan}</td></tr>`;
+  });
+
+  const pemenang = Object.keys(total).sort((a,b)=>total[b]-total[a])[0];
+
+  out.innerHTML = `
+  <table><tr><th>Kata</th><th>Jalan</th><th>Makan</th><th>Ngobrol</th><th>Rebahan</th></tr>${rows}
+  <tr><td><b>TOTAL</b></td><td>${total.jalan}</td><td>${total.makan}</td><td>${total.ngobrol}</td><td>${total.rebahan}</td></tr></table>
+  <div id="hasil"><b>Pemenang: ${pemenang.toUpperCase()} (${total[pemenang]} poin)</b><br><br>${JAWAB[pemenang]}</div>`;
 }
-function emosi(k){const n=k.trim().split(/\s+/).length;if(n<4)return{s:"KETUTUP",max:2};if(n<=7)return{s:"STABIL",max:3};return{s:"KEBUKA",max:3}}
-async function cari(m,b){const r=await fetch(URL+`frasa?user_intent=eq.${m}&blok=eq.${b}&select=teks&limit=20`,{headers:H});const d=await r.json();return d.length?d[Math.floor(Math.random()*d.length)].teks:""}
-async function kirim(){
- const teks=inp.value.trim();if(!teks)return;add(teks,"user");inp.value="";
- let intent="ngobrol";
- if(/bete|sedih|mumet|curhat/.test(teks))intent="curhat";
- if(/capek|lelah|ngantuk|berat/.test(teks))intent="butuh_semangat";
- if(/makan|laper|kenyang|jajan/.test(teks))intent="minta_kenyang";
- await fetch(URL+"conversation_analysis",{method:"POST",headers:H,body:JSON.stringify({user_intent:intent,raw_sentence:teks})});
- const mapped=mapping(intent), em=emosi(teks);
- const blok=mapped==="ngobrol_harian"?["1","2","3"]:["pembuka","isi","tanya"];
- let h=[];for(let i=0;i<em.max;i++){const t=await cari(mapped,blok[i]);if(t)h.push(t)}
- add(h.join(" ")||"Hmm...","bot");
-}
+proses();
 </script>
 </body>
 </html>

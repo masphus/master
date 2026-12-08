@@ -28,6 +28,7 @@ const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let LEX=[];
 const $=id=>document.getElementById(id);
+
 async function loadDB(){
  try{
   const r=await fetch(URL+'/rest/v1/kata_lexicon?select=*',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
@@ -36,34 +37,54 @@ async function loadDB(){
   $('DB').textContent='DB loaded: '+LEX.length+' kata';
  }catch(e){$('DB').textContent='DB ERROR: '+e.message;}
 }
-function tokens(s){return s.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
+
+function tokens(s){
+ return s.toLowerCase()
+  .replace(/[^a-z0-9\s]/g,' ')
+  .split(/\s+/)
+  .filter(Boolean)
+  .map(t=>t.replace(/nya$/,''));
+}
+
 function score(tokens){
  const hasil={};
  for(const row of LEX){
-   let s=0;
-   for(const t of tokens) if(t===row.kata) s+=row.skor||1;
-   if(s>0){
-     if(!hasil[row.kelas]||s>hasil[row.kelas].s) hasil[row.kelas]={s,row};
-   }
+  let s=0;
+  for(const t of tokens) if(t===row.kata) s+=row.skor||1;
+  if(s>0){
+   if(!hasil[row.kelas]||s>hasil[row.kelas].s) hasil[row.kelas]={s,row};
+  }
  }
  return hasil;
 }
+
 function jawab(teks){
  const t=tokens(teks);
  const h=score(t);
  const out=k=>h[k]?(h[k].row.info||h[k].row.kata):'';
  const parts=[];
+
  if(out('gaya')) parts.push(out('gaya'));
+ if(out('topik')) parts.push(out('topik'));
  if(out('kerja')) parts.push(out('kerja'));
- if(out('objek') && !out('kerja').includes(out('objek'))) parts.push(out('objek'));
+
+ // objek cuma masuk kalau bukan topik dan bukan bagian dari info kerja
+ if(out('objek')){
+  const obj=out('objek');
+  if(!out('kerja').includes(obj) && !out('topik').includes(obj)) parts.push(obj);
+ }
+
  if(out('sifat')) parts.push(out('sifat'));
+
  let kalimat=parts.join(' ').replace(/\s+/g,' ').trim();
  if(!kalimat) return 'Kata itu belum aku kenal. Tambahin ke kata_lexicon dulu.';
  if(out('emosi')) kalimat+='. '+out('emosi');
  return kalimat+'.';
 }
+
 function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
 function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';setTimeout(()=>add(jawab(v),'bot'),150);}
+
 $('btn').onclick=kirim;
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
 loadDB();

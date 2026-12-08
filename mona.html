@@ -26,44 +26,41 @@ button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:wh
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let DB={tujuan:[],sifat:[],gaya:[],emosi:[]};
+let LEX=[];
 const $=id=>document.getElementById(id);
 async function loadDB(){
  try{
-  const h={apikey:KEY,Authorization:'Bearer '+KEY};
-  const get=async t=>{const r=await fetch(URL+'/rest/v1/'+t+'?select=*',{headers:h}); if(!r.ok) throw new Error(t+' '+r.status); return r.json();};
-  DB.tujuan=await get('kata_tujuan');
-  DB.sifat=await get('kata_sifat');
-  DB.gaya=await get('kata_gaya');
-  DB.emosi=await get('kata_emosi');
-  $('DB').textContent='DB loaded: '+DB.tujuan.length+' | '+DB.sifat.length+' | '+DB.gaya.length+' | '+DB.emosi.length;
+  const r=await fetch(URL+'/rest/v1/kata_lexicon?select=*',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  LEX=await r.json();
+  $('DB').textContent='DB loaded: '+LEX.length+' kata';
  }catch(e){$('DB').textContent='DB ERROR: '+e.message;}
 }
-function norm(s){return s.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
-function best(tokens,list){let b=null,bs=0;for(const r of list){let s=0;for(const t of tokens)if(t===r.kata)s+=r.skor||1;if(s>bs){bs=s;b=r;}}return bs>0?b:null;}
-function jawab(teks){
- const tokens=norm(teks);
- const T=best(tokens,DB.tujuan);
- const S=best(tokens,DB.sifat);
- const G=best(tokens,DB.gaya);
- const E=best(tokens,DB.emosi);
- const gaya=(G?.gaya||'').toUpperCase();
- const sifat=(S?.sifat||'').toUpperCase();
- const emosi=(E?.emosi||'').toUpperCase();
- let core='';
- if(T){
-   const t=(T.tujuan||T.kata||'').toLowerCase();
-   if(t.includes('makan')||tokens.includes('makan')||tokens.includes('ngemil')) core='gas makan dulu, jangan ditahan';
-   else if(t.includes('tidur')||tokens.includes('rebahan')) core='rebahan dulu bentar, isi tenaga';
-   else core=t;
+function tokens(s){return s.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
+function score(tokens){
+ const hasil={};
+ for(const row of LEX){
+   let s=0;
+   for(const t of tokens) if(t===row.kata) s+=row.skor||1;
+   if(s>0){
+     if(!hasil[row.kelas]||s>hasil[row.kelas].s) hasil[row.kelas]={s,row};
+   }
  }
- let open = gaya==='GAUL' ? 'Gas, ' : gaya==='SANTUY' ? 'Santai, ' : '';
- let tail = '';
- if(sifat==='REBAHAN') tail=' sambil rebahan santai';
- if(emosi==='LAPAR') tail+='. Perut udah bunyi tuh';
- if(emosi==='NGANTUK') tail+='. Mata juga udah berat';
- if(!core) return 'Hmm, aku belum nangkep maksudnya. Coba bilang pakai kata lain, misalnya makan, tidur, rebahan.';
- return open+core+tail+'.';
+ return hasil;
+}
+function jawab(teks){
+ const t=tokens(teks);
+ const h=score(t);
+ const out=k=>h[k]?(h[k].row.info||h[k].row.kata):'';
+ const parts=[];
+ if(out('gaya')) parts.push(out('gaya'));
+ if(out('kerja')) parts.push(out('kerja'));
+ if(out('objek') && !out('kerja').includes(out('objek'))) parts.push(out('objek'));
+ if(out('sifat')) parts.push(out('sifat'));
+ let kalimat=parts.join(' ').replace(/\s+/g,' ').trim();
+ if(!kalimat) return 'Kata itu belum aku kenal. Tambahin ke kata_lexicon dulu.';
+ if(out('emosi')) kalimat+='. '+out('emosi');
+ return kalimat+'.';
 }
 function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
 function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';setTimeout(()=>add(jawab(v),'bot'),150);}

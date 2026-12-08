@@ -59,8 +59,29 @@ function best(map, tokens){
   return best;
 }
 
+function manual(tokens){
+  const txt = tokens.join(' ');
+  let T=null, S=null, E=null;
+  if(txt.includes('jalan') || txt.includes('yuk') || txt.includes('ayo')) T={tujuan:'PERGI', skor:5};
+  if(txt.includes('kenapa')) E={emosi:'BINGUNG', skor:5};
+  if(txt.includes('makan')) T={tujuan:'MAKAN', skor:5};
+  if(txt.includes('tidur') || txt.includes('ngantuk')) T={tujuan:'TIDUR', skor:5};
+  if(txt.includes('sedih')) E={emosi:'SEDIH', skor:5};
+  if(txt.includes('capek')) E={emosi:'CAPEK', skor:5};
+  if(txt.includes('rebahan')) S={sifat:'REBAHAN', skor:5};
+  if(txt.includes('lapar') || txt.includes('laper')) S={sifat:'LAPER', skor:5};
+  if(txt.includes('kerja')) T={tujuan:'KERJA', skor:5};
+  if(txt.includes('main')) T={tujuan:'MAIN', skor:5};
+  if(txt.includes('belajar')) T={tujuan:'BELAJAR', skor:5};
+  if(txt.includes('pulang')) T={tujuan:'PULANG', skor:5};
+  if(txt.includes('senang') || txt.includes('bahagia')) E={emosi:'SENANG', skor:5};
+  if(txt.includes('marah') || txt.includes('sebel')) E={emosi:'MARAH', skor:5};
+  return {T,S,E};
+}
+
 function jawab(T,S,E){
   const t=T?T.tujuan:'', s=S?S.sifat:'', e=E?E.emosi:'NETRAL';
+  if(e=='BINGUNG' && !T) return 'Haha, kamu nanya kenapa. Aku juga bingung mau jawab apa. Cerita dulu dong, kamu lagi pengen apa?';
   let prefix='';
   if(e=='SEDIH') prefix='Duh, sedih ya. Sini cerita dulu. ';
   else if(e=='MARAH') prefix='Iya, kebayang sebelnya. Wajar banget marah. ';
@@ -68,7 +89,6 @@ function jawab(T,S,E){
   else if(e=='CAPEK') prefix='Pasti capek banget ya. ';
   else if(e=='TAKUT') prefix='Tenang, gak apa-apa takut. ';
   else if(e=='KANGEN') prefix='Kangen ya. Sama siapa? ';
-  else if(e=='BINGUNG') prefix='Bingung ya, wajar. ';
   else if(e=='STRESS') prefix='Pusing ya kepala. ';
 
   let body='';
@@ -78,7 +98,7 @@ function jawab(T,S,E){
   else if(t=='MAIN') body='Gas main, refreshing dulu. ';
   else if(t=='BELAJAR') body='Belajar dikit-dikit aja, gak usah langsung semua. ';
   else if(t=='PULANG') body='Pulang aja, istirahat di rumah. ';
-  else if(t=='PERGI') body='Pergi aja, jalan-jalan dikit biar gak sumpek. ';
+  else if(t=='PERGI') body='Gas, jalan-jalan aja. ';
   else if(t=='BELANJA') body='Belanja aja, mumpung pengen. ';
   else if(t=='NONGKRONG') body='Nongkrong aja, ketemu orang biar gak sumpek. ';
   else if(t=='MASAK') body='Masak aja, sekalian healing. ';
@@ -121,7 +141,9 @@ function kirim(){
   addRow('user', text);
   inp.value='';
   const tokens=text.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);
-  const T=best(DB.tujuan,tokens), S=best(DB.sifat,tokens), E=best(DB.emosi,tokens);
+  let T=best(DB.tujuan,tokens), S=best(DB.sifat,tokens), E=best(DB.emosi,tokens);
+  const m=manual(tokens);
+  if(m.T) T=m.T; if(m.S) S=m.S; if(m.E) E=m.E;
   botSay(jawab(T,S,E));
 }
 </script>

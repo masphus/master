@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mas Phus AI</title>
+<title>Mas Phus AI v2</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
 #DB{padding:8px 12px;font-size:12px;color:#fbbf24;background:#020617;white-space:pre-wrap;word-break:break-all}
@@ -26,66 +26,52 @@ button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:wh
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let LEXICON=[], TEMPLATES={}, SUGGESTIONS={}, EMOSI={}, GAYA={}, MODS={};
+let LEX=[], PEMBUKA={}, INTI={}, PENUTUP=[];
 const $=id=>document.getElementById(id);
-const USER_ID='anon';
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
 async function getTable(name){
   const r=await fetch(URL+'/rest/v1/'+name+'?select=*&limit=1000',{headers:{'apikey':KEY}});
   const txt=await r.text();
   if(!r.ok) throw new Error(name+' '+r.status+' '+txt);
   return JSON.parse(txt);
 }
-function rnd(a){return a[Math.floor(Math.random()*a.length)]}
 async function loadDB(){
  try{
-  LEXICON=await getTable('kata_lexicon');
-  const t=await getTable('templates');
-  const s=await getTable('suggestions');
-  const e=await getTable('kata_emosi').catch(()=>[]);
-  const g=await getTable('kata_gaya').catch(()=>[]);
-  const m=await getTable('modifiers').catch(()=>[]);
-  t.forEach(x=>{ TEMPLATES[x.kegiatan]=x.template.split('|') });
-  s.forEach(x=>SUGGESTIONS[x.kegiatan]=x.saran);
-  e.forEach(x=>EMOSI[x.kata]=x.emosi);
-  g.forEach(x=>GAYA[x.kata]=x.gaya);
-  m.forEach(x=>MODS[x.kata]=x.efek);
-  $('DB').textContent='DB loaded: '+LEXICON.length+' lexicon';
- }catch(err){$('DB').textContent='DB ERROR: '+err.message;}
+  LEX=await getTable('v2_lexicon');
+  const p=await getTable('v2_pembuka');
+  const i=await getTable('v2_inti');
+  PENUTUP=await getTable('v2_penutup');
+  p.forEach(x=>{(PEMBUKA[x.emosi]=PEMBUKA[x.emosi]||[]).push(x.teks)});
+  i.forEach(x=>{(INTI[x.kegiatan]=INTI[x.kegiatan]||[]).push(x.teks)});
+  $('DB').textContent='DB v2 loaded: '+LEX.length+' lexicon, '+Object.keys(INTI).length+' kegiatan';
+ }catch(err){$('DB').textContent='DB ERROR: '+err.message+' | Pastikan SQL v2 sudah di-RUN';}
 }
-function tokens(str){return str.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
-async function jawab(teks){
- const t=tokens(teks);
- const skor={};
- let emosi='', modTotal=0;
- for(const w of t){
-   if(EMOSI[w]) emosi=EMOSI[w];
-   if(MODS[w] && MODS[w].startsWith('+')) modTotal+=parseInt(MODS[w]);
- }
- for(const row of LEXICON){
-   if(row.kelas!=='tujuan') continue;
-   if(t.includes(row.kata)) skor[row.info]=(skor[row.info]||0)+(row.skor||1);
- }
- if(Object.keys(skor).length===0){
-   const kw=await getTable('keywords').catch(()=>[]);
-   for(const row of kw){ if(t.includes(row.kata)) skor[row.kegiatan]=(skor[row.kegiatan]||0)+(row.skor||1); }
- }
- if(Object.keys(skor).length===0) return rnd(['hmm kata itu belum aku kenal','itu apaan? belum masuk kamusku','coba ngomong lain, yang itu aku blank']);
- const pemenang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0];
- const list=TEMPLATES[pemenang]||['oh gitu ya?'];
- let template=rnd(list);
- const saran=SUGGESTIONS[pemenang]||'';
- if(emosi==='GakEnak' && pemenang==='Badan') template='pegel ya? '+template;
- if(emosi==='Laper') template='laper berat nih, '+template;
- if(emosi==='Gabut') template='gabut emang gitu, '+template;
- if(emosi==='Capek') template='capek ya udah, '+template;
- if(modTotal>=2) template='parah, '+template;
- try{
-  await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify({user_id:USER_ID,teks_asli:teks,kegiatan_menang:pemenang,skor:skor[pemenang],saran_dikasih:saran})});
- }catch(e){}
- return template + (saran && Math.random()>0.5 ? ' '+saran : '');
+function jawab(teks){
+  const t=teks.toLowerCase();
+  let emosi='Netral', skor={};
+  LEX.forEach(r=>{
+    if(t.includes(r.kata)){
+      if(r.jenis=='emosi') emosi=r.target;
+      else skor[r.target]=(skor[r.target]||0)+(r.skor||1);
+    }
+  });
+  const urut=Object.keys(skor).sort((a,b)=>skor[b]-skor[a]);
+  const pembuka=rnd(PEMBUKA[emosi]||PEMBUKA['Netral']||['hmm']);
+  const penutup=rnd(PENUTUP.length?PENUTUP.map(x=>x.teks):['gimana?']);
+  let rakit=[];
+  if(urut.length>1){
+    if(INTI['Konflik']) rakit.push(rnd(INTI['Konflik']));
+    if(INTI[urut[0]]) rakit.push(rnd(INTI[urut[0]]));
+    if(INTI[urut[1]]) rakit.push(rnd(INTI[urut[1]]));
+  }else if(urut.length==1){
+    if(INTI[urut[0]]) rakit.push(rnd(INTI[urut[0]]));
+  }else{
+    rakit.push('kata itu belum aku kenal, coba ngomong lain');
+  }
+  return pembuka+' '+rakit.join(' ')+' '+penutup;
 }
 function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
-async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';add(await jawab(v),'bot');}
+async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';add(jawab(v),'bot');}
 $('btn').onclick=kirim;
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
 loadDB();

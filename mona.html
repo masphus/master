@@ -26,28 +26,35 @@ button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:wh
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let KEYWORDS=[], TEMPLATES={}, SUGGESTIONS={};
+let LEXICON=[], TEMPLATES={}, SUGGESTIONS={}, EMOSI={}, GAYA={}, MODS={};
 const $=id=>document.getElementById(id);
 const USER_ID='anon';
 
 async function getTable(name){
-  const r=await fetch(URL+'/rest/v1/'+name+'?select=*', {
-    headers:{'apikey':KEY}
-  });
+  const r=await fetch(URL+'/rest/v1/'+name+'?select=*&limit=1000', {headers:{'apikey':KEY}});
   const txt=await r.text();
   if(!r.ok) throw new Error(name+' '+r.status+' '+txt);
   return JSON.parse(txt);
 }
+function rnd(a){return a[Math.floor(Math.random()*a.length)]}
 
 async function loadDB(){
  try{
-  KEYWORDS=await getTable('keywords');
+  LEXICON=await getTable('kata_lexicon');
   const t=await getTable('templates');
   const s=await getTable('suggestions');
-  t.forEach(x=>TEMPLATES[x.kegiatan]=x.template);
+  const e=await getTable('kata_emosi').catch(()=>[]);
+  const g=await getTable('kata_gaya').catch(()=>[]);
+  const m=await getTable('modifiers').catch(()=>[]);
+
+  t.forEach(x=>{ (TEMPLATES[x.kegiatan]=TEMPLATES[x.kegiatan]||[]).push(x.template) });
   s.forEach(x=>SUGGESTIONS[x.kegiatan]=x.saran);
-  $('DB').textContent='DB loaded: '+KEYWORDS.length+' kata';
- }catch(e){$('DB').textContent='DB ERROR: '+e.message;}
+  e.forEach(x=>EMOSI[x.kata]=x.emosi);
+  g.forEach(x=>GAYA[x.kata]=x.gaya);
+  m.forEach(x=>MODS[x.kata]=x.efek);
+
+  $('DB').textContent='DB loaded: '+LEXICON.length+' lexicon | '+Object.keys(TEMPLATES).length+' kegiatan';
+ }catch(err){$('DB').textContent='DB ERROR: '+err.message;}
 }
 
 function tokens(str){return str.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(/\s+/).filter(Boolean);}
@@ -55,15 +62,45 @@ function tokens(str){return str.toLowerCase().replace(/[^a-z0-9\s]/g,' ').split(
 async function jawab(teks){
  const t=tokens(teks);
  const skor={};
- for(const row of KEYWORDS){ if(t.includes(row.kata)){ skor[row.kegiatan]=(skor[row.kegiatan]||0)+(row.skor||1); } }
- if(Object.keys(skor).length===0) return 'Kata itu belum aku kenal. Tambahin ke keywords dulu.';
+ let emosi='', gaya='', modTotal=0;
+
+ for(const w of t){
+   if(EMOSI[w]) emosi=EMOSI[w];
+   if(GAYA[w]) gaya=GAYA[w];
+   if(MODS[w] && MODS[w].startsWith('+')) modTotal+=parseInt(MODS[w]);
+ }
+
+ for(const row of LEXICON){
+   if(row.kelas!=='tujuan') continue;
+   if(t.includes(row.kata)){
+     skor[row.info]=(skor[row.info]||0)+(row.skor||1);
+   }
+ }
+ // fallback ke keywords lama kalau lexicon kosong
+ if(Object.keys(skor).length===0){
+   const kw=await getTable('keywords').catch(()=>[]);
+   for(const row of kw){ if(t.includes(row.kata)) skor[row.kegiatan]=(skor[row.kegiatan]||0)+(row.skor||1); }
+ }
+
+ if(Object.keys(skor).length===0) return rnd(['hmm kata itu belum aku kenal','itu apaan? belum masuk kamusku','coba ngomong lain, yang itu aku blank']);
+
  const pemenang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0];
- const template=TEMPLATES[pemenang]||'Oh gitu ya?';
+ const list=TEMPLATES[pemenang]||['oh gitu ya?'];
+ let template=rnd(list);
  const saran=SUGGESTIONS[pemenang]||'';
+
+ // efek emosi + mod, biar gak kaku
+ if(emosi==='GakEnak' && pemenang==='Badan') template='pegel ya? '+template;
+ if(emosi==='Laper') template='laper berat nih, '+template;
+ if(emosi==='Gabut') template='gabut emang gitu, '+template;
+ if(emosi==='Capek') template='capek ya udah, '+template;
+ if(modTotal>=2 && !template.includes('banget')) template=template.replace(/\.*$/,'')+' banget';
+
  try{
   await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},body:JSON.stringify({user_id:USER_ID,teks_asli:teks,kegiatan_menang:pemenang,skor:skor[pemenang],saran_dikasih:saran})});
  }catch(e){}
- return template+' '+saran;
+
+ return template + (saran && Math.random()>0.5 ? ' '+saran : '');
 }
 
 function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}

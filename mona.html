@@ -41,7 +41,6 @@ function selamatWaktu(){
   return 'malam';
 }
 
-// Basa-basi dari kata_emosi, bukan template kalimat
 function basaBasi(emosi){
   const map={
     Capek:'capek ya? istirahat dulu bentar',
@@ -51,8 +50,7 @@ function basaBasi(emosi){
     Bete:'lagi bete ya?',
     Sedih:'lagi sedih ya?',
     Seneng:'lagi seneng ya?',
-    Males:'lagi males ya?',
-    Males2:'lagi mager ya?'
+    Males:'lagi males ya?'
   };
   return map[emosi] || 'apa kabar?';
 }
@@ -73,10 +71,9 @@ async function getTable(table, select){
 
 async function loadDB(){
   try{
-    // Enteng: cuma ambil kolom yang perlu, bukan select=*
-    LEX=await getTable('kata_lexicon','kata,kegiatan,skor');
+    // FIX: kata_lexicon pake kolom KELAS, bukan kegiatan
+    LEX=await getTable('kata_lexicon','kata,kelas,skor,info');
     EMOSI=await getTable('kata_emosi','kata,emosi');
-    // Urut terpanjang dulu biar "badan capek" menang lawan "badan" doang
     LEX.sort((a,b)=>b.kata.length-a.kata.length);
     EMOSI.sort((a,b)=>b.kata.length-a.kata.length);
     hideErr();
@@ -89,8 +86,8 @@ function cari(teks, list){
   const t=' '+teks.toLowerCase()+' ';
   let ketemu=[];
   for(const r of list){
-    const kata=r.kata.toLowerCase();
-    // Batas kata, bukan includes mentah
+    const kata=(r.kata||'').toLowerCase();
+    if(!kata) continue;
     const re=new RegExp('(^|[^a-z])'+kata.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)');
     if(re.test(t)) ketemu.push(r);
   }
@@ -102,9 +99,9 @@ function jawab(teks){
   const emosi=emosiKetemu.length? emosiKetemu[0].emosi : null;
 
   const lexKetemu=cari(teks, LEX);
-  // Jumlah skor per kegiatan, kayak di history: Badan 25, Jalan 10, dll
   let skor={};
-  lexKetemu.forEach(r=>{ skor[r.kegiatan]=(skor[r.kegiatan]||0)+(r.skor||0); });
+  // FIX: pake r.kelas
+  lexKetemu.forEach(r=>{ skor[r.kelas]=(skor[r.kelas]||0)+(r.skor||0); });
   const urut=Object.keys(skor).sort((a,b)=>skor[b]-skor[a]);
   const menang=urut[0]||null;
   const totalSkor=menang? skor[menang] : 0;
@@ -112,9 +109,7 @@ function jawab(teks){
   const pembuka='Hai, selamat '+selamatWaktu()+', '+basaBasi(emosi);
   let inti='';
   if(menang){
-    // Rakit dari kata, bukan template
-    // Contoh: "kedeteksi kata: jalan (Jalan, skor 10)"
-    const kataList=lexKetemu.filter(x=>x.kegiatan===menang).map(x=>x.kata).join(', ');
+    const kataList=lexKetemu.filter(x=>x.kelas===menang).map(x=>x.kata).join(', ');
     inti='kedeteksi kata: '+kataList+' -> kegiatan '+menang;
   }else{
     inti='kata itu belum aku kenal, coba ngomong lain';
@@ -124,14 +119,13 @@ function jawab(teks){
 }
 
 async function simpanKeHistory(teksAsli, menang, skor, saran){
-  // Ingatan langsung ke database, bukan ke script / localStorage
   try{
     await fetch(URL+'/rest/v1/history',{
       method:'POST',
       headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
       body:JSON.stringify([{user_id:'anon', teks_asli:teksAsli, kegiatan_menang:menang, skor:skor, saran_dikasih:saran}])
     });
-  }catch(e){ /* ingatan gagal, jangan bikin chat crash */ }
+  }catch(e){}
 }
 
 function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}

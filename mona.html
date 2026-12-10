@@ -35,7 +35,9 @@ let LEX=[], EMOSI=[], TUJUAN=[], SIFAT=[], GAYA=[], KEYW=[], MOD=[];
 const $=id=>document.getElementById(id);
 function showErr(m){const e=$('ERR');e.style.display='block';e.textContent=m;}
 function hideErr(){$('ERR').style.display='none';}
-function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<18)return 'sore';return 'malam';}
+function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<19)return 'sore';return 'malam';}
+// SAMAIN NAMA: PERGI = JALAN = Jalan, MAKAN = Makan, TIDUR = Tidur
+function norm(s){ s=(s||'').toUpperCase().trim(); if(s==='PERGI'||s==='JALAN') return 'JALAN'; if(s==='MAKAN') return 'MAKAN'; if(s==='TIDUR') return 'TIDUR'; if(s==='BADAN') return 'BADAN'; return s; }
 async function getTable(t,s){
   let r;
   try{r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});}
@@ -78,38 +80,28 @@ function jawab(teks){
     else if(e==='deket_nanya') isNanya=true;
     else if(e.startsWith('+')||e.startsWith('-')) modSum+=parseInt(e)||0;
   });
+  // RUMUS FINAL: Skor = keywords + kata_tujuan + kata_lexicon(info) + modifiers
+  // kata_lexicon info itu LABEL, bukan kalimat. Jadi dipake buat voting.
   let skor={};
-  const add=(k,v)=>{ if(!k) return; k=k.toUpperCase(); skor[k]=(skor[k]||0)+v; };
+  const add=(k,v)=>{ k=norm(k); if(!k) return; skor[k]=(skor[k]||0)+v; };
   cari(t,KEYW).forEach(r=>add(r.kegiatan, (r.skor||1)));
   cari(t,TUJUAN).forEach(r=>add(r.tujuan, (r.skor||1)));
+  cari(t,LEX).forEach(r=>add(r.info, (r.skor||1)));
   let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||null;
   let totalSkor=menang?skor[menang]+modSum:0;
   if(isRagu) totalSkor-=1;
   let emo=cari(t,EMOSI);
   let sifat=cari(t,SIFAT);
   let p='Hai, selamat '+selamatWaktu();
-  // KUNCI BARU: fragmen cuma boleh dari kata yang nyambung sama MENANG
-  // Bukan dari kata enak / ya / kemana yang info-nya ngawur
-  let kataMenang = new Set();
-  cari(t,KEYW).forEach(r=>{ if((r.kegiatan||'').toUpperCase()===menang) kataMenang.add((r.kata||'').toLowerCase()); });
-  cari(t,TUJUAN).forEach(r=>{ if((r.tujuan||'').toUpperCase()===menang) kataMenang.add((r.kata||'').toLowerCase()); });
-  let fragmen=cari(t,LEX).filter(x=>{
-    let k=(x.kata||'').toLowerCase();
-    if(!kataMenang.has(k)) return false;
-    // Buang info yang = nama kegiatan lain, misal info "Makan" padahal menang JALAN
-    let info=(x.info||'').trim().toLowerCase();
-    if(menang && info===menang.toLowerCase()) return false;
-    if(['siang-siang','pagi-pagi','malam-malam','sore-sore'].includes(info)) return false;
-    return true;
-  }).map(x=>({info:x.info.trim(), skor:(x.skor||1)}));
-  let seen=new Set(); fragmen=fragmen.filter(x=>{let k=x.info.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
-  fragmen.sort((a,b)=>b.skor-a.skor);
-  let pilih=fragmen.slice(0,2);
   let jawaban='';
-  if(pilih.length===0 && emo.length) jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
-  else if(pilih.length===0 && sifat.length) jawaban=p+', lagi '+sifat[0].sifat.toLowerCase()+' ya?';
-  else if(pilih.length===0) jawaban=p+', enaknya '+ (menang?menang.toLowerCase():'jalan') +' bentar?';
-  else jawaban=p+', '+pilih.map(x=>x.info).join(', ')+'.';
+  // JAWABAN DIBIKIN DARI MENANG, BUKAN NEMPEL INFO
+  if(menang==='JALAN') jawaban=p+', enaknya jalan bentar?';
+  else if(menang==='MAKAN') jawaban=p+', enaknya makan dulu?';
+  else if(menang==='TIDUR') jawaban=p+', enaknya tidur bentar?';
+  else if(menang==='BADAN') jawaban=p+', badan lagi gak enak ya?';
+  else if(emo.length) jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
+  else if(sifat.length) jawaban=p+', lagi '+sifat[0].sifat.toLowerCase()+' ya?';
+  else jawaban=p+', mau cerita apa?';
   if(isNanya && !jawaban.endsWith('?')) jawaban=jawaban.replace(/\.$/,'?');
   return{jawaban,menang,totalSkor};
 }

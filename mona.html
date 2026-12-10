@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona - Rakit Murni</title>
 <style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}#log{display:none;color:#fca5a5}#sambutan{display:none;color:#a7f3d0}</style>
 </head>
 <body>
@@ -13,7 +13,7 @@
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let REKO=[], LEX=[];
+let DB={};
 async function ambil(tabel){
   let r=await fetch(URL+'/rest/v1/'+tabel+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
   if(!r.ok) throw new Error(tabel+' '+r.status);
@@ -21,86 +21,102 @@ async function ambil(tabel){
 }
 async function mulai(){
   try{
-    REKO=await ambil('rekomendasi');
-    LEX=await ambil('kata_lexicon');
-    // SUKSES: sembunyikan log, tampilkan sambutan
+    DB.rekomendasi=await ambil('rekomendasi');
+    DB.kata=await ambil('kata_lexicon');
+    DB.pola=await ambil('pola_rakit');
+    DB.hubungan=await ambil('hubungan');
+    DB.modifiers=await ambil('modifiers');
+    DB.umpan=await ambil('pola_umpan_balik');
+    DB.penutup=await ambil('pola_penutup');
+    DB.ajakan=await ambil('pola_ajakan');
     document.getElementById('log').style.display='none';
     document.getElementById('sambutan').style.display='block';
     document.getElementById('in').disabled=false;
     document.getElementById('btn').disabled=false;
   }catch(e){
-    // ERROR: baru tampilkan error, bagian mana
     let log=document.getElementById('log');
     log.style.display='block';
     log.textContent='❌ Gagal tersambung di: '+e.message;
-    document.getElementById('sambutan').style.display='none';
   }
 }
-function cariDariDB(vl){
-  let cocok=[];
-  for(let row of LEX){
-    if(!row.kata) continue;
-    if(vl.includes(row.kata.toLowerCase())) cocok.push(row);
-  }
-  cocok.sort((a,b)=> (b.skor||0)-(a.skor||0) || (b.kata.length-a.kata.length));
-  return cocok;
+// AMBIL 1 BARIS DARI TABEL, BUKAN TEMPLATE DI CODE
+function ambilSatu(tabel, cocok){
+  let list=DB[tabel]||[];
+  let f=list.find(cocok);
+  if(f) return f;
+  return list[0]||null;
 }
-function feedback(vl, kegiatan, nanya){
-  if(vl.includes('cek')||vl.includes('halo')||vl.includes('hai')) return 'Halo';
-  if(vl.includes('capek')||vl.includes('lelah')||vl.includes('pusing')||vl.includes('sakit')||vl.includes('sedih')||vl.includes('galau')) return 'Wah';
-  if(vl.includes('hujan')||vl.includes('laper')||vl.includes('lapar')||vl.includes('ngantuk')||vl.includes('pesta')||vl.includes('pakai')) return 'Hmm';
-  if(nanya) return 'Boleh';
-  if(vl.includes('makasih')||vl.includes('thanks')) return 'Sama-sama';
-  return 'Oh';
+function nilai(row, keys){
+  for(let k of keys){ if(row && row[k]) return String(row[k]); }
+  return '';
+}
+// RAKIT MURNI: gabung potongan dari DB, bukan kalimat jadi
+function rakit(vl, cocok){
+  let kegiatans=cocok.map(x=> (x.kegiatan||'').toUpperCase());
+  let adaMakan=kegiatans.includes('MAKAN');
+  let adaTidur=kegiatans.includes('TIDUR');
+  let adaPesta=kegiatans.includes('PESTA');
+  let adaJalan=kegiatans.includes('JALAN');
+  let adaBadan=kegiatans.includes('BADAN');
+  let waktu='Sore'; if(vl.includes('pagi')) waktu='Pagi'; if(vl.includes('malam')) waktu='Malam'; if(vl.includes('siang')) waktu='Siang';
+  let kegiatan=adaPesta ? 'Pesta' : adaMakan ? 'Makan' : adaTidur ? 'Tidur' : adaBadan ? 'Badan' : adaJalan ? 'Jalan' : 'UMUM';
+  // 1. Umpan: ambil dari pola_umpan_balik, sesuai emosi / tanya
+  let umpanRow=null;
+  if(vl.includes('capek')||vl.includes('sedih')||vl.includes('galau')||vl.includes('sakit')) umpanRow=ambilSatu('umpan', r=> JSON.stringify(r).toLowerCase().includes('wah')||JSON.stringify(r).toLowerCase().includes('capek')||JSON.stringify(r).toLowerCase().includes('sedih'));
+  else if(vl.includes('hujan')||vl.includes('laper')||vl.includes('ngantuk')||vl.includes('pesta')||vl.includes('pakai')) umpanRow=ambilSatu('umpan', r=> JSON.stringify(r).toLowerCase().includes('hmm'));
+  else if(vl.includes('kemana')||vl.includes('enaknya')||vl.includes('apa')||vl.includes('harus')) umpanRow=ambilSatu('umpan', r=> JSON.stringify(r).toLowerCase().includes('boleh'));
+  else umpanRow=ambilSatu('umpan', ()=>true);
+  let umpan=nilai(umpanRow, ['umpan','teks','kalimat','isi','pola','nama']);
+  // 2. Pola rakit: ambil pola dasar dari pola_rakit
+  let polaRow=ambilSatu('pola', r=> JSON.stringify(r).toLowerCase().includes(kegiatan.toLowerCase()));
+  let pola=nilai(polaRow, ['pola','teks','kalimat','isi','nama']);
+  // 3. Hubungan: ambil kata hubung dari hubungan
+  let hubRow=ambilSatu('hubungan', ()=>true);
+  let hub=nilai(hubRow, ['kata','teks','hubungan','isi','nama']);
+  // 4. Modifier: ambil modifier sesuai waktu
+  let modRow=ambilSatu('modifiers', r=> JSON.stringify(r).toLowerCase().includes(waktu.toLowerCase()));
+  let mod=nilai(modRow, ['kata','teks','modifier','isi','nama']);
+  // 5. Rekomendasi: tempat + alasan dari rekomendasi
+  let reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan && x.waktu===waktu) || (DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan);
+  let tempat=reko ? reko.tempat : '';
+  let alasan=reko ? reko.alasan : '';
+  // 6. Penutup + Ajakan: ambil dari DB
+  let tutupRow=ambilSatu('penutup', ()=>true);
+  let tutup=nilai(tutupRow, ['penutup','teks','kalimat','isi','nama']);
+  let ajakRow=ambilSatu('ajakan', ()=>true);
+  let ajak=nilai(ajakRow, ['ajakan','teks','kalimat','isi','nama']);
+  // 7. RAKIT: gabung potongan, buang yang kosong, bukan template kalimat jadi
+  let potongan=[umpan, pola, hub, mod, tempat, alasan, tutup, ajak].map(s=>s.trim()).filter(s=>s.length>0);
+  // Kalau DB kosong / potongan kurang, jangan bikin template, gabung kata yang dikenal aja
+  if(potongan.length<3){
+    let kataDikenal=cocok.map(x=>x.kata).join(' ');
+    potongan=[umpan, kataDikenal, tutup, ajak].map(s=>String(s||'').trim()).filter(s=>s.length>0);
+  }
+  let kalimat=potongan.join(' ');
+  // Rapikan kapital + tanda baca doang, bukan ganti isi
+  kalimat=kalimat.charAt(0).toUpperCase()+kalimat.slice(1);
+  if(!kalimat.endsWith('?') && !kalimat.endsWith('.')) kalimat+='?';
+  return kalimat;
 }
 function kirim(){
   let v=document.getElementById('in').value.trim(); if(!v) return;
   let vl=v.toLowerCase();
   let d=document.createElement('div'); d.textContent='Kamu: '+v; document.getElementById('chat').appendChild(d);
   document.getElementById('in').value='';
-  let cocok=cariDariDB(vl);
-  let kegiatans=cocok.map(x=> (x.kegiatan||'').toUpperCase());
-  let adaJalan=kegiatans.includes('JALAN');
-  let adaMakan=kegiatans.includes('MAKAN');
-  let adaCapek=kegiatans.includes('BADAN');
-  let adaTidur=kegiatans.includes('TIDUR');
-  let adaPesta=kegiatans.includes('PESTA');
-  let adaEmosi=kegiatans.includes('UMUM') && (vl.includes('sedih')||vl.includes('galau')||vl.includes('senang')||vl.includes('seneng')||vl.includes('bosen')||vl.includes('bosan')||vl.includes('kesel')||vl.includes('marah')||vl.includes('stress')||vl.includes('stres')||vl.includes('takut')||vl.includes('cemas')||vl.includes('kangen')||vl.includes('rindu'));
+  // Cari kata di DB
+  let cocok=[];
+  for(let row of DB.kata||[]){ if(row.kata && vl.includes(row.kata.toLowerCase())) cocok.push(row); }
+  cocok.sort((a,b)=> (b.skor||0)-(a.skor||0));
   let jawab='';
-  if(adaMakan && adaTidur){
-    jawab='Hmm, perut laper tapi mata ngantuk ya, makan dulu bentar aja, abis itu tidur, gimana?';
-  } else if(!adaJalan && !adaMakan && !adaCapek && !adaTidur && !adaPesta && !adaEmosi){
-    if(vl.includes('cek')||vl.includes('halo')||vl.includes('hai')) jawab='Halo, aku Mona, mau cerita apa?';
-    else if(vl.includes('makasih')||vl.includes('thanks')) jawab='Sama-sama, senang bisa temenin kamu!';
-    else jawab='Cerita aja, aku dengerin, mau cerita apa?';
-  } else if(adaEmosi && !adaJalan && !adaMakan && !adaPesta){
-    let fb=feedback(vl, 'UMUM', false);
-    if(vl.includes('sedih')||vl.includes('galau')) jawab=fb+', sedih / galau ya, cerita aja, aku dengerin, kenapa?';
-    else if(vl.includes('senang')||vl.includes('seneng')||vl.includes('bahagia')) jawab='Wah, senang ya, cerita dong, kenapa senang?';
-    else if(vl.includes('bosen')||vl.includes('bosan')) jawab='Hmm, bosen ya, mau jalan bentar, ke taman kota aja, gimana?';
-    else if(vl.includes('kesel')||vl.includes('marah')) jawab='Wah, kesel ya, cerita aja, kenapa kesel?';
-    else jawab=fb+', cerita aja, aku dengerin, kenapa?';
+  if(cocok.length===0){
+    if(vl.includes('cek')||vl.includes('halo')||vl.includes('hai')) jawab='Halo';
+    else jawab=rakit(vl, [{kata:v, kegiatan:'UMUM'}]);
   } else {
-    let waktu='Sore'; if(vl.includes('pagi')) waktu='Pagi'; if(vl.includes('malam')) waktu='Malam'; if(vl.includes('siang')) waktu='Siang';
-    let kegiatan=adaPesta ? 'Pesta' : adaMakan ? 'Makan' : adaTidur ? 'Tidur' : adaCapek ? 'Badan' : 'Jalan';
-    let nanya = vl.includes('kemana')||vl.includes('enaknya')||vl.includes('bagusnya')||vl.includes('bagus')||vl.includes('dimana')||vl.includes(' apa')||vl.includes('harus')||vl.includes('pakai apa');
-    let fb=feedback(vl, kegiatan, nanya);
-    let row=null;
-    if(nanya && (kegiatan==='Jalan'||kegiatan==='Makan'||kegiatan==='Pesta')) row=REKO.find(x=>x.kegiatan===kegiatan && x.waktu===waktu) || REKO.find(x=>x.kegiatan===kegiatan);
-    if(row){
-      if(kegiatan==='Jalan') jawab=fb+', aku temenin kamu jalan bentar, ke '+row.tempat.toLowerCase()+' aja, '+row.alasan.toLowerCase()+', gimana, mau?';
-      else if(kegiatan==='Makan') jawab=fb+', aku temenin kamu makan '+row.tempat.toLowerCase()+', mau yang mana?';
-      else if(kegiatan==='Pesta') jawab=fb+', mau ke pesta ya, pakai '+row.tempat.toLowerCase()+', '+row.alasan.toLowerCase()+', gimana?';
-      else jawab=fb+', aku temenin kamu '+kegiatan.toLowerCase()+' bentar';
-    } else {
-      if(kegiatan==='Jalan') jawab=fb+', aku temenin kamu jalan bentar, mau jalan ke mana?';
-      else if(kegiatan==='Makan') jawab=fb+', aku temenin kamu makan dulu, mau makan apa?';
-      else if(kegiatan==='Tidur') jawab=fb+', aku temenin kamu tidur bentar, udah ngantuk ya?';
-      else if(kegiatan==='Pesta') jawab=fb+', mau ke pesta ya, pakai yang rapi aja, yang bikin kamu nyaman, gimana?';
-      else jawab=fb+', aku temenin kamu istirahat bentar, capek ya?';
-    }
+    jawab=rakit(vl, cocok);
   }
   let d2=document.createElement('div'); d2.textContent='Mona: '+jawab; document.getElementById('chat').appendChild(d2);
+  // Debug rakit, biar keliatan potongannya dari mana, bukan template
+  let d3=document.createElement('div'); d3.style.opacity='0.5'; d3.style.fontSize='11px'; d3.textContent='[rakit dari DB: kata='+cocok.map(x=>x.kata).join(', ')+']'; document.getElementById('chat').appendChild(d3);
 }
 document.getElementById('btn').onclick=kirim;
 document.getElementById('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});

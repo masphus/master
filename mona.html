@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Mona V 2.0.0</title>
+<title>Mona V 3.0.0</title>
 <style>
 *{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
 #TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 2.0.0</span></div>
+<div id="TOP"><b>Mona</b><span>V 3.0.0</span></div>
 <div id="ERR"></div>
 <div id="chat"></div>
 <div class="row">
@@ -31,13 +31,11 @@ button:disabled{opacity:.5}
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let LEX=[], EMOSI=[], TUJUAN=[], SIFAT=[], GAYA=[], KEYW=[], MOD=[];
+let LEX=[], MOD=[];
 const $=id=>document.getElementById(id);
 function showErr(m){const e=$('ERR');e.style.display='block';e.textContent=m;}
 function hideErr(){$('ERR').style.display='none';}
-function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<19)return 'sore';return 'malam';}
-// SAMAIN NAMA: PERGI = JALAN = Jalan, MAKAN = Makan, TIDUR = Tidur
-function norm(s){ s=(s||'').toUpperCase().trim(); if(s==='PERGI'||s==='JALAN') return 'JALAN'; if(s==='MAKAN') return 'MAKAN'; if(s==='TIDUR') return 'TIDUR'; if(s==='BADAN') return 'BADAN'; return s; }
+
 async function getTable(t,s){
   let r;
   try{r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});}
@@ -50,16 +48,12 @@ async function getTable(t,s){
 }
 async function loadDB(){
   try{
-    [LEX,EMOSI,TUJUAN,SIFAT,GAYA,KEYW,MOD]=await Promise.all([
-      getTable('kata_lexicon','kata,kelas,skor,info'),
-      getTable('kata_emosi','kata,emosi,skor'),
-      getTable('kata_tujuan','kata,tujuan,skor'),
-      getTable('kata_sifat','kata,sifat,skor'),
-      getTable('kata_gaya','kata,gaya,skor'),
-      getTable('keywords','kata,kegiatan,skor'),
+    [LEX,MOD]=await Promise.all([
+      getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),
       getTable('modifiers','kata,efek')
     ]);
-    [LEX,EMOSI,TUJUAN,SIFAT,GAYA,KEYW,MOD].forEach(a=>a.sort((x,y)=>(y.kata||'').length-(x.kata||'').length));
+    // Urut panjang kata dulu, biar "apa kabar" ketemu sebelum "apa"
+    [LEX,MOD].forEach(a=>a.sort((x,y)=>(y.kata||'').length-(x.kata||'').length));
     hideErr();$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
   }catch(e){showErr(e.message);}
 }
@@ -71,40 +65,127 @@ function cari(teks,list){
     if(re.test(t))k.push(r);
   }return k;
 }
+
+// Kata penutup: kalau ada ini, bot HANYA nutup, DILARANG nanya balik
+const PENUTUP=['makasih','terima kasih','thanks','thank','bye','dadah','udah ah','udah dulu','sip deh','oke deh','udah ya','sampai jumpa','mau tidur','tidur dulu','off dulu'];
+
+function isPenutup(teks){
+  const t=teks.toLowerCase();
+  return PENUTUP.some(p=>t.includes(p));
+}
+
 function jawab(teks){
   const t=teks.toLowerCase();
+  const foundLEX=cari(t,LEX);
+  const foundMOD=cari(t,MOD);
+
+  // --- SKOR HIDUP: Skor kata + Skor modifiers ---
   let modSum=0, isRagu=false, isNanya=false;
-  cari(t,MOD).forEach(r=>{
+  foundMOD.forEach(r=>{
     const e=(r.efek||'').toLowerCase();
     if(e==='ragu') isRagu=true;
     else if(e==='deket_nanya') isNanya=true;
     else if(e.startsWith('+')||e.startsWith('-')) modSum+=parseInt(e)||0;
   });
-  // RUMUS FINAL: Skor = keywords + kata_tujuan + kata_lexicon(info) + modifiers
-  // kata_lexicon info itu LABEL, bukan kalimat. Jadi dipake buat voting.
+
+  // Voting kegiatan HANYA dari kata_lexicon.kegiatan (bukan info)
   let skor={};
-  const add=(k,v)=>{ k=norm(k); if(!k) return; skor[k]=(skor[k]||0)+v; };
-  cari(t,KEYW).forEach(r=>add(r.kegiatan, (r.skor||1)));
-  cari(t,TUJUAN).forEach(r=>add(r.tujuan, (r.skor||1)));
-  cari(t,LEX).forEach(r=>add(r.info, (r.skor||1)));
+  foundLEX.forEach(r=>{
+    if(r.kegiatan){
+      let k=r.kegiatan.toUpperCase();
+      if(k==='PERGI') k='JALAN';
+      skor[k]=(skor[k]||0)+(r.skor||1);
+    }
+  });
   let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||null;
-  let totalSkor=menang?skor[menang]+modSum:0;
+  let totalSkor=menang?skor[menang]+modSum:modSum;
   if(isRagu) totalSkor-=1;
-  let emo=cari(t,EMOSI);
-  let sifat=cari(t,SIFAT);
-  let p='Hai, selamat '+selamatWaktu();
-  let jawaban='';
-  // JAWABAN DIBIKIN DARI MENANG, BUKAN NEMPEL INFO
-  if(menang==='JALAN') jawaban=p+', enaknya jalan bentar?';
-  else if(menang==='MAKAN') jawaban=p+', enaknya makan dulu?';
-  else if(menang==='TIDUR') jawaban=p+', enaknya tidur bentar?';
-  else if(menang==='BADAN') jawaban=p+', badan lagi gak enak ya?';
-  else if(emo.length) jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
-  else if(sifat.length) jawaban=p+', lagi '+sifat[0].sifat.toLowerCase()+' ya?';
-  else jawaban=p+', mau cerita apa?';
-  if(isNanya && !jawaban.endsWith('?')) jawaban=jawaban.replace(/\.$/,'?');
-  return{jawaban,menang,totalSkor};
+
+  // Emosi buat feedback: cari kelas emosi di kata_lexicon
+  let emoList=foundLEX.filter(r=>r.kelas==='emosi');
+  let emosiInfo=emoList.length&&emoList[0].info?emoList[0].info.toLowerCase():null;
+  // Gaya: ada kata gaya manja / cuek / dll? Dipake buat nada, bukan template
+  let gayaList=foundLEX.filter(r=>r.kelas==='gaya');
+  let isManja=gayaList.some(r=>['dong','please','temenin','ayolah'].includes((r.kata||'').toLowerCase()));
+
+  // --- JALUR 1: PENUTUP -> CUMA NUTUP, GAK BOLEH NANYA BALIK ---
+  if(isPenutup(teks)){
+    let penutup='Oke, sama-sama ya';
+    if(t.includes('tidur')) penutup='Oke, istirahat ya, jangan begadang';
+    else if(t.includes('makasih')||t.includes('thanks')||t.includes('terima kasih')) penutup='Iya, sama-sama';
+    else if(t.includes('bye')||t.includes('dadah')||t.includes('sampai jumpa')) penutup='Oke, dadah, hati-hati ya';
+    // Kalau ada emosi, tambahin feedback dulu, tapi tetep nutup
+    if(emosiInfo) penutup='Iya, '+emosiInfo+', '+penutup.toLowerCase();
+    return {jawaban:penutup, menang, totalSkor};
+  }
+
+  // --- JALUR 2: BUKAN PENUTUP -> RANGKAI KALIMAT ---
+  // Cari fragmen terbaik buat kegiatan menang, dari DB (info), bukan hardcode template
+  let fragmen=null;
+  if(menang){
+    let kandidat=foundLEX.filter(r=>(r.kegiatan||'').toUpperCase()===menang&&r.info);
+    // Utamain fragmen yang kata-nya disebut user, kalau gak ada ambil skor tertinggi
+    if(kandidat.length){
+      kandidat.sort((a,b)=>(b.skor||0)-(a.skor||0));
+      fragmen=kandidat[0].info.toLowerCase();
+    }
+  }
+  // Fallback fragmen kalau gak ada di DB (bukan template, cuma kata kerja dasar)
+  if(!fragmen){
+    if(menang==='MAKAN') fragmen='makan dulu';
+    else if(menang==='JALAN') fragmen='jalan bentar';
+    else if(menang==='TIDUR') fragmen='tidur bentar';
+    else if(menang==='BADAN') fragmen='istirahat bentar';
+  }
+
+  // RANGKAI: [Feedback emosi] + [AKU + TEMENIN + KAMU + FRAGMEN] + [Umpan balik]
+  let parts=[];
+  if(emosiInfo) parts.push('Iya, '+emosiInfo);
+  else parts.push('Iya');
+
+  // Inti: AKU (bot) temenin KAMU (user) -> subjek gak boleh kebalik
+  let inti='';
+  if(menang==='BADAN'){
+    inti='aku temenin kamu istirahat bentar, '+fragmen;
+    // Kalau BADAN, fragmennya jangan dobel "istirahat bentar istirahat bentar"
+    if(fragmen.includes('istirahat')) inti='aku temenin kamu '+fragmen;
+  } else if(menang){
+    inti='aku temenin kamu '+fragmen;
+  } else if(emoList.length){
+    inti='cerita aja, aku dengerin';
+  } else {
+    inti='mau cerita apa?';
+  }
+  parts.push(inti);
+
+  let jawaban=parts.join(', ');
+
+  // Umpan balik: HANYA kalau bukan penutup
+  // Kalau ragu / nanya, umpan baliknya jadi pertanyaan lembut
+  if(menang==='MAKAN'){
+    jawaban+=', kalau panas gini enaknya yang seger-seger, mau yang mana?';
+  } else if(menang==='JALAN'){
+    jawaban+=', mau jalan ke mana?';
+  } else if(menang==='TIDUR'){
+    jawaban+=', habis itu lanjut lagi ya, mau tidur berapa lama?';
+  } else if(menang==='BADAN'){
+    jawaban+=', udah mendingan belum?';
+  } else if(isNanya||isRagu){
+    jawaban+=', gimana menurut kamu?';
+  } else {
+    jawaban+=', gimana?';
+  }
+
+  // Kalau user manja, nada ikut manja (bukan tempel template manja)
+  if(isManja && !jawaban.includes('ya, ')) jawaban=jawaban.replace('Iya,','Iyaa,');
+  // Bersihin koma ganda / spasi ganda
+  jawaban=jawaban.replace(/, ,/g,',').replace(/\s+/g,' ').trim();
+  // Kapital awal
+  jawaban=jawaban.charAt(0).toUpperCase()+jawaban.slice(1);
+
+  return {jawaban, menang, totalSkor};
 }
+
 async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
 async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h.jawaban,'bot');simpan(v,h.menang,h.totalSkor,h.jawaban);}

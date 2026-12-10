@@ -2,30 +2,30 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mona V 1.0.2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Mona V 1.0.3</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
-#TOP{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
+*{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
+#TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
 #TOP b{font-size:16px}
 #TOP span{font-size:11px;background:#2563eb;color:#fff;padding:4px 8px;border-radius:20px;font-weight:700}
-#ERR{display:none;padding:8px 12px;font-size:12px;background:#7f1d1d;color:#fecaca;white-space:pre-wrap}
-#chat{padding:16px 12px 12px;height:calc(100vh - 128px);overflow:auto}
+#ERR{display:none;padding:8px 12px;font-size:12px;background:#7f1d1d;color:#fecaca;white-space:pre-wrap;flex-shrink:0}
+#chat{flex:1;overflow:auto;padding:16px 12px 12px}
 .msg{margin:10px 0;padding:10px 12px;border-radius:12px;max-width:85%}
 .user{background:#1d4ed8;margin-left:auto;color:white}
 .bot{background:#1e293b}
-.row{display:flex;gap:8px;padding:10px;position:sticky;bottom:0;background:#0f172a}
-input{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:white}
+.row{flex-shrink:0;display:flex;gap:8px;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#0f172a;border-top:1px solid #1e293b}
+input{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:white;font-size:16px}
 button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:white;font-weight:700}
 button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 1.0.2</span></div>
+<div id="TOP"><b>Mona</b><span>V 1.0.3</span></div>
 <div id="ERR"></div>
 <div id="chat"></div>
 <div class="row">
-<input id="in" placeholder="Lagi nyambung ke database..." autocomplete="off" disabled>
+<input id="in" placeholder="Lagi nyambung ke database..." autocomplete="off" enterkeyhint="send" disabled>
 <button id="btn" disabled>Kirim</button>
 </div>
 <script>
@@ -66,7 +66,6 @@ function cari(teks,list){
 function jawab(teks){
   const lex=cari(teks,LEX);
   const emo=cari(teks,EMOSI);
-  // Prioritas: kerja > emosi > tujuan > gaya
   let menang=null,kandidat=[];
   if(lex.some(x=>x.kelas==='kerja')){menang='kerja';kandidat=lex.filter(x=>x.kelas==='kerja');}
   else if(lex.some(x=>x.kelas==='emosi')){menang='emosi';kandidat=lex.filter(x=>x.kelas==='emosi');}
@@ -85,6 +84,15 @@ function jawab(teks){
 async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
 async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h.jawaban,'bot');simpan(v,h.menang,h.totalSkor,h.jawaban);}
+// FIX KEYBOARD: Biar kolom chat naik di atas keyboard
+if(window.visualViewport){
+  window.visualViewport.addEventListener('resize',()=>{
+    const vv=window.visualViewport;
+    document.body.style.height=vv.height+'px';
+    window.scrollTo(0,0);
+  });
+}
+$('in').addEventListener('focus',()=>{setTimeout(()=>{$('in').scrollIntoView({block:'nearest'});},300);});
 $('btn').onclick=kirim;$('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});loadDB();
 </script>
 </body>

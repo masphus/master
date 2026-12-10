@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona - Rakit Final + BELOK</title>
-<style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}#log{display:none;color:#fca5a5}#sambutan{display:none;color:#a7f3d0}</style>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona - 5 Jawaban Voting</title>
+<style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}#log{display:none;color:#fca5a5}#sambutan{display:none;color:#a7f3d0}.calon{opacity:.6;font-size:11px}</style>
 </head>
 <body>
-<h3>Mona</h3>
+<h3>Mona - 5 Jawaban Voting</h3>
 <div id="log"></div>
 <div id="sambutan">Mona sudah siap, mau cerita apa?</div>
 <div id="chat"></div>
@@ -15,7 +15,8 @@ const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let DB={};
 async function ambil(t){
-  let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+  // FIX 3: limit 2000, karena total udah 1200, kalau 1000 kepotong
+  let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=2000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
   if(!r.ok) throw new Error(t+' '+r.status);
   return await r.json();
 }
@@ -29,7 +30,10 @@ async function mulai(){
     DB.umpan=await ambil('pola_umpan_balik');
     DB.penutup=await ambil('pola_penutup');
     DB.ajakan=await ambil('pola_ajakan');
-    DB.history=await ambil('history&order=created_at.desc&limit=5');
+    // FIX 1: history jangan pake ambil(), pake fetch langsung
+    let rh=await fetch(URL+'/rest/v1/history?select=*&order=created_at.desc&limit=5',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+    if(!rh.ok) throw new Error('history '+rh.status);
+    DB.history=await rh.json();
     document.getElementById('log').style.display='none';
     document.getElementById('sambutan').style.display='block';
     document.getElementById('in').disabled=false;
@@ -38,101 +42,135 @@ async function mulai(){
     let log=document.getElementById('log'); log.style.display='block'; log.textContent='❌ Gagal tersambung di: '+e.message;
   }
 }
-function rakit(vl){
-  // Langkah 1: Cari kata di kata_lexicon, hitung skor
-  let cocok=(DB.kata||[]).filter(r=> r.kata && vl.includes(r.kata.toLowerCase()));
-  // Modifiers: gak tau = nanya, banget/parah/pasti/beneran = +2
-  let isNanya = vl.includes('gak tau')||vl.includes('ga tau')||vl.includes('bingung')||vl.includes('harus')||vl.includes('apa')||vl.includes('gimana')||vl.includes('kemana');
+// FIX: normalisasi kegiatan ke CAPS, karena DB sekarang CAPS semua
+function normKeg(s){ return (s||'').toString().trim().toUpperCase(); }
+// FIX: cek kata pake batas kata, bukan includes() doang, biar 'ya' gak nemu di 'sayang', 'makan' gak nemu di 'makanmakan' sembarangan
+function adaKata(vl, kata){
+  if(!kata) return false;
+  let k=kata.toLowerCase().trim();
+  // kata yang ada spasi (tujuan 2 kata kayak 'nasi goreng') tetep pake includes
+  if(k.includes(' ')) return vl.includes(k);
+  let words=vl.split(/[^a-z0-9]+/).filter(Boolean);
+  return words.includes(k);
+}
+function hitungPersen(calon, ctx){
+  // Persentase = (skor cocok / skor max) * 100 + bonus
+  // Bonus: +15 kalau waktu cocok, +10 kalau kegiatan cocok sama history (NYAMBUNG), +20 kalau BELOK terdeteksi dan calon ikut BELOK
+  // Minus: -20 kalau calon pake AKU padahal harusnya KAMU, -20 kalau pake tempat+alasan dobel
+  let persen=calon.skorDasar;
+  if(ctx.waktuCocok) persen+=15;
+  if(ctx.kegiatanSamaHistory && !ctx.isBelok) persen+=10;
+  if(ctx.isBelok && calon.ikutBelok) persen+=20;
+  if(ctx.harusKamu && calon.pakaiAku) persen-=20;
+  if(ctx.harusAku && !calon.pakaiAku) persen-=10;
+  if(calon.dobel) persen-=20;
+  return Math.max(0, Math.min(100, Math.round(persen)));
+}
+function rakit5(vl){
+  let words=vl.split(/[^a-z0-9]+/).filter(Boolean);
+  let cocok=(DB.kata||[]).filter(r=> r.kata && adaKata(vl, r.kata));
+  let isNanya = adaKata(vl,'gak')||adaKata(vl,'tau')||adaKata(vl,'bingung')||adaKata(vl,'harus')||adaKata(vl,'apa')||adaKata(vl,'gimana')||adaKata(vl,'kemana')||adaKata(vl,'dimana');
   let bonus=0;
-  (DB.modifiers||[]).forEach(m=>{
-    if(m.kata && vl.includes(m.kata.toLowerCase())){
-      if(m.efek==='+2') bonus+=2; else if(m.efek==='+1') bonus+=1; else if(m.efek==='-1') bonus-=1;
-    }
-  });
-  // Langkah 2: kegiatan_menang HARUS dari kegiatan, bukan kelas, bukan kata
-  // Cari kata kelas=tujuan yang punya kegiatan
-  let tujuanKata=cocok.filter(x=>x.kelas==='tujuan' && x.kegiatan);
-  // Skor per kegiatan
+  (DB.modifiers||[]).forEach(m=>{ if(m.kata && adaKata(vl,m.kata)){ if(m.efek==='+2') bonus+=2; else if(m.efek==='+1') bonus+=1; else if(m.efek==='-1') bonus-=1; }});
+  // Kegiatan: hitung per kegiatan CAPS
   let skorPerKegiatan={};
-  tujuanKata.forEach(x=>{
-    skorPerKegiatan[x.kegiatan]=(skorPerKegiatan[x.kegiatan]||0)+(x.skor||0);
+  cocok.filter(x=>x.kelas==='tujuan' && x.kegiatan).forEach(x=>{
+    let k=normKeg(x.kegiatan);
+    skorPerKegiatan[k]=(skorPerKegiatan[k]||0)+(x.skor||0);
   });
-  // Kalau gak ada tujuan, cek kata kegiatan langsung dari rekomendasi (Pesta, Makan, Jalan, dll)
+  // Tambah dari kelas kegiatan langsung
+  cocok.filter(x=>x.kelas==='kegiatan' && x.kegiatan).forEach(x=>{
+    let k=normKeg(x.kegiatan);
+    skorPerKegiatan[k]=(skorPerKegiatan[k]||0)+(x.skor||0);
+  });
   if(Object.keys(skorPerKegiatan).length===0){
-    ['Pesta','Makan','Jalan','Tidur','Badan'].forEach(k=>{
-      if(vl.includes(k.toLowerCase())) skorPerKegiatan[k]=5;
-    });
+    ['PESTA','MAKAN','JALAN','TIDUR','BADAN'].forEach(k=>{ if(adaKata(vl,k.toLowerCase())) skorPerKegiatan[k]=5; });
   }
-  let kegiatan_menang='Umum'; let skor_menang=0;
+  let kegiatan_menang='UMUM'; let skor_menang=0;
   for(let k in skorPerKegiatan){ if(skorPerKegiatan[k]>skor_menang){ skor_menang=skorPerKegiatan[k]; kegiatan_menang=k; } }
   skor_menang+=bonus;
-  // Langkah 3: emosi_menang = kata emosi skor paling gede, Feedback = info-nya
   let emosiKata=cocok.filter(x=>x.kelas==='emosi').sort((a,b)=>(b.skor||0)-(a.skor||0))[0];
   let emosi=emosiKata?emosiKata.kata:'';
   let feedback=emosiKata&&emosiKata.info?emosiKata.info:'Oh';
-  // Info di DB kayak "Bingung ya", "lagi capek ya" - itu Feedback-nya, bukan template
-  // Langkah 4: waktu dari kata user, bukan asal
-  let waktuKata=cocok.find(x=>x.kelas==='waktu');
-  let waktu='null';
-  if(vl.includes('pagi')) waktu='Pagi'; else if(vl.includes('siang')) waktu='Siang'; else if(vl.includes('sore')) waktu='Sore'; else if(vl.includes('malam')) waktu='Malam'; else if(waktuKata) waktu=waktuKata.kata;
-  // Langkah 5: BELOK - bandingin sama history terakhir
+  // Waktu CAPS juga
+  let waktu='NULL';
+  if(adaKata(vl,'pagi')) waktu='PAGI'; else if(adaKata(vl,'siang')) waktu='SIANG'; else if(adaKata(vl,'sore')) waktu='SORE'; else if(adaKata(vl,'malam')) waktu='MALAM';
+  else {
+    let wk=cocok.find(x=>x.kelas==='waktu');
+    if(wk) waktu=normKeg(wk.kata);
+  }
   let lastHist=(DB.history||[])[0];
-  let lastKegiatan=lastHist?lastHist.kegiatan_menang:'';
+  let lastKegiatan=lastHist?normKeg(lastHist.kegiatan_menang):'';
   let isBelok=false;
-  if(lastKegiatan && lastKegiatan!==kegiatan_menang && skor_menang>=8){
-    isBelok=true; // BELOK: buang history, ikut chat sekarang
-  }
-  // Langkah 6: PENUTUP - Feedback + Penutup, DILARANG nanya balik
-  if(vl.includes('makasih')||vl.includes('thanks')||vl.includes('bye')||vl.includes('dadah')){
-    let kondisi=vl.includes('makasih')||vl.includes('thanks')?'makasih':vl.includes('bye')||vl.includes('dadah')?'bye':'umum';
+  if(lastKegiatan && lastKegiatan!==kegiatan_menang && skor_menang>=8) isBelok=true;
+  let kegiatanSamaHistory = lastKegiatan===kegiatan_menang;
+  // PENUTUP: tetap 1 jawaban, gak perlu voting
+  if(adaKata(vl,'makasih')||adaKata(vl,'thanks')||adaKata(vl,'bye')||adaKata(vl,'dadah')){
+    let kondisi=adaKata(vl,'makasih')||adaKata(vl,'thanks')?'makasih':adaKata(vl,'bye')||adaKata(vl,'dadah')?'bye':'umum';
     let row=(DB.penutup||[]).find(r=>r.kondisi===kondisi) || (DB.penutup||[]).find(r=>r.kondisi==='umum');
-    return { teks: feedback+', '+(row?row.teks:''), debug:'penutup | belok='+isBelok+' | kegiatan='+kegiatan_menang+' | skor='+skor_menang+' | history='+lastKegiatan };
+    return { teks: feedback+', '+(row?row.teks:''), debug:'penutup | kegiatan='+kegiatan_menang+' | skor='+skor_menang, calon:[] };
   }
-  // Langkah 7: TUJUAN = rekomendasi.tempat doang, BUKAN tempat+alasan, dan waktu harus cocok
-  let reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan_menang && x.waktu===waktu);
-  if(!reko) reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan_menang && !x.waktu);
-  if(!reko) reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan_menang);
+  // Data pendukung
+  let reko=(DB.rekomendasi||[]).find(x=>normKeg(x.kegiatan)===kegiatan_menang && normKeg(x.waktu)===waktu);
+  let waktuCocok=!!reko;
+  if(!reko) reko=(DB.rekomendasi||[]).find(x=>normKeg(x.kegiatan)===kegiatan_menang && !x.waktu);
+  if(!reko) reko=(DB.rekomendasi||[]).find(x=>normKeg(x.kegiatan)===kegiatan_menang);
   let tujuan=reko?reko.tempat:kegiatan_menang.toLowerCase();
-  // Langkah 8: Umpan = pola_umpan_balik, cari kegiatan persis, kalau gak ada -> Umum
-  let umpanRow=(DB.umpan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan_menang.toUpperCase());
+  let umpanRow=(DB.umpan||[]).find(r=> normKeg(r.kegiatan)===kegiatan_menang);
   let umpan=umpanRow?umpanRow.pertanyaan:'gimana menurut kamu?';
-  // Langkah 9: RAKIT per pola_rakit
-  // Kalau user nanya tentang dirinya -> KAMU pelaku: Feedback, KAMU, KERJA, TUJUAN, Umpan
-  // Kalau user minta ditemenin -> AKU pelaku: Feedback, AKU, KERJA, KAMU, TUJUAN, Umpan
+  let hub=(DB.hubungan||[]).find(r=> normKeg(r.kegiatan)===kegiatan_menang);
+  let fragmen=hub?hub.contoh_fragmen:tujuan;
   let kerjaKata=cocok.find(x=>x.kelas==='kerja');
   let kerja=kerjaKata?kerjaKata.kata:'';
-  // Khusus Pesta: kerja dari input (pakai/memakai), kalau gak ada, pakai "pakai" dari kata user
-  if(kegiatan_menang==='Pesta'){
-    if(vl.includes('pakai')||vl.includes('memakai')) kerja='pakai';
-    else kerja='pakai';
+  if(kegiatan_menang==='PESTA'){
+    if(adaKata(vl,'pakai')||adaKata(vl,'memakai')) kerja='pakai'; else kerja='pakai';
   }
-  let kalimat='';
-  if(isNanya && (kegiatan_menang==='Pesta' || vl.includes('pakai') || vl.includes('memakai') || vl.includes('pakaian'))){
-    // Boleh, kamu pakai yang rapi aja, gimana menurut kamu? -> Feedback, KAMU, KERJA, TUJUAN, Umpan
-    // AKU gak dipake karena Mona bukan yang pakai, Mona cuma nyaranin lewat Feedback
-    kalimat=feedback+', kamu '+kerja+' '+tujuan+', '+umpan;
-  } else {
-    // Temenin: Hmm, aku temenin kamu makan dulu, mau yang mana?
-    // KERJA = temenin, tapi temenin bukan dari DB, jadi kita pakai kerja dari hubungan fragmen kalau ada
-    let hub=(DB.hubungan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan_menang.toUpperCase());
-    let fragmen=hub?hub.contoh_fragmen:tujuan;
-    // Kalau fragmen dari hubungan ada, pakai itu sebagai KERJA+TUJUAN, jangan ditambah rekomendasi lagi biar gak dobel
-    kalimat=feedback+', aku temenin kamu '+fragmen+', '+umpan;
-    // Kalau kegiatan Pesta tapi bukan nanya, tetap pakai saran
-    if(kegiatan_menang==='Pesta') kalimat=feedback+', kamu '+kerja+' '+tujuan+', '+umpan;
-  }
-  kalimat=kalimat.charAt(0).toUpperCase()+kalimat.slice(1);
-  // Bersihin dobel spasi / dobel koma
-  kalimat=kalimat.replace(/\s+/g,' ').replace(',,',',');
-  return { teks: kalimat, debug:'kegiatan='+kegiatan_menang+' | skor='+skor_menang+' | emosi='+(emosi||'-')+' | waktu='+waktu+' | tujuan='+tujuan+' | umpan='+umpan+' | belok='+isBelok+' (history='+lastKegiatan+') | nanya='+isNanya };
+  // Aturan AKU vs KAMU
+  let harusKamu = isNanya && (kegiatan_menang==='PESTA' || adaKata(vl,'pakai') || adaKata(vl,'memakai') || adaKata(vl,'pakaian'));
+  let harusAku = !harusKamu;
+  let ctx={waktuCocok, kegiatanSamaHistory, isBelok, harusKamu, harusAku};
+  // === BIKIN 5 CALON JAWABAN ===
+  let calon=[];
+  // Calon 1: KAMU + rekomendasi (buat Pesta, nanya pakaian) - Feedback, KAMU, KERJA, TUJUAN, Umpan
+  calon.push({ teks: feedback+', kamu '+kerja+' '+tujuan+', '+umpan, skorDasar: 60, pakaiAku:false, ikutBelok:true, dobel:false, sumber:'1:KAMU+rekomendasi' });
+  // Calon 2: AKU temenin + fragmen hubungan (buat temenin jalan/makan/tidur)
+  calon.push({ teks: feedback+', aku temenin kamu '+fragmen+', '+umpan, skorDasar: 60, pakaiAku:true, ikutBelok:true, dobel:false, sumber:'2:AKU+fragmen' });
+  // Calon 3: KAMU + sifat (rapi/nyaman) - kalau ada sifat di input, pake sifat itu
+  let sifatKata=cocok.find(x=>x.kelas==='sifat');
+  let sifat=sifatKata?sifatKata.kata:'rapi';
+  calon.push({ teks: feedback+', kamu '+kerja+' yang '+sifat+' aja, '+umpan, skorDasar: 50, pakaiAku:false, ikutBelok:true, dobel:false, sumber:'3:KAMU+sifat' });
+  // Calon 4: AKU + rekomendasi tempat (temenin + tempat)
+  calon.push({ teks: feedback+', aku temenin kamu ke '+tujuan+', '+umpan, skorDasar: 50, pakaiAku:true, ikutBelok:true, dobel:false, sumber:'4:AKU+tempat' });
+  // Calon 5: History style - kalau NYAMBUNG, pake gaya history, kalau BELOK, buang history
+  let teks5 = isBelok ? (feedback+', kamu '+kerja+' '+tujuan+', '+umpan) : (feedback+', aku temenin kamu '+fragmen+', '+umpan);
+  calon.push({ teks: teks5, skorDasar: 55, pakaiAku:!isBelok, ikutBelok:isBelok, dobel:false, sumber:'5:History/Belok' });
+  // Hitung persen tiap calon
+  calon.forEach(c=>{
+    c.persen=hitungPersen(c, ctx);
+    // Bersihin dobel spasi/koma
+    c.teks=c.teks.replace(/\s+/g,' ').replace(',,',',');
+    c.teks=c.teks.charAt(0).toUpperCase()+c.teks.slice(1);
+  });
+  // Urutkan, yang persen paling gede jadi final
+  calon.sort((a,b)=>b.persen-a.persen);
+  let final=calon[0];
+  let debug='kegiatan='+kegiatan_menang+' | skor='+skor_menang+' | emosi='+(emosi||'-')+' | waktu='+waktu+' | tujuan='+tujuan+' | belok='+isBelok+' (history='+lastKegiatan+') | nanya='+isNanya+' | harusKamu='+harusKamu;
+  return { teks: final.teks, debug, calon };
 }
 function kirim(){
   let v=document.getElementById('in').value.trim(); if(!v) return;
   let vl=v.toLowerCase();
   let d=document.createElement('div'); d.textContent='Kamu: '+v; document.getElementById('chat').appendChild(d);
   document.getElementById('in').value='';
-  let hasil=rakit(vl);
+  let hasil=rakit5(vl);
   let d2=document.createElement('div'); d2.textContent='Mona: '+hasil.teks; document.getElementById('chat').appendChild(d2);
+  if(hasil.calon && hasil.calon.length){
+    hasil.calon.forEach((c,i)=>{
+      let dc=document.createElement('div'); dc.className='calon';
+      dc.textContent=(i===0?'✅ FINAL ':'   ')+'['+c.sumber+' | '+c.persen+'%] '+c.teks;
+      document.getElementById('chat').appendChild(dc);
+    });
+  }
   let d3=document.createElement('div'); d3.style.opacity='0.5'; d3.style.fontSize='11px';
   d3.textContent='[rakit: '+hasil.debug+']';
   document.getElementById('chat').appendChild(d3);

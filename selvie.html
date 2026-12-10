@@ -1,40 +1,81 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona TEST</title>
-<style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}</style>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona V 3.3.2</title>
+<style>body{background:#0f172a;color:white;font-family:system-ui;padding:0;margin:0;display:flex;flex-direction:column;height:100dvh}#top{padding:12px;background:#020617;display:flex;justify-content:space-between}#top span{background:#2563eb;padding:4px 8px;border-radius:20px;font-size:11px}#log{padding:6px 12px;font-size:11px;color:#94a3b8}#chat{flex:1;overflow:auto;padding:12px}.msg{margin:8px 0;padding:10px;border-radius:12px;max-width:85%}.user{background:#1d4ed8;margin-left:auto}.bot{background:#1e293b}.row{display:flex;gap:8px;padding:10px}input{flex:1;padding:12px;background:#020617;color:white;border:1px solid #334155;border-radius:10px}button{padding:12px 18px;background:#2563eb;color:white;border:0;border-radius:10px}</style>
 </head>
 <body>
-<h3>Mona TEST - cuma 1 tabel</h3>
+<div id="top"><b>Mona</b><span>V 3.3.2</span></div>
 <div id="log">Menyambung...</div>
 <div id="chat"></div>
-<input id="in" placeholder="Ketik: jalan sore enaknya kemana" disabled>
-<button id="btn" disabled>Kirim</button>
+<div class="row"><input id="in" placeholder="Lagi nyambung..." disabled><button id="btn" disabled>Kirim</button></div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let REKO=[];
+let REKO=[], LEX=[];
+async function ambil(tabel){
+  document.getElementById('log').textContent='Ambil '+tabel+'...';
+  let r=await fetch(URL+'/rest/v1/'+tabel+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+  let txt=await r.text();
+  if(!r.ok) throw new Error(tabel+' '+r.status+' '+txt.slice(0,200));
+  return JSON.parse(txt);
+}
 async function mulai(){
   try{
-    document.getElementById('log').textContent='Ambil rekomendasi...';
-    let r=await fetch(URL+'/rest/v1/rekomendasi?select=*&limit=100',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
-    let txt=await r.text();
-    if(!r.ok){ document.getElementById('log').textContent='GAGAL: '+r.status+' '+txt; return; }
-    REKO=JSON.parse(txt);
-    document.getElementById('log').textContent='✅ Tersambung! Isi rekomendasi: '+REKO.length+' baris';
-    document.getElementById('in').disabled=false;
-    document.getElementById('btn').disabled=false;
-  }catch(e){ document.getElementById('log').textContent='GAGAL NETWORK: '+e.message; }
+    REKO=await ambil('rekomendasi');
+    LEX=await ambil('kata_lexicon');
+    document.getElementById('log').textContent='✅ Tersambung! '+LEX.length+' kata, '+REKO.length+' rekomendasi';
+    document.getElementById('in').disabled=false; document.getElementById('btn').disabled=false;
+    document.getElementById('in').placeholder='Ketik di sini...';
+  }catch(e){ document.getElementById('log').textContent='❌ GAGAL: '+e.message; }
+}
+function cariKegiatan(v){
+  v=' '+v.toLowerCase()+' ';
+  if(v.includes(' jalan ')||v.includes(' pergi ')||v.includes(' keluar ')||v.includes(' keliling ')) return 'Jalan';
+  if(v.includes(' makan ')||v.includes(' lapar ')||v.includes(' laper ')) return 'Makan';
+  if(v.includes(' tidur ')||v.includes(' ngantuk ')) return 'Tidur';
+  if(v.includes(' capek ')||v.includes(' lelah ')||v.includes(' pusing ')||v.includes(' sakit ')) return 'Badan';
+  return null;
+}
+function cariWaktu(v){
+  v=' '+v.toLowerCase()+' ';
+  if(v.includes(' pagi ')) return 'Pagi';
+  if(v.includes(' siang ')) return 'Siang';
+  if(v.includes(' sore ')) return 'Sore';
+  if(v.includes(' malam ')) return 'Malam';
+  return null;
 }
 function kirim(){
-  let v=document.getElementById('in').value.toLowerCase();
-  let d=document.createElement('div'); d.textContent='Kamu: '+v; document.getElementById('chat').appendChild(d);
-  let waktu='Sore'; if(v.includes('pagi')) waktu='Pagi'; if(v.includes('malam')) waktu='Malam'; if(v.includes('siang')) waktu='Siang';
-  let kegiatan='Jalan'; if(v.includes('makan')) kegiatan='Makan';
-  let row=REKO.find(x=>x.kegiatan===kegiatan && x.waktu===waktu);
-  let jawab=row ? 'Iya, aku temenin kamu '+kegiatan.toLowerCase()+' bentar, ke '+row.tempat.toLowerCase()+' aja, '+row.alasan.toLowerCase() : 'Belum ada di DB';
-  let d2=document.createElement('div'); d2.textContent='Mona: '+jawab; document.getElementById('chat').appendChild(d2);
+  let v=document.getElementById('in').value.trim(); if(!v) return;
+  let d=document.createElement('div'); d.className='msg user'; d.textContent=v; document.getElementById('chat').appendChild(d);
+  document.getElementById('in').value='';
+  let kegiatan=cariKegiatan(v);
+  let waktu=cariWaktu(v);
+  let jawab='';
+  if(!kegiatan){
+    if(v.toLowerCase().includes('cek')||v.toLowerCase().includes('halo')||v.toLowerCase().includes('hai')) jawab='Halo, aku Mona, mau cerita apa?';
+    else jawab='Cerita aja, aku dengerin, mau cerita apa?';
+  } else {
+    let nanyaTempat = v.toLowerCase().includes('kemana')||v.toLowerCase().includes('ke mana')||v.toLowerCase().includes('enaknya')||v.toLowerCase().includes('dimana')||v.toLowerCase().includes('di mana');
+    let reko=null;
+    if(nanyaTempat){
+      if(waktu) reko=REKO.find(x=>x.kegiatan===kegiatan && x.waktu===waktu);
+      if(!reko) reko=REKO.find(x=>x.kegiatan===kegiatan);
+    }
+    if(reko){
+      if(kegiatan==='Jalan') jawab='Iya, aku temenin kamu jalan bentar, ke '+reko.tempat.toLowerCase()+' aja, '+reko.alasan.toLowerCase()+', gimana, mau?';
+      else if(kegiatan==='Makan') jawab='Iya, aku temenin kamu makan '+reko.tempat.toLowerCase()+', mau yang mana?';
+      else jawab='Iya, aku temenin kamu '+kegiatan.toLowerCase()+' bentar, '+reko.tempat.toLowerCase()+', gimana?';
+    } else {
+      if(kegiatan==='Jalan') jawab='Iya, aku temenin kamu jalan bentar, mau jalan ke mana?';
+      else if(kegiatan==='Makan') jawab='Iya, aku temenin kamu makan dulu, mau makan apa?';
+      else if(kegiatan==='Tidur') jawab='Iya, aku temenin kamu tidur bentar, udah ngantuk ya?';
+      else jawab='Iya, aku temenin kamu istirahat bentar, capek ya?';
+    }
+  }
+  let d2=document.createElement('div'); d2.className='msg bot'; d2.textContent=jawab; document.getElementById('chat').appendChild(d2);
 }
 document.getElementById('btn').onclick=kirim;
+document.getElementById('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
 mulai();
 </script>
 </body>

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona TAMBAH 3</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona TAMBAH 4</title>
 <style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}</style>
 </head>
 <body>
-<h3>Mona TEST - 4 tabel</h3>
+<h3>Mona TEST - 5 tabel</h3>
 <div id="log">Menyambung...</div>
 <div id="chat"></div>
 <input id="in" placeholder="Ketik: jalan sore enaknya kemana" disabled>
@@ -12,7 +12,7 @@
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let REKO=[], LEX=[], POLA=[], HUB=[];
+let REKO=[], LEX=[], POLA=[], HUB=[], MOD=[];
 async function ambil(tabel){
   document.getElementById('log').textContent='Ambil '+tabel+'...';
   let r=await fetch(URL+'/rest/v1/'+tabel+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
@@ -25,7 +25,8 @@ async function mulai(){
     LEX=await ambil('kata_lexicon');
     POLA=await ambil('pola_rakit');
     HUB=await ambil('hubungan');
-    document.getElementById('log').textContent='✅ Tersambung! rekomendasi: '+REKO.length+', kata: '+LEX.length+', pola: '+POLA.length+', hubungan: '+HUB.length;
+    MOD=await ambil('modifiers');
+    document.getElementById('log').textContent='✅ Tersambung! rekomendasi: '+REKO.length+', kata: '+LEX.length+', pola: '+POLA.length+', hubungan: '+HUB.length+', modifiers: '+MOD.length;
     document.getElementById('in').disabled=false;
     document.getElementById('btn').disabled=false;
   }catch(e){ document.getElementById('log').textContent='❌ GAGAL: '+e.message; }

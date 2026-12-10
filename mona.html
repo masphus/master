@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona - Rakit Murni</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona - Rakit HARDCORE</title>
 <style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}#log{display:none;color:#fca5a5}#sambutan{display:none;color:#a7f3d0}</style>
 </head>
 <body>
@@ -14,15 +14,15 @@
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let DB={};
-async function ambil(tabel){
-  let r=await fetch(URL+'/rest/v1/'+tabel+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
-  if(!r.ok) throw new Error(tabel+' '+r.status);
+async function ambil(t){
+  let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+  if(!r.ok) throw new Error(t+' '+r.status);
   return await r.json();
 }
 async function mulai(){
   try{
-    DB.rekomendasi=await ambil('rekomendasi');
     DB.kata=await ambil('kata_lexicon');
+    DB.rekomendasi=await ambil('rekomendasi');
     DB.pola=await ambil('pola_rakit');
     DB.hubungan=await ambil('hubungan');
     DB.modifiers=await ambil('modifiers');
@@ -34,89 +34,70 @@ async function mulai(){
     document.getElementById('in').disabled=false;
     document.getElementById('btn').disabled=false;
   }catch(e){
-    let log=document.getElementById('log');
-    log.style.display='block';
-    log.textContent='❌ Gagal tersambung di: '+e.message;
+    let log=document.getElementById('log'); log.style.display='block'; log.textContent='❌ Gagal tersambung di: '+e.message;
   }
 }
-// AMBIL 1 BARIS DARI TABEL, BUKAN TEMPLATE DI CODE
-function ambilSatu(tabel, cocok){
-  let list=DB[tabel]||[];
-  let f=list.find(cocok);
-  if(f) return f;
-  return list[0]||null;
-}
-function nilai(row, keys){
-  for(let k of keys){ if(row && row[k]) return String(row[k]); }
-  return '';
-}
-// RAKIT MURNI: gabung potongan dari DB, bukan kalimat jadi
-function rakit(vl, cocok){
-  let kegiatans=cocok.map(x=> (x.kegiatan||'').toUpperCase());
-  let adaMakan=kegiatans.includes('MAKAN');
-  let adaTidur=kegiatans.includes('TIDUR');
-  let adaPesta=kegiatans.includes('PESTA');
-  let adaJalan=kegiatans.includes('JALAN');
-  let adaBadan=kegiatans.includes('BADAN');
-  let waktu='Sore'; if(vl.includes('pagi')) waktu='Pagi'; if(vl.includes('malam')) waktu='Malam'; if(vl.includes('siang')) waktu='Siang';
-  let kegiatan=adaPesta ? 'Pesta' : adaMakan ? 'Makan' : adaTidur ? 'Tidur' : adaBadan ? 'Badan' : adaJalan ? 'Jalan' : 'UMUM';
-  // 1. Umpan: ambil dari pola_umpan_balik, sesuai emosi / tanya
-  let umpanRow=null;
-  if(vl.includes('capek')||vl.includes('sedih')||vl.includes('galau')||vl.includes('sakit')) umpanRow=ambilSatu('umpan', r=> JSON.stringify(r).toLowerCase().includes('wah')||JSON.stringify(r).toLowerCase().includes('capek')||JSON.stringify(r).toLowerCase().includes('sedih'));
-  else if(vl.includes('hujan')||vl.includes('laper')||vl.includes('ngantuk')||vl.includes('pesta')||vl.includes('pakai')) umpanRow=ambilSatu('umpan', r=> JSON.stringify(r).toLowerCase().includes('hmm'));
-  else if(vl.includes('kemana')||vl.includes('enaknya')||vl.includes('apa')||vl.includes('harus')) umpanRow=ambilSatu('umpan', r=> JSON.stringify(r).toLowerCase().includes('boleh'));
-  else umpanRow=ambilSatu('umpan', ()=>true);
-  let umpan=nilai(umpanRow, ['umpan','teks','kalimat','isi','pola','nama']);
-  // 2. Pola rakit: ambil pola dasar dari pola_rakit
-  let polaRow=ambilSatu('pola', r=> JSON.stringify(r).toLowerCase().includes(kegiatan.toLowerCase()));
-  let pola=nilai(polaRow, ['pola','teks','kalimat','isi','nama']);
-  // 3. Hubungan: ambil kata hubung dari hubungan
-  let hubRow=ambilSatu('hubungan', ()=>true);
-  let hub=nilai(hubRow, ['kata','teks','hubungan','isi','nama']);
-  // 4. Modifier: ambil modifier sesuai waktu
-  let modRow=ambilSatu('modifiers', r=> JSON.stringify(r).toLowerCase().includes(waktu.toLowerCase()));
-  let mod=nilai(modRow, ['kata','teks','modifier','isi','nama']);
-  // 5. Rekomendasi: tempat + alasan dari rekomendasi
-  let reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan && x.waktu===waktu) || (DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan);
-  let tempat=reko ? reko.tempat : '';
-  let alasan=reko ? reko.alasan : '';
-  // 6. Penutup + Ajakan: ambil dari DB
-  let tutupRow=ambilSatu('penutup', ()=>true);
-  let tutup=nilai(tutupRow, ['penutup','teks','kalimat','isi','nama']);
-  let ajakRow=ambilSatu('ajakan', ()=>true);
-  let ajak=nilai(ajakRow, ['ajakan','teks','kalimat','isi','nama']);
-  // 7. RAKIT: gabung potongan, buang yang kosong, bukan template kalimat jadi
-  let potongan=[umpan, pola, hub, mod, tempat, alasan, tutup, ajak].map(s=>s.trim()).filter(s=>s.length>0);
-  // Kalau DB kosong / potongan kurang, jangan bikin template, gabung kata yang dikenal aja
-  if(potongan.length<3){
-    let kataDikenal=cocok.map(x=>x.kata).join(' ');
-    potongan=[umpan, kataDikenal, tutup, ajak].map(s=>String(s||'').trim()).filter(s=>s.length>0);
+// HARDCORE: pola_rakit ngobrol = Feedback, AKU, KERJA, KAMU, TUJUAN, Umpan balik
+// AKU = "aku", KAMU = "kamu", KERJA+TUJUAN = contoh_fragmen dari hubungan, Umpan = pertanyaan dari pola_umpan_balik
+function rakitHardcore(vl){
+  // 1. Cari emosi + kegiatan dari kata_lexicon + modifiers
+  let cocok=(DB.kata||[]).filter(r=> r.kata && vl.includes(r.kata.toLowerCase()));
+  let kegiatans=cocok.map(x=>(x.kegiatan||'').toUpperCase());
+  let kegiatan=kegiatans.includes('PESTA')?'Pesta':kegiatans.includes('MAKAN')?'Makan':kegiatans.includes('TIDUR')?'Tidur':kegiatans.includes('BADAN')?'Badan':kegiatans.includes('JALAN')?'Jalan':'Umum';
+  // Emosi dari hubungan: LAPAR, NGANTUK, CAPEK, PANAS, SEDIH, PEGEL
+  let emosi='UMUM';
+  if(vl.includes('laper')||vl.includes('lapar')||vl.includes('perut')) emosi='LAPAR';
+  else if(vl.includes('ngantuk')||vl.includes('mata')) emosi='NGANTUK';
+  else if(vl.includes('capek')||vl.includes('lelah')||vl.includes('pusing')) emosi='CAPEK';
+  else if(vl.includes('panas')||vl.includes('hujan')) emosi='PANAS';
+  else if(vl.includes('sedih')||vl.includes('galau')||vl.includes('bosen')||vl.includes('bosan')) emosi='SEDIH';
+  else if(vl.includes('pegel')||vl.includes('sakit')) emosi='PEGEL';
+  // 2. Modifiers: gak tau = deket_nanya, banget/parah/pasti/beneran = +2
+  let isNanya = vl.includes('gak tau')||vl.includes('ga tau')||vl.includes('kemana')||vl.includes('enaknya')||vl.includes('apa')||vl.includes('harus')||vl.includes('gimana');
+  let mods=(DB.modifiers||[]).filter(r=> r.kata && vl.includes(r.kata.toLowerCase()));
+  // 3. PENUTUP: kalau makasih / bye / tidur, pola = Feedback + Penutup, DILARANG nanya balik
+  if(vl.includes('makasih')||vl.includes('thanks')||vl.includes('bye')||vl.includes('dadah')){
+    let kondisi=vl.includes('makasih')||vl.includes('thanks')?'makasih':vl.includes('bye')||vl.includes('dadah')?'bye':'umum';
+    let row=(DB.penutup||[]).find(r=>r.kondisi===kondisi) || (DB.penutup||[]).find(r=>r.kondisi==='umum');
+    let feedback = kondisi==='makasih' ? 'Sama-sama' : kondisi==='bye' ? 'Oke' : 'Halo';
+    // Feedback + Penutup, tanpa Umpan balik, tanpa Ajakan
+    return { teks: feedback+', '+(row?row.teks:''), pola:'penutup', emosi, kegiatan, mods:mods.map(m=>m.kata).join(',') };
   }
-  let kalimat=potongan.join(' ');
-  // Rapikan kapital + tanda baca doang, bukan ganti isi
+  // 4. Feedback: dari emosi, bukan template
+  let feedback='Oh';
+  if(emosi==='CAPEK'||emosi==='SEDIH'||emosi==='PEGEL') feedback='Wah';
+  else if(emosi==='LAPAR'||emosi==='NGANTUK'||emosi==='PANAS') feedback='Hmm';
+  else if(isNanya) feedback='Boleh';
+  // 5. KERJA + TUJUAN: dari hubungan, cari emosi + kegiatan persis
+  let hub=(DB.hubungan||[]).find(r=> (r.emosi||'').toUpperCase()===emosi && (r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
+  if(!hub) hub=(DB.hubungan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
+  let fragmen=hub ? hub.contoh_fragmen : '';
+  // Kalau fragmen kosong (misal Pesta gak ada di hubungan), jangan ngarang, pakai kegiatan + rekomendasi aja
+  if(!fragmen){
+    let reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan);
+    fragmen = reko ? reko.tempat+' '+reko.alasan : kegiatan.toLowerCase();
+  }
+  // 6. Umpan balik: dari pola_umpan_balik, cari kegiatan persis
+  let umpanRow=(DB.umpan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
+  let umpan=umpanRow ? umpanRow.pertanyaan : 'gimana menurut kamu?';
+  // 7. RAKIT: Feedback, AKU, KERJA, KAMU, TUJUAN, Umpan balik
+  // AKU = "aku", KAMU = "kamu", KERJA+TUJUAN = fragmen dari hubungan
+  // Contoh hasil: "Hmm, aku makan dulu, mau yang mana?" -> Feedback=Hmm, AKU=aku, KERJA+TUJUAN=makan dulu, Umpan=mau yang mana?
+  // Kami tidak pakai KAMU kalau fragmen sudah mengandung objek, sesuai contoh_fragmen di DB
+  let kalimat = feedback+', aku '+fragmen+', '+umpan;
   kalimat=kalimat.charAt(0).toUpperCase()+kalimat.slice(1);
-  if(!kalimat.endsWith('?') && !kalimat.endsWith('.')) kalimat+='?';
-  return kalimat;
+  return { teks: kalimat, pola:'ngobrol', emosi, kegiatan, fragmen, umpan, mods:mods.map(m=>m.kata).join(',') };
 }
 function kirim(){
   let v=document.getElementById('in').value.trim(); if(!v) return;
   let vl=v.toLowerCase();
   let d=document.createElement('div'); d.textContent='Kamu: '+v; document.getElementById('chat').appendChild(d);
   document.getElementById('in').value='';
-  // Cari kata di DB
-  let cocok=[];
-  for(let row of DB.kata||[]){ if(row.kata && vl.includes(row.kata.toLowerCase())) cocok.push(row); }
-  cocok.sort((a,b)=> (b.skor||0)-(a.skor||0));
-  let jawab='';
-  if(cocok.length===0){
-    if(vl.includes('cek')||vl.includes('halo')||vl.includes('hai')) jawab='Halo';
-    else jawab=rakit(vl, [{kata:v, kegiatan:'UMUM'}]);
-  } else {
-    jawab=rakit(vl, cocok);
-  }
-  let d2=document.createElement('div'); d2.textContent='Mona: '+jawab; document.getElementById('chat').appendChild(d2);
-  // Debug rakit, biar keliatan potongannya dari mana, bukan template
-  let d3=document.createElement('div'); d3.style.opacity='0.5'; d3.style.fontSize='11px'; d3.textContent='[rakit dari DB: kata='+cocok.map(x=>x.kata).join(', ')+']'; document.getElementById('chat').appendChild(d3);
+  let hasil=rakitHardcore(vl);
+  let d2=document.createElement('div'); d2.textContent='Mona: '+hasil.teks; document.getElementById('chat').appendChild(d2);
+  let d3=document.createElement('div'); d3.style.opacity='0.5'; d3.style.fontSize='11px';
+  d3.textContent='[rakit: pola='+hasil.pola+' | emosi='+hasil.emosi+' | kegiatan='+hasil.kegiatan+' | fragmen dari hubungan='+hasil.fragmen+' | umpan dari pola_umpan_balik='+hasil.umpan+' | modifiers='+hasil.mods+']';
+  document.getElementById('chat').appendChild(d3);
 }
 document.getElementById('btn').onclick=kirim;
 document.getElementById('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});

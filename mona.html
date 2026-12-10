@@ -3,75 +3,146 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mas Phus AI v2</title>
+<title>Mas Phus AI - Database Lama</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
-#DB{padding:8px 12px;font-size:12px;color:#fbbf24;background:#020617;white-space:pre-wrap;word-break:break-all}
-#chat{padding:12px;height:62vh;overflow:auto}
+#ERR{display:none;padding:8px 12px;font-size:12px;background:#7f1d1d;color:#fecaca;white-space:pre-wrap}
+#chat{padding:12px;height:72vh;overflow:auto}
 .msg{margin:8px 0;padding:10px 12px;border-radius:12px;max-width:85%}
 .user{background:#1d4ed8;margin-left:auto;color:white}
 .bot{background:#1e293b}
 .row{display:flex;gap:8px;padding:10px;position:sticky;bottom:0;background:#0f172a}
 input{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:white}
 button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:white;font-weight:700}
+button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="DB">DB: loading...</div>
+<div id="ERR"></div>
 <div id="chat"></div>
 <div class="row">
-<input id="in" placeholder="Ketik di sini..." autocomplete="off">
-<button id="btn">Kirim</button>
+<input id="in" placeholder="Lagi nyambung ke database..." autocomplete="off" disabled>
+<button id="btn" disabled>Kirim</button>
 </div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let LEX=[], PEMBUKA={}, INTI={}, PENUTUP=[];
+let LEX=[], EMOSI=[];
 const $=id=>document.getElementById(id);
-function rnd(a){return a[Math.floor(Math.random()*a.length)]}
-async function getTable(name){
-  const r=await fetch(URL+'/rest/v1/'+name+'?select=*&limit=1000',{headers:{'apikey':KEY}});
+
+function showErr(msg){ const e=$('ERR'); e.style.display='block'; e.textContent=msg; }
+function hideErr(){ $('ERR').style.display='none'; }
+
+function selamatWaktu(){
+  const h=new Date().getHours();
+  if(h>=4 && h<11) return 'pagi';
+  if(h>=11 && h<15) return 'siang';
+  if(h>=15 && h<18) return 'sore';
+  return 'malam';
+}
+
+// Basa-basi dari kata_emosi, bukan template kalimat
+function basaBasi(emosi){
+  const map={
+    Capek:'capek ya? istirahat dulu bentar',
+    GakEnak:'badannya gak enak ya?',
+    Laper:'laper ya?',
+    Gabut:'lagi gabut ya?',
+    Bete:'lagi bete ya?',
+    Sedih:'lagi sedih ya?',
+    Seneng:'lagi seneng ya?',
+    Males:'lagi males ya?',
+    Males2:'lagi mager ya?'
+  };
+  return map[emosi] || 'apa kabar?';
+}
+
+async function getTable(table, select){
+  let r;
+  try{
+    r=await fetch(URL+'/rest/v1/'+table+'?select='+select+'&limit=500',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+  }catch(e){
+    throw new Error('PENJAGA / NETWORK: Gak bisa nyambung ke Supabase. Cek internet. | '+e.message);
+  }
   const txt=await r.text();
-  if(!r.ok) throw new Error(name+' '+r.status+' '+txt);
+  if(r.status===401) throw new Error('ANON: Key anon salah / expired. Cek KEY di script.');
+  if(r.status===403) throw new Error('POLISI / RLS: Policy nge-block SELECT. Buka RLS untuk SELECT di tabel '+table+'.');
+  if(!r.ok) throw new Error('DB: '+table+' '+r.status+' '+txt);
   return JSON.parse(txt);
 }
+
 async function loadDB(){
- try{
-  LEX=await getTable('v2_lexicon');
-  const p=await getTable('v2_pembuka');
-  const i=await getTable('v2_inti');
-  PENUTUP=await getTable('v2_penutup');
-  p.forEach(x=>{(PEMBUKA[x.emosi]=PEMBUKA[x.emosi]||[]).push(x.teks)});
-  i.forEach(x=>{(INTI[x.kegiatan]=INTI[x.kegiatan]||[]).push(x.teks)});
-  $('DB').textContent='DB v2 loaded: '+LEX.length+' lexicon, '+Object.keys(INTI).length+' kegiatan';
- }catch(err){$('DB').textContent='DB ERROR: '+err.message+' | Pastikan SQL v2 sudah di-RUN';}
+  try{
+    // Enteng: cuma ambil kolom yang perlu, bukan select=*
+    LEX=await getTable('kata_lexicon','kata,kegiatan,skor');
+    EMOSI=await getTable('kata_emosi','kata,emosi');
+    // Urut terpanjang dulu biar "badan capek" menang lawan "badan" doang
+    LEX.sort((a,b)=>b.kata.length-a.kata.length);
+    EMOSI.sort((a,b)=>b.kata.length-a.kata.length);
+    hideErr();
+    $('in').disabled=false; $('btn').disabled=false;
+    $('in').placeholder='Ketik di sini...';
+  }catch(err){ showErr(err.message); }
 }
-function jawab(teks){
-  const t=teks.toLowerCase();
-  let emosi='Netral', skor={};
-  LEX.forEach(r=>{
-    if(t.includes(r.kata)){
-      if(r.jenis=='emosi') emosi=r.target;
-      else skor[r.target]=(skor[r.target]||0)+(r.skor||1);
-    }
-  });
-  const urut=Object.keys(skor).sort((a,b)=>skor[b]-skor[a]);
-  const pembuka=rnd(PEMBUKA[emosi]||PEMBUKA['Netral']||['hmm']);
-  const penutup=rnd(PENUTUP.length?PENUTUP.map(x=>x.teks):['gimana?']);
-  let rakit=[];
-  if(urut.length>1){
-    if(INTI['Konflik']) rakit.push(rnd(INTI['Konflik']));
-    if(INTI[urut[0]]) rakit.push(rnd(INTI[urut[0]]));
-    if(INTI[urut[1]]) rakit.push(rnd(INTI[urut[1]]));
-  }else if(urut.length==1){
-    if(INTI[urut[0]]) rakit.push(rnd(INTI[urut[0]]));
-  }else{
-    rakit.push('kata itu belum aku kenal, coba ngomong lain');
+
+function cari(teks, list){
+  const t=' '+teks.toLowerCase()+' ';
+  let ketemu=[];
+  for(const r of list){
+    const kata=r.kata.toLowerCase();
+    // Batas kata, bukan includes mentah
+    const re=new RegExp('(^|[^a-z])'+kata.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)');
+    if(re.test(t)) ketemu.push(r);
   }
-  return pembuka+' '+rakit.join(' ')+' '+penutup;
+  return ketemu;
 }
+
+function jawab(teks){
+  const emosiKetemu=cari(teks, EMOSI);
+  const emosi=emosiKetemu.length? emosiKetemu[0].emosi : null;
+
+  const lexKetemu=cari(teks, LEX);
+  // Jumlah skor per kegiatan, kayak di history: Badan 25, Jalan 10, dll
+  let skor={};
+  lexKetemu.forEach(r=>{ skor[r.kegiatan]=(skor[r.kegiatan]||0)+(r.skor||0); });
+  const urut=Object.keys(skor).sort((a,b)=>skor[b]-skor[a]);
+  const menang=urut[0]||null;
+  const totalSkor=menang? skor[menang] : 0;
+
+  const pembuka='Hai, selamat '+selamatWaktu()+', '+basaBasi(emosi);
+  let inti='';
+  if(menang){
+    // Rakit dari kata, bukan template
+    // Contoh: "kedeteksi kata: jalan (Jalan, skor 10)"
+    const kataList=lexKetemu.filter(x=>x.kegiatan===menang).map(x=>x.kata).join(', ');
+    inti='kedeteksi kata: '+kataList+' -> kegiatan '+menang;
+  }else{
+    inti='kata itu belum aku kenal, coba ngomong lain';
+  }
+  const jawaban=pembuka+'. '+inti+'.';
+  return {jawaban, menang, totalSkor};
+}
+
+async function simpanKeHistory(teksAsli, menang, skor, saran){
+  // Ingatan langsung ke database, bukan ke script / localStorage
+  try{
+    await fetch(URL+'/rest/v1/history',{
+      method:'POST',
+      headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
+      body:JSON.stringify([{user_id:'anon', teks_asli:teksAsli, kegiatan_menang:menang, skor:skor, saran_dikasih:saran}])
+    });
+  }catch(e){ /* ingatan gagal, jangan bikin chat crash */ }
+}
+
 function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
-async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';add(jawab(v),'bot');}
+
+async function kirim(){
+  const v=$('in').value.trim(); if(!v) return;
+  add(v,'user'); $('in').value='';
+  const hasil=jawab(v);
+  add(hasil.jawaban,'bot');
+  simpanKeHistory(v, hasil.menang, hasil.totalSkor, hasil.jawaban);
+}
 $('btn').onclick=kirim;
 $('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
 loadDB();

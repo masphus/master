@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona TAMBAH 6</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona FINAL FIX</title>
 <style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}</style>
 </head>
 <body>
-<h3>Mona TEST - 7 tabel</h3>
+<h3>Mona FINAL FIX - 8 tabel, gak Iya terus</h3>
 <div id="log">Menyambung...</div>
 <div id="chat"></div>
 <input id="in" placeholder="Ketik: jalan sore enaknya kemana" disabled>
@@ -12,7 +12,7 @@
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let REKO=[], LEX=[], POLA=[], HUB=[], MOD=[], UMPAN=[], PENUTUP=[];
+let REKO=[], LEX=[], POLA=[], HUB=[], MOD=[], UMPAN=[], PENUTUP=[], AJAKAN=[];
 async function ambil(tabel){
   document.getElementById('log').textContent='Ambil '+tabel+'...';
   let r=await fetch(URL+'/rest/v1/'+tabel+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
@@ -28,10 +28,20 @@ async function mulai(){
     MOD=await ambil('modifiers');
     UMPAN=await ambil('pola_umpan_balik');
     PENUTUP=await ambil('pola_penutup');
-    document.getElementById('log').textContent='✅ Tersambung! rekomendasi: '+REKO.length+', kata: '+LEX.length+', pola: '+POLA.length+', hubungan: '+HUB.length+', modifiers: '+MOD.length+', umpan: '+UMPAN.length+', penutup: '+PENUTUP.length;
+    AJAKAN=await ambil('pola_ajakan');
+    document.getElementById('log').textContent='✅ Tersambung 8 tabel! rekomendasi: '+REKO.length+', kata: '+LEX.length+', pola: '+POLA.length+', hubungan: '+HUB.length+', modifiers: '+MOD.length+', umpan: '+UMPAN.length+', penutup: '+PENUTUP.length+', ajakan: '+AJAKAN.length;
     document.getElementById('in').disabled=false;
     document.getElementById('btn').disabled=false;
   }catch(e){ document.getElementById('log').textContent='❌ GAGAL: '+e.message; }
+}
+function feedback(vl, kegiatan, nanya){
+  if(vl.includes('cek')||vl.includes('halo')||vl.includes('hai')) return 'Halo';
+  if(vl.includes('capek')||vl.includes('lelah')||vl.includes('pusing')||vl.includes('sakit')||vl.includes('sedih')||vl.includes('galau')) return 'Wah';
+  if(vl.includes('hujan')||vl.includes('laper')||vl.includes('lapar')||vl.includes('ngantuk')) return 'Hmm';
+  if(nanya) return 'Boleh';
+  if(vl.includes('makasih')||vl.includes('thanks')) return 'Sama-sama';
+  if(vl.includes('bye')||vl.includes('dadah')||vl.includes('tidur')) return 'Oke';
+  return 'Oh';
 }
 function kirim(){
   let v=document.getElementById('in').value.trim(); if(!v) return;
@@ -40,23 +50,33 @@ function kirim(){
   document.getElementById('in').value='';
   let jawab='';
   let adaJalan = vl.includes('jalan')||vl.includes('pergi')||vl.includes('keluar');
-  let adaMakan = vl.includes('makan')||vl.includes('lapar')||vl.includes('laper');
-  if(!adaJalan && !adaMakan){
+  let adaMakan = vl.includes('makan')||vl.includes('lapar')||vl.includes('laper')||vl.includes('perut');
+  let adaCapek = vl.includes('capek')||vl.includes('lelah')||vl.includes('pusing')||vl.includes('sakit');
+  let adaTidur = vl.includes('tidur')||vl.includes('ngantuk')||vl.includes('mata');
+  // KHUSUS: laper + ngantuk barengan, jangan pilih 1 doang
+  if(adaMakan && adaTidur){
+    jawab='Hmm, perut laper tapi mata ngantuk ya, makan dulu bentar aja, abis itu tidur, gimana?';
+  } else if(!adaJalan && !adaMakan && !adaCapek && !adaTidur){
     if(vl.includes('cek')||vl.includes('halo')||vl.includes('hai')) jawab='Halo, aku Mona, mau cerita apa?';
+    else if(vl.includes('makasih')||vl.includes('thanks')) jawab='Sama-sama, senang bisa temenin kamu!';
     else jawab='Cerita aja, aku dengerin, mau cerita apa?';
   } else {
     let waktu='Sore'; if(vl.includes('pagi')) waktu='Pagi'; if(vl.includes('malam')) waktu='Malam'; if(vl.includes('siang')) waktu='Siang';
-    let kegiatan=adaMakan ? 'Makan' : 'Jalan';
+    let kegiatan=adaMakan ? 'Makan' : adaTidur ? 'Tidur' : adaCapek ? 'Badan' : 'Jalan';
     let nanya = vl.includes('kemana')||vl.includes('enaknya')||vl.includes('bagusnya')||vl.includes('bagus')||vl.includes('dimana')||vl.includes(' apa');
+    let fb=feedback(vl, kegiatan, nanya);
     let row=null;
-    if(nanya) row=REKO.find(x=>x.kegiatan===kegiatan && x.waktu===waktu) || REKO.find(x=>x.kegiatan===kegiatan);
+    if(nanya && (kegiatan==='Jalan'||kegiatan==='Makan')) row=REKO.find(x=>x.kegiatan===kegiatan && x.waktu===waktu) || REKO.find(x=>x.kegiatan===kegiatan);
     if(row){
-      if(kegiatan==='Jalan') jawab='Iya, aku temenin kamu jalan bentar, ke '+row.tempat.toLowerCase()+' aja, '+row.alasan.toLowerCase()+', gimana, mau?';
-      else jawab='Iya, aku temenin kamu makan '+row.tempat.toLowerCase()+', mau yang mana?';
+      if(kegiatan==='Jalan') jawab=fb+', aku temenin kamu jalan bentar, ke '+row.tempat.toLowerCase()+' aja, '+row.alasan.toLowerCase()+', gimana, mau?';
+      else jawab=fb+', aku temenin kamu makan '+row.tempat.toLowerCase()+', mau yang mana?';
     } else {
-      if(kegiatan==='Jalan') jawab='Iya, aku temenin kamu jalan bentar, mau jalan ke mana?';
-      else jawab='Iya, aku temenin kamu makan dulu, mau makan apa?';
+      if(kegiatan==='Jalan') jawab=fb+', aku temenin kamu jalan bentar, mau jalan ke mana?';
+      else if(kegiatan==='Makan') jawab=fb+', aku temenin kamu makan dulu, mau makan apa?';
+      else if(kegiatan==='Tidur') jawab=fb+', aku temenin kamu tidur bentar, udah ngantuk ya?';
+      else jawab=fb+', aku temenin kamu istirahat bentar, capek ya?';
     }
+    jawab=jawab.replace('Wah, aku temenin','Wah, capek ya, aku temenin').replace('Hmm, aku temenin','Hmm, aku temenin');
   }
   let d2=document.createElement('div'); d2.textContent='Mona: '+jawab; document.getElementById('chat').appendChild(d2);
 }

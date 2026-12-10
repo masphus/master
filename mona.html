@@ -31,7 +31,7 @@ button:disabled{opacity:.5}
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let LEX=[], EMOSI=[];
+let LEX=[], EMOSI=[], TUJUAN=[], SIFAT=[], GAYA=[], KEYW=[], MOD=[];
 const $=id=>document.getElementById(id);
 function showErr(m){const e=$('ERR');e.style.display='block';e.textContent=m;}
 function hideErr(){$('ERR').style.display='none';}
@@ -39,7 +39,7 @@ function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi
 async function getTable(t,s){
   let r;
   try{r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});}
-  catch(e){throw new Error('NETWORK: Gak bisa nyambung. | '+e.message);}
+  catch(e){throw new Error('NETWORK: '+e.message);}
   const txt=await r.text();
   if(r.status===401) throw new Error('ANON: Key salah.');
   if(r.status===403) throw new Error('RLS: Policy nge-block SELECT di '+t);
@@ -48,10 +48,16 @@ async function getTable(t,s){
 }
 async function loadDB(){
   try{
-    LEX=await getTable('kata_lexicon','kata,kelas,skor,info');
-    EMOSI=await getTable('kata_emosi','kata,emosi,skor');
-    LEX.sort((a,b)=>b.kata.length-a.kata.length);
-    EMOSI.sort((a,b)=>b.kata.length-a.kata.length);
+    [LEX,EMOSI,TUJUAN,SIFAT,GAYA,KEYW,MOD]=await Promise.all([
+      getTable('kata_lexicon','kata,kelas,skor,info'),
+      getTable('kata_emosi','kata,emosi,skor'),
+      getTable('kata_tujuan','kata,tujuan,skor'),
+      getTable('kata_sifat','kata,sifat,skor'),
+      getTable('kata_gaya','kata,gaya,skor'),
+      getTable('keywords','kata,kegiatan,skor'),
+      getTable('modifiers','kata,efek')
+    ]);
+    [LEX,EMOSI,TUJUAN,SIFAT,GAYA,KEYW].forEach(a=>a.sort((x,y)=>y.kata.length-x.kata.length));
     hideErr();$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
   }catch(e){showErr(e.message);}
 }
@@ -65,31 +71,22 @@ function cari(teks,list){
 }
 function jawab(teks){
   const t=teks.toLowerCase();
-  // 1. Ambil semua fragmen dari database, bukan 1 template
-  let fragmen=cari(teks,LEX).filter(x=>x.info).map(x=>({kata:x.kata,kelas:x.kelas,skor:x.skor,info:x.info.trim()}));
-  // Buang duplikat fragmen yang sama, misal "Panas ya" dobel
-  let seen=new Set(); fragmen=fragmen.filter(x=>{let k=x.info.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
-  // Urut skor tertinggi
-  fragmen.sort((a,b)=>b.skor-a.skor);
-  // Ambil maks 2 fragmen, biar gak kepanjangan. Contoh: Panas ya + makan dulu
-  let pilih=fragmen.slice(0,2);
-  let emo=cari(teks,EMOSI);
-  let menang=pilih.length?pilih[0].kelas:null;
-  let totalSkor=pilih.length?pilih[0].skor:0;
+  // BINARI + RUMUS: skor = sum(binari * skor)
+  let skorTujuan={}; cari(t,TUJUAN).forEach(r=>skorTujuan[r.tujuan]=(skorTujuan[r.tujuan]||0)+(r.skor||1));
+  cari(t,KEYW).forEach(r=>skorTujuan[r.kegiatan]=(skorTujuan[r.kegiatan]||0)+(r.skor||1));
+  let menang=Object.keys(skorTujuan).sort((a,b)=>skorTujuan[b]-skorTujuan[a])[0]||null;
+  let totalSkor=menang?skorTujuan[menang]:0;
+  let emo=cari(t,EMOSI);
   let p='Hai, selamat '+selamatWaktu();
+  // RANGKAI FRAGMEN dari kata_lexicon, BUKAN tempel template
+  let fragmen=cari(t,LEX).filter(x=>x.info).map(x=>({info:x.info.trim(),skor:x.skor||1}));
+  let seen=new Set(); fragmen=fragmen.filter(x=>{let k=x.info.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
+  fragmen.sort((a,b)=>b.skor-a.skor);
+  let pilih=fragmen.slice(0,2);
   let jawaban='';
-  // 2. RANGKAI: Sapaan + Fragmen1 + Fragmen2
-  // Contoh: Hai, selamat siang, Panas ya, makan dulu.
-  if(pilih.length===0 && emo.length){
-    jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
-  }else if(pilih.length===0){
-    jawaban=p+'.';
-  }else{
-    // Kalau cuma sapaan doang, misal "hallo", jangan dirangkai aneh-aneh
-    let cumaSapaan=pilih.length===1 && ['hallo','halo','selamat pagi','apa kabar'].includes(pilih[0].kata);
-    if(cumaSapaan) jawaban=p+', '+pilih[0].info+'.';
-    else jawaban=p+', '+pilih.map(x=>x.info).join(', ')+'.';
-  }
+  if(pilih.length===0 && emo.length) jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
+  else if(pilih.length===0) jawaban=p+'.';
+  else jawaban=p+', '+pilih.map(x=>x.info).join(', ')+'.';
   return{jawaban,menang,totalSkor};
 }
 async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}

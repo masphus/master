@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mas Phus AI - Database Lama</title>
+<title>Mas Phus AI - Database Bersih</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
 #ERR{display:none;padding:8px 12px;font-size:12px;background:#7f1d1d;color:#fecaca;white-space:pre-wrap}
@@ -29,117 +29,57 @@ const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let LEX=[], EMOSI=[];
 const $=id=>document.getElementById(id);
-
-function showErr(msg){ const e=$('ERR'); e.style.display='block'; e.textContent=msg; }
-function hideErr(){ $('ERR').style.display='none'; }
-
-function selamatWaktu(){
-  const h=new Date().getHours();
-  if(h>=4 && h<11) return 'pagi';
-  if(h>=11 && h<15) return 'siang';
-  if(h>=15 && h<18) return 'sore';
-  return 'malam';
-}
-
-function basaBasi(emosi){
-  const map={
-    Capek:'capek ya? istirahat dulu bentar',
-    GakEnak:'badannya gak enak ya?',
-    Laper:'laper ya?',
-    Gabut:'lagi gabut ya?',
-    Bete:'lagi bete ya?',
-    Sedih:'lagi sedih ya?',
-    Seneng:'lagi seneng ya?',
-    Males:'lagi males ya?'
-  };
-  return map[emosi] || 'apa kabar?';
-}
-
-async function getTable(table, select){
+function showErr(m){const e=$('ERR');e.style.display='block';e.textContent=m;}
+function hideErr(){$('ERR').style.display='none';}
+function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<18)return 'sore';return 'malam';}
+async function getTable(t,s){
   let r;
-  try{
-    r=await fetch(URL+'/rest/v1/'+table+'?select='+select+'&limit=500',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
-  }catch(e){
-    throw new Error('PENJAGA / NETWORK: Gak bisa nyambung ke Supabase. Cek internet. | '+e.message);
-  }
+  try{r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});}
+  catch(e){throw new Error('NETWORK: Gak bisa nyambung. | '+e.message);}
   const txt=await r.text();
-  if(r.status===401) throw new Error('ANON: Key anon salah / expired. Cek KEY di script.');
-  if(r.status===403) throw new Error('POLISI / RLS: Policy nge-block SELECT. Buka RLS untuk SELECT di tabel '+table+'.');
-  if(!r.ok) throw new Error('DB: '+table+' '+r.status+' '+txt);
+  if(r.status===401) throw new Error('ANON: Key salah.');
+  if(r.status===403) throw new Error('RLS: Policy nge-block SELECT di '+t);
+  if(!r.ok) throw new Error('DB: '+t+' '+r.status+' '+txt);
   return JSON.parse(txt);
 }
-
 async function loadDB(){
   try{
-    // FIX: kata_lexicon pake kolom KELAS, bukan kegiatan
     LEX=await getTable('kata_lexicon','kata,kelas,skor,info');
-    EMOSI=await getTable('kata_emosi','kata,emosi');
+    EMOSI=await getTable('kata_emosi','kata,emosi,skor');
     LEX.sort((a,b)=>b.kata.length-a.kata.length);
     EMOSI.sort((a,b)=>b.kata.length-a.kata.length);
-    hideErr();
-    $('in').disabled=false; $('btn').disabled=false;
-    $('in').placeholder='Ketik di sini...';
-  }catch(err){ showErr(err.message); }
+    hideErr();$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
+  }catch(e){showErr(e.message);}
 }
-
-function cari(teks, list){
-  const t=' '+teks.toLowerCase()+' ';
-  let ketemu=[];
+function cari(teks,list){
+  const t=' '+teks.toLowerCase()+' ';let k=[];
   for(const r of list){
-    const kata=(r.kata||'').toLowerCase();
-    if(!kata) continue;
+    const kata=(r.kata||'').toLowerCase();if(!kata)continue;
     const re=new RegExp('(^|[^a-z])'+kata.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z]|$)');
-    if(re.test(t)) ketemu.push(r);
-  }
-  return ketemu;
+    if(re.test(t))k.push(r);
+  }return k;
 }
-
 function jawab(teks){
-  const emosiKetemu=cari(teks, EMOSI);
-  const emosi=emosiKetemu.length? emosiKetemu[0].emosi : null;
-
-  const lexKetemu=cari(teks, LEX);
-  let skor={};
-  // FIX: pake r.kelas
-  lexKetemu.forEach(r=>{ skor[r.kelas]=(skor[r.kelas]||0)+(r.skor||0); });
-  const urut=Object.keys(skor).sort((a,b)=>skor[b]-skor[a]);
-  const menang=urut[0]||null;
-  const totalSkor=menang? skor[menang] : 0;
-
-  const pembuka='Hai, selamat '+selamatWaktu()+', '+basaBasi(emosi);
-  let inti='';
-  if(menang){
-    const kataList=lexKetemu.filter(x=>x.kelas===menang).map(x=>x.kata).join(', ');
-    inti='kedeteksi kata: '+kataList+' -> kegiatan '+menang;
-  }else{
-    inti='kata itu belum aku kenal, coba ngomong lain';
-  }
-  const jawaban=pembuka+'. '+inti+'.';
-  return {jawaban, menang, totalSkor};
+  let t=teks.toLowerCase().replace(/[?!.]/g,' ').trim();
+  const sapaan=['hallo','halo','hai','hi','selamat pagi','selamat siang','selamat sore','selamat malam','apa kabar','kabar'];
+  let sisa=' '+t+' ';sapaan.forEach(k=>{sisa=sisa.replaceAll(' '+k+' ',' ');});sisa=sisa.replace(/\s+/g,' ').trim();
+  if(sisa==='')return{jawaban:'Hai, selamat '+selamatWaktu()+', kabar aku baik. Kamu lagi apa? Badan pegel, capek, laper, atau gabut?',menang:null,totalSkor:0};
+  const emo=cari(teks,EMOSI);const emosi=emo.length?emo[0].emosi:null;
+  const lex=cari(teks,LEX);
+  const utama=lex.filter(x=>x.kelas==='emosi'||x.kelas==='kerja'||x.kelas==='tujuan');
+  let skor={};utama.forEach(r=>{skor[r.kelas]=(skor[r.kelas]||0)+(r.skor||0);});
+  const urut=Object.keys(skor).sort((a,b)=>skor[b]-skor[a]);const menang=urut[0]||null;const totalSkor=menang?skor[menang]:0;
+  let info='';if(menang){let kd=utama.filter(x=>x.kelas===menang).sort((a,b)=>b.skor-a.skor);if(kd.length)info=kd[0].info||'';}
+  let jawaban='';const p='Hai, selamat '+selamatWaktu();
+  if(menang&&info){if(menang==='emosi')jawaban=p+', '+info+'. Mau istirahat, makan, atau jalan bentar?';else jawaban=p+', '+info+'. Mau lanjut?';}
+  else if(emosi)jawaban=p+', lagi '+emosi.toLowerCase()+' ya? Cerita dong.';
+  else jawaban=p+', apa kabar? Kata itu belum aku kenal, coba ngomong lain. Contoh: ngantuk, lapar, jalan, makan.';
+  return{jawaban,menang,totalSkor};
 }
-
-async function simpanKeHistory(teksAsli, menang, skor, saran){
-  try{
-    await fetch(URL+'/rest/v1/history',{
-      method:'POST',
-      headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},
-      body:JSON.stringify([{user_id:'anon', teks_asli:teksAsli, kegiatan_menang:menang, skor:skor, saran_dikasih:saran}])
-    });
-  }catch(e){}
-}
-
-function add(t,cls){const d=document.createElement('div');d.className='msg '+cls;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
-
-async function kirim(){
-  const v=$('in').value.trim(); if(!v) return;
-  add(v,'user'); $('in').value='';
-  const hasil=jawab(v);
-  add(hasil.jawaban,'bot');
-  simpanKeHistory(v, hasil.menang, hasil.totalSkor, hasil.jawaban);
-}
-$('btn').onclick=kirim;
-$('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
-loadDB();
+async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}
+function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
+async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h.jawaban,'bot');simpan(v,h.menang,h.totalSkor,h.jawaban);}
+$('btn').onclick=kirim;$('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});loadDB();
 </script>
 </body>
 </html>

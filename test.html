@@ -1,20 +1,194 @@
 <!DOCTYPE html>
-<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DEBUG MONA</title>
-<style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}div{padding:8px;border-bottom:1px solid #334155}.ok{color:#4ade80}.err{color:#f87171}</style></head>
-<body><h3>DEBUG - Tabel mana yang nyangkut?</h3><div id="log">Mulai...</div>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Mona V 3.3.1</title>
+<style>
+*{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
+#TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
+#TOP b{font-size:16px}
+#TOP span{font-size:11px;background:#2563eb;color:#fff;padding:4px 8px;border-radius:20px;font-weight:700}
+#ERR{display:none;padding:8px 12px;font-size:12px;background:#7f1d1d;color:#fecaca;white-space:pre-wrap;flex-shrink:0}
+#LOG{padding:6px 12px;font-size:11px;color:#94a3b8;flex-shrink:0}
+#chat{flex:1;overflow:auto;padding:16px 12px 12px}
+.msg{margin:10px 0;padding:10px 12px;border-radius:12px;max-width:85%}
+.user{background:#1d4ed8;margin-left:auto;color:white}
+.bot{background:#1e293b}
+.row{flex-shrink:0;display:flex;gap:8px;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#0f172a;border-top:1px solid #1e293b}
+input{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:white;font-size:16px}
+button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:white;font-weight:700}
+button:disabled{opacity:.5}
+</style>
+</head>
+<body>
+<div id="TOP"><b>Mona</b><span>V 3.3.1 + REKOMENDASI</span></div>
+<div id="ERR"></div>
+<div id="LOG">Menyambung...</div>
+<div id="chat"></div>
+<div class="row">
+<input id="in" placeholder="Lagi nyambung ke database..." autocomplete="off" enterkeyhint="send" disabled>
+<button id="btn" disabled>Kirim</button>
+</div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-async function cek(t){
-  const el=document.createElement('div'); el.textContent='⏳ '+t+'...'; document.body.appendChild(el);
-  try{
-    let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
-    let txt=await r.text();
-    if(!r.ok){ el.className='err'; el.textContent='❌ '+t+' -> '+r.status+' '+txt.slice(0,200); }
-    else{ el.className='ok'; el.textContent='✅ '+t+' -> OK, isi: '+txt.slice(0,200); }
-  }catch(e){ el.className='err'; el.textContent='❌ '+t+' -> NETWORK: '+e.message; }
+let LEX=[], MOD=[], POLA=[], HUB=[], UMPAN=[], PENUTUP=[], AJAKAN=[], REKO=[];
+const $=id=>document.getElementById(id);
+function log(m){$('LOG').textContent=m;}
+function showErr(m){const e=$('ERR');e.style.display='block';e.textContent=m;}
+function hideErr(){$('ERR').style.display='none';}
+async function getTable(t){
+  log('Ambil '+t+'...');
+  let r;
+  try{r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});}
+  catch(e){throw new Error('NETWORK '+t+': '+e.message);}
+  const txt=await r.text();
+  if(!r.ok) throw new Error('DB '+t+' '+r.status+' '+txt.slice(0,300));
+  log('✅ '+t+' OK, lanjut...');
+  return JSON.parse(txt);
 }
-(async()=>{
-  for(let t of ['kata_lexicon','modifiers','pola_rakit','hubungan','pola_umpan_balik','pola_penutup','pola_ajakan','rekomendasi','history']){ await cek(t); }
-})();
-</script></body></html>
+async function loadDB(){
+  try{
+    LEX=await getTable('kata_lexicon');
+    MOD=await getTable('modifiers');
+    POLA=await getTable('pola_rakit');
+    HUB=await getTable('hubungan');
+    UMPAN=await getTable('pola_umpan_balik');
+    PENUTUP=await getTable('pola_penutup');
+    AJAKAN=await getTable('pola_ajakan');
+    REKO=await getTable('rekomendasi');
+    LEX.sort((a,b)=>(b.kata||'').length-(a.kata||'').length);
+    hideErr();log('✅ Semua tersambung, '+LEX.length+' kata, '+REKO.length+' rekomendasi');$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
+  }catch(e){showErr(e.message); log('❌ Nyangkut di: '+e.message);}
+}
+function pecah(teks){return teks.toLowerCase().split(/[^a-z]+/).filter(Boolean);}
+function mirip(a,b){
+  a=(a||'').toLowerCase(); b=(b||'').toLowerCase();
+  if(!a||!b) return 0; if(a===b) return 100; if(a.includes(b)||b.includes(a)) return 85;
+  let sama=0; let pendek=Math.min(a.length,b.length);
+  for(let i=0;i<pendek;i++) if(a[i]===b[i]) sama++;
+  let persen=(sama/Math.max(a.length,b.length))*100;
+  let setA=new Set(a.split('')), setB=new Set(b.split(''));
+  let irisan=[...setA].filter(x=>setB.has(x)).length;
+  let jaccard=(irisan/Math.max(setA.size,setB.size))*100;
+  return Math.max(persen, jaccard*0.7);
+}
+function cariMirip(teks,list){
+  let kataUser=pecah(teks); let hasil=[];
+  for(let w of kataUser){
+    let terbaik=null, skorTerbaik=0;
+    for(let r of list){let s=mirip(w,(r.kata||'').toLowerCase()); if(s>skorTerbaik){skorTerbaik=s; terbaik=r;}}
+    if(terbaik && skorTerbaik>=60) hasil.push({...terbaik, persen:skorTerbaik, kataUser:w});
+  }
+  return hasil;
+}
+const PENUTUP=['makasih','terima kasih','thanks','thank','bye','dadah','udah ah','udah dulu','sip deh','oke deh','udah ya','sampai jumpa','mau tidur','tidur dulu','off dulu'];
+function isPenutup(teks){const t=teks.toLowerCase(); return PENUTUP.some(p=>t.includes(p));}
+function jawab(teks){
+  const t=teks.toLowerCase();
+  let pecahan=cariMirip(teks,LEX);
+  let pecahanMOD=cariMirip(teks,MOD);
+  let modSum=0, isRagu=false, isNanya=false;
+  pecahanMOD.forEach(r=>{
+    const e=(r.efek||'').toLowerCase();
+    if(e==='ragu') isRagu=true; else if(e==='deket_nanya') isNanya=true;
+    else if(e.startsWith('+')||e.startsWith('-')) modSum+=parseInt(e)||0;
+  });
+  let skor={};
+  pecahan.forEach(r=>{
+    if(r.kegiatan){let k=r.kegiatan.toUpperCase(); if(k==='PERGI') k='JALAN'; let s=(r.skor||1)*(r.persen/100); skor[k]=(skor[k]||0)+s;}
+  });
+  let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||null;
+  let totalSkor=menang?Math.round(skor[menang]+modSum):modSum;
+  if(isRagu) totalSkor-=1;
+  let emoList=pecahan.filter(r=>r.kelas==='emosi'); emoList.sort((a,b)=>b.skor-a.skor);
+  let emosi=emoList[0]||null; let emosiNama=emosi?(emosi.kata||'').toUpperCase():null;
+  let emosiInfo=emosi&&emosi.info? emosi.info.toLowerCase():null;
+  let waktuList=pecahan.filter(r=>r.kelas==='waktu'); let waktu=waktuList.length?waktuList[0].kata:null;
+  let nanyaTempat = t.includes('kemana') || t.includes('ke mana') || t.includes('enaknya') || t.includes('dimana') || t.includes('di mana') || t.includes('apa');
+  let polaNama=isPenutup(teks)?'penutup':'ngobrol';
+  let polaRow=POLA.find(p=>p.pola===polaNama)||{urutan:'Feedback,AKU,KERJA,KAMU,TUJUAN,Umpan balik'};
+  let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim());
+  let hubRow=null;
+  if(emosiNama && menang){hubRow=HUB.find(h=>(h.emosi||'').toUpperCase()===emosiNama && (h.kegiatan||'').toUpperCase()===menang);}
+  let contohFragmen=hubRow?hubRow.contoh_fragmen.toLowerCase():null;
+  let fragmen=null;
+  if(menang){
+    let kandidat=pecahan.filter(r=>(r.kegiatan||'').toUpperCase()===menang&&r.info);
+    if(kandidat.length){kandidat.sort((a,b)=>(b.skor||0)-(a.skor||0)); fragmen=kandidat[0].info.toLowerCase();}
+  }
+  if(!fragmen){
+    if(menang==='MAKAN') fragmen='makan dulu'; else if(menang==='JALAN') fragmen='jalan bentar';
+    else if(menang==='TIDUR') fragmen='tidur bentar'; else if(menang==='BADAN') fragmen='istirahat bentar';
+  }
+  let reko=null;
+  if(menang && nanyaTempat){
+    if(waktu) reko=REKO.find(r=>(r.kegiatan||'').toUpperCase()===menang && (r.waktu||'').toLowerCase()===waktu.toLowerCase());
+    if(!reko) reko=REKO.find(r=>(r.kegiatan||'').toUpperCase()===menang);
+  }
+  let hasilParts=[];
+  for(let step of urutan){
+    if(step==='Feedback'){
+      if(emosiInfo) hasilParts.push('Iya, '+emosiInfo);
+      else if(polaNama==='penutup') hasilParts.push('Oke');
+      else hasilParts.push('Iya');
+    }
+    else if(step==='AKU'){hasilParts.push('aku');}
+    else if(step==='KERJA'){
+      if(menang==='BADAN') hasilParts.push('temenin kamu istirahat');
+      else hasilParts.push('temenin kamu');
+    }
+    else if(step==='KAMU'){}
+    else if(step==='TUJUAN'){
+      if(menang==='BADAN'){if(fragmen && !fragmen.includes('istirahat')) hasilParts.push(fragmen);}
+      else if(menang){
+        if(reko){
+          if(menang==='JALAN') hasilParts.push('jalan bentar, ke '+reko.tempat.toLowerCase()+' aja, '+reko.alasan.toLowerCase());
+          else if(menang==='MAKAN') hasilParts.push('makan '+reko.tempat.toLowerCase());
+          else hasilParts.push(reko.tempat.toLowerCase());
+        }
+        else if(contohFragmen) hasilParts.push(contohFragmen);
+        else if(fragmen) hasilParts.push(fragmen);
+      }
+      else if(emoList.length) hasilParts.push('cerita aja, aku dengerin');
+      else hasilParts.push('mau cerita apa');
+    }
+    else if(step==='Umpan balik'){
+      if(reko){
+        if(menang==='JALAN') hasilParts.push('gimana, mau?');
+        else if(menang==='MAKAN') hasilParts.push('mau yang mana?');
+        else hasilParts.push('gimana?');
+      } else {
+        let row=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===menang)||UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM');
+        if(row) hasilParts.push(row.pertanyaan);
+      }
+    }
+    else if(step==='Penutup'){
+      let kondisi='umum';
+      if(t.includes('tidur')) kondisi='tidur';
+      else if(t.includes('makasih')||t.includes('thanks')||t.includes('terima kasih')) kondisi='makasih';
+      else if(t.includes('bye')||t.includes('dadah')) kondisi='bye';
+      let row=PENUTUP.find(r=>(r.kondisi||'').toLowerCase()===kondisi)||PENUTUP.find(r=>(r.kondisi||'').toLowerCase()==='umum');
+      if(row) hasilParts.push(row.teks);
+    }
+    else if(step==='Ajakan'){
+      let row=AJAKAN.find(r=>(r.pola||'').toLowerCase()===polaNama)||AJAKAN.find(r=>(r.pola||'').toLowerCase()==='umum');
+      if(row) hasilParts.push(row.teks);
+    }
+  }
+  let jawaban=hasilParts.join(', ').replace(/, ,/g,',').replace(/\s+/g,' ').trim();
+  jawaban=jawaban.replace('aku, temenin kamu','aku temenin kamu');
+  jawaban=jawaban.charAt(0).toUpperCase()+jawaban.slice(1);
+  if(polaNama==='penutup') jawaban=jawaban.replace(/\?/g,'').trim();
+  return {jawaban, menang, totalSkor};
+}
+async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}
+function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
+async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h.jawaban,'bot');simpan(v,h.menang,h.totalSkor,h.jawaban);}
+if(window.visualViewport){window.visualViewport.addEventListener('resize',()=>{const vv=window.visualViewport;document.body.style.height=vv.height+'px';window.scrollTo(0,0);});}
+$('in').addEventListener('focus',()=>{setTimeout(()=>{$('in').scrollIntoView({block:'nearest'});},300);});
+$('btn').onclick=kirim;$('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});loadDB();
+</script>
+</body>
+</html>

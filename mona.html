@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Mona V 3.1.0</title>
+<title>Mona V 3.2.0</title>
 <style>
 *{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
 #TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 3.1.0</span></div>
+<div id="TOP"><b>Mona</b><span>V 3.2.0 HARDCORE DB</span></div>
 <div id="ERR"></div>
 <div id="chat"></div>
 <div class="row">
@@ -29,9 +29,17 @@ button:disabled{opacity:.5}
 <button id="btn" disabled>Kirim</button>
 </div>
 <script>
+// ============================================
+// HARDCORE DI DB, BUKAN DI SCRIPT
+// Jangan hardcode "mau yang mana?" di sini.
+// Semua aturan rakit ambil dari DB:
+// - pola_rakit, pola_umpan_balik, pola_penutup, pola_ajakan, hubungan
+// Semua punya kolom sifat = 'HARDCORE - JANGAN DIACAK-ACAK'
+// Kalau mau ganti, UPDATE DB-nya, jangan utak-atik script ini.
+// ============================================
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let LEX=[], MOD=[], POLA=[], HUB=[];
+let LEX=[], MOD=[], POLA=[], HUB=[], UMPAN=[], PENUTUP=[], AJAKAN=[];
 const $=id=>document.getElementById(id);
 function showErr(m){const e=$('ERR');e.style.display='block';e.textContent=m;}
 function hideErr(){$('ERR').style.display='none';}
@@ -48,44 +56,36 @@ async function getTable(t,s){
 }
 async function loadDB(){
   try{
-    [LEX,MOD,POLA,HUB]=await Promise.all([
+    [LEX,MOD,POLA,HUB,UMPAN,PENUTUP,AJAKAN]=await Promise.all([
       getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),
       getTable('modifiers','kata,efek'),
-      getTable('pola_rakit','pola,urutan,keterangan'),
-      getTable('hubungan','emosi,kegiatan,sifat,contoh_fragmen')
+      getTable('pola_rakit','pola,urutan,keterangan,sifat'),
+      getTable('hubungan','emosi,kegiatan,sifat,contoh_fragmen'),
+      getTable('pola_umpan_balik','kegiatan,pertanyaan,sifat'),
+      getTable('pola_penutup','kondisi,teks,sifat'),
+      getTable('pola_ajakan','pola,teks,sifat')
     ]);
     LEX.sort((a,b)=>(b.kata||'').length-(a.kata||'').length);
     hideErr();$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
   }catch(e){showErr(e.message);}
 }
 
-// === 1. PECAH KALIMAT JADI KATA ===
-function pecah(teks){
-  return teks.toLowerCase().split(/[^a-z]+/).filter(Boolean);
-}
-
-// === 2. KATA JADI BINARI / PERSENTASE KEMIRIPAN ===
-// Sederhana: bandingin huruf per huruf, 0-100%
+function pecah(teks){return teks.toLowerCase().split(/[^a-z]+/).filter(Boolean);}
 function mirip(a,b){
   a=(a||'').toLowerCase(); b=(b||'').toLowerCase();
   if(!a||!b) return 0;
   if(a===b) return 100;
   if(a.includes(b)||b.includes(a)) return 85;
-  let sama=0;
-  let pendek=Math.min(a.length,b.length);
+  let sama=0; let pendek=Math.min(a.length,b.length);
   for(let i=0;i<pendek;i++) if(a[i]===b[i]) sama++;
   let persen=(sama/Math.max(a.length,b.length))*100;
-  // Bonus kalau hurufnya sama walau urutan beda dikit (typo)
   let setA=new Set(a.split('')), setB=new Set(b.split(''));
   let irisan=[...setA].filter(x=>setB.has(x)).length;
   let jaccard=(irisan/Math.max(setA.size,setB.size))*100;
   return Math.max(persen, jaccard*0.7);
 }
-
-// Cari kata yang paling mirip, ambil kalau >=60%, bukan harus 100%
 function cariMirip(teks,list){
-  let kataUser=pecah(teks);
-  let hasil=[];
+  let kataUser=pecah(teks); let hasil=[];
   for(let w of kataUser){
     let terbaik=null, skorTerbaik=0;
     for(let r of list){
@@ -98,19 +98,12 @@ function cariMirip(teks,list){
 }
 
 const PENUTUP=['makasih','terima kasih','thanks','thank','bye','dadah','udah ah','udah dulu','sip deh','oke deh','udah ya','sampai jumpa','mau tidur','tidur dulu','off dulu'];
-function isPenutup(teks){
-  const t=teks.toLowerCase();
-  return PENUTUP.some(p=>t.includes(p));
-}
+function isPenutup(teks){const t=teks.toLowerCase(); return PENUTUP.some(p=>t.includes(p));}
 
 function jawab(teks){
   const t=teks.toLowerCase();
-
-  // === 3. PECAH + COCOKIN ===
   let pecahan=cariMirip(teks,LEX);
   let pecahanMOD=cariMirip(teks,MOD);
-
-  // === SKOR HIDUP: Skor kata * persen + modifiers ===
   let modSum=0, isRagu=false, isNanya=false;
   pecahanMOD.forEach(r=>{
     const e=(r.efek||'').toLowerCase();
@@ -118,14 +111,11 @@ function jawab(teks){
     else if(e==='deket_nanya') isNanya=true;
     else if(e.startsWith('+')||e.startsWith('-')) modSum+=parseInt(e)||0;
   });
-
-  // Voting kegiatan dari kata_lexicon.kegiatan
   let skor={};
   pecahan.forEach(r=>{
     if(r.kegiatan){
       let k=r.kegiatan.toUpperCase();
       if(k==='PERGI') k='JALAN';
-      // Skor dikali persen kemiripan, biar typo gak full skor
       let s=(r.skor||1)*(r.persen/100);
       skor[k]=(skor[k]||0)+s;
     }
@@ -133,37 +123,28 @@ function jawab(teks){
   let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||null;
   let totalSkor=menang?Math.round(skor[menang]+modSum):modSum;
   if(isRagu) totalSkor-=1;
-
-  // Emosi buat feedback
   let emoList=pecahan.filter(r=>r.kelas==='emosi');
   emoList.sort((a,b)=>b.skor-a.skor);
   let emosi=emoList[0]||null;
   let emosiNama=emosi? (emosi.kata||'').toUpperCase() : null;
   let emosiInfo=emosi&&emosi.info? emosi.info.toLowerCase() : null;
 
-  // === 4. PILIH POLA DARI pola_rakit ===
+  // POLA DARI DB HARDCORE
   let polaNama=isPenutup(teks)?'penutup':'ngobrol';
-  // Kalau user jualan / nawarin, pake pola jualan (nanti bisa ditambah deteksi)
   let polaRow=POLA.find(p=>p.pola===polaNama)||{urutan:'Feedback,AKU,KERJA,KAMU,TUJUAN,Umpan balik'};
   let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim());
 
-  // === 5. RAKIT JADI UTUH LAGI PAKE GRAMMAR + HUBUNGAN ===
-  // Cari hubungan emosi -> kegiatan -> sifat
+  // HUBUNGAN DARI DB HARDCORE
   let hubRow=null;
   if(emosiNama && menang){
     hubRow=HUB.find(h=>(h.emosi||'').toUpperCase()===emosiNama && (h.kegiatan||'').toUpperCase()===menang);
   }
-  let sifat=hubRow?hubRow.sifat.toLowerCase():null;
   let contohFragmen=hubRow?hubRow.contoh_fragmen.toLowerCase():null;
 
-  // Cari fragmen tujuan dari DB
   let fragmen=null;
   if(menang){
     let kandidat=pecahan.filter(r=>(r.kegiatan||'').toUpperCase()===menang&&r.info);
-    if(kandidat.length){
-      kandidat.sort((a,b)=>(b.skor||0)-(a.skor||0));
-      fragmen=kandidat[0].info.toLowerCase();
-    }
+    if(kandidat.length){kandidat.sort((a,b)=>(b.skor||0)-(a.skor||0)); fragmen=kandidat[0].info.toLowerCase();}
   }
   if(!fragmen){
     if(menang==='MAKAN') fragmen='makan dulu';
@@ -172,7 +153,7 @@ function jawab(teks){
     else if(menang==='BADAN') fragmen='istirahat bentar';
   }
 
-  // Rakit sesuai urutan pola_rakit
+  // RAKIT: HANYA LOOP, ISINYA DARI DB
   let hasilParts=[];
   for(let step of urutan){
     if(step==='Feedback'){
@@ -182,55 +163,44 @@ function jawab(teks){
     }
     else if(step==='AKU'){ hasilParts.push('aku'); }
     else if(step==='KERJA'){
-      // Kerja default temenin, kecuali BADAN jadi istirahat
       if(menang==='BADAN') hasilParts.push('temenin kamu istirahat');
       else hasilParts.push('temenin kamu');
     }
-    else if(step==='KAMU'){ /* sudah gabung di KERJA, skip biar gak dobel */ }
+    else if(step==='KAMU'){ /* skip, udah gabung di KERJA */ }
     else if(step==='TUJUAN'){
       if(menang==='BADAN'){
-        // BADAN: jangan dobel istirahat
-        if(fragmen && fragmen.includes('istirahat')){ /* skip, udah di KERJA */ }
-        else if(fragmen) hasilParts.push(fragmen);
+        if(fragmen && !fragmen.includes('istirahat')) hasilParts.push(fragmen);
       } else if(menang){
-        // Kalau ada hubungan, pake contoh_fragmen yang nyambung, bukan fragmen mentah
         if(contohFragmen) hasilParts.push(contohFragmen);
         else if(fragmen) hasilParts.push(fragmen);
-      } else if(emoList.length){
-        hasilParts.push('cerita aja, aku dengerin');
-      } else {
-        hasilParts.push('mau cerita apa');
-      }
+      } else if(emoList.length) hasilParts.push('cerita aja, aku dengerin');
+      else hasilParts.push('mau cerita apa');
     }
     else if(step==='Umpan balik'){
-      if(menang==='MAKAN') hasilParts.push('mau yang mana?');
-      else if(menang==='JALAN') hasilParts.push('mau jalan ke mana?');
-      else if(menang==='TIDUR') hasilParts.push('habis itu lanjut lagi ya?');
-      else if(menang==='BADAN') hasilParts.push('udah mendingan belum?');
-      else if(isNanya||isRagu) hasilParts.push('gimana menurut kamu?');
-      else hasilParts.push('gimana?');
+      // DARI DB HARDCORE: pola_umpan_balik
+      let row = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===menang) || UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM');
+      if(row) hasilParts.push(row.pertanyaan);
     }
     else if(step==='Penutup'){
-      if(t.includes('tidur')) hasilParts.push('istirahat ya, jangan begadang');
-      else if(t.includes('makasih')||t.includes('thanks')||t.includes('terima kasih')) hasilParts.push('sama-sama');
-      else if(t.includes('bye')||t.includes('dadah')) hasilParts.push('dadah, hati-hati ya');
-      else hasilParts.push('sama-sama ya');
+      // DARI DB HARDCORE: pola_penutup
+      let kondisi='umum';
+      if(t.includes('tidur')) kondisi='tidur';
+      else if(t.includes('makasih')||t.includes('thanks')||t.includes('terima kasih')) kondisi='makasih';
+      else if(t.includes('bye')||t.includes('dadah')) kondisi='bye';
+      let row = PENUTUP.find(r=>(r.kondisi||'').toLowerCase()===kondisi) || PENUTUP.find(r=>(r.kondisi||'').toLowerCase()==='umum');
+      if(row) hasilParts.push(row.teks);
     }
     else if(step==='Ajakan'){
-      hasilParts.push('cobain deh, rugi kalau gak coba');
+      // DARI DB HARDCORE: pola_ajakan
+      let row = AJAKAN.find(r=>(r.pola||'').toLowerCase()===polaNama) || AJAKAN.find(r=>(r.pola||'').toLowerCase()==='umum');
+      if(row) hasilParts.push(row.teks);
     }
   }
 
   let jawaban=hasilParts.join(', ').replace(/, ,/g,',').replace(/\s+/g,' ').trim();
-  // Bersihin: "aku, temenin kamu" jadi "aku temenin kamu"
   jawaban=jawaban.replace('aku, temenin kamu','aku temenin kamu');
-  jawaban=jawaban.replace('Iya, Panas ya, aku','Iya, panas ya, aku');
-  // Kapital awal
   jawaban=jawaban.charAt(0).toUpperCase()+jawaban.slice(1);
-  // Kalau penutup, jangan ada tanda tanya
   if(polaNama==='penutup') jawaban=jawaban.replace(/\?/g,'').trim();
-  if(!jawaban.endsWith('?') && !jawaban.endsWith('.') && polaNama!=='penutup') jawaban+='';
-
   return {jawaban, menang, totalSkor};
 }
 

@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mona V 1.0.0</title>
+<title>Mona V 1.0.2</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
 #TOP{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
-#TOP b{font-size:16px;letter-spacing:.3px}
+#TOP b{font-size:16px}
 #TOP span{font-size:11px;background:#2563eb;color:#fff;padding:4px 8px;border-radius:20px;font-weight:700}
 #ERR{display:none;padding:8px 12px;font-size:12px;background:#7f1d1d;color:#fecaca;white-space:pre-wrap}
 #chat{padding:16px 12px 12px;height:calc(100vh - 128px);overflow:auto}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 1.0.0</span></div>
+<div id="TOP"><b>Mona</b><span>V 1.0.2</span></div>
 <div id="ERR"></div>
 <div id="chat"></div>
 <div class="row">
@@ -64,27 +64,22 @@ function cari(teks,list){
   }return k;
 }
 function jawab(teks){
-  let t=teks.toLowerCase().replace(/[?!.]/g,' ').trim();
-  const sapaan=['hallo','halo','hai','hi','selamat pagi','selamat siang','selamat sore','selamat malam','apa kabar','kabar'];
-  let sisa=' '+t+' ';sapaan.forEach(k=>{sisa=sisa.replaceAll(' '+k+' ',' ');});sisa=sisa.replace(/\s+/g,' ').trim();
-  if(sisa==='')return{jawaban:'Hai, selamat '+selamatWaktu()+', kabar aku baik. Kamu lagi apa? Badan pegel, capek, laper, atau gabut?',menang:null,totalSkor:0};
-  const emo=cari(teks,EMOSI);const emosi=emo.length?emo[0].emosi:null;
   const lex=cari(teks,LEX);
+  const emo=cari(teks,EMOSI);
+  // Prioritas: kerja > emosi > tujuan > gaya
   let menang=null,kandidat=[];
   if(lex.some(x=>x.kelas==='kerja')){menang='kerja';kandidat=lex.filter(x=>x.kelas==='kerja');}
   else if(lex.some(x=>x.kelas==='emosi')){menang='emosi';kandidat=lex.filter(x=>x.kelas==='emosi');}
   else if(lex.some(x=>x.kelas==='tujuan')){menang='tujuan';kandidat=lex.filter(x=>x.kelas==='tujuan');}
+  else if(lex.some(x=>x.kelas==='gaya')){menang='gaya';kandidat=lex.filter(x=>x.kelas==='gaya');}
   kandidat.sort((a,b)=>(b.info||'').length-(a.info||'').length);
   let info=kandidat.length?kandidat[0].info||'':'';
   let totalSkor=kandidat.reduce((s,r)=>s+(r.skor||0),0);
-  let jawaban='';const p='Hai, selamat '+selamatWaktu();
-  if(menang==='kerja' && kandidat.some(x=>x.kata==='jalan'||x.kata==='jalanjalan')){
-    jawaban=p+', jalan kemana kita? Mau yang deket-deket aja atau yang jauh?';
-  }else if(menang&&info){
-    if(menang==='emosi')jawaban=p+', '+info+'. Mau istirahat, makan, atau jalan bentar?';
-    else jawaban=p+', '+info+'. Mau lanjut?';
-  }else if(emosi)jawaban=p+', lagi '+emosi.toLowerCase()+' ya? Cerita dong.';
-  else jawaban=p+', apa kabar? Kata itu belum aku kenal, coba ngomong lain. Contoh: ngantuk, lapar, jalan, makan.';
+  let jawaban='';
+  const p='Hai, selamat '+selamatWaktu();
+  if(info) jawaban=p+', '+info+'.';
+  else if(emo.length) jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
+  else jawaban=p+'.';
   return{jawaban,menang,totalSkor};
 }
 async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}

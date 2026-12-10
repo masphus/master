@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona - Rakit HARDCORE</title>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Mona - Rakit Final + BELOK</title>
 <style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}input{width:70%;padding:12px}button{padding:12px}div{margin:8px 0}#log{display:none;color:#fca5a5}#sambutan{display:none;color:#a7f3d0}</style>
 </head>
 <body>
@@ -29,6 +29,7 @@ async function mulai(){
     DB.umpan=await ambil('pola_umpan_balik');
     DB.penutup=await ambil('pola_penutup');
     DB.ajakan=await ambil('pola_ajakan');
+    DB.history=await ambil('history&order=created_at.desc&limit=5');
     document.getElementById('log').style.display='none';
     document.getElementById('sambutan').style.display='block';
     document.getElementById('in').disabled=false;
@@ -37,66 +38,103 @@ async function mulai(){
     let log=document.getElementById('log'); log.style.display='block'; log.textContent='❌ Gagal tersambung di: '+e.message;
   }
 }
-// HARDCORE: pola_rakit ngobrol = Feedback, AKU, KERJA, KAMU, TUJUAN, Umpan balik
-// AKU = "aku", KAMU = "kamu", KERJA+TUJUAN = contoh_fragmen dari hubungan, Umpan = pertanyaan dari pola_umpan_balik
-function rakitHardcore(vl){
-  // 1. Cari emosi + kegiatan dari kata_lexicon + modifiers
+function rakit(vl){
+  // Langkah 1: Cari kata di kata_lexicon, hitung skor
   let cocok=(DB.kata||[]).filter(r=> r.kata && vl.includes(r.kata.toLowerCase()));
-  let kegiatans=cocok.map(x=>(x.kegiatan||'').toUpperCase());
-  let kegiatan=kegiatans.includes('PESTA')?'Pesta':kegiatans.includes('MAKAN')?'Makan':kegiatans.includes('TIDUR')?'Tidur':kegiatans.includes('BADAN')?'Badan':kegiatans.includes('JALAN')?'Jalan':'Umum';
-  // Emosi dari hubungan: LAPAR, NGANTUK, CAPEK, PANAS, SEDIH, PEGEL
-  let emosi='UMUM';
-  if(vl.includes('laper')||vl.includes('lapar')||vl.includes('perut')) emosi='LAPAR';
-  else if(vl.includes('ngantuk')||vl.includes('mata')) emosi='NGANTUK';
-  else if(vl.includes('capek')||vl.includes('lelah')||vl.includes('pusing')) emosi='CAPEK';
-  else if(vl.includes('panas')||vl.includes('hujan')) emosi='PANAS';
-  else if(vl.includes('sedih')||vl.includes('galau')||vl.includes('bosen')||vl.includes('bosan')) emosi='SEDIH';
-  else if(vl.includes('pegel')||vl.includes('sakit')) emosi='PEGEL';
-  // 2. Modifiers: gak tau = deket_nanya, banget/parah/pasti/beneran = +2
-  let isNanya = vl.includes('gak tau')||vl.includes('ga tau')||vl.includes('kemana')||vl.includes('enaknya')||vl.includes('apa')||vl.includes('harus')||vl.includes('gimana');
-  let mods=(DB.modifiers||[]).filter(r=> r.kata && vl.includes(r.kata.toLowerCase()));
-  // 3. PENUTUP: kalau makasih / bye / tidur, pola = Feedback + Penutup, DILARANG nanya balik
+  // Modifiers: gak tau = nanya, banget/parah/pasti/beneran = +2
+  let isNanya = vl.includes('gak tau')||vl.includes('ga tau')||vl.includes('bingung')||vl.includes('harus')||vl.includes('apa')||vl.includes('gimana')||vl.includes('kemana');
+  let bonus=0;
+  (DB.modifiers||[]).forEach(m=>{
+    if(m.kata && vl.includes(m.kata.toLowerCase())){
+      if(m.efek==='+2') bonus+=2; else if(m.efek==='+1') bonus+=1; else if(m.efek==='-1') bonus-=1;
+    }
+  });
+  // Langkah 2: kegiatan_menang HARUS dari kegiatan, bukan kelas, bukan kata
+  // Cari kata kelas=tujuan yang punya kegiatan
+  let tujuanKata=cocok.filter(x=>x.kelas==='tujuan' && x.kegiatan);
+  // Skor per kegiatan
+  let skorPerKegiatan={};
+  tujuanKata.forEach(x=>{
+    skorPerKegiatan[x.kegiatan]=(skorPerKegiatan[x.kegiatan]||0)+(x.skor||0);
+  });
+  // Kalau gak ada tujuan, cek kata kegiatan langsung dari rekomendasi (Pesta, Makan, Jalan, dll)
+  if(Object.keys(skorPerKegiatan).length===0){
+    ['Pesta','Makan','Jalan','Tidur','Badan'].forEach(k=>{
+      if(vl.includes(k.toLowerCase())) skorPerKegiatan[k]=5;
+    });
+  }
+  let kegiatan_menang='Umum'; let skor_menang=0;
+  for(let k in skorPerKegiatan){ if(skorPerKegiatan[k]>skor_menang){ skor_menang=skorPerKegiatan[k]; kegiatan_menang=k; } }
+  skor_menang+=bonus;
+  // Langkah 3: emosi_menang = kata emosi skor paling gede, Feedback = info-nya
+  let emosiKata=cocok.filter(x=>x.kelas==='emosi').sort((a,b)=>(b.skor||0)-(a.skor||0))[0];
+  let emosi=emosiKata?emosiKata.kata:'';
+  let feedback=emosiKata&&emosiKata.info?emosiKata.info:'Oh';
+  // Info di DB kayak "Bingung ya", "lagi capek ya" - itu Feedback-nya, bukan template
+  // Langkah 4: waktu dari kata user, bukan asal
+  let waktuKata=cocok.find(x=>x.kelas==='waktu');
+  let waktu='null';
+  if(vl.includes('pagi')) waktu='Pagi'; else if(vl.includes('siang')) waktu='Siang'; else if(vl.includes('sore')) waktu='Sore'; else if(vl.includes('malam')) waktu='Malam'; else if(waktuKata) waktu=waktuKata.kata;
+  // Langkah 5: BELOK - bandingin sama history terakhir
+  let lastHist=(DB.history||[])[0];
+  let lastKegiatan=lastHist?lastHist.kegiatan_menang:'';
+  let isBelok=false;
+  if(lastKegiatan && lastKegiatan!==kegiatan_menang && skor_menang>=8){
+    isBelok=true; // BELOK: buang history, ikut chat sekarang
+  }
+  // Langkah 6: PENUTUP - Feedback + Penutup, DILARANG nanya balik
   if(vl.includes('makasih')||vl.includes('thanks')||vl.includes('bye')||vl.includes('dadah')){
     let kondisi=vl.includes('makasih')||vl.includes('thanks')?'makasih':vl.includes('bye')||vl.includes('dadah')?'bye':'umum';
     let row=(DB.penutup||[]).find(r=>r.kondisi===kondisi) || (DB.penutup||[]).find(r=>r.kondisi==='umum');
-    let feedback = kondisi==='makasih' ? 'Sama-sama' : kondisi==='bye' ? 'Oke' : 'Halo';
-    // Feedback + Penutup, tanpa Umpan balik, tanpa Ajakan
-    return { teks: feedback+', '+(row?row.teks:''), pola:'penutup', emosi, kegiatan, mods:mods.map(m=>m.kata).join(',') };
+    return { teks: feedback+', '+(row?row.teks:''), debug:'penutup | belok='+isBelok+' | kegiatan='+kegiatan_menang+' | skor='+skor_menang+' | history='+lastKegiatan };
   }
-  // 4. Feedback: dari emosi, bukan template
-  let feedback='Oh';
-  if(emosi==='CAPEK'||emosi==='SEDIH'||emosi==='PEGEL') feedback='Wah';
-  else if(emosi==='LAPAR'||emosi==='NGANTUK'||emosi==='PANAS') feedback='Hmm';
-  else if(isNanya) feedback='Boleh';
-  // 5. KERJA + TUJUAN: dari hubungan, cari emosi + kegiatan persis
-  let hub=(DB.hubungan||[]).find(r=> (r.emosi||'').toUpperCase()===emosi && (r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
-  if(!hub) hub=(DB.hubungan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
-  let fragmen=hub ? hub.contoh_fragmen : '';
-  // Kalau fragmen kosong (misal Pesta gak ada di hubungan), jangan ngarang, pakai kegiatan + rekomendasi aja
-  if(!fragmen){
-    let reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan);
-    fragmen = reko ? reko.tempat+' '+reko.alasan : kegiatan.toLowerCase();
+  // Langkah 7: TUJUAN = rekomendasi.tempat doang, BUKAN tempat+alasan, dan waktu harus cocok
+  let reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan_menang && x.waktu===waktu);
+  if(!reko) reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan_menang && !x.waktu);
+  if(!reko) reko=(DB.rekomendasi||[]).find(x=>x.kegiatan===kegiatan_menang);
+  let tujuan=reko?reko.tempat:kegiatan_menang.toLowerCase();
+  // Langkah 8: Umpan = pola_umpan_balik, cari kegiatan persis, kalau gak ada -> Umum
+  let umpanRow=(DB.umpan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan_menang.toUpperCase());
+  let umpan=umpanRow?umpanRow.pertanyaan:'gimana menurut kamu?';
+  // Langkah 9: RAKIT per pola_rakit
+  // Kalau user nanya tentang dirinya -> KAMU pelaku: Feedback, KAMU, KERJA, TUJUAN, Umpan
+  // Kalau user minta ditemenin -> AKU pelaku: Feedback, AKU, KERJA, KAMU, TUJUAN, Umpan
+  let kerjaKata=cocok.find(x=>x.kelas==='kerja');
+  let kerja=kerjaKata?kerjaKata.kata:'';
+  // Khusus Pesta: kerja dari input (pakai/memakai), kalau gak ada, pakai "pakai" dari kata user
+  if(kegiatan_menang==='Pesta'){
+    if(vl.includes('pakai')||vl.includes('memakai')) kerja='pakai';
+    else kerja='pakai';
   }
-  // 6. Umpan balik: dari pola_umpan_balik, cari kegiatan persis
-  let umpanRow=(DB.umpan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
-  let umpan=umpanRow ? umpanRow.pertanyaan : 'gimana menurut kamu?';
-  // 7. RAKIT: Feedback, AKU, KERJA, KAMU, TUJUAN, Umpan balik
-  // AKU = "aku", KAMU = "kamu", KERJA+TUJUAN = fragmen dari hubungan
-  // Contoh hasil: "Hmm, aku makan dulu, mau yang mana?" -> Feedback=Hmm, AKU=aku, KERJA+TUJUAN=makan dulu, Umpan=mau yang mana?
-  // Kami tidak pakai KAMU kalau fragmen sudah mengandung objek, sesuai contoh_fragmen di DB
-  let kalimat = feedback+', aku '+fragmen+', '+umpan;
+  let kalimat='';
+  if(isNanya && (kegiatan_menang==='Pesta' || vl.includes('pakai') || vl.includes('memakai') || vl.includes('pakaian'))){
+    // Boleh, kamu pakai yang rapi aja, gimana menurut kamu? -> Feedback, KAMU, KERJA, TUJUAN, Umpan
+    // AKU gak dipake karena Mona bukan yang pakai, Mona cuma nyaranin lewat Feedback
+    kalimat=feedback+', kamu '+kerja+' '+tujuan+', '+umpan;
+  } else {
+    // Temenin: Hmm, aku temenin kamu makan dulu, mau yang mana?
+    // KERJA = temenin, tapi temenin bukan dari DB, jadi kita pakai kerja dari hubungan fragmen kalau ada
+    let hub=(DB.hubungan||[]).find(r=> (r.kegiatan||'').toUpperCase()===kegiatan_menang.toUpperCase());
+    let fragmen=hub?hub.contoh_fragmen:tujuan;
+    // Kalau fragmen dari hubungan ada, pakai itu sebagai KERJA+TUJUAN, jangan ditambah rekomendasi lagi biar gak dobel
+    kalimat=feedback+', aku temenin kamu '+fragmen+', '+umpan;
+    // Kalau kegiatan Pesta tapi bukan nanya, tetap pakai saran
+    if(kegiatan_menang==='Pesta') kalimat=feedback+', kamu '+kerja+' '+tujuan+', '+umpan;
+  }
   kalimat=kalimat.charAt(0).toUpperCase()+kalimat.slice(1);
-  return { teks: kalimat, pola:'ngobrol', emosi, kegiatan, fragmen, umpan, mods:mods.map(m=>m.kata).join(',') };
+  // Bersihin dobel spasi / dobel koma
+  kalimat=kalimat.replace(/\s+/g,' ').replace(',,',',');
+  return { teks: kalimat, debug:'kegiatan='+kegiatan_menang+' | skor='+skor_menang+' | emosi='+(emosi||'-')+' | waktu='+waktu+' | tujuan='+tujuan+' | umpan='+umpan+' | belok='+isBelok+' (history='+lastKegiatan+') | nanya='+isNanya };
 }
 function kirim(){
   let v=document.getElementById('in').value.trim(); if(!v) return;
   let vl=v.toLowerCase();
   let d=document.createElement('div'); d.textContent='Kamu: '+v; document.getElementById('chat').appendChild(d);
   document.getElementById('in').value='';
-  let hasil=rakitHardcore(vl);
+  let hasil=rakit(vl);
   let d2=document.createElement('div'); d2.textContent='Mona: '+hasil.teks; document.getElementById('chat').appendChild(d2);
   let d3=document.createElement('div'); d3.style.opacity='0.5'; d3.style.fontSize='11px';
-  d3.textContent='[rakit: pola='+hasil.pola+' | emosi='+hasil.emosi+' | kegiatan='+hasil.kegiatan+' | fragmen dari hubungan='+hasil.fragmen+' | umpan dari pola_umpan_balik='+hasil.umpan+' | modifiers='+hasil.mods+']';
+  d3.textContent='[rakit: '+hasil.debug+']';
   document.getElementById('chat').appendChild(d3);
 }
 document.getElementById('btn').onclick=kirim;

@@ -71,8 +71,6 @@ function cari(teks,list){
 }
 function jawab(teks){
   const t=teks.toLowerCase();
-  // 1. BINARI + MODIFIERS
-  // modifiers: +2, +1, -1, ragu, deket_nanya
   let modSum=0, isRagu=false, isNanya=false;
   cari(t,MOD).forEach(r=>{
     const e=(r.efek||'').toLowerCase();
@@ -80,23 +78,23 @@ function jawab(teks){
     else if(e==='deket_nanya') isNanya=true;
     else if(e.startsWith('+')||e.startsWith('-')) modSum+=parseInt(e)||0;
   });
-  // 2. RUMUS: Skor_Tujuan = keywords + kata_tujuan + modifiers
   let skor={};
   const add=(k,v)=>{ if(!k) return; k=k.toUpperCase(); skor[k]=(skor[k]||0)+v; };
   cari(t,KEYW).forEach(r=>add(r.kegiatan, (r.skor||1)));
   cari(t,TUJUAN).forEach(r=>add(r.tujuan, (r.skor||1)));
-  // modifiers ngaruh ke semua skor yang menang
   let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||null;
   let totalSkor=menang?skor[menang]+modSum:0;
   if(isRagu) totalSkor-=1;
-  // 3. BINARI LAIN: emosi, sifat, gaya (buat konteks, bukan tempel template)
   let emo=cari(t,EMOSI);
   let sifat=cari(t,SIFAT);
-  let gaya=cari(t,GAYA);
   let p='Hai, selamat '+selamatWaktu();
-  // 4. RANGKAI FRAGMEN dari kata_lexicon - dirangkai, bukan ditempel 1 template
-  let fragmen=cari(t,LEX).filter(x=>x.info).map(x=>({info:x.info.trim(),skor:x.skor||1}));
-  // dedup
+  let fragmen=cari(t,LEX).filter(x=>x.info).map(x=>{
+    let s=x.skor||1;
+    if(menang && (x.kata||'').toLowerCase().includes(menang.toLowerCase().slice(0,4))) s+=5;
+    if(t.includes((x.kata||'').toLowerCase())) s+=3;
+    if(['siang-siang','pagi-pagi','malam-malam','sore-sore'].includes(x.info.trim().toLowerCase())) s-=10;
+    return {info:x.info.trim(), skor:s};
+  });
   let seen=new Set(); fragmen=fragmen.filter(x=>{let k=x.info.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
   fragmen.sort((a,b)=>b.skor-a.skor);
   let pilih=fragmen.slice(0,2);
@@ -105,7 +103,6 @@ function jawab(teks){
   else if(pilih.length===0 && sifat.length) jawaban=p+', lagi '+sifat[0].sifat.toLowerCase()+' ya?';
   else if(pilih.length===0) jawaban=p+'.';
   else jawaban=p+', '+pilih.map(x=>x.info).join(', ')+'.';
-  // 5. Kalau modifiers deket_nanya, tambahin nada nanya di akhir (bukan ganti template)
   if(isNanya && !jawaban.endsWith('?')) jawaban=jawaban.replace(/\.$/,'?');
   return{jawaban,menang,totalSkor};
 }

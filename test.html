@@ -1,84 +1,20 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="UTF-8">
-<title>Admin Toko</title>
-<style>
-body{font-family:sans-serif;max-width:600px;margin:20px auto;padding:10px}
-input,textarea{width:100%;padding:8px;margin:5px 0}
-button{padding:10px;width:100%;margin:5px 0}
-</style>
-</head>
-<body>
-<h3>Ganti Nama Toko</h3>
-<input id="nama_toko" placeholder="Nama toko baru">
-<input id="gaya" placeholder="Gaya bahasa: santai, hangat...">
-<input id="max" type="number" placeholder="Max nawarin per sesi (1)">
-<button onclick="updateShop()">Simpan Toko</button>
-
-<hr>
-<h3>Tambah Barang</h3>
-<input id="p_nama" placeholder="Nama barang">
-<input id="p_harga" type="number" placeholder="Harga">
-<input id="p_stok" type="number" placeholder="Stok">
-<input id="p_desc" placeholder="Deskripsi">
-<button onclick="addProduct()">Tambah Barang</button>
-
-<hr>
-<h3>Tambah Pemicu</h3>
-<input id="t_nama" placeholder="Nama pemicu: mau_makan">
-<input id="t_contoh" placeholder="Contoh: laper, haus, pengen es">
-<button onclick="addTrigger()">Tambah Pemicu</button>
-
-<p id="status"></p>
-
+<html lang="id"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DEBUG MONA</title>
+<style>body{background:#0f172a;color:white;font-family:system-ui;padding:16px}div{padding:8px;border-bottom:1px solid #334155}.ok{color:#4ade80}.err{color:#f87171}</style></head>
+<body><h3>DEBUG - Tabel mana yang nyangkut?</h3><div id="log">Mulai...</div>
 <script>
-const URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
-const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-
-async function api(path, method="GET", body=null){
-  const res = await fetch(URL+path, {
-    method,
-    headers: {"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json","Prefer":"return=representation"},
-    body: body ? JSON.stringify(body) : null
-  });
-  return res.json();
+const URL='https://msfzsebownnsrpyjusoc.supabase.co';
+const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
+async function cek(t){
+  const el=document.createElement('div'); el.textContent='⏳ '+t+'...'; document.body.appendChild(el);
+  try{
+    let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+    let txt=await r.text();
+    if(!r.ok){ el.className='err'; el.textContent='❌ '+t+' -> '+r.status+' '+txt.slice(0,200); }
+    else{ el.className='ok'; el.textContent='✅ '+t+' -> OK, isi: '+txt.slice(0,200); }
+  }catch(e){ el.className='err'; el.textContent='❌ '+t+' -> NETWORK: '+e.message; }
 }
-async function getShopId(){
-  const s = await api("shops?select=id&limit=1");
-  return s[0].id;
-}
-function status(t){ document.getElementById('status').innerText=t; }
-
-async function updateShop(){
-  const id = await getShopId();
-  await api(`shops?id=eq.${id}`,"PATCH",{
-    nama_toko: document.getElementById('nama_toko').value,
-    gaya_bahasa: document.getElementById('gaya').value,
-    max_nawarin_per_sesi: parseInt(document.getElementById('max').value)||1
-  });
-  status("Toko updated!");
-}
-async function addProduct(){
-  const shop_id = await getShopId();
-  await api("products","POST",{
-    shop_id,
-    nama: document.getElementById('p_nama').value,
-    harga: parseInt(document.getElementById('p_harga').value),
-    stok: parseInt(document.getElementById('p_stok').value),
-    deskripsi: document.getElementById('p_desc').value
-  });
-  status("Barang ditambah!");
-}
-async function addTrigger(){
-  const shop_id = await getShopId();
-  await api("triggers","POST",{
-    shop_id,
-    nama_pemicu: document.getElementById('t_nama').value,
-    contoh_situasi: document.getElementById('t_contoh').value
-  });
-  status("Pemicu ditambah!");
-}
-</script>
-</body>
-</html>
+(async()=>{
+  for(let t of ['kata_lexicon','modifiers','pola_rakit','hubungan','pola_umpan_balik','pola_penutup','pola_ajakan','rekomendasi','history']){ await cek(t); }
+})();
+</script></body></html>

@@ -57,7 +57,7 @@ async function loadDB(){
       getTable('keywords','kata,kegiatan,skor'),
       getTable('modifiers','kata,efek')
     ]);
-    [LEX,EMOSI,TUJUAN,SIFAT,GAYA,KEYW].forEach(a=>a.sort((x,y)=>y.kata.length-x.kata.length));
+    [LEX,EMOSI,TUJUAN,SIFAT,GAYA,KEYW,MOD].forEach(a=>a.sort((x,y)=>(y.kata||'').length-(x.kata||'').length));
     hideErr();$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
   }catch(e){showErr(e.message);}
 }
@@ -71,22 +71,42 @@ function cari(teks,list){
 }
 function jawab(teks){
   const t=teks.toLowerCase();
-  // BINARI + RUMUS: skor = sum(binari * skor)
-  let skorTujuan={}; cari(t,TUJUAN).forEach(r=>skorTujuan[r.tujuan]=(skorTujuan[r.tujuan]||0)+(r.skor||1));
-  cari(t,KEYW).forEach(r=>skorTujuan[r.kegiatan]=(skorTujuan[r.kegiatan]||0)+(r.skor||1));
-  let menang=Object.keys(skorTujuan).sort((a,b)=>skorTujuan[b]-skorTujuan[a])[0]||null;
-  let totalSkor=menang?skorTujuan[menang]:0;
+  // 1. BINARI + MODIFIERS
+  // modifiers: +2, +1, -1, ragu, deket_nanya
+  let modSum=0, isRagu=false, isNanya=false;
+  cari(t,MOD).forEach(r=>{
+    const e=(r.efek||'').toLowerCase();
+    if(e==='ragu') isRagu=true;
+    else if(e==='deket_nanya') isNanya=true;
+    else if(e.startsWith('+')||e.startsWith('-')) modSum+=parseInt(e)||0;
+  });
+  // 2. RUMUS: Skor_Tujuan = keywords + kata_tujuan + modifiers
+  let skor={};
+  const add=(k,v)=>{ if(!k) return; k=k.toUpperCase(); skor[k]=(skor[k]||0)+v; };
+  cari(t,KEYW).forEach(r=>add(r.kegiatan, (r.skor||1)));
+  cari(t,TUJUAN).forEach(r=>add(r.tujuan, (r.skor||1)));
+  // modifiers ngaruh ke semua skor yang menang
+  let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||null;
+  let totalSkor=menang?skor[menang]+modSum:0;
+  if(isRagu) totalSkor-=1;
+  // 3. BINARI LAIN: emosi, sifat, gaya (buat konteks, bukan tempel template)
   let emo=cari(t,EMOSI);
+  let sifat=cari(t,SIFAT);
+  let gaya=cari(t,GAYA);
   let p='Hai, selamat '+selamatWaktu();
-  // RANGKAI FRAGMEN dari kata_lexicon, BUKAN tempel template
+  // 4. RANGKAI FRAGMEN dari kata_lexicon - dirangkai, bukan ditempel 1 template
   let fragmen=cari(t,LEX).filter(x=>x.info).map(x=>({info:x.info.trim(),skor:x.skor||1}));
+  // dedup
   let seen=new Set(); fragmen=fragmen.filter(x=>{let k=x.info.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
   fragmen.sort((a,b)=>b.skor-a.skor);
   let pilih=fragmen.slice(0,2);
   let jawaban='';
   if(pilih.length===0 && emo.length) jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
+  else if(pilih.length===0 && sifat.length) jawaban=p+', lagi '+sifat[0].sifat.toLowerCase()+' ya?';
   else if(pilih.length===0) jawaban=p+'.';
   else jawaban=p+', '+pilih.map(x=>x.info).join(', ')+'.';
+  // 5. Kalau modifiers deket_nanya, tambahin nada nanya di akhir (bukan ganti template)
+  if(isNanya && !jawaban.endsWith('?')) jawaban=jawaban.replace(/\.$/,'?');
   return{jawaban,menang,totalSkor};
 }
 async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}

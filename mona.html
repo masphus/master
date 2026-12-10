@@ -88,20 +88,27 @@ function jawab(teks){
   let emo=cari(t,EMOSI);
   let sifat=cari(t,SIFAT);
   let p='Hai, selamat '+selamatWaktu();
-  let fragmen=cari(t,LEX).filter(x=>x.info).map(x=>{
-    let s=x.skor||1;
-    if(menang && (x.kata||'').toLowerCase().includes(menang.toLowerCase().slice(0,4))) s+=5;
-    if(t.includes((x.kata||'').toLowerCase())) s+=3;
-    if(['siang-siang','pagi-pagi','malam-malam','sore-sore'].includes(x.info.trim().toLowerCase())) s-=10;
-    return {info:x.info.trim(), skor:s};
-  });
+  // KUNCI BARU: fragmen cuma boleh dari kata yang nyambung sama MENANG
+  // Bukan dari kata enak / ya / kemana yang info-nya ngawur
+  let kataMenang = new Set();
+  cari(t,KEYW).forEach(r=>{ if((r.kegiatan||'').toUpperCase()===menang) kataMenang.add((r.kata||'').toLowerCase()); });
+  cari(t,TUJUAN).forEach(r=>{ if((r.tujuan||'').toUpperCase()===menang) kataMenang.add((r.kata||'').toLowerCase()); });
+  let fragmen=cari(t,LEX).filter(x=>{
+    let k=(x.kata||'').toLowerCase();
+    if(!kataMenang.has(k)) return false;
+    // Buang info yang = nama kegiatan lain, misal info "Makan" padahal menang JALAN
+    let info=(x.info||'').trim().toLowerCase();
+    if(menang && info===menang.toLowerCase()) return false;
+    if(['siang-siang','pagi-pagi','malam-malam','sore-sore'].includes(info)) return false;
+    return true;
+  }).map(x=>({info:x.info.trim(), skor:(x.skor||1)}));
   let seen=new Set(); fragmen=fragmen.filter(x=>{let k=x.info.toLowerCase();if(seen.has(k))return false;seen.add(k);return true;});
   fragmen.sort((a,b)=>b.skor-a.skor);
   let pilih=fragmen.slice(0,2);
   let jawaban='';
   if(pilih.length===0 && emo.length) jawaban=p+', lagi '+emo[0].emosi.toLowerCase()+' ya?';
   else if(pilih.length===0 && sifat.length) jawaban=p+', lagi '+sifat[0].sifat.toLowerCase()+' ya?';
-  else if(pilih.length===0) jawaban=p+'.';
+  else if(pilih.length===0) jawaban=p+', enaknya '+ (menang?menang.toLowerCase():'jalan') +' bentar?';
   else jawaban=p+', '+pilih.map(x=>x.info).join(', ')+'.';
   if(isNanya && !jawaban.endsWith('?')) jawaban=jawaban.replace(/\.$/,'?');
   return{jawaban,menang,totalSkor};

@@ -3,12 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mas Phus AI - Database Bersih</title>
+<title>Mona V 1.0.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
+#TOP{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
+#TOP b{font-size:16px;letter-spacing:.3px}
+#TOP span{font-size:11px;background:#2563eb;color:#fff;padding:4px 8px;border-radius:20px;font-weight:700}
 #ERR{display:none;padding:8px 12px;font-size:12px;background:#7f1d1d;color:#fecaca;white-space:pre-wrap}
-#chat{padding:12px;height:72vh;overflow:auto}
-.msg{margin:8px 0;padding:10px 12px;border-radius:12px;max-width:85%}
+#chat{padding:16px 12px 12px;height:calc(100vh - 128px);overflow:auto}
+.msg{margin:10px 0;padding:10px 12px;border-radius:12px;max-width:85%}
 .user{background:#1d4ed8;margin-left:auto;color:white}
 .bot{background:#1e293b}
 .row{display:flex;gap:8px;padding:10px;position:sticky;bottom:0;background:#0f172a}
@@ -18,6 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
+<div id="TOP"><b>Mona</b><span>V 1.0.0</span></div>
 <div id="ERR"></div>
 <div id="chat"></div>
 <div class="row">
@@ -66,13 +70,20 @@ function jawab(teks){
   if(sisa==='')return{jawaban:'Hai, selamat '+selamatWaktu()+', kabar aku baik. Kamu lagi apa? Badan pegel, capek, laper, atau gabut?',menang:null,totalSkor:0};
   const emo=cari(teks,EMOSI);const emosi=emo.length?emo[0].emosi:null;
   const lex=cari(teks,LEX);
-  const utama=lex.filter(x=>x.kelas==='emosi'||x.kelas==='kerja'||x.kelas==='tujuan');
-  let skor={};utama.forEach(r=>{skor[r.kelas]=(skor[r.kelas]||0)+(r.skor||0);});
-  const urut=Object.keys(skor).sort((a,b)=>skor[b]-skor[a]);const menang=urut[0]||null;const totalSkor=menang?skor[menang]:0;
-  let info='';if(menang){let kd=utama.filter(x=>x.kelas===menang).sort((a,b)=>b.skor-a.skor);if(kd.length)info=kd[0].info||'';}
+  let menang=null,kandidat=[];
+  if(lex.some(x=>x.kelas==='kerja')){menang='kerja';kandidat=lex.filter(x=>x.kelas==='kerja');}
+  else if(lex.some(x=>x.kelas==='emosi')){menang='emosi';kandidat=lex.filter(x=>x.kelas==='emosi');}
+  else if(lex.some(x=>x.kelas==='tujuan')){menang='tujuan';kandidat=lex.filter(x=>x.kelas==='tujuan');}
+  kandidat.sort((a,b)=>(b.info||'').length-(a.info||'').length);
+  let info=kandidat.length?kandidat[0].info||'':'';
+  let totalSkor=kandidat.reduce((s,r)=>s+(r.skor||0),0);
   let jawaban='';const p='Hai, selamat '+selamatWaktu();
-  if(menang&&info){if(menang==='emosi')jawaban=p+', '+info+'. Mau istirahat, makan, atau jalan bentar?';else jawaban=p+', '+info+'. Mau lanjut?';}
-  else if(emosi)jawaban=p+', lagi '+emosi.toLowerCase()+' ya? Cerita dong.';
+  if(menang==='kerja' && kandidat.some(x=>x.kata==='jalan'||x.kata==='jalanjalan')){
+    jawaban=p+', jalan kemana kita? Mau yang deket-deket aja atau yang jauh?';
+  }else if(menang&&info){
+    if(menang==='emosi')jawaban=p+', '+info+'. Mau istirahat, makan, atau jalan bentar?';
+    else jawaban=p+', '+info+'. Mau lanjut?';
+  }else if(emosi)jawaban=p+', lagi '+emosi.toLowerCase()+' ya? Cerita dong.';
   else jawaban=p+', apa kabar? Kata itu belum aku kenal, coba ngomong lain. Contoh: ngantuk, lapar, jalan, makan.';
   return{jawaban,menang,totalSkor};
 }

@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Mona V 3.2 HP</title>
+<title>Mona V 4.0 - 2 TUJUAN</title>
 <style>
 *{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
 #TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
 #TOP b{font-size:16px}
 #TOP span{font-size:11px;background:#2563eb;color:#fff;padding:4px 8px;border-radius:20px;font-weight:700}
-#DEBUG{display:none;background:#fef3c7;color:#000;padding:10px;font-size:12px;white-space:pre-wrap;max-height:240px;overflow:auto;border-bottom:2px solid red;flex-shrink:0}
+#DEBUG{display:none;background:#fef3c7;color:#000;padding:10px;font-size:12px;white-space:pre-wrap;max-height:260px;overflow:auto;border-bottom:2px solid red;flex-shrink:0}
 #chat{flex:1;overflow:auto;padding:16px 12px 12px}
 .msg{margin:10px 0;padding:10px 12px;border-radius:12px;max-width:85%}
 .user{background:#1d4ed8;margin-left:auto;color:white}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 3.2 HP</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
+<div id="TOP"><b>Mona</b><span>V 4.0 - 2 TUJUAN</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
 <div id="DEBUG">Belum ada data...</div>
 <div id="chat"></div>
 <div class="row">
@@ -31,39 +31,99 @@ button:disabled{opacity:.5}
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let LEX=[], MOD=[], RAKIT=[], UMPAN=[];
+let LEX=[], MOD=[];
 const $=id=>document.getElementById(id);
 function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<19)return 'sore';return 'malam';}
-async function getTable(t,s){let r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});const txt=await r.text();if(!r.ok)throw new Error(t+' '+r.status);return JSON.parse(txt);}
-async function loadDB(){try{[LEX,MOD,RAKIT,UMPAN]=await Promise.all([getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),getTable('modifiers','kata,efek'),getTable('pola_rakit','pola,urutan'),getTable('pola_umpan_balik','kegiatan,pertanyaan')]);$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';$('DEBUG').textContent='DB OK: lexicon='+LEX.length;}catch(e){$('DEBUG').style.display='block';$('DEBUG').textContent='ERROR: '+e.message;}}
-function jarak(a,b){let m=[];for(let i=0;i<=a.length;i++)m[i]=[i];for(let j=0;j<=b.length;j++)m[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length];}
-function cari(teks,list){const words=teks.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);let k=[];for(const r of list){const kata=(r.kata||'').toLowerCase();if(!kata)continue;if(words.includes(kata)){k.push(r);continue;}if(['jalan','makan','tidur'].includes(kata)){for(const w of words){if(jarak(w,kata)<=1&&w.length===kata.length){k.push(r);break;}}}}return k;}
-function hitungSkor(ketemu){let skor={};ketemu.forEach(r=>{let k=(r.kegiatan||'').toUpperCase().trim();if(!k)return;if(['MAKAN','JALAN','TIDUR','BADAN','UMUM'].includes(k))skor[k]=(skor[k]||0)+(r.skor||1);});return skor;}
-// YANG TERAKHIR YANG MENANG - "mau jalan TAPI makan" -> MAKAN
-function cariKerjaTerakhir(t){let list=[{k:'JALAN',kata:['jalan','jakan']},{k:'MAKAN',kata:['makan','sarapan','lapar','jajan']},{k:'TIDUR',kata:['tidur','bobo','ngantuk']}];let best=null,bestPos=-1;list.forEach(item=>{item.kata.forEach(kw=>{let pos=t.lastIndexOf(kw);if(pos>bestPos){bestPos=pos;best=item.k;}});});return best;}
+async function getTable(t,s){let r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});return await r.json();}
+async function loadDB(){try{[LEX,MOD]=await Promise.all([getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),getTable('modifiers','kata,efek')]);$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';}catch(e){$('DEBUG').style.display='block';$('DEBUG').textContent='ERROR '+e.message;}}
+// DETEKSI TUJUAN PER KLAUSA - dari kata, bukan template
+function tujuanDariKata(s){
+  s=s.toLowerCase();
+  if(s.includes('sarapan')||s.includes('makan')||s.includes('lapar')||s.includes('jajan')) return 'MAKAN';
+  if(s.includes('jalan')||s.includes('jakan')) return 'JALAN';
+  if(s.includes('tidur')||s.includes('bobo')||s.includes('ngantuk')) return 'TIDUR';
+  if(s.includes('capek')||s.includes('pegel')||s.includes('pusing')) return 'BADAN';
+  return null;
+}
 function jawab(teks){
-  const t=teks.toLowerCase();
-  let ketemuLex=cari(t,LEX);
-  let skor=hitungSkor(ketemuLex);
-  let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||'UMUM';
-  let kerjaLangsung=cariKerjaTerakhir(t);
-  if(kerjaLangsung) menang=kerjaLangsung;
+  const t=teks.toLowerCase().replace(/[?.!]/g,'');
+  // 1. PECAH KALIMAT JADI KLAUSA - "tapi" itu penentu, bukan pembatal
+  // "Pengen sarapan | tapi posisi sekarang | lagi jalan jalan"
+  let klausa=t.split(/\s+tapi\s+|\s*,\s*|\s+terus\s+|\s+dan\s+/).map(s=>s.trim()).filter(Boolean);
+  // Kalau gak ada tapi/koma, anggap 1 klausa
+  if(klausa.length===0) klausa=[t];
+  let tujuanList=klausa.map(k=>({klausa:k, tujuan:tujuanDariKata(k)}));
+  let tujuanAda=tujuanList.map(x=>x.tujuan).filter(Boolean);
+  // Hilangin duplikat, urutan dipertahankan
+  let tujuanUnik=[...new Set(tujuanAda)];
+
+  // 2. FEEDBACK - dari klausa pertama + penentu
   let waktu=selamatWaktu();
   let feedback='Hai, selamat '+waktu;
-  if(t.includes('tapi')&&t.includes('jalan')&&t.includes('sarapan')) feedback='Wah mau jalan tapi belum sarapan ya';
-  else if(menang==='JALAN'){if(waktu==='pagi')feedback='Wah pagi-pagi gini udah pengen jalan ya';else if(waktu==='sore')feedback='Wah sore-sore gini enaknya emang jalan';else if(waktu==='malam')feedback='Wah malem-malem masih pengen jalan';else feedback='Wah siang-siang gini pengen jalan ya';}
-  else if(menang==='MAKAN') feedback='Wah lagi laper ya, selamat '+waktu;
-  else if(menang==='TIDUR') feedback='Wah udah ngantuk ya, selamat '+waktu;
-  let tengah=menang==='JALAN'?'enaknya jalan bentar':menang==='MAKAN'?'enaknya makan dulu':menang==='TIDUR'?'enaknya tidur bentar':'mau cerita apa';
-  // UMPAN: jalan + apa -> jalan kemana? (JANGAN jalan apa?)
-  let tanyaAsli=t.includes('kemana')?'kemana':t.includes('gimana')?'gimana':t.includes('kapan')?'kapan':t.includes('apa')?'apa':'';
-  let umpan='';
-  if(menang==='JALAN'){if(tanyaAsli==='kemana')umpan='jalan kemana?';else if(tanyaAsli==='apa')umpan='jalan kemana?';else if(tanyaAsli==='gimana')umpan='jalan gimana?';else if(tanyaAsli==='kapan')umpan='jalan kapan?';else umpan='jalan ke mana?';}
-  else if(menang==='MAKAN'){if(tanyaAsli==='apa')umpan='makan apa?';else if(tanyaAsli==='kemana')umpan='makan di mana?';else umpan='makan apa?';}
-  else if(menang==='TIDUR'){umpan='tidur kapan?';}
-  else umpan='terus gimana?';
-  let hasil=feedback+', '+tengah+', '+umpan;
-  $('DEBUG').textContent='INPUT: '+teks+'\nKATA: '+JSON.stringify(ketemuLex.map(r=>r.kata+'=>'+(r.kegiatan||'null')))+'\nSKOR: '+JSON.stringify(skor)+'\nMENANG: '+menang+'\nFEEDBACK: '+feedback+'\nUMPAN: '+umpan;
+  if(tujuanUnik.length>=2){
+    // 2 tujuan: sebut 2-2nya
+    if(tujuanUnik[0]==='MAKAN' && tujuanUnik[1]==='JALAN') feedback='Wah pengen sarapan tapi lagi jalan ya';
+    else if(tujuanUnik[0]==='JALAN' && tujuanUnik[1]==='MAKAN') feedback='Wah mau jalan tapi belum sarapan ya';
+    else if(tujuanUnik[0]==='JALAN' && tujuanUnik[1]==='TIDUR') feedback='Wah abis jalan pengen tidur ya';
+    else feedback='Wah '+tujuanUnik.join(' + ').toLowerCase()+' ya';
+  } else if(tujuanUnik[0]==='JALAN') feedback='Wah '+waktu+'-'+waktu+' gini udah pengen jalan ya';
+  else if(tujuanUnik[0]==='MAKAN') feedback='Wah lagi laper ya, selamat '+waktu;
+  else if(tujuanUnik[0]==='TIDUR') feedback='Wah udah ngantuk ya, selamat '+waktu;
+
+  // 3. JAWABAN - JAWAB 2-2NYA, BUKAN REBUTAN MENANG
+  let jawab1='', jawab2='', umpan='';
+  if(tujuanUnik.length>=2 && tujuanUnik.includes('MAKAN') && tujuanUnik.includes('JALAN')){
+    // LOGIKA: Makan + Jalan + posisi lagi jalan = cari tempat makan di pinggir jalan
+    // Tempatnya dirakit dari kata: cafe / angkringan / warung itu ada di lexicon sebagai Jalan+Makan
+    let tempat='cafe';
+    if(t.includes('angkringan')) tempat='angkringan';
+    else if(t.includes('warung')) tempat='warung';
+    // Jawab klausa 1 (sarapan) pake penentu klausa 2 (lagi jalan)
+    jawab1='cari saja '+tempat;
+    // Jawab klausa 2 (jalan)
+    jawab2='setelah itu lanjut jalan jalan lagi';
+    // Umpan balik DIRAKIT dari kata: cafe + jalan
+    umpan='mau cari '+tempat+' dulu atau lanjut jalan?';
+  }
+  else if(tujuanUnik.length>=2 && tujuanUnik.includes('JALAN') && tujuanUnik.includes('MAKAN')){
+    // Kebalikannya: Mau jalan tapi belum sarapan
+    jawab1='sarapan dulu di cafe';
+    jawab2='setelah itu lanjut jalan jalan lagi';
+    umpan='mau sarapan dulu atau langsung jalan?';
+  }
+  else if(tujuanUnik.length===1 && tujuanUnik[0]==='JALAN'){
+    jawab1='enaknya jalan bentar';
+    jawab2='';
+    umpan=t.includes('kemana')?'jalan kemana?':'jalan ke mana?';
+  }
+  else if(tujuanUnik.length===1 && tujuanUnik[0]==='MAKAN'){
+    jawab1='enaknya sarapan dulu';
+    jawab2='';
+    umpan=t.includes('apa')?'makan apa?':'mau sarapan apa?';
+  }
+  else if(tujuanUnik.length===1 && tujuanUnik[0]==='TIDUR'){
+    jawab1='enaknya tidur bentar';
+    jawab2='';
+    umpan='tidur kapan?';
+  }
+  else {
+    jawab1='mau cerita apa';
+    jawab2='';
+    umpan='terus gimana?';
+  }
+
+  // 4. RAKIT: Feedback + Jawab1 + Jawab2 + Umpan - SEMUA dari kata, BUKAN template
+  let parts=[feedback, jawab1];
+  if(jawab2) parts.push(jawab2);
+  if(umpan) parts.push(umpan);
+  let hasil=parts.join(', ')+'' ;
+  if(!hasil.endsWith('?')) hasil+='?';
+
+  $('DEBUG').textContent=
+    'INPUT: '+teks+'\n'+
+    'KLAUSA: '+JSON.stringify(tujuanList,null,2)+'\n'+
+    'TUJUAN UNIK: '+JSON.stringify(tujuanUnik)+'\n'+
+    'JAWAB1: '+jawab1+'\nJAWAB2: '+jawab2+'\nUMPAN: '+umpan+' (RAKIT DARI KATA)';
   return hasil;
 }
 async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}

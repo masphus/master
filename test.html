@@ -3,10 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LIHAT DB BARENG - 1X RUN</title>
+<title>LIHAT DB BARENG - AUDIT FULL</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:14px}
 button{width:100%;padding:14px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;font-size:16px}
+button:disabled{opacity:.5}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;font-size:15px;margin-top:10px;box-sizing:border-box}
 .card{background:#1e293b;border-radius:12px;padding:12px;margin-top:14px}
 .card h3{margin:0 0 6px;color:#60a5fa}
 .kolom{font-size:12px;color:#fbbf24;word-break:break-all}
@@ -14,69 +16,162 @@ table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
 th,td{border:1px solid #334155;padding:6px;text-align:left;vertical-align:top}
 th{background:#020617;color:#fff}
 td{max-width:180px;word-break:break-word}
-.err{color:#f87171}
-.ok{color:#4ade80}
+.err{color:#f87171}.ok{color:#4ade80}.warn{color:#fbbf24}
 pre{white-space:pre-wrap;font-size:12px;background:#020617;padding:10px;border-radius:8px}
+.badge{display:inline-block;background:#334155;padding:2px 8px;border-radius:20px;font-size:11px;margin:2px}
+.badge-red{background:#7f1d1d}.badge-green{background:#14532d}.badge-yellow{background:#713f12}
 </style>
 </head>
 <body>
-<h2>LIHAT DB BARENG - 1X RUN</h2>
-<p style="font-size:13px;color:#94a3b8">Pencet sekali, langsung keluar semua tabel + kolom + 10 contoh isi per tabel.</p>
-<button id="btn">▶ RUN 1X - LIHAT SEMUA TABEL</button>
+<h2>LIHAT DB BARENG - AUDIT FULL</h2>
+<p style="font-size:13px;color:#94a3b8">Pencet sekali, ambil SEMUA row dari semua tabel, langsung keliatan mana yang rusak.</p>
+<button id="btn">▶ RUN 1X - AUDIT SEMUA TABEL</button>
+<input id="cari" placeholder="🔍 Cari kata di semua tabel... misal: jalan, makan, hai, bakso" />
 <div id="out"><p style="color:#94a3b8">Belum di-run...</p></div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-// DAFTAR TABEL YANG KITA TAU ADA - kalau ada tabel lain, tambahin di sini
-const TABELS = [
-  'kata_lexicon',
-  'rekomendasi',
-  'hubungan',
-  'pola_rakit',
-  'pola_ajakan',
-  'pola_penutup',
-  'pola_umpan_balik',
-  'modifiers',
-  'history'
-];
+const TABELS=['kata_lexicon','rekomendasi','hubungan','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','modifiers','history'];
+let SEMUA_DATA={};
+
+async function ambilSemua(t){
+  let semua=[], offset=0;
+  while(true){
+    let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+offset,{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+    let data=await r.json();
+    if(!Array.isArray(data)) return {error:JSON.stringify(data).slice(0,500)};
+    if(!data.length) break;
+    semua=semua.concat(data);
+    if(data.length<1000) break;
+    offset+=1000;
+    if(offset>10000) break;
+  }
+  return {rows:semua};
+}
+
+function hitungAudit(t, rows){
+  let h='';
+  if(t==='kata_lexicon'){
+    let total=rows.length;
+    let nullKeg=rows.filter(r=>!r.kegiatan);
+    let infoSamaKata=rows.filter(r=>(r.info||'').toLowerCase()===(r.kata||'').toLowerCase());
+    let infoKosong=rows.filter(r=>!r.info);
+    // Duplikat kata
+    let seen={}, dup=[];
+    rows.forEach(r=>{let k=(r.kata||'').toLowerCase(); if(seen[k]) dup.push(k); else seen[k]=1;});
+    let unik=[...new Set(dup)];
+    // Per kegiatan
+    let perKeg={};
+    rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
+    h+=`<p><b>TOTAL:</b> ${total} kata</p>`;
+    h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    if(nullKeg.length) h+=`<p class="warn">⚠️ <b>${nullKeg.length} kata kegiatan-nya NULL</b> (bakal dibuang bot kalau gak di-fix): ${nullKeg.slice(0,30).map(r=>r.kata).join(', ')}${nullKeg.length>30?' ... +'+(nullKeg.length-30)+' lagi':''}</p>`;
+    if(infoSamaKata.length) h+=`<p class="err">❌ <b>${infoSamaKata.length} kata info == kata (RUSAK, info harusnya kalimat)</b>: ${infoSamaKata.slice(0,30).map(r=>r.kata).join(', ')}</p>`;
+    if(infoKosong.length) h+=`<p class="err">❌ <b>${infoKosong.length} kata info kosong</b>: ${infoKosong.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+    if(unik.length) h+=`<p class="warn">⚠️ <b>Duplikat kata (${unik.length}):</b> ${unik.join(', ')}</p>`;
+    if(!nullKeg.length && !infoSamaKata.length && !infoKosong.length) h+=`<p class="ok">✅ kata_lexicon bersih!</p>`;
+    // Daftar semua kata, bisa di-copy
+    h+=`<details><summary><b>📋 SEMUA KATA (${total}) - klik buat buka</b></summary><pre>${rows.map(r=>r.kata+' | '+r.kelas+' | '+r.skor+' | '+r.info+' | '+(r.kegiatan||'(null)')).join('\n')}</pre></details>`;
+  }
+  if(t==='rekomendasi'){
+    let perKeg={};
+    rows.forEach(r=>{let k=(r.kegiatan||'(null)')+' | '+(r.waktu||'(null)'); perKeg[k]=(perKeg[k]||0)+1;});
+    h+=`<p><b>TOTAL:</b> ${rows.length} rekomendasi</p>`;
+    h+=`<p><b>Per kegiatan+waktu:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    let tanpaWaktu=rows.filter(r=>!r.waktu);
+    if(tanpaWaktu.length) h+=`<p class="warn">⚠️ ${tanpaWaktu.length} tanpa waktu (jadi fallback): ${tanpaWaktu.map(r=>r.kegiatan+' -> '+r.tempat).join(', ')}</p>`;
+    h+=`<details><summary><b>📋 SEMUA REKOMENDASI - klik</b></summary><pre>${rows.map(r=>r.kegiatan+' | '+(r.waktu||'(null)')+' | '+r.tempat+' | '+r.alasan).join('\n')}</pre></details>`;
+  }
+  if(t==='hubungan'){
+    let perEmosi={};
+    rows.forEach(r=>{perEmosi[r.emosi]=(perEmosi[r.emosi]||0)+1;});
+    h+=`<p><b>TOTAL:</b> ${rows.length} hubungan | <b>Per emosi:</b> `+Object.entries(perEmosi).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    h+=`<details><summary><b>📋 SEMUA HUBUNGAN - klik</b></summary><pre>${rows.map(r=>r.emosi+' -> '+r.kegiatan+' | '+r.contoh_fragmen).join('\n')}</pre></details>`;
+  }
+  if(t==='pola_umpan_balik'){
+    let perKeg={};
+    rows.forEach(r=>{perKeg[r.kegiatan]=(perKeg[r.kegiatan]||0)+1;});
+    h+=`<p><b>TOTAL:</b> ${rows.length} umpan | <b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    let jelek=rows.filter(r=>(r.pertanyaan||'').toLowerCase().includes('mau yang mana'));
+    if(jelek.length) h+=`<p class="err">❌ Masih ada pertanyaan jelek "mau yang mana?" x${jelek.length}</p>`;
+    h+=`<details><summary><b>📋 SEMUA UMPAN - klik</b></summary><pre>${rows.map(r=>r.kegiatan+' | '+r.pertanyaan+' | '+r.sifat).join('\n')}</pre></details>`;
+  }
+  if(t==='history'){
+    let perUser={};
+    rows.forEach(r=>{perUser[r.user_id]=(perUser[r.user_id]||0)+1;});
+    h+=`<p><b>TOTAL:</b> ${rows.length} history | <b>Per user_id:</b> `+Object.entries(perUser).map(([k,v])=>`<span class="badge ${k==='anon'?'badge-red':'badge-green'}">${k}: ${v}</span>`).join('')+`</p>`;
+    if(perUser['anon']) h+=`<p class="err">❌ MASIH ADA ${perUser['anon']} history ANON! Harus dihapus, biar gak kecampur 10 orang.</p>`;
+    else h+=`<p class="ok">✅ Gak ada anon, history udah per-user!</p>`;
+  }
+  if(t==='modifiers'){
+    h+=`<p><b>TOTAL:</b> ${rows.length} modifiers</p>`;
+    h+=`<details><summary><b>📋 SEMUA MODIFIERS - klik</b></summary><pre>${rows.map(r=>r.kata+' -> '+r.efek).join('\n')}</pre></details>`;
+  }
+  if(['pola_rakit','pola_ajakan','pola_penutup'].includes(t)){
+    h+=`<p><b>TOTAL:</b> ${rows.length} row</p>`;
+    h+=`<details><summary><b>📋 SEMUA - klik</b></summary><pre>${JSON.stringify(rows,null,2)}</pre></details>`;
+  }
+  return h;
+}
+
 async function runSekali(){
   const out=document.getElementById('out');
-  out.innerHTML='<p>⏳ Lagi ngambil...</p>';
+  out.innerHTML='<p>⏳ Lagi ngambil SEMUA row... sabar, bisa 5-10 detik kalau ribuan...</p>';
+  document.getElementById('btn').disabled=true;
   let html='';
   for(let t of TABELS){
     try{
-      let r = await fetch(URL+'/rest/v1/'+t+'?select=*&limit=10', {headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
-      let data = await r.json();
-      if(!Array.isArray(data)){
-        html+=`<div class="card"><h3>${t}</h3><p class="err">ERROR: ${JSON.stringify(data).slice(0,500)}</p></div>`;
-        continue;
-      }
-      // KOLOM = dari keys row pertama
-      let koloms = data.length ? Object.keys(data[0]) : ['(tabel kosong / gak ada row)'];
-      let thead = '<tr>'+koloms.map(k=>`<th>${k}</th>`).join('')+'</tr>';
-      let tbody = data.map(row=>{
-        return '<tr>'+koloms.map(k=>{
-          let v=row[k];
-          if(v===null||v===undefined) v='(null)';
-          if(typeof v==='object') v=JSON.stringify(v);
-          return `<td>${String(v)}</td>`;
-        }).join('')+'</tr>';
-      }).join('');
-      if(!data.length) tbody='<tr><td colspan="99">(0 row)</td></tr>';
-      html+=`<div class="card">
-        <h3>📦 ${t} <span class="ok">- ${data.length} row (10 pertama)</span></h3>
+      let res=await ambilSemua(t);
+      if(res.error){ html+=`<div class="card"><h3>${t}</h3><p class="err">ERROR: ${res.error}</p></div>`; continue; }
+      let rows=res.rows;
+      SEMUA_DATA[t]=rows;
+      let koloms=rows.length?Object.keys(rows[0]):['(kosong)'];
+      let audit=hitungAudit(t, rows);
+      // Tabel 10 pertama aja biar gak berat, yang full ada di <details>
+      let sample=rows.slice(0,10);
+      let thead='<tr>'+koloms.map(k=>`<th>${k}</th>`).join('')+'</tr>';
+      let tbody=sample.map(row=>'<tr>'+koloms.map(k=>{let v=row[k]; if(v===null||v===undefined) v='(null)'; if(typeof v==='object') v=JSON.stringify(v); return `<td>${String(v)}</td>`;}).join('')+'</tr>').join('');
+      if(!rows.length) tbody='<tr><td colspan="99">(0 row)</td></tr>';
+      html+=`<div class="card" data-tabel="${t}">
+        <h3>📦 ${t} <span class="ok">- ${rows.length} row TOTAL (bukan cuma 10)</span></h3>
         <div class="kolom"><b>KOLOM:</b> ${koloms.join(' | ')}</div>
+        ${audit}
+        <p style="font-size:12px;color:#94a3b8;margin-top:10px"><b>10 pertama:</b></p>
         <table>${thead}${tbody}</table>
       </div>`;
     }catch(e){
-      html+=`<div class="card"><h3>${t}</h3><p class="err">GAGAL FETCH: ${e.message}</p></div>`;
+      html+=`<div class="card"><h3>${t}</h3><p class="err">GAGAL: ${e.message}</p></div>`;
     }
   }
   out.innerHTML=html;
-  // Simpan juga mentah buat di-copy ke aku
-  window._hasilDB = out.innerText;
+  document.getElementById('btn').disabled=false;
+  window._hasilDB=out.innerText;
 }
+
 document.getElementById('btn').onclick=runSekali;
+
+// Cari kata di semua tabel
+document.getElementById('cari').addEventListener('input', e=>{
+  let q=e.target.value.toLowerCase().trim();
+  if(!q) return;
+  let hasil=[];
+  for(let t in SEMUA_DATA){
+    SEMUA_DATA[t].forEach(row=>{
+      let teks=JSON.stringify(row).toLowerCase();
+      if(teks.includes(q)) hasil.push(`[${t}] ${JSON.stringify(row)}`);
+    });
+  }
+  let out=document.getElementById('out');
+  // Tampilin hasil cari di atas, jangan hapus audit
+  let lama=document.getElementById('hasilCari');
+  if(lama) lama.remove();
+  let div=document.createElement('div');
+  div.id='hasilCari';
+  div.className='card';
+  div.style.border='2px solid #2563eb';
+  div.innerHTML=`<h3>🔍 Hasil cari "${q}" - ${hasil.length} ketemu</h3><pre>${hasil.slice(0,100).join('\n')}${hasil.length>100?'\n... +'+(hasil.length-100)+' lagi':''}</pre>`;
+  out.prepend(div);
+});
 </script>
 </body>
 </html>

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Mona V 5.1 - DB BENER</title>
+<title>Mona V 5.2 - NO DOUBLE COUNT</title>
 <style>
 *{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
 #TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 5.1 DB BENER</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
+<div id="TOP"><b>Mona</b><span>V 5.2 NO DOUBLE</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
 <div id="DEBUG">Belum ada data...</div>
 <div id="chat"></div>
 <div class="row">
@@ -51,89 +51,101 @@ async function loadDB(){
 function jawab(teks){
   const tRaw=teks;
   const t=teks.toLowerCase().replace(/[?.!]/g,'');
-  // 1. BACA ARAH - pecah klausa
+  // 1. BACA ARAH
   let klausa=t.split(/\s+tapi\s+|\s*,\s*|\s+terus\s+/).map(s=>s.trim()).filter(Boolean);
   if(!klausa.length) klausa=[t];
   // 2. PECAH JADI KATA
   let semuaKata=t.split(/\s+/).filter(Boolean);
-  // 3. LIHAT SCORE DI DB - SKIP modifiers, SKIP kata netral
   let kataModifier=new Set(MOD.map(m=>(m.kata||'').toLowerCase()));
+  // Kata NETRAL: mata, perut, pagi - jangan dipastiin kegiatan, liat kata sebelahnya
+  let kataNetral=new Set(['mata','perut','pagi','siang','sore','malam','badan','kepala']);
+  // 3. LIHAT SCORE - PER KLAUSA, BUKAN PER KATA (biar mata+ngantuk gak double)
   let deteksi=[];
-  semuaKata.forEach(w=>{
-    if(kataModifier.has(w)) return; // banget/sangat/berat itu modifier, BUKAN kegiatan - jangan dihitung
-    let row=LEX.find(r=>(r.kata||'').toLowerCase()===w);
-    if(!row) return;
-    let keg=(row.kegiatan||'').toUpperCase().trim();
-    // Kalau kegiatan null, cek info: kalau info-nya "TIDUR"/"MAKAN" dll, pake itu
-    // Kalau info-nya "NETRAL", SKIP - biar kata sebelahnya yang nentuin (perut + lapar = MAKAN)
-    if(!keg){
-      let inf=(row.info||'').toUpperCase().trim();
-      if(['TIDUR','MAKAN','JALAN','BADAN','UMUM'].includes(inf)) keg=inf;
-      else if(inf.includes('TIDUR')) keg='TIDUR';
-      else if(inf.includes('MAKAN')) keg='MAKAN';
-      else return; // NETRAL - skip, jangan dipaksain jadi BADAN
-    }
-    deteksi.push({kata:w, kegiatan:keg, skor:row.skor||1, info:row.info});
-  });
-  // 3b. KONTEKS: perut + lapar = MAKAN, perut + sakit = BADAN
-  // Ini bukan template tujuan, ini baca kata sebelahnya
-  if(t.includes('perut') && t.includes('lapar') && !deteksi.find(d=>d.kegiatan==='MAKAN')){
-    deteksi.push({kata:'perut+lapar', kegiatan:'MAKAN', skor:8, info:'KONTEKS'});
-  }
-  if(t.includes('perut') && (t.includes('sakit')||t.includes('perih')) && !deteksi.find(d=>d.kegiatan==='BADAN')){
-    deteksi.push({kata:'perut+sakit', kegiatan:'BADAN', skor:8, info:'KONTEKS'});
-  }
-  // 4. TENTUIN JAWABAN DARI SCORE
   let skorPerKegiatan={};
+  klausa.forEach((k, idx)=>{
+    let kataKlausa=k.split(/\s+/).filter(Boolean);
+    let kegiatanDiKlausa=new Set();
+    kataKlausa.forEach(w=>{
+      if(kataModifier.has(w)) return;
+      if(kataNetral.has(w)) return; // SKIP mata/perut/pagi - netral!
+      let row=LEX.find(r=>(r.kata||'').toLowerCase()===w);
+      if(!row) return;
+      let keg=(row.kegiatan||'').toUpperCase().trim();
+      if(!keg){
+        let inf=(row.info||'').toUpperCase().trim();
+        if(['TIDUR','MAKAN','JALAN','BADAN'].includes(inf)) keg=inf;
+        else if(inf.includes('TIDUR')) keg='TIDUR';
+        else if(inf.includes('MAKAN')) keg='MAKAN';
+        else return;
+      }
+      // Per klausa, 1 kegiatan cuma dihitung 1x pake skor tertinggi - mata+ngantuk = 1x TIDUR, bukan 2x
+      if(!kegiatanDiKlausa.has(keg)){
+        kegiatanDiKlausa.add(keg);
+        deteksi.push({kata:w, klausa:idx, kegiatan:keg, skor:row.skor||1, info:row.info});
+      } else {
+        // Kalau udah ada, update ke skor yang lebih tinggi aja, jangan nambah
+        let ex=deteksi.find(d=>d.klausa===idx && d.kegiatan===keg);
+        if(ex && (row.skor||1) > ex.skor) { ex.kata=w; ex.skor=row.skor; }
+      }
+    });
+  });
+  // Konteks: perut+lapar, mata+ngantuk - cuma buat jaga-jaga kalau lapar/ngantuk belum di DB
+  if(t.includes('perut') && t.includes('lapar') && !deteksi.find(d=>d.kegiatan==='MAKAN')){
+    deteksi.push({kata:'perut+lapar', klausa:0, kegiatan:'MAKAN', skor:8, info:'KONTEKS'});
+  }
   deteksi.forEach(d=>{ skorPerKegiatan[d.kegiatan]=(skorPerKegiatan[d.kegiatan]||0)+(d.skor||1); });
+  // 4. TENTUIN JAWABAN - WAKTU ikut nentuin
+  // Pagi + MAKAN = SARAPAN (bukan "makan dikit aja"), Pagi + TIDUR tapi udah pagi = jangan tidur lagi
+  let waktu=selamatWaktu();
+  let isPagi = t.includes('pagi') || waktu==='pagi';
   let kegiatanUrut=Object.keys(skorPerKegiatan).sort((a,b)=>skorPerKegiatan[b]-skorPerKegiatan[a]);
   let kegiatanMenang=kegiatanUrut[0]||null;
-  let waktu=selamatWaktu();
   // 5. CARI KATA COCOK
   let rekomCocok=kegiatanMenang ? REKOM.filter(r=>(r.kegiatan||'').toUpperCase()===kegiatanMenang) : [];
-  let hubCocok=kegiatanMenang ? HUB.filter(r=>(r.kegiatan||'').toUpperCase()===kegiatanMenang) : [];
-  // 6. GABUNGIN KATA JADI KALIMAT - dari kata user + kata DB
+  // 6. GABUNGIN KATA
   let jawabanInti='';
   if(kegiatanUrut.length>=2){
-    // 2 tujuan: jawab 2-2nya urut
-    // Urutan logis: MAKAN dulu baru TIDUR (gak bisa tidur sambil lapar), JALAN dulu baru MAKAN, dst
     let urutLogis=[...kegiatanUrut];
-    if(urutLogis.includes('MAKAN') && urutLogis.includes('TIDUR')) urutLogis=['MAKAN','TIDUR'];
-    if(urutLogis.includes('MAKAN') && urutLogis.includes('JALAN')) urutLogis=['MAKAN','JALAN'];
+    // Urutan logis + waktu: pagi + MAKAN + TIDUR = sarapan dulu biar gak ngantuk, BUKAN tidur lagi
+    if(urutLogis.includes('MAKAN') && urutLogis.includes('TIDUR')){
+      if(isPagi) urutLogis=['MAKAN','TIDUR'];
+      else urutLogis=['MAKAN','TIDUR'];
+    }
     let s1='', s2='';
-    // Cari fragmen dari hubungan buat tiap kegiatan
-    let h1=HUB.find(r=>(r.kegiatan||'').toUpperCase()===urutLogis[0]);
-    let h2=HUB.find(r=>(r.kegiatan||'').toUpperCase()===urutLogis[1]);
-    let r1=REKOM.find(r=>(r.kegiatan||'').toUpperCase()===urutLogis[0]);
-    // S1: makan dikit dulu (pakai kata "dikit" dari modifiers, biar gak kekenyangan sebelum tidur)
-    if(urutLogis[0]==='MAKAN') s1='makan dulu dikit aja';
-    else if(r1&&r1.tempat) s1='cari saja '+r1.tempat.toLowerCase();
-    else if(h1&&h1.contoh_fragmen) s1=h1.contoh_fragmen;
-    else s1=urutLogis[0].toLowerCase()+' dulu';
-    // S2: abis itu tidur / lanjut jalan
-    if(urutLogis[1]==='TIDUR') s2='abis itu langsung tidur';
-    else if(urutLogis[1]==='JALAN') s2='abis itu lanjut jalan jalan lagi';
-    else if(h2&&h2.contoh_fragmen) s2='abis itu '+h2.contoh_fragmen;
+    if(urutLogis[0]==='MAKAN'){
+      // Pagi -> sarapan, Malam -> makan dikit aja
+      if(isPagi) s1='sarapan dulu biar gak ngantuk';
+      else s1='makan dulu dikit aja';
+    } else {
+      let r1=REKOM.find(r=>(r.kegiatan||'').toUpperCase()===urutLogis[0]);
+      s1=r1&&r1.tempat ? 'cari saja '+r1.tempat.toLowerCase() : urutLogis[0].toLowerCase()+' dulu';
+    }
+    if(urutLogis[1]==='TIDUR'){
+      // Pagi -> jangan tidur lagi, lanjut aktivitas. Malam -> tidur
+      if(isPagi) s2='abis itu lanjut aktivitas, jangan tidur lagi';
+      else s2='abis itu langsung tidur';
+    } else if(urutLogis[1]==='JALAN') s2='abis itu lanjut jalan jalan lagi';
     else s2='abis itu '+urutLogis[1].toLowerCase();
     jawabanInti=s1+', '+s2;
   } else if(kegiatanMenang){
     let r=REKOM.find(x=>(x.kegiatan||'').toUpperCase()===kegiatanMenang);
-    let h=HUB.find(x=>(x.kegiatan||'').toUpperCase()===kegiatanMenang);
     if(r&&r.tempat && kegiatanMenang!=='BADAN') jawabanInti='cari saja '+r.tempat.toLowerCase();
-    else if(h&&h.contoh_fragmen) jawabanInti=h.contoh_fragmen;
     else jawabanInti='enaknya '+kegiatanMenang.toLowerCase()+' dulu';
   } else jawabanInti='mau cerita apa';
-  // 7. UMPAN dari pola_umpan_balik
-  let umpanRow=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===kegiatanMenang);
+  // 7. UMPAN
   let umpan='';
   if(kegiatanUrut.length>=2){
-    // Umpan buat 2 tujuan: tanya kegiatan pertama yang belum beres
-    let u1=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===kegiatanUrut[0]);
-    umpan=u1?u1.pertanyaan:'mau '+kegiatanUrut[0].toLowerCase()+' apa dulu?';
-    // Kalau umpan-nya "udah mendingan belum?" buat MAKAN+TIDUR itu salah - ganti jadi makan apa
-    if(kegiatanUrut.includes('MAKAN') && kegiatanUrut.includes('TIDUR')) umpan='mau makan apa dulu?';
-  } else umpan=umpanRow?umpanRow.pertanyaan:'terus gimana?';
-  // 8. SALAM cuma kalau awal chat
+    if(kegiatanUrut.includes('MAKAN') && kegiatanUrut.includes('TIDUR')){
+      umpan=isPagi ? 'mau sarapan apa dulu?' : 'mau makan apa dulu?';
+    } else {
+      let u1=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===kegiatanUrut[0]);
+      umpan=u1?u1.pertanyaan:'mau '+kegiatanUrut[0].toLowerCase()+' apa dulu?';
+    }
+  } else {
+    let u=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===kegiatanMenang);
+    umpan=u?u.pertanyaan:'terus gimana?';
+  }
+  // 8. SALAM cuma kalau awal
   let isAwalChat=HIST.length===0;
   let salam=isAwalChat?'Hai, selamat '+waktu:'';
   let feedback='';
@@ -142,7 +154,7 @@ function jawab(teks){
   let parts=[salam,feedback,jawabanInti,umpan].filter(Boolean);
   let hasil=parts.join(', ');
   if(!hasil.endsWith('?')) hasil+='?';
-  $('DEBUG').textContent='INPUT: '+tRaw+'\n1. KLAUSA: '+JSON.stringify(klausa)+'\n2. KATA: '+JSON.stringify(semuaKata)+'\nMODIFIER DI-SKIP: '+JSON.stringify([...kataModifier].filter(m=>semuaKata.includes(m)))+'\n3. DETEKSI DB: '+JSON.stringify(deteksi)+' (perut NETRAL di-skip, lapar harusnya ada)\nSKOR: '+JSON.stringify(skorPerKegiatan)+'\n4. MENANG: '+kegiatanMenang+' URUT: '+JSON.stringify(kegiatanUrut)+'\n5. REKOM: '+JSON.stringify(rekomCocok.slice(0,1))+'\n6. JAWABAN INTI: '+jawabanInti+'\n7. UMPAN: '+umpan+'\n8. AWAL? '+isAwalChat;
+  $('DEBUG').textContent='INPUT: '+tRaw+'\n1. KLAUSA: '+JSON.stringify(klausa)+'\n2. KATA: '+JSON.stringify(semuaKata)+'\nNETRAL DI-SKIP: mata, perut, pagi (gak dihitung)\n3. DETEKSI PER KLAUSA: '+JSON.stringify(deteksi)+' (mata+ngantuk = 1x TIDUR, bukan 2x)\nSKOR: '+JSON.stringify(skorPerKegiatan)+' | WAKTU: '+waktu+' | isPagi: '+isPagi+'\n4. MENANG: '+kegiatanMenang+' URUT: '+JSON.stringify(kegiatanUrut)+'\n6. JAWABAN INTI: '+jawabanInti+'\n7. UMPAN: '+umpan+'\n8. AWAL? '+isAwalChat;
   $('DEBUG').style.display='block';
   return hasil;
 }

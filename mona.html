@@ -2,94 +2,137 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mona DEBUG</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>Mona V 3.1 - FIX JAJAN</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
-#TOP{padding:12px;background:#020617;display:flex;justify-content:space-between}
-#DEBUG{display:none;background:#fef3c7;color:#000;padding:10px;font-size:12px;white-space:pre-wrap;max-height:220px;overflow:auto;border-bottom:2px solid red}
-#chat{flex:1;overflow:auto;padding:12px}
-.msg{margin:8px 0;padding:10px;border-radius:10px;max-width:85%}
-.user{background:#1d4ed8;margin-left:auto;color:#fff}.bot{background:#1e293b}
-.row{display:flex;gap:8px;padding:10px;background:#0f172a}
-input{flex:1;padding:12px;border-radius:10px;background:#020617;color:#fff}
-button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700}
+*{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
+#TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
+#TOP b{font-size:16px}
+#TOP span{font-size:11px;background:#2563eb;color:#fff;padding:4px 8px;border-radius:20px;font-weight:700}
+#DEBUG{display:none;background:#fef3c7;color:#000;padding:10px;font-size:12px;white-space:pre-wrap;max-height:240px;overflow:auto;border-bottom:2px solid red;flex-shrink:0}
+#chat{flex:1;overflow:auto;padding:16px 12px 12px}
+.msg{margin:10px 0;padding:10px 12px;border-radius:12px;max-width:85%}
+.user{background:#1d4ed8;margin-left:auto;color:white}
+.bot{background:#1e293b}
+.row{flex-shrink:0;display:flex;gap:8px;padding:10px;padding-bottom:calc(10px + env(safe-area-inset-bottom));background:#0f172a;border-top:1px solid #1e293b}
+input{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:white;font-size:16px}
+button{padding:12px 18px;border:0;border-radius:10px;background:#2563eb;color:white;font-weight:700}
+button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona DEBUG</b><button onclick="document.getElementById('DEBUG').style.display=document.getElementById('DEBUG').style.display==='block'?'none':'block'" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
+<div id="TOP"><b>Mona</b><span>V 3.1 FIX JAJAN</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
 <div id="DEBUG">Belum ada data...</div>
 <div id="chat"></div>
-<div class="row"><input id="in" placeholder="Loading..." disabled><button id="btn" disabled>Kirim</button></div>
+<div class="row">
+<input id="in" placeholder="Lagi nyambung ke database..." autocomplete="off" enterkeyhint="send" disabled>
+<button id="btn" disabled>Kirim</button>
+</div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let LEX=[], MOD=[], RAKIT=[], UMPAN=[];
 const $=id=>document.getElementById(id);
-async function getTable(t,s){let r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});return await r.json();}
-async function loadDB(){
-  [LEX,MOD,RAKIT,UMPAN]=await Promise.all([
-    getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),
-    getTable('modifiers','kata,efek'),
-    getTable('pola_rakit','pola,urutan'),
-    getTable('pola_umpan_balik','kegiatan,pertanyaan,sifat')
-  ]);
-  $('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
-  // DEBUG AWAL: LIAT DB-nya beneran ke-load gak
-  $('DEBUG').textContent='DB LOADED:\nlexicon='+LEX.length+' baris\nmodifiers='+MOD.length+'\nrakit='+RAKIT.length+'\numpan='+UMPAN.length+'\n\nCONTOH LEXICON jalan/makan:\n'+JSON.stringify(LEX.filter(r=>['jalan','jakan','makan','enak'].includes((r.kata||'').toLowerCase())),null,2);
+function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<19)return 'sore';return 'malam';}
+async function getTable(t,s){
+  let r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+  const txt=await r.text();
+  if(!r.ok) throw new Error(t+' '+r.status+' '+txt);
+  return JSON.parse(txt);
 }
-function jarak(a,b){let m=[];for(let i=0;i<=a.length;i++)m[i]=[i];for(let j=0;j<=b.length;j++)m[0][j]=j;for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return m[a.length][b.length];}
+async function loadDB(){
+  try{
+    [LEX,MOD,RAKIT,UMPAN]=await Promise.all([
+      getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),
+      getTable('modifiers','kata,efek'),
+      getTable('pola_rakit','pola,urutan,keterangan'),
+      getTable('pola_umpan_balik','kegiatan,pertanyaan,sifat')
+    ]);
+    $('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
+    $('DEBUG').textContent='DB LOADED:\nlexicon='+LEX.length+' baris\nmodifiers='+MOD.length+'\nrakit='+RAKIT.length+'\numpan='+UMPAN.length;
+  }catch(e){$('DEBUG').style.display='block';$('DEBUG').textContent='ERROR: '+e.message;}
+}
+function jarak(a,b){
+  let m=[];for(let i=0;i<=a.length;i++)m[i]=[i];for(let j=0;j<=b.length;j++)m[0][j]=j;
+  for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return m[a.length][b.length];
+}
+// FIX JAJAN: Fuzzy CUMA buat jalan/makan/tidur. jajan, galau, kalah DILARANG fuzzy.
 function cari(teks,list){
-  const words=teks.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);let k=[];
-  for(const r of list){const kata=(r.kata||'').toLowerCase();if(!kata)continue;
+  const words=teks.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);
+  let k=[];
+  for(const r of list){
+    const kata=(r.kata||'').toLowerCase();if(!kata)continue;
     if(words.includes(kata)){k.push(r);continue;}
-    if(kata.length>=4){for(const w of words){if(jarak(w,kata)<=1){k.push(r);break;}}}
+    if(['jalan','makan','tidur'].includes(kata)){
+      for(const w of words){
+        if(jarak(w,kata)<=1 && w.length===kata.length){k.push(r);break;}
+      }
+    }
   }return k;
+}
+// FIX SKOR: Pake KEGIATAN doang. Info "jajan dulu" / "jalan bentar" itu fragmen, BUKAN kegiatan. Kalau kegiatan null -> SKIP.
+function hitungSkor(ketemu){
+  let skor={};
+  ketemu.forEach(r=>{
+    let k=(r.kegiatan||'').toUpperCase().trim();
+    if(!k) return;
+    if(['MAKAN','JALAN','TIDUR','BADAN','UMUM'].includes(k)) skor[k]=(skor[k]||0)+(r.skor||1);
+  });
+  return skor;
 }
 function jawab(teks){
   const t=teks.toLowerCase();
   let ketemuLex=cari(t,LEX);
   let ketemuMod=cari(t,MOD);
-  let skor={}; ketemuLex.forEach(r=>{let k=(r.kegiatan||r.info||'').toUpperCase();skor[k]=(skor[k]||0)+(r.skor||1);});
+  let skor=hitungSkor(ketemuLex);
   let menang=Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||'UMUM';
   // DETEKSI LANGSUNG dari teks - biar gak tergantung lexicon doang
   let kerjaLangsung='';
   if(t.includes('jalan')||t.includes('jakan')) kerjaLangsung='JALAN';
-  else if(t.includes('makan')) kerjaLangsung='MAKAN';
-  else if(t.includes('tidur')||t.includes('bobo')) kerjaLangsung='TIDUR';
+  else if(t.includes('makan')||t.includes('lapar')) kerjaLangsung='MAKAN';
+  else if(t.includes('tidur')||t.includes('bobo')||t.includes('ngantuk')) kerjaLangsung='TIDUR';
   if(kerjaLangsung) menang=kerjaLangsung;
 
-  // FEEDBACK GREGET
-  let waktu=new Date().getHours()>=4&&new Date().getHours()<11?'pagi':new Date().getHours()<15?'siang':new Date().getHours()<19?'sore':'malam';
+  // FEEDBACK GREGET - nyambung ke omongan user
+  let waktu=selamatWaktu();
   let feedback='Hai, selamat '+waktu;
-  if(menang==='JALAN') feedback='Wah '+waktu+'-'+waktu+' gini udah pengen jalan ya';
-  else if(menang==='MAKAN') feedback='Wah lagi laper ya, selamat '+waktu;
+  if(menang==='JALAN'){
+    if(waktu==='pagi') feedback='Wah pagi-pagi gini udah pengen jalan ya';
+    else if(waktu==='sore') feedback='Wah sore-sore gini enaknya emang jalan';
+    else if(waktu==='malam') feedback='Wah malem-malem masih pengen jalan';
+    else feedback='Wah siang-siang gini pengen jalan ya';
+  } else if(menang==='MAKAN') feedback='Wah lagi laper ya, selamat '+waktu;
+  else if(menang==='TIDUR') feedback='Wah udah ngantuk ya, selamat '+waktu;
 
-  // TENGAH
+  // TENGAH - TUJUAN DIKOSONGIN, gak ada lagi "Makan." nempel
   let tengah=menang==='JALAN'?'enaknya jalan bentar':menang==='MAKAN'?'enaknya makan dulu':menang==='TIDUR'?'enaknya tidur bentar':'mau cerita apa';
-  // UMPAN BALIK RAKIT DARI KATA - BUKAN TEMPLATE
-  let tanya=t.includes('kemana')?'kemana':t.includes('gimana')?'gimana':t.includes('apa')?'apa':'';
+
+  // UMPAN BALIK DIRAKIT DARI KATA - BUKAN TEMPLATE
+  let tanya=t.includes('kemana')?'kemana':t.includes('gimana')?'gimana':t.includes('kapan')?'kapan':t.includes('apa')?'apa':'';
   let kerjaKata=menang==='JALAN'?'jalan':menang==='MAKAN'?'makan':menang==='TIDUR'?'tidur':'';
   let umpan=kerjaKata&&tanya?kerjaKata+' '+tanya+'?':kerjaKata?kerjaKata+' ke mana?':'terus gimana?';
 
   let hasil=feedback+', '+tengah+', '+umpan;
 
-  // DEBUG - INI YANG BIKIN BUG KELIATAN
+  // DEBUG
   $('DEBUG').textContent=
     'INPUT: '+teks+'\n'+
-    'KATA KETEMU DI LEXICON: '+JSON.stringify(ketemuLex)+'\n'+
-    'SKOR: '+JSON.stringify(skor)+'\n'+
-    'MENANG DARI LEXICON: '+(Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||'KOSONG')+'\n'+
-    'KERJA LANGSUNG DARI TEKS: '+(kerjaLangsung||'KOSONG')+'\n'+
+    'KATA KETEMU: '+JSON.stringify(ketemuLex.map(r=>r.kata+'=>'+(r.kegiatan||'null')))+'\n'+
+    'SKOR (cuma kegiatan): '+JSON.stringify(skor)+'\n'+
+    'MENANG LEXICON: '+(Object.keys(skor).sort((a,b)=>skor[b]-skor[a])[0]||'KOSONG')+'\n'+
+    'KERJA LANGSUNG: '+(kerjaLangsung||'KOSONG')+'\n'+
     'MENANG FINAL: '+menang+'\n'+
     'FEEDBACK: '+feedback+'\n'+
-    'UMPAN BALIK: '+umpan+' (RAKIT, BUKAN TEMPLATE)';
-  $('DEBUG').style.display='block';
+    'UMPAN: '+umpan+' (RAKIT)';
   return hasil;
 }
+async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
-async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';add(jawab(v),'bot');
-  try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:v,kegiatan_menang:'debug',skor:0,saran_dikasih:'debug'}])});}catch(e){}}
+async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h,'bot');simpan(v,'debug',0,h);}
+$('btnDebug').onclick=()=>{$('DEBUG').style.display=$('DEBUG').style.display==='block'?'none':'block';};
+if(window.visualViewport){window.visualViewport.addEventListener('resize',()=>{document.body.style.height=window.visualViewport.height+'px';});}
+$('in').addEventListener('focus',()=>{setTimeout(()=>{$('in').scrollIntoView({block:'nearest'});},300);});
 $('btn').onclick=kirim;$('in').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});loadDB();
 </script>
 </body>

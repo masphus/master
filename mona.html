@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Mona V 7.3 FULL</title>
+<title>Mona V 7.5 FULL - Sapaan Bener</title>
 <style>
 *{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
 #TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 7.3 FULL</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
+<div id="TOP"><b>Mona</b><span>V 7.5 SAPAAN BENER</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
 <div id="DEBUG">Belum ada data...</div>
 <div id="chat"></div>
 <div class="row">
@@ -33,26 +33,39 @@ const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let LEX=[], REKOM=[], HUB=[], UMPAN=[], HIST=[], MOD=[], RAKIT=[], AJAKAN=[], PENUTUP=[];
 const $=id=>document.getElementById(id);
+
+function dapatUserId(){
+  let id = localStorage.getItem('mona_user_id');
+  if(!id){
+    id = 'user-' + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4);
+    localStorage.setItem('mona_user_id', id);
+  }
+  return id;
+}
+let USER_ID = dapatUserId();
 function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<19)return 'sore';return 'malam';}
 async function getTable(t,s){let r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});return await r.json();}
 async function loadDB(){
   try{
-    [LEX,REKOM,HUB,UMPAN,HIST,MOD,RAKIT,AJAKAN,PENUTUP]=await Promise.all([
+    let [lex, rekom, hub, umpan, mod, rakit, ajakan, penutup] = await Promise.all([
       getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),
       getTable('rekomendasi','kegiatan,waktu,tempat,alasan,sifat'),
       getTable('hubungan','emosi,kegiatan,sifat,contoh_fragmen'),
       getTable('pola_umpan_balik','kegiatan,pertanyaan,sifat'),
-      getTable('history','teks_asli,kegiatan_menang,skor,saran_dikasih'),
       getTable('modifiers','kata,efek'),
       getTable('pola_rakit','pola,urutan,keterangan,sifat'),
       getTable('pola_ajakan','pola,teks,sifat'),
       getTable('pola_penutup','kondisi,teks,sifat')
     ]);
+    LEX=lex; REKOM=rekom; HUB=hub; UMPAN=umpan; MOD=mod; RAKIT=rakit; AJAKAN=ajakan; PENUTUP=penutup;
+    let r = await fetch(URL+'/rest/v1/history?select=teks_asli,kegiatan_menang,skor,saran_dikasih&user_id=eq.'+USER_ID+'&order=created_at.asc&limit=50', {headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+    HIST = await r.json();
+    if(!Array.isArray(HIST)) HIST=[];
     $('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
+    $('DEBUG').textContent='USER_ID HP INI: '+USER_ID+'\nHistory: '+HIST.length+' chat (cuma punya kamu)';
   }catch(e){$('DEBUG').style.display='block';$('DEBUG').textContent='ERROR '+e.message;}
 }
 
-// === 1. LEXICON = LACI KATA, dipaksa huruf kecil, row rusak di-override ===
 function ambilBahanDariLaci(kataUser){
   let row = LEX.find(r=>(r.kata||'').toLowerCase()===kataUser.toLowerCase());
   if(!row) return null;
@@ -64,19 +77,18 @@ function ambilBahanDariLaci(kataUser){
     else if(kegiatanBersih==='jalan') infoBersih='jalan bentar';
     else if(kegiatanBersih==='jalan_jalan') infoBersih='jalan jalan santai aja';
     else if(kegiatanBersih==='badan') infoBersih='istirahat bentar';
-    else infoBersih=kegiatanBersih;
+    else if(kegiatanBersih==='sapaaan' || kegiatanBersih==='sapaan') infoBersih=kataUser;
+    else infoBersih=kegiatanBersih || kataUser;
   }
   return { kata:(row.kata||'').toLowerCase(), info:infoBersih, kelas:row.kelas, skor:row.skor, kegiatan:row.kegiatan };
 }
 
-// === 2. HISTORY = JAGA ARAH DOANG, BUKAN JAWABAN ===
 function jagaArah(kegiatanBaru){
   if(kegiatanBaru) return kegiatanBaru;
   if(!HIST.length) return null;
   return HIST[HIST.length-1].kegiatan_menang || null;
 }
 
-// === 3. REKOMENDASI = PERKUAT ARAH, BUKAN JAWABAN ===
 function arahDariRekomendasi(kegiatan, waktu){
   if(!kegiatan) return null;
   let list = REKOM.filter(r=>(r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
@@ -85,7 +97,6 @@ function arahDariRekomendasi(kegiatan, waktu){
   return { tempat:pas.tempat, alasan:pas.alasan, kegiatan:pas.kegiatan, waktu:pas.waktu };
 }
 
-// === 4. MODIFIERS = BOOSTER + PENENTU NANYA / NYARAN ===
 function bacaModifier(teks){
   let total=0, mode='saran';
   MOD.forEach(m=>{
@@ -100,8 +111,8 @@ function bacaModifier(teks){
   return { booster:total, mode };
 }
 
-// === 5. PENUTUP GABUNGAN: ajakan + penutup + umpan jadi 1 ===
-function penutupGabungan(pola, kegiatanMenang){
+function penutupGabungan(pola, kegiatanMenang, konteks){
+  konteks = konteks || {};
   if(pola==='penutup'){
     let p = PENUTUP.find(r=>(r.kondisi||'').toLowerCase()===(kegiatanMenang||'').toLowerCase()) || PENUTUP.find(r=>(r.kondisi||'').toLowerCase()==='umum');
     return p ? p.teks : '';
@@ -110,14 +121,42 @@ function penutupGabungan(pola, kegiatanMenang){
     let a = AJAKAN.find(r=>(r.pola||'').toLowerCase()==='jualan') || AJAKAN.find(r=>(r.pola||'').toLowerCase()==='umum');
     return a ? a.teks : '';
   }
-  let u = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===(kegiatanMenang||'').toUpperCase() && (r.sifat||'').includes('HARDCORE'))
-       || UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===(kegiatanMenang||'').toUpperCase());
+  if(pola==='sapaan'){
+    let uSapa = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='SAPAAAN' && (r.sifat||'').includes('HARDCORE')) || UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='SAPAAAN');
+    if(uSapa) return uSapa.pertanyaan;
+    let uUmum = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM' && (r.sifat||'').includes('HARDCORE'));
+    return uUmum ? uUmum.pertanyaan : 'kamu gimana kabarnya?';
+  }
+  if(kegiatanMenang==='MAKAN'){
+    let t=(konteks.teksAsli||'').toLowerCase();
+    if(t.includes('anget') && t.includes('pedas')){
+      let uPedas=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='MAKAN' && (r.pertanyaan||'').toLowerCase().includes('pedas'));
+      if(uPedas) return uPedas.pertanyaan;
+      return 'mau yang anget tapi gak pedas ya?';
+    }
+    if(t.includes('anget')){
+      let uAnget=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='MAKAN' && (r.pertanyaan||'').toLowerCase().includes('anget'));
+      if(uAnget) return uAnget.pertanyaan;
+      return 'yang anget aja ya?';
+    }
+  }
+  if(kegiatanMenang==='JALAN_JALAN'){
+    let uUmum=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM' && (r.sifat||'').includes('HARDCORE'));
+    return uUmum ? uUmum.pertanyaan : 'gimana?';
+  }
+  let semuaUmpan=UMPAN.filter(r=>(r.kegiatan||'').toUpperCase()===(kegiatanMenang||'').toUpperCase());
+  let yangBagus=semuaUmpan.filter(r=>!((r.pertanyaan||'').toLowerCase().includes('mau yang mana')));
+  if(yangBagus.length){
+    let hardcore=yangBagus.find(r=>(r.sifat||'').includes('HARDCORE'));
+    if(hardcore) return hardcore.pertanyaan;
+    return yangBagus[0].pertanyaan;
+  }
+  let u=semuaUmpan.find(r=>(r.sifat||'').includes('HARDCORE')) || semuaUmpan[0];
   if(u) return u.pertanyaan;
-  let uUmum = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM' && (r.sifat||'').includes('HARDCORE'));
+  let uUmum=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM' && (r.sifat||'').includes('HARDCORE'));
   return uUmum ? uUmum.pertanyaan : '';
 }
 
-// === 6. WAKTU 1x = WAKTU, 2x = SARAN ===
 function parseWaktuDanSaran(t){
   let saranWaktu=null, waktu=null, tBersih=t;
   let polaRedup=/\b(pagi|siang|sore|malam)\s+\1\b/g;
@@ -146,18 +185,42 @@ function parseWaktuDanSaran(t){
   return {waktu, saranWaktu, tBersih};
 }
 
+// FIX: jangan potong "apa kabar" jadi "hai" doang
 function bersihinKlausa(k){
   k=k.trim();
-  k=k.replace(/\b(enaknya|apa ya|apa|gimana|yang mana|makan apa)\b.*$/,'').trim();
+  if(/\b(hai|halo|apa kabar)\b/.test(k)) return k;
+  k=k.replace(/\b(enaknya|apa ya|gimana|yang mana|makan apa)\b.*$/,'').trim();
   k=k.replace(/^kalau\s+/,'').replace(/^kalo\s+/,'');
   return k;
 }
 
-// === 7. JAWAB UTAMA ===
 function jawab(teks){
   const tRaw=teks;
   let t=teks.toLowerCase().replace(/[?.!,]/g,' ').replace(/\s+/g,' ').trim();
   t=t.replace(/jalan-jalan/g,'jalan jalan');
+
+  // === SAPAAN MURNI: deteksi duluan, sebelum pola lain ===
+  let isSapaan = /\b(hai|halo|hei|apa kabar|selamat pagi|selamat siang|selamat sore|selamat malam)\b/.test(t);
+  let adaKegiatanDiSapaan = /\b(makan|jalan|tidur|lapar|ngantuk|capek|pegel|bakso)\b/.test(t);
+  if(isSapaan && !adaKegiatanDiSapaan){
+    let bahanHai = ambilBahanDariLaci('hai') || ambilBahanDariLaci('halo');
+    let bahanKabar = ambilBahanDariLaci('kabar');
+    let feedback = bahanHai ? bahanHai.info : 'hai juga';
+    // Kalau ada "selamat pagi/siang/sore/malam", tambahin waktu-nya
+    let waktuSapa = '';
+    if(t.includes('selamat pagi')) waktuSapa='pagi';
+    else if(t.includes('selamat siang')) waktuSapa='siang';
+    else if(t.includes('selamat sore')) waktuSapa='sore';
+    else if(t.includes('selamat malam')) waktuSapa='malam';
+    if(waktuSapa && !feedback.includes(waktuSapa)) feedback += ' ' + waktuSapa;
+    if(t.includes('kabar')) feedback += ', kabar baik';
+    let penutupSapa = penutupGabungan('sapaan', 'SAPAAAN', {teksAsli:tRaw});
+    let hasil = feedback + ', ' + penutupSapa;
+    if(!hasil.endsWith('?')) hasil += '?';
+    $('DEBUG').textContent='USER_ID: '+USER_ID+'\nINPUT: '+tRaw+'\nBERSIH: '+t+'\nPOLA: sapaan (BUKAN ngobrol)\nBAHAN (lexicon): hai -> '+(bahanHai?bahanHai.info:'-')+' | kabar -> '+(bahanKabar?bahanKabar.info:'-')+'\nFeedback (dari lexicon.info): '+feedback+'\nPENUTUP (dari pola_umpan_balik SAPAAAN): '+penutupSapa+'\nHASIL: '+hasil;
+    $('DEBUG').style.display='block';
+    return { teks:hasil, kegiatan:'SAPAAAN', skor:1 };
+  }
 
   let parsed=parseWaktuDanSaran(t);
   let waktu=parsed.waktu;
@@ -172,18 +235,14 @@ function jawab(teks){
   let urutan=rakitRow ? rakitRow.urutan : 'Feedback,AKU,KERJA,KAMU,Umpan balik';
 
   let mod=bacaModifier(t);
-
-  // PISAH TUJUAN vs HAMBATAN: [TUJUAN] tapi [HAMBATAN]
   let bagian=tUntukDeteksi.split(/\s+tapi\s+/);
   let teksTujuan=bersihinKlausa(bagian[0]||tUntukDeteksi);
   let teksHambatan=bersihinKlausa(bagian.slice(1).join(' ')||'');
-
   let skorTujuan={}, skorHambatan={}, bahanList=[], emosiKetemu=[];
   let kataModifierSet=new Set(MOD.map(m=>(m.kata||'').toLowerCase()));
 
   function scanTeks(teksScan, isTujuan){
     let sisa=teksScan;
-    // CEK FRASA DULUAN: "jalan jalan" sebelum "jalan"
     if(sisa.includes('jalan jalan')){
       let bahan=ambilBahanDariLaci('jalan jalan');
       if(!bahan) bahan={kata:'jalan jalan',info:'jalan jalan santai aja',kegiatan:'JALAN_JALAN',skor:7};
@@ -197,7 +256,12 @@ function jawab(teks){
       if(kataModifierSet.has(w)) return;
       if(['pengen','pengin','mau','ingin'].includes(w)) return;
       let bahan=ambilBahanDariLaci(w);
-      if(bahan && bahan.kegiatan && !['WAKTU','UMUM','TANYA',''].includes((bahan.kegiatan||'').toUpperCase())){
+      if(bahan){
+        // FIX: bahan UMUM / null jangan dibuang, simpen info-nya, tapi jangan jadi kegiatan menang
+        if(!bahan.kegiatan || ['WAKTU','UMUM','TANYA','SAPAAAN','SAPAAN',''].includes((bahan.kegiatan||'').toUpperCase())){
+          bahanList.push({kata:w,info:bahan.info,kegiatan:'UMUM',skor:0,dari:isTujuan?'TUJUAN':'HAMBATAN'});
+          return;
+        }
         let keg=(bahan.kegiatan||'').toUpperCase();
         bahanList.push({kata:w,info:bahan.info,kegiatan:keg,skor:bahan.skor||1,dari:isTujuan?'TUJUAN':'HAMBATAN'});
         if(isTujuan) skorTujuan[keg]=(skorTujuan[keg]||0)+(bahan.skor||1)*2;
@@ -223,7 +287,6 @@ function jawab(teks){
   let kegiatanMenang=jagaArah(kegiatanMentah);
   let kegiatanHambatan=Object.keys(skorHambatan).sort((a,b)=>skorHambatan[b]-skorHambatan[a])[0]||null;
 
-  // FEEDBACK ANTI-ECHO: dirangkai ulang, bukan copy kalimat user
   let feedback='';
   let namaTujuan=kegiatanMenang==='JALAN_JALAN' ? 'jalan jalan' : (kegiatanMenang ? kegiatanMenang.toLowerCase() : '');
   if(saranWaktu){
@@ -251,8 +314,6 @@ function jawab(teks){
   }
 
   let arah=kegiatanMenang ? arahDariRekomendasi(kegiatanMenang, waktu) : null;
-
-  // ISI
   let isi='';
   if(saranWaktu && saranWaktu.jenis==='lebih_awal' && !namaTujuan){
     isi='berangkat lebih awal aja, biar gak kepepet';
@@ -281,16 +342,13 @@ function jawab(teks){
       isi=bt;
       if(kegiatanHambatan==='TIDUR' && kegiatanMenang!=='TIDUR') isi+=', kalau ngantuk tidur bentar';
       if(kegiatanHambatan==='MAKAN' && kegiatanMenang!=='MAKAN'){
-        // kalau hambatannya lapar, tambahin makan dulu di depan
-        // tapi jangan dobel kalau isi udah makan
         if(!isi.includes('makan')) isi='makan dulu, abis itu '+isi;
       }
     }
     isi=isi.toLowerCase();
   }
 
-  // PENUTUP GABUNGAN
-  let penutupKalimat=penutupGabungan(pola, kegiatanMenang);
+  let penutupKalimat=penutupGabungan(pola, kegiatanMenang, {teksAsli:tRaw, hambatanTeks:teksHambatan});
   if(kegiatanMenang==='JALAN_JALAN' && pola!=='penutup' && pola!=='jualan'){
     let uUmum=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM' && (r.sifat||'').includes('HARDCORE'));
     penutupKalimat=uUmum ? uUmum.pertanyaan : 'gimana?';
@@ -305,11 +363,11 @@ function jawab(teks){
   else { hasil=[feedback, isi, penutupKalimat].filter(Boolean).join(', '); }
   if(!hasil.endsWith('?') && pola!=='penutup' && pola!=='jualan') hasil+='?';
 
-  $('DEBUG').textContent='INPUT: '+tRaw+'\nBERSIH: '+t+'\nBERSIH TANPA REDUP: '+tUntukDeteksi+'\nPOLA: '+pola+' | URUTAN: '+urutan+'\nWAKTU (1x): '+waktu+'\nSARAN WAKTU (2x): '+(saranWaktu?JSON.stringify(saranWaktu):'gak ada')+'\nMODIFIER: booster='+mod.booster+' mode='+mod.mode+'\nTUJUAN (klausa 1): '+teksTujuan+' | SKOR TUJUAN x2: '+JSON.stringify(skorTujuan)+'\nHAMBATAN (klausa 2): '+teksHambatan+' | SKOR HAMBATAN x1: '+JSON.stringify(skorHambatan)+'\nBAHAN (laci): '+JSON.stringify(bahanList)+'\nEMOSI (hubungan): '+JSON.stringify(emosiKetemu.map(e=>e.emosi+'->'+e.kegiatan+' ('+e.dari+')'))+'\nARAH (rekomendasi): '+(arah?arah.tempat+' | '+arah.alasan:'-')+'\nKEGIATAN MENANG: '+kegiatanMenang+' | HAMBATAN: '+kegiatanHambatan+'\nFeedback (ANTI-ECHO): '+feedback+'\nISI: '+isi+'\nPENUTUP GABUNGAN: '+penutupKalimat+'\nHASIL: '+hasil;
+  $('DEBUG').textContent='USER_ID: '+USER_ID+'\nINPUT: '+tRaw+'\nBERSIH: '+t+'\nBERSIH TANPA REDUP: '+tUntukDeteksi+'\nPOLA: '+pola+' | URUTAN: '+urutan+'\nWAKTU (1x): '+waktu+'\nSARAN WAKTU (2x): '+(saranWaktu?JSON.stringify(saranWaktu):'gak ada')+'\nMODIFIER: booster='+mod.booster+' mode='+mod.mode+'\nTUJUAN (klausa 1): '+teksTujuan+' | SKOR TUJUAN x2: '+JSON.stringify(skorTujuan)+'\nHAMBATAN (klausa 2): '+teksHambatan+' | SKOR HAMBATAN x1: '+JSON.stringify(skorHambatan)+'\nBAHAN (laci): '+JSON.stringify(bahanList)+'\nEMOSI (hubungan): '+JSON.stringify(emosiKetemu.map(e=>e.emosi+'->'+e.kegiatan+' ('+e.dari+')'))+'\nARAH (rekomendasi): '+(arah?arah.tempat+' | '+arah.alasan:'-')+'\nKEGIATAN MENANG: '+kegiatanMenang+' | HAMBATAN: '+kegiatanHambatan+'\nHISTORY: '+HIST.length+' chat punya kamu doang\nFeedback: '+feedback+'\nISI: '+isi+'\nPENUTUP: '+penutupKalimat+'\nHASIL: '+hasil;
   $('DEBUG').style.display='block';
   return { teks:hasil, kegiatan:kegiatanMenang, skor:skorTujuan[kegiatanMenang]||0 };
 }
-async function simpan(a, hasilObj){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:hasilObj.kegiatan,skor:hasilObj.skor,saran_dikasih:hasilObj.teks}])});HIST.push({teks_asli:a,kegiatan_menang:hasilObj.kegiatan});}catch(e){}}
+async function simpan(a, hasilObj){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:USER_ID,teks_asli:a,kegiatan_menang:hasilObj.kegiatan,skor:hasilObj.skor,saran_dikasih:hasilObj.teks}])});HIST.push({teks_asli:a,kegiatan_menang:hasilObj.kegiatan});if(HIST.length>50) HIST=HIST.slice(-50);}catch(e){}}
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
 async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h.teks,'bot');simpan(v,h);}
 $('btnDebug').onclick=()=>{$('DEBUG').style.display=$('DEBUG').style.display==='block'?'none':'block';};

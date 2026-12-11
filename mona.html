@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Mona V 6.1 - DB ASLI</title>
+<title>Mona V 7.0 - Peta Bener</title>
 <style>
 *{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
 #TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 6.1 DB ASLI</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
+<div id="TOP"><b>Mona</b><span>V 7.0 PETA BENER</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
 <div id="DEBUG">Belum ada data...</div>
 <div id="chat"></div>
 <div class="row">
@@ -42,7 +42,7 @@ async function loadDB(){
       getTable('rekomendasi','kegiatan,waktu,tempat,alasan,sifat'),
       getTable('hubungan','emosi,kegiatan,sifat,contoh_fragmen'),
       getTable('pola_umpan_balik','kegiatan,pertanyaan,sifat'),
-      getTable('history','teks_asli'),
+      getTable('history','teks_asli,kegiatan_menang,skor,saran_dikasih'),
       getTable('modifiers','kata,efek'),
       getTable('pola_rakit','pola,urutan,keterangan,sifat'),
       getTable('pola_ajakan','pola,teks,sifat'),
@@ -51,27 +51,79 @@ async function loadDB(){
     $('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';
   }catch(e){$('DEBUG').style.display='block';$('DEBUG').textContent='ERROR '+e.message;}
 }
-function kegiatanDariRow(row){
-  let keg=(row.kegiatan||'').trim();
-  if(keg) return keg.toUpperCase();
-  let inf=(row.info||'').trim();
-  if(!inf) return '';
-  let u=inf.toUpperCase();
-  if(['MAKAN','TIDUR','BADAN','JALAN','KERJA','WAKTU'].includes(u)) return u;
-  if(u.startsWith('MAKAN')) return 'MAKAN';
-  if(u.startsWith('TIDUR')) return 'TIDUR';
-  if(u.startsWith('BADAN')) return 'BADAN';
-  if(u.startsWith('JALAN')) return 'JALAN';
-  if(u.startsWith('KERJA')) return 'KERJA';
-  if(u==='WAKTU') return 'WAKTU';
-  let w1=u.split(/\s+/)[0];
-  if(['MAKAN','TIDUR','BADAN','JALAN','KERJA'].includes(w1)) return w1;
-  if(u.includes('TIDUR')) return 'TIDUR';
-  if(u.includes('MAKAN')) return 'MAKAN';
-  if(u.includes('JALAN')) return 'JALAN';
-  if(u.includes('BADAN')) return 'BADAN';
-  return '';
+
+// === 1. LEXICON = LACI KATA ===
+// Ambil kata dari laci buat bahan rangkai kalimat. Bukan buat jawaban.
+// info = bahan kalimatnya. Contoh: kata=bakso, info=bakso dulu
+function ambilBahanDariLaci(kataUser){
+  let row = LEX.find(r=>(r.kata||'').toLowerCase()===kataUser.toLowerCase());
+  if(!row) return null;
+  return { kata: row.kata, info: row.info, kelas: row.kelas, skor: row.skor, kegiatan: row.kegiatan };
 }
+
+// === 2. HISTORY = JAGA ARAH, BUKAN JAWABAN ===
+// Kalau user bilang "iya" / "hmm" doang, jangan hilang arah. Balik ke kegiatan_menang terakhir.
+function jagaArah(kegiatanBaru){
+  if(kegiatanBaru) return kegiatanBaru;
+  if(!HIST.length) return null;
+  let terakhir = HIST[HIST.length-1];
+  return terakhir.kegiatan_menang || null;
+}
+
+// === 3. HUBUNGAN = SIFAT USER, BIAR MONA NGIKUTIN ===
+// User PANAS -> Mona ikut adem-in. User CAPEK -> Mona ikut pelan.
+// Kita ambil sifat-nya, bukan comot contoh_fragmen jadi jawaban.
+function sifatUserDariHubungan(kataEmosi){
+  let rows = HUB.filter(h=>(h.emosi||'').toUpperCase()===kataEmosi.toUpperCase());
+  return rows; // bisa banyak kegiatan, tapi sifatnya 1: PANAS / CAPEK / dst
+}
+
+// === 4. REKOMENDASI = PERKUAT ARAH, BUKAN JAWABAN ===
+// Misal kegiatan=MAKAN, waktu=Malam -> arahnya "anget"
+// Kita pake arah ini buat milih bahan dari laci yang sifatnya sama (anget), bukan copas tempat-nya.
+function arahDariRekomendasi(kegiatan, waktu){
+  let list = REKOM.filter(r=>(r.kegiatan||'').toUpperCase()===kegiatan.toUpperCase());
+  let pas = list.find(r=>(r.waktu||'')===waktu) || list.find(r=>!(r.waktu||'')) || list[0];
+  if(!pas) return null;
+  return { tempat: pas.tempat, alasan: pas.alasan, kegiatan: pas.kegiatan, waktu: pas.waktu };
+}
+
+// === 5. MODIFIERS = BOOSTER + PENENTU NANYA / NYARAN ===
+// banget=+2, parah=+2, dikit=-1, gak tau=deket_nanya, kayaknya/mungkin=ragu
+function bacaModifier(teks){
+  let total = 0, mode = 'saran'; // default: nyaran
+  MOD.forEach(m=>{
+    if(teks.includes((m.kata||'').toLowerCase())){
+      let efek = (m.efek||'');
+      if(efek==='deket_nanya') mode='nanya';
+      else if(efek==='ragu') mode='ragu';
+      else if(efek.startsWith('+')||efek.startsWith('-')) total += parseInt(efek)||0;
+    }
+  });
+  return { booster: total, mode };
+}
+
+// === 6. PENUTUP GABUNGAN: ajakan + penutup + umpan balik jadi 1 ===
+// Bot harus tau mau nutup kalimat pake apa. Cuma 1 yang dipilih, gak boleh 3-3nya.
+function penutupGabungan(pola, kegiatanMenang){
+  if(pola==='penutup'){
+    // Cari penutup yang kondisinya pas, kalau gak ada pake umum
+    let p = PENUTUP.find(r=>(r.kondisi||'').toLowerCase()===(kegiatanMenang||'').toLowerCase()) || PENUTUP.find(r=>(r.kondisi||'').toLowerCase()==='umum');
+    return p ? p.teks : '';
+  }
+  if(pola==='jualan'){
+    let a = AJAKAN.find(r=>(r.pola||'').toLowerCase()==='jualan') || AJAKAN.find(r=>(r.pola||'').toLowerCase()==='umum');
+    return a ? a.teks : '';
+  }
+  // ngobrol / tanya -> pake umpan balik, BUKAN ajakan, BUKAN penutup
+  let u = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===(kegiatanMenang||'').toUpperCase() && (r.sifat||'').includes('HARDCORE'))
+       || UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===(kegiatanMenang||'').toUpperCase());
+  if(u) return u.pertanyaan;
+  // Kalau gak ada umpan buat kegiatan itu, pake Umum
+  let uUmum = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()==='UMUM' && (r.sifat||'').includes('HARDCORE'));
+  return uUmum ? uUmum.pertanyaan : '';
+}
+
 function jawab(teks){
   const tRaw=teks;
   const t=teks.toLowerCase().replace(/[?.!,]/g,' ').replace(/\s+/g,' ').trim();
@@ -81,143 +133,154 @@ function jawab(teks){
   else if(t.includes('sore')) waktuKalimat='Sore';
   else if(t.includes('malam')) waktuKalimat='Malam';
   let waktu=waktuKalimat || (selamatWaktu().charAt(0).toUpperCase()+selamatWaktu().slice(1));
+
+  // POLA dari pola_rakit
   let pola='ngobrol';
   if(t.includes('makasih') || t.includes('terima kasih') || t.includes('bye') || t.includes('dadah')) pola='penutup';
-  else if(t.includes('enaknya') || t.includes('apa ya') || t.includes('gimana') || t.endsWith(' apa') || t.includes('makan apa')) pola='tanya';
+  else if(t.includes('enaknya') || t.includes('apa ya') || t.includes('gimana') || t.includes('makan apa')) pola='tanya';
   else if(t.includes('jual') || t.includes('beli') || t.includes('harga') || t.includes('promo')) pola='jualan';
   let rakitRow=RAKIT.find(r=>(r.pola||'').toLowerCase()===pola) || RAKIT.find(r=>(r.pola||'').toLowerCase()==='ngobrol');
   let urutan=rakitRow ? rakitRow.urutan : 'Feedback,AKU,KERJA,KAMU,Umpan balik';
-  // === V 6.1 FIX: PERTANYAAN GAK BOLEH DI-ECHO ===
-  // Potong pertanyaan DI DALAM klausa, jangan cuma buang klausa utuh
+
+  // MODIFIER dibaca dulu: booster + mode nanya/nyaran
+  let mod = bacaModifier(t);
+
+  // KLAUSA: potong pertanyaan di dalam klausa, biar gak di-echo
   let klausaSemua=t.split(/\s+tapi\s+|\s*,\s*|\s+terus\s+/).map(s=>s.trim()).filter(Boolean);
   let klausa=klausaSemua.map(k=>{
-    k=k.replace(/enaknya.*$/,'')
-      .replace(/makan apa.*$/,'')
-      .replace(/apa ya.*$/,'')
-      .replace(/apa.*$/,'')
-      .replace(/gimana.*$/,'')
-      .replace(/yang mana.*$/,'')
-      .trim();
+    k=k.replace(/enaknya.*$/,'').replace(/makan apa.*$/,'').replace(/apa ya.*$/,'').replace(/apa.*$/,'').replace(/gimana.*$/,'').replace(/yang mana.*$/,'').trim();
     k=k.replace(/^kalau\s+/,'').replace(/^kalo\s+/,'');
     return k;
-  }).filter(k=>{
-    if(!k) return false;
-    if(k==='kalau'||k==='kalo') return false;
-    return true;
-  });
-  // Kalau klausa habis kepotong semua (input cuma pertanyaan), pake waktu aja
-  if(!klausa.length){
-    if(waktuKalimat) klausa=[waktuKalimat.toLowerCase()+' begini'];
-    else klausa=[waktu.toLowerCase()+' begini'];
-  }
-  let kataModifier=new Set(MOD.map(m=>(m.kata||'').toLowerCase()));
-  let kataNetral=new Set(['mata','perut','begini','terasa','masih','udah','sudah','rasanya']);
-  let bukanKegiatan=new Set(['WAKTU','UMUM','TANYA','']);
-  let deteksi=[], skorPerKegiatan={}, emosiKetemu=[];
-  // Deteksi pake teks ASLI (bukan klausa yang udah kepotong) biar kata "makan" gak hilang
-  let klausaDeteksi=t.split(/\s+tapi\s+|\s*,\s*|\s+terus\s+/).map(s=>s.trim()).filter(Boolean);
-  klausaDeteksi.forEach((k, idx)=>{
-    let kataKlausa=k.split(/\s+/).filter(Boolean);
-    let kegiatanDiKlausa=new Set();
-    kataKlausa.forEach(w=>{
-      if(kataModifier.has(w)) return;
-      if(kataNetral.has(w)) return;
-      let row=LEX.find(r=>(r.kata||'').toLowerCase()===w);
-      if(!row) return;
-      let keg=kegiatanDariRow(row);
-      if(bukanKegiatan.has(keg)) return;
-      let hubEmosi=HUB.find(h=>(h.emosi||'').toUpperCase()===w.toUpperCase());
-      if(hubEmosi){
-        if(!emosiKetemu.find(e=>e.emosi===hubEmosi.emosi)) emosiKetemu.push(hubEmosi);
+  }).filter(k=>k && k!=='kalau' && k!=='kalo');
+  if(!klausa.length) klausa=[waktu.toLowerCase()+' begini'];
+
+  // DETEKSI dari LACI KATA (lexicon) - ambil bahan, bukan jawaban
+  let bahanList=[], emosiKetemu=[], skorPerKegiatan={};
+  let kataModifierSet=new Set(MOD.map(m=>(m.kata||'').toLowerCase()));
+  klausaSemua.forEach((k, idx)=>{
+    k.split(/\s+/).forEach(w=>{
+      if(kataModifierSet.has(w)) return;
+      let bahan = ambilBahanDariLaci(w);
+      if(!bahan) return;
+      // Kata WAKTU / UMUM / TANYA bukan kegiatan, skip
+      if(['WAKTU','UMUM','TANYA',''].includes((bahan.kegiatan||'').toUpperCase())) {
+        // Tapi kalau kata-nya emosi (PANAS, LAPAR, dll) cek hubungan
+        let hubRows = HUB.filter(h=>(h.emosi||'').toUpperCase()===w.toUpperCase());
+        if(hubRows.length && !emosiKetemu.find(e=>e.emosi===hubRows[0].emosi)) emosiKetemu.push(hubRows[0]);
+        return;
       }
-      if(!keg) return;
-      if(!kegiatanDiKlausa.has(keg)){
-        kegiatanDiKlausa.add(keg);
-        deteksi.push({kata:w, klausa:idx, kegiatan:keg, skor:row.skor||1, info:row.info});
-      } else {
-        let ex=deteksi.find(d=>d.klausa===idx && d.kegiatan===keg);
-        if(ex && (row.skor||1) > ex.skor){ ex.kata=w; ex.skor=row.skor; }
+      if(bahan.kegiatan){
+        let keg=bahan.kegiatan.toUpperCase();
+        bahanList.push({kata:w, info:bahan.info, kegiatan:keg, skor:bahan.skor||1});
+        skorPerKegiatan[keg]=(skorPerKegiatan[keg]||0)+(bahan.skor||1);
       }
+      // Cek emosi juga
+      let hubRows = HUB.filter(h=>(h.emosi||'').toUpperCase()===w.toUpperCase());
+      if(hubRows.length && !emosiKetemu.find(e=>e.emosi===hubRows[0].emosi)) emosiKetemu.push(hubRows[0]);
     });
   });
-  deteksi.forEach(d=>{ skorPerKegiatan[d.kegiatan]=(skorPerKegiatan[d.kegiatan]||0)+(d.skor||1); });
-  let kegiatanUrut=Object.keys(skorPerKegiatan).sort((a,b)=>skorPerKegiatan[b]-skorPerKegiatan[a]).filter(k=>!bukanKegiatan.has(k));
-  let kegiatanMenang=kegiatanUrut[0]||null;
-  if(!kegiatanMenang && emosiKetemu.length){
-    kegiatanMenang=emosiKetemu[0].kegiatan;
-    kegiatanUrut=[kegiatanMenang];
-  }
-  // Feedback: cuma echo klausa BERSIH (pertanyaan udah dibuang), gak dobel "ya ya"
+  let kegiatanUrut=Object.keys(skorPerKegiatan).sort((a,b)=>skorPerKegiatan[b]-skorPerKegiatan[a]);
+  let kegiatanMentah=kegiatanUrut[0]||null;
+  if(!kegiatanMentah && emosiKetemu.length) kegiatanMentah=emosiKetemu[0].kegiatan;
+  // HISTORY: jaga arah
+  let kegiatanMenang=jagaArah(kegiatanMentah);
+
+  // Feedback: echo klausa bersih aja
   let klausaBersih=klausa.map(k=>k.replace(/\s+ya$/,'').trim()).filter(Boolean);
   let feedback='';
   if(klausaBersih.length>=2) feedback='Wah '+klausaBersih[0]+' tapi '+klausaBersih.slice(1).join(' ')+' ya';
   else if(klausaBersih.length===1) feedback='Wah '+klausaBersih[0]+' ya';
   else feedback='Wah '+waktu.toLowerCase()+' begini ya';
-  let aku='';
-  if(emosiKetemu.length){
-    let hubPas=emosiKetemu.find(h=>(h.kegiatan||'').toUpperCase()===(kegiatanMenang||'').toUpperCase());
-    let hubDipake=hubPas || emosiKetemu[0];
-    aku=hubDipake.contoh_fragmen || '';
+
+  // REKOMENDASI: perkuat arah, bukan copas jawaban
+  let arah = kegiatanMenang ? arahDariRekomendasi(kegiatanMenang, waktu) : null;
+
+  // RAKIT KALIMAT dari BAHAN LACI + ARAH
+  // Bahan: info dari lexicon (misal "bakso dulu", "makan dulu")
+  // Arah: tempat dari rekomendasi (misal "yang anget-anget") - dipakai sebagai PENGUAT, bukan jawaban mentah
+  // Kalau ada 2 kegiatan, rakit 2 bahan
+  let isi='';
+  if(kegiatanUrut.length>=2){
+    let urutLogis=[...kegiatanUrut.slice(0,2)];
+    if(urutLogis.includes('MAKAN') && urutLogis.includes('TIDUR')) urutLogis=['MAKAN','TIDUR'];
+    // Ambil bahan per kegiatan dari laci
+    let bahanPerKegiatan = urutLogis.map(keg=>{
+      let b = bahanList.find(x=>x.kegiatan===keg);
+      // Kalau gak ada bahan di laci, pake arah rekomendasi sebagai bahan
+      if(!b){
+        let a = arahDariRekomendasi(keg, waktu);
+        if(a) return a.tempat;
+        return keg.toLowerCase();
+      }
+      return b.info; // info dari laci, misal "makan dulu"
+    });
+    // Kalau arah-nya anget/seger, tempel sifatnya ke bahan pertama biar arahnya kerasa
+    // Tapi jangan dobel: kalau bahan udah ada kata "makan", jangan tambah "makan" lagi
+    if(arah && /anget|seger|gorengan/.test(arah.tempat)){
+      // Bahan pertama + arah: "makan dulu" + "yang anget-anget" -> "makan dulu yang anget-anget"
+      // Cek dobel: kalau bahan udah mengandung arah, gak usah tempel
+      if(!bahanPerKegiatan[0].includes(arah.tempat)){
+        bahanPerKegiatan[0] = bahanPerKegiatan[0] + ' ' + arah.tempat;
+      }
+    }
+    isi = bahanPerKegiatan[0] + ', abis itu ' + bahanPerKegiatan[1];
+  } else if(kegiatanMenang){
+    // 1 kegiatan
+    // Bahan dari laci
+    let bahan = bahanList.find(x=>x.kegiatan===kegiatanMenang);
+    let bahanTeks = bahan ? bahan.info : '';
+    // Arah dari rekomendasi
+    if(arah){
+      // Kalau bahan kosong, pake arah
+      if(!bahanTeks) bahanTeks = arah.tempat;
+      // Kalau bahan ada tapi arah beda dan belum ada di bahan, gabung dengan penguat arah
+      else if(!bahanTeks.includes(arah.tempat) && /anget|seger|gorengan|taman|lapangan/.test(arah.tempat)){
+        // Contoh: bahan "makan dulu" + arah "yang anget-anget" -> "makan dulu yang anget-anget"
+        // Tapi kalau bahan udah "makan yang seger-seger" dari hubungan, jangan tempel lagi
+        let hubFragmen = emosiKetemu.find(e=>(e.kegiatan||'').toUpperCase()===kegiatanMenang);
+        if(!hubFragmen || !bahanTeks.includes(hubFragmen.contoh_fragmen)){
+          // Cek: kalau bahanTeks udah ada kata sifat yang sama, skip
+          if(!(bahanTeks.includes('anget') && arah.tempat.includes('anget')) && !(bahanTeks.includes('seger') && arah.tempat.includes('seger'))){
+            bahanTeks = bahanTeks + ' ' + arah.tempat;
+          }
+        }
+      }
+      // Kalau ada emosi, sifat user dari hubungan dipakai buat ngikutin nada
+      // Misal user PANAS -> arah seger, kita udah pake arah seger di atas
+    }
+    isi = bahanTeks;
+    // Kalau masih kosong (misal kegiatan dari history doang), pake arah aja
+    if(!isi && arah) isi = arah.tempat;
   }
-  let rekomDipake=null;
-  if(kegiatanMenang){
-    let list=REKOM.filter(r=>(r.kegiatan||'').toUpperCase()===kegiatanMenang.toUpperCase());
-    rekomDipake=list.find(r=>(r.waktu||'')===waktu) || list.find(r=>!(r.waktu||'')) || list[0];
+
+  // MODIFIER: booster nentuin gaya
+  // Kalau booster >= +2 (banget/parah/sangat) -> saran-nya lebih tegas, gak ragu
+  // Kalau mode = nanya (gak tau) -> penutup-nya harus nanya
+  // Kalau mode = ragu (kayaknya/mungkin) -> penutup-nya lembut
+  let penutupKalimat = penutupGabungan(pola, kegiatanMenang);
+  // Kalau modifier mode = nanya, paksa penutup jadi umpan balik (nanya), bukan ajakan
+  if(mod.mode==='nanya' && pola!=='penutup' && pola!=='jualan'){
+    let u = UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===(kegiatanMenang||'').toUpperCase() && (r.sifat||'').includes('HARDCORE'));
+    if(u) penutupKalimat = u.pertanyaan;
   }
-  let kerja=rekomDipake ? rekomDipake.tempat : '';
-  let kamu=rekomDipake ? rekomDipake.alasan : '';
-  let umpan='', ajakan='', penutup='';
-  if(kegiatanMenang){
-    let u=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===kegiatanMenang.toUpperCase() && (r.sifat||'').includes('HARDCORE'));
-    if(u) umpan=u.pertanyaan;
-  }
-  let aj=AJAKAN.find(r=>(r.pola||'').toLowerCase()===(pola==='jualan'?'jualan':'umum'));
-  if(aj) ajakan=aj.teks;
-  let kondisiPenutup='';
-  if(t.includes('makasih')||t.includes('terima kasih')) kondisiPenutup='makasih';
-  else if(t.includes('bye')||t.includes('dadah')) kondisiPenutup='bye';
-  else if(kegiatanMenang) kondisiPenutup=kegiatanMenang.toLowerCase();
-  let p=PENUTUP.find(r=>(r.kondisi||'').toLowerCase()===kondisiPenutup) || PENUTUP.find(r=>(r.kondisi||'').toLowerCase()==='umum');
-  if(p) penutup=p.teks;
+
+  // RAKIT FINAL sesuai pola_rakit: Feedback + ISI + PenutupGabungan
+  // AKU/KERJA/KAMU di pola_rakit itu sekarang diwakili 1 ISI (bahan laci + arah rekomendasi), bukan 3 tempelan
   let hasil='';
   if(pola==='penutup'){
-    hasil=[feedback, penutup].filter(Boolean).join(', ');
-  } else if(pola==='jualan'){
-    hasil=[feedback, aku, kerja, kamu, ajakan].filter(Boolean).join(', ');
+    hasil=[feedback, penutupKalimat].filter(Boolean).join(', ');
   } else {
-    let bagian=[feedback];
-    if(kegiatanUrut.length>=2){
-      let urutLogis=[...kegiatanUrut.slice(0,2)];
-      if(urutLogis.includes('MAKAN') && urutLogis.includes('TIDUR')) urutLogis=['MAKAN','TIDUR'];
-      if(urutLogis.includes('MAKAN') && urutLogis.includes('KERJA')) urutLogis=['MAKAN','KERJA'];
-      let s1='', s2='';
-      let h1=HUB.find(x=>(x.kegiatan||'').toUpperCase()===urutLogis[0]);
-      let h2=HUB.find(x=>(x.kegiatan||'').toUpperCase()===urutLogis[1]);
-      let r1=REKOM.filter(x=>(x.kegiatan||'').toUpperCase()===urutLogis[0]);
-      let rr1=r1.find(x=>(x.waktu||'')===waktu) || r1.find(x=>!(x.waktu||'')) || r1[0];
-      if(h1 && rr1) s1=h1.contoh_fragmen+' '+rr1.tempat;
-      else if(h1) s1=h1.contoh_fragmen;
-      else if(rr1) s1=rr1.tempat;
-      if(h2) s2='abis itu '+h2.contoh_fragmen;
-      bagian.push(s1, s2);
-      let u1=UMPAN.find(r=>(r.kegiatan||'').toUpperCase()===urutLogis[0] && (r.sifat||'').includes('HARDCORE'));
-      if(u1) bagian.push(u1.pertanyaan);
-    } else {
-      if(aku) bagian.push(aku);
-      if(kerja) bagian.push(kerja);
-      if(kamu) bagian.push(kamu);
-      if(umpan) bagian.push(umpan);
-    }
-    hasil=bagian.filter(Boolean).join(', ');
+    hasil=[feedback, isi, penutupKalimat].filter(Boolean).join(', ');
   }
   if(!hasil.endsWith('?') && pola!=='penutup' && pola!=='jualan') hasil+='?';
-  $('DEBUG').textContent='INPUT: '+tRaw+'\nBERSIH: '+t+'\nPOLA dari pola_rakit: '+pola+' | URUTAN: '+urutan+'\nWAKTU dari kalimat: '+waktu+'\n1. KLAUSA TUJUAN (pertanyaan udah dibuang): '+JSON.stringify(klausa)+'\n2. DETEKSI (kata_lexicon ASLI): '+JSON.stringify(deteksi)+'\nEMOSI dari hubungan: '+JSON.stringify(emosiKetemu.map(e=>e.emosi+'->'+e.kegiatan+'='+e.contoh_fragmen))+'\nSKOR: '+JSON.stringify(skorPerKegiatan)+' | MENANG: '+kegiatanMenang+' URUT: '+JSON.stringify(kegiatanUrut)+'\n3. RAKIT:\n Feedback: '+feedback+'\n AKU (hubungan): '+aku+'\n KERJA (rekomendasi): '+kerja+'\n KAMU (alasan): '+kamu+'\n Umpan (pola_umpan_balik): '+umpan+'\n Ajakan: '+ajakan+' | Penutup: '+penutup+'\nHASIL: '+hasil;
+
+  $('DEBUG').textContent='INPUT: '+tRaw+'\nBERSIH: '+t+'\nPOLA: '+pola+' | URUTAN: '+urutan+'\nWAKTU: '+waktu+'\nMODIFIER: booster='+mod.booster+' mode='+mod.mode+'\nKLAUSA: '+JSON.stringify(klausa)+'\nBAHAN DARI LACI (lexicon): '+JSON.stringify(bahanList)+'\nEMOSI/SIFAT USER (hubungan): '+JSON.stringify(emosiKetemu.map(e=>e.emosi+'->'+e.kegiatan))+'\nSKOR: '+JSON.stringify(skorPerKegiatan)+'\nARAH (rekomendasi, bukan jawaban): '+(arah?arah.tempat+' | '+arah.alasan:'-')+'\nKEGIATAN MENANG (habis jaga arah history): '+kegiatanMenang+'\nFeedback: '+feedback+'\nISI (bahan+arah): '+isi+'\nPENUTUP GABUNGAN (ajakan/penutup/umpan jadi 1): '+penutupKalimat+'\nHASIL: '+hasil;
   $('DEBUG').style.display='block';
-  return hasil;
+  return { teks: hasil, kegiatan: kegiatanMenang, skor: skorPerKegiatan[kegiatanMenang]||0 };
 }
-async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});HIST.push({teks_asli:a});}catch(e){}}
+async function simpan(a, hasilObj){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:hasilObj.kegiatan,skor:hasilObj.skor,saran_dikasih:hasilObj.teks}])});HIST.push({teks_asli:a,kegiatan_menang:hasilObj.kegiatan});}catch(e){}}
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
-async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h,'bot');simpan(v,'debug',0,h);}
+async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h.teks,'bot');simpan(v,h);}
 $('btnDebug').onclick=()=>{$('DEBUG').style.display=$('DEBUG').style.display==='block'?'none':'block';};
 if(window.visualViewport){window.visualViewport.addEventListener('resize',()=>{document.body.style.height=window.visualViewport.height+'px';});}
 $('in').addEventListener('focus',()=>{setTimeout(()=>{$('in').scrollIntoView({block:'nearest'});},300);});

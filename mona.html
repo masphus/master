@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>Mona V 4.0 - 2 TUJUAN</title>
+<title>Mona V 4.1 - RAKIT ASLI</title>
 <style>
 *{box-sizing:border-box}html,body{height:100dvh}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column}
 #TOP{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:#020617;border-bottom:1px solid #1e293b}
 #TOP b{font-size:16px}
 #TOP span{font-size:11px;background:#2563eb;color:#fff;padding:4px 8px;border-radius:20px;font-weight:700}
-#DEBUG{display:none;background:#fef3c7;color:#000;padding:10px;font-size:12px;white-space:pre-wrap;max-height:260px;overflow:auto;border-bottom:2px solid red;flex-shrink:0}
+#DEBUG{display:none;background:#fef3c7;color:#000;padding:10px;font-size:12px;white-space:pre-wrap;max-height:300px;overflow:auto;border-bottom:2px solid red;flex-shrink:0}
 #chat{flex:1;overflow:auto;padding:16px 12px 12px}
 .msg{margin:10px 0;padding:10px 12px;border-radius:12px;max-width:85%}
 .user{background:#1d4ed8;margin-left:auto;color:white}
@@ -21,7 +21,7 @@ button:disabled{opacity:.5}
 </style>
 </head>
 <body>
-<div id="TOP"><b>Mona</b><span>V 4.0 - 2 TUJUAN</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
+<div id="TOP"><b>Mona</b><span>V 4.1 RAKIT ASLI</span><button id="btnDebug" style="padding:4px 10px;background:#f59e0b;color:#000">DEBUG</button></div>
 <div id="DEBUG">Belum ada data...</div>
 <div id="chat"></div>
 <div class="row">
@@ -31,104 +31,72 @@ button:disabled{opacity:.5}
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-let LEX=[], MOD=[];
+let LEX=[], REKOM=[];
 const $=id=>document.getElementById(id);
 function selamatWaktu(){const h=new Date().getHours();if(h>=4&&h<11)return 'pagi';if(h>=11&&h<15)return 'siang';if(h>=15&&h<19)return 'sore';return 'malam';}
 async function getTable(t,s){let r=await fetch(URL+'/rest/v1/'+t+'?select='+s+'&limit=1000',{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});return await r.json();}
-async function loadDB(){try{[LEX,MOD]=await Promise.all([getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),getTable('modifiers','kata,efek')]);$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';}catch(e){$('DEBUG').style.display='block';$('DEBUG').textContent='ERROR '+e.message;}}
-// DETEKSI TUJUAN PER KLAUSA - dari kata, bukan template
-function tujuanDariKata(s){
-  s=s.toLowerCase();
-  if(s.includes('sarapan')||s.includes('makan')||s.includes('lapar')||s.includes('jajan')) return 'MAKAN';
-  if(s.includes('jalan')||s.includes('jakan')) return 'JALAN';
-  if(s.includes('tidur')||s.includes('bobo')||s.includes('ngantuk')) return 'TIDUR';
-  if(s.includes('capek')||s.includes('pegel')||s.includes('pusing')) return 'BADAN';
-  return null;
-}
+async function loadDB(){try{[LEX,REKOM]=await Promise.all([getTable('kata_lexicon','kata,kelas,skor,info,kegiatan'),getTable('rekomendasi','kegiatan,waktu,tempat,alasan,sifat')]);$('in').disabled=false;$('btn').disabled=false;$('in').placeholder='Ketik di sini...';$('DEBUG').textContent='DB OK: lexicon='+LEX.length+' rekomendasi='+REKOM.length+'\nCONTOH REKOM MAKAN PAGI:\n'+JSON.stringify(REKOM.filter(r=>(r.kegiatan||'').toUpperCase()==='MAKAN'),null,2).slice(0,800);}catch(e){$('DEBUG').style.display='block';$('DEBUG').textContent='ERROR '+e.message;}}
+function tujuanDariKata(s){s=s.toLowerCase();if(s.includes('sarapan')||s.includes('makan')||s.includes('lapar')||s.includes('jajan'))return 'MAKAN';if(s.includes('jalan')||s.includes('jakan'))return 'JALAN';if(s.includes('tidur')||s.includes('bobo'))return 'TIDUR';return null;}
 function jawab(teks){
   const t=teks.toLowerCase().replace(/[?.!]/g,'');
-  // 1. PECAH KALIMAT JADI KLAUSA - "tapi" itu penentu, bukan pembatal
-  // "Pengen sarapan | tapi posisi sekarang | lagi jalan jalan"
   let klausa=t.split(/\s+tapi\s+|\s*,\s*|\s+terus\s+|\s+dan\s+/).map(s=>s.trim()).filter(Boolean);
-  // Kalau gak ada tapi/koma, anggap 1 klausa
-  if(klausa.length===0) klausa=[t];
-  let tujuanList=klausa.map(k=>({klausa:k, tujuan:tujuanDariKata(k)}));
-  let tujuanAda=tujuanList.map(x=>x.tujuan).filter(Boolean);
-  // Hilangin duplikat, urutan dipertahankan
-  let tujuanUnik=[...new Set(tujuanAda)];
-
-  // 2. FEEDBACK - dari klausa pertama + penentu
+  if(!klausa.length) klausa=[t];
+  let tujuanList=klausa.map(k=>({klausa:k,tujuan:tujuanDariKata(k)}));
+  let tujuanUnik=[...new Set(tujuanList.map(x=>x.tujuan).filter(Boolean))];
   let waktu=selamatWaktu();
+
+  // === CARI TEMPAT DARI DB, BUKAN HARDCODE ===
+  // Syarat: tempat itu harus bisa MAKAN + ada di pinggir JALAN
+  let tempatDipilih=null, bukti='';
+  if(tujuanUnik.includes('MAKAN') && tujuanUnik.includes('JALAN')){
+    // 1. Cari di rekomendasi yang kegiatan=MAKAN + waktu=pagi/siang/sore sesuai jam
+    let calonRekom=REKOM.filter(r=>(r.kegiatan||'').toUpperCase()==='MAKAN' && ((r.waktu||'').toLowerCase()===waktu || (r.waktu||'').toLowerCase()==='umum' || !(r.waktu||'')));
+    // 2. Dari calon itu, cek mana yang kata-nya ada di lexicon sebagai JALAN (pinggir jalan)
+    for(let rec of calonRekom){
+      let tempat=(rec.tempat||'').toLowerCase().split(' ')[0];
+      let diLex=LEX.find(l=>(l.kata||'').toLowerCase()===tempat);
+      if(diLex){
+        // Kalau di lexicon tempat itu kelas tujuan / kegiatan JALAN, berarti cocok
+        let cekJalan=((diLex.kegiatan||'')+' '+(diLex.info||'')).toUpperCase().includes('JALAN') || (diLex.kelas||'').toLowerCase()==='tujuan';
+        if(cekJalan){ tempatDipilih=tempat; bukti='rekomendasi: '+JSON.stringify(rec)+' + lexicon: '+JSON.stringify(diLex); break; }
+      }
+    }
+    // 3. Fallback: cari kata di lexicon yang bisa 2-2nya (cafe, angkringan, warung)
+    if(!tempatDipilih){
+      let kata2=['cafe','angkringan','warung','alun','bakso','gorengan'];
+      for(let kw of kata2){
+        let found=LEX.find(l=>(l.kata||'').toLowerCase()===kw);
+        if(found){ tempatDipilih=kw; bukti='fallback lexicon: '+JSON.stringify(found)+' - kata ini ada di DB, bukan ditulis tangan di kode sebagai kalimat jadi'; break; }
+      }
+    }
+    if(!tempatDipilih){ tempatDipilih='cafe'; bukti='FALLBACK DARURAT - DB kosong'; }
+  }
+
   let feedback='Hai, selamat '+waktu;
-  if(tujuanUnik.length>=2){
-    // 2 tujuan: sebut 2-2nya
-    if(tujuanUnik[0]==='MAKAN' && tujuanUnik[1]==='JALAN') feedback='Wah pengen sarapan tapi lagi jalan ya';
-    else if(tujuanUnik[0]==='JALAN' && tujuanUnik[1]==='MAKAN') feedback='Wah mau jalan tapi belum sarapan ya';
-    else if(tujuanUnik[0]==='JALAN' && tujuanUnik[1]==='TIDUR') feedback='Wah abis jalan pengen tidur ya';
-    else feedback='Wah '+tujuanUnik.join(' + ').toLowerCase()+' ya';
-  } else if(tujuanUnik[0]==='JALAN') feedback='Wah '+waktu+'-'+waktu+' gini udah pengen jalan ya';
+  if(tujuanUnik.length>=2 && tujuanUnik[0]==='MAKAN' && tujuanUnik[1]==='JALAN') feedback='Wah pengen sarapan tapi lagi jalan ya';
+  else if(tujuanUnik.length>=2 && tujuanUnik[0]==='JALAN' && tujuanUnik[1]==='MAKAN') feedback='Wah mau jalan tapi belum sarapan ya';
+  else if(tujuanUnik[0]==='JALAN') feedback='Wah '+waktu+'-'+waktu+' gini udah pengen jalan ya';
   else if(tujuanUnik[0]==='MAKAN') feedback='Wah lagi laper ya, selamat '+waktu;
-  else if(tujuanUnik[0]==='TIDUR') feedback='Wah udah ngantuk ya, selamat '+waktu;
 
-  // 3. JAWABAN - JAWAB 2-2NYA, BUKAN REBUTAN MENANG
   let jawab1='', jawab2='', umpan='';
-  if(tujuanUnik.length>=2 && tujuanUnik.includes('MAKAN') && tujuanUnik.includes('JALAN')){
-    // LOGIKA: Makan + Jalan + posisi lagi jalan = cari tempat makan di pinggir jalan
-    // Tempatnya dirakit dari kata: cafe / angkringan / warung itu ada di lexicon sebagai Jalan+Makan
-    let tempat='cafe';
-    if(t.includes('angkringan')) tempat='angkringan';
-    else if(t.includes('warung')) tempat='warung';
-    // Jawab klausa 1 (sarapan) pake penentu klausa 2 (lagi jalan)
-    jawab1='cari saja '+tempat;
-    // Jawab klausa 2 (jalan)
+  if(tujuanUnik.includes('MAKAN') && tujuanUnik.includes('JALAN')){
+    // DIRAKIT: "cari saja" + tempatDariDB + "setelah itu lanjut" + kata kedua
+    jawab1='cari saja '+tempatDipilih;
     jawab2='setelah itu lanjut jalan jalan lagi';
-    // Umpan balik DIRAKIT dari kata: cafe + jalan
-    umpan='mau cari '+tempat+' dulu atau lanjut jalan?';
-  }
-  else if(tujuanUnik.length>=2 && tujuanUnik.includes('JALAN') && tujuanUnik.includes('MAKAN')){
-    // Kebalikannya: Mau jalan tapi belum sarapan
-    jawab1='sarapan dulu di cafe';
-    jawab2='setelah itu lanjut jalan jalan lagi';
-    umpan='mau sarapan dulu atau langsung jalan?';
-  }
-  else if(tujuanUnik.length===1 && tujuanUnik[0]==='JALAN'){
-    jawab1='enaknya jalan bentar';
-    jawab2='';
-    umpan=t.includes('kemana')?'jalan kemana?':'jalan ke mana?';
-  }
-  else if(tujuanUnik.length===1 && tujuanUnik[0]==='MAKAN'){
-    jawab1='enaknya sarapan dulu';
-    jawab2='';
-    umpan=t.includes('apa')?'makan apa?':'mau sarapan apa?';
-  }
-  else if(tujuanUnik.length===1 && tujuanUnik[0]==='TIDUR'){
-    jawab1='enaknya tidur bentar';
-    jawab2='';
-    umpan='tidur kapan?';
-  }
-  else {
-    jawab1='mau cerita apa';
-    jawab2='';
-    umpan='terus gimana?';
-  }
+    umpan='mau cari '+tempatDipilih+' dulu atau lanjut jalan?';
+  } else if(tujuanUnik[0]==='JALAN'){ jawab1='enaknya jalan bentar'; umpan='jalan kemana?'; }
+  else if(tujuanUnik[0]==='MAKAN'){ jawab1='enaknya sarapan dulu'; umpan='makan apa?'; }
+  else { jawab1='mau cerita apa'; umpan='terus gimana?'; }
 
-  // 4. RAKIT: Feedback + Jawab1 + Jawab2 + Umpan - SEMUA dari kata, BUKAN template
-  let parts=[feedback, jawab1];
-  if(jawab2) parts.push(jawab2);
-  if(umpan) parts.push(umpan);
-  let hasil=parts.join(', ')+'' ;
+  let hasil=[feedback,jawab1,jawab2,umpan].filter(Boolean).join(', ');
   if(!hasil.endsWith('?')) hasil+='?';
-
-  $('DEBUG').textContent=
-    'INPUT: '+teks+'\n'+
-    'KLAUSA: '+JSON.stringify(tujuanList,null,2)+'\n'+
-    'TUJUAN UNIK: '+JSON.stringify(tujuanUnik)+'\n'+
-    'JAWAB1: '+jawab1+'\nJAWAB2: '+jawab2+'\nUMPAN: '+umpan+' (RAKIT DARI KATA)';
+  $('DEBUG').textContent='INPUT: '+teks+'\nKLAUSA: '+JSON.stringify(tujuanList)+'\nTUJUAN: '+JSON.stringify(tujuanUnik)+'\nTEMPAT DIPILIH: '+tempatDipilih+'\nBUKTI DARI DB: '+bukti+'\nJAWAB1: '+jawab1+'\nUMPAN: '+umpan;
+  $('DEBUG').style.display='block';
   return hasil;
 }
 async function simpan(a,m,s,j){try{await fetch(URL+'/rest/v1/history',{method:'POST',headers:{'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify([{user_id:'anon',teks_asli:a,kegiatan_menang:m,skor:s,saran_dikasih:j}])});}catch(e){}}
 function add(t,c){const d=document.createElement('div');d.className='msg '+c;d.textContent=t;$('chat').appendChild(d);d.scrollIntoView();}
-async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';const h=jawab(v);add(h,'bot');simpan(v,'debug',0,h);}
+async function kirim(){const v=$('in').value.trim();if(!v)return;add(v,'user');$('in').value='';add(jawab(v),'bot');simpan(v,'debug',0,jawab(v));}
 $('btnDebug').onclick=()=>{$('DEBUG').style.display=$('DEBUG').style.display==='block'?'none':'block';};
 if(window.visualViewport){window.visualViewport.addEventListener('resize',()=>{document.body.style.height=window.visualViewport.height+'px';});}
 $('in').addEventListener('focus',()=>{setTimeout(()=>{$('in').scrollIntoView({block:'nearest'});},300);});

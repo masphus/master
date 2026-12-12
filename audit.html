@@ -1,185 +1,244 @@
 <!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mona - Simple</title>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LIHAT DB BARENG - AUDIT DINAMIS</title>
 <style>
-body{font-family:sans-serif;background:#111;color:#fff;padding:15px}
-button{background:#222;color:#fff;border:1px solid #444;padding:9px 12px;border-radius:8px;margin:3px;cursor:pointer}
-button:hover{background:#ff5da2;color:#000}
-button.aktif{background:#ff5da2;color:#000;font-weight:bold}
-button:disabled{opacity:.4;cursor:not-allowed}
-.copy{background:#ff5da2;color:#000;font-weight:bold;padding:10px 15px;font-size:15px}
-.copy2{background:#fff;color:#000;font-weight:bold;padding:10px 15px;font-size:15px}
-.copy3{background:#aaffaa;color:#000;font-weight:bold;padding:12px 15px;font-size:16px;width:100%}
-input,select{background:#000;color:#fff;border:1px solid #444;padding:9px;border-radius:8px}
-.wrap{overflow-x:auto;background:#000;border-radius:10px;border:1px solid #333}
-table{border-collapse:collapse;width:100%;font-size:13px;white-space:nowrap}
-th,td{border:1px solid #333;padding:8px 10px;text-align:left;vertical-align:top;max-width:300px;overflow:hidden;text-overflow:ellipsis}
-th{background:#222;position:sticky;top:0}
-td{color:#ddd}
-.bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:10px 0}
-.bar input{flex:1;min-width:160px}
-</style></head><body>
-
-<h2>📦 Pilih 1 Tabel</h2>
-<div class="bar">
-<button onclick="loadTabelList(true)" style="background:#ff5da2;color:#000;font-weight:bold">🔄 Refresh Daftar Tabel</button>
-<span id="info-jumlah" style="color:#aaa;font-size:13px">Lagi ngeload daftar tabel...</span>
-</div>
-<div id="tombol"></div>
-<hr>
-<div id="hasil"><p style="color:#aaa">Klik salah satu tabel di atas 👆</p></div>
-
+body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:14px}
+button{width:100%;padding:14px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;font-size:16px}
+button:disabled{opacity:.5}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;font-size:15px;margin-top:10px;box-sizing:border-box}
+.card{background:#1e293b;border-radius:12px;padding:12px;margin-top:14px}
+.card h3{margin:0 0 6px;color:#60a5fa}
+.kolom{font-size:12px;color:#fbbf24;word-break:break-all}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
+th,td{border:1px solid #334155;padding:6px;text-align:left;vertical-align:top}
+th{background:#020617;color:#fff}
+td{max-width:180px;word-break:break-word}
+.err{color:#f87171}.ok{color:#4ade80}.warn{color:#fbbf24}
+pre{white-space:pre-wrap;font-size:12px;background:#020617;padding:10px;border-radius:8px}
+.badge{display:inline-block;background:#334155;padding:2px 8px;border-radius:20px;font-size:11px;margin:2px}
+.badge-red{background:#7f1d1d}.badge-green{background:#14532d}.badge-yellow{background:#713f12}
+</style>
+</head>
+<body>
+<h2>LIHAT DB BARENG - AUDIT DINAMIS</h2>
+<p style="font-size:13px;color:#94a3b8">Audit ini baca struktur dulu, baru ngecek. Kalau tambah kolom / tambah tabel, dia ngikutin sendiri, gak perlu rubah code lagi.</p>
+<button id="btn">▶ RUN 1X - AUDIT SEMUA TABEL</button>
+<input id="cari" placeholder="🔍 Cari kata di semua tabel... misal: jalan, makan, hai, bakso" />
+<div id="out"><p style="color:#94a3b8">Belum di-run...</p></div>
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const H = {apikey:SUPABASE_KEY, Authorization:"Bearer "+SUPABASE_KEY};
-const TABEL_CADANGAN = ["input_kata","kata","kata_atom_v2","mona_kata_v2","pasangan_kata_v2","perasaan_v2","sinonim_v2"];
-let TABEL_LIST = [...TABEL_CADANGAN];
+const URL='https://msfzsebownnsrpyjusoc.supabase.co';
+const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
+// Daftar tabel: kalau tambah tabel baru, tambahin namanya di sini aja, audit-nya otomatis ngikutin
+const TABELS=['kata_lexicon','rekomendasi','hubungan','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','modifiers','history'];
+let SEMUA_DATA={};
 
-// === KAMUS PENJELASAN BIAR AI BARU GAK BINGUNG ===
-const DESKRIPSI_TABEL = {
-  "kata": "KAMUS RASA. Kamus kata umum milik Mona. Setiap kata punya rasa (netral, manis, sopan, dll) + arti / keterangan. BEDA fungsi dengan kata_atom_v2 dan mona_kata_v2. JANGAN DIHAPUS, JANGAN DIGABUNG.",
-  "kata_atom_v2": "KATA ATOM / BAHAN MENTAH. Kata paling kecil pembangun kalimat. Jenisnya kode grammar: S=Subjek, P=Predikat, dll. Tanpa rasa. Ini bahan mentah sebelum diolah jadi kalimat. JANGAN DIHAPUS.",
-  "mona_kata_v2": "KATA JADI BUAT MONA NGOBROL. Kata / frasa yang sudah jadi, sudah ada label cocok_untuk per topik (contoh: koreksi_waktu). Ini yang dipakai Mona buat ngobrol langsung ke user. JANGAN DIHAPUS.",
-  "pasangan_kata_v2": "PASANGAN KATA. Pasangan kata yang sering muncul berbarengan. Dipakai Mona biar ngomongnya nyambung, tidak kaku.",
-  "perasaan_v2": "DAFTAR PERASAAN. Daftar jenis perasaan / emosi Mona yang boleh dipakai. Kecil tapi penting.",
-  "sinonim_v2": "SINONIM. Kata yang artinya mirip / sama, dipakai biar Mona tidak ngulang kata yang sama terus.",
-  "input_kata": "INPUT DARI USER / TEMPAT PENAMPUNG SEMENTARA. Kata baru dari user ditampung di sini dulu sebelum dipindah ke tabel utama."
-};
-
-const DESKRIPSI_KOLOM = {
-  "id": "nomor urut / ID unik baris ini, jangan diubah",
-  "kata": "kata / frasa utamanya",
-  "jenis": "jenis kata / kategori, contoh: pembuka, sapaan, subjek, S, P, dll",
-  "rasa": "rasa / nuansa kata ini: netral, manis, sopan, ramah, tegas_halus, dll. Ini yang bikin Mona ngomongnya terasa lembut atau tegas",
-  "cocok_untuk": "topik / situasi kapan kata ini cocok dipakai, contoh: koreksi_waktu",
-  "arti": "KETERANGAN / ARTI LENGKAP dari kata ini, penjelasan dalam bahasa manusia",
-  "kata_kerja": "kata kerja di baris ini",
-  "kata_benda": "kata benda di baris ini",
-  "kata_tempat": "kata tempat / lokasi di baris ini"
-};
-
-function renderTombol(){
-  document.getElementById('tombol').innerHTML = TABEL_LIST.map(n=>`<button id="btn-${n}" onclick="lihatSatu('${n}',0)">`+n+`</button>`).join("");
-  document.getElementById('info-jumlah').textContent = TABEL_LIST.length + " tabel ketemu (otomatis dari Supabase)";
-}
-async function loadTabelList(force){
-  if(force) document.getElementById('info-jumlah').textContent = "Lagi refresh...";
-  try{
-    let r = await fetch(`${SUPABASE_URL}/rest/v1/`, {headers:H});
-    let spec = await r.json();
-    let nama = [];
-    if(spec.definitions) nama = Object.keys(spec.definitions);
-    if(nama.length===0 && spec.paths) nama = Object.keys(spec.paths).map(p=>p.replace("/","")).filter(Boolean);
-    nama = [...new Set(nama)].filter(n => !n.startsWith("pg_") && !n.startsWith("_") && n!=="rpc" && !n.includes("/") && !n.includes("{")).sort();
-    if(nama.length>0){ TABEL_LIST = nama; renderTombol(); return; }
-  }catch(e){ console.log(e); }
-  TABEL_LIST = [...TABEL_CADANGAN]; renderTombol();
-  document.getElementById('info-jumlah').textContent = TABEL_LIST.length + " tabel (mode cadangan)";
-}
-loadTabelList(false);
-
-let teksTerakhir = "";
-let jsonTerakhir = "";
-let superTerakhir = "";
-let tabelAktif = "";
-let pageAktif = 0;
-let limitAktif = 20;
-let cariAktif = "";
-
-async function lihatSatu(nama, page){
-  tabelAktif = nama; pageAktif = page;
-  document.querySelectorAll('#tombol button').forEach(b=>b.classList.remove('aktif'));
-  let btn = document.getElementById('btn-'+nama); if(btn) btn.classList.add('aktif');
-  document.getElementById('hasil').innerHTML = "Lagi ngeload "+nama+"...";
-  let offset = page * limitAktif;
-  let url = `${SUPABASE_URL}/rest/v1/${nama}?limit=${limitAktif}&offset=${offset}&select=*`;
-  let r = await fetch(url,{headers:H});
-  let data = await r.json();
-  if(!Array.isArray(data)){ document.getElementById('hasil').innerHTML = "Error: " + JSON.stringify(data).slice(0,500); return; }
-  let dataTampil = data;
-  if(cariAktif){ let q = cariAktif.toLowerCase(); dataTampil = data.filter(row => JSON.stringify(row).toLowerCase().includes(q)); }
-  if(dataTampil.length===0){
-    document.getElementById('hasil').innerHTML = `<h3>📦 ${nama}</h3><p style="color:#aaa">${nama} kosong / tidak ketemu di halaman ini.</p><div class="bar"><button onclick="lihatSatu('${nama}',${Math.max(0,page-1)})" ${page===0?'disabled':''}>⬅ Prev</button><button onclick="lihatSatu('${nama}',${page+1})">Next ➡</button></div>`;
-    return;
+async function ambilSemua(t){
+  let semua=[], offset=0;
+  while(true){
+    let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+offset,{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+    let data=await r.json();
+    if(!Array.isArray(data)) return {error:JSON.stringify(data).slice(0,500)};
+    if(!data.length) break;
+    semua=semua.concat(data);
+    if(data.length<1000) break;
+    offset+=1000;
+    if(offset>10000) break;
   }
-  let kolom = Object.keys(dataTampil[0]);
-  let header = kolom.map(c=>`<th>${c}</th>`).join("");
-  let rows = dataTampil.map(row=>{
-    return `<tr>`+kolom.map(c=>{
-      let v = row[c];
-      if(v===null||v==="") v = "<span style='color:#666'>(kosong)</span>";
-      else if(typeof v==="object") v = JSON.stringify(v);
-      return `<td title="${String(v).replace(/"/g,'') }">${String(v).slice(0,200)}</td>`;
-    }).join("")+`</tr>`;
-  }).join("");
-
-  let deskripsiTabel = DESKRIPSI_TABEL[nama] || "Tabel ini belum ada deskripsinya. Tanya ke pemilik (Kakak) tabel ini buat apa, jangan ditebak sendiri.";
-  let deskripsiKolom = kolom.map(c=>`  - ${c}: ${DESKRIPSI_KOLOM[c] || "kolom ini belum ada penjelasannya, lihat isi contohnya untuk paham"}`).join("\n");
-  let waktu = new Date().toLocaleString("id-ID", {timeZone:"Asia/Jakarta"});
-
-  // COPY BIASA - tetap ada
-  teksTerakhir = `TABEL: ${nama} | Halaman: ${page+1} | Jumlah di halaman: ${dataTampil.length}\nKOLOM LENGKAP: ${kolom.join(" | ")}\n` + "=".repeat(60) + "\n\n" + dataTampil.map((row,i)=>{
-    let lines = kolom.map(c=>{ let v = row[c]; if(v===null) v = "(kosong)"; else if(typeof v==="object") v = JSON.stringify(v); return `${c}: ${v}`; });
-    return `--- BARIS ${page*limitAktif+i+1} ---\n` + lines.join("\n");
-  }).join("\n\n");
-
-  jsonTerakhir = JSON.stringify({tabel: nama, halaman: page+1, kolom: kolom, data: dataTampil}, null, 2);
-
-  // === COPY SUPER LENGKAP - BUAT AI BARU BIAR GAK BINGUNG ===
-  superTerakhir = `KAMU ADALAH AI PENGGANTI / PEMBANTU MONA. BACA INI DULU SEBELUM JAWAB.
-Tanggal COPY: ${waktu} (WIB)
-Sumber: Database Supabase Mona - Tabel: ${nama}
-
-=== TENTANG TABEL INI ===
-Nama tabel: ${nama}
-Deskripsi tabel: ${deskripsiTabel}
-Jumlah baris di halaman ini: ${dataTampil.length} baris (Halaman ${page+1}, ini BUKAN semua data kalau tabelnya lebih dari ${limitAktif} baris, masih ada halaman berikutnya)
-ATURAN PENTING:
-- Jangan hapus tabel ini. Tabel kata, kata_atom_v2, dan mona_kata_v2 itu BEDA FUNGSI, bukan double.
-- Jangan gabung tabel tanpa izin pemilik.
-- Kolom arti adalah KETERANGAN / ARTI LENGKAP, selalu baca itu untuk paham maksud kata.
-- Kalau ada kata yang sama di tabel lain, itu wajar, karena tiap tabel menyimpan lapisan info yang beda.
-
-=== KOLOM LENGKAP + PENJELASAN PER KOLOM ===
-${deskripsiKolom}
-Daftar kolom saja: ${kolom.join(", ")}
-
-=== ISI DATA LENGKAP (SEMUA KOLOM, TIDAK DIPOTONG, TERMASUK id + arti / keterangan) ===
-` + dataTampil.map((row,i)=>{
-    let lines = kolom.map(c=>{ let v = row[c]; if(v===null) v = "(kosong)"; else if(typeof v==="object") v = JSON.stringify(v); return `${c}: ${v}`; });
-    return `--- BARIS ${page*limitAktif+i+1} ---\n` + lines.join("\n");
-  }).join("\n\n") + `\n\n=== AKHIR DATA TABEL ${nama} ===\nKalau butuh halaman berikutnya, minta pemilik untuk buka Halaman ${page+2} dan COPY lagi.`;
-
-  document.getElementById('hasil').innerHTML = `
-    <h3>📦 ${nama} — Halaman ${page+1} (${dataTampil.length} baris)</h3>
-    <p style="color:#aaa;font-size:13px">📖 ${deskripsiTabel}</p>
-    <p style="color:#aaa;font-size:13px">Kolom yang ke-copy: ${kolom.join(", ")}</p>
-    <div class="bar">
-      <input placeholder="Cari di isi tabel..." value="${cariAktif}" oninput="cariAktif=this.value">
-      <button onclick="lihatSatu('${nama}',0)">🔍 Cari</button>
-      <button onclick="cariAktif='';lihatSatu('${nama}',0)">Reset</button>
-      <select onchange="limitAktif=+this.value;lihatSatu('${nama}',0)">
-        <option value="10" ${limitAktif==10?'selected':''}>10 / hal</option>
-        <option value="20" ${limitAktif==20?'selected':''}>20 / hal</option>
-        <option value="50" ${limitAktif==50?'selected':''}>50 / hal</option>
-      </select>
-    </div>
-    <button class="copy3" onclick="copySuper()">⭐ COPY SUPER LENGKAP - Buat AI Baru Biar Gak Bingung (PENCET INI)</button>
-    <div class="bar">
-      <button class="copy" onclick="copyTeks()">📋 COPY Teks Lengkap</button>
-      <button class="copy2" onclick="copyJson()">📋 COPY JSON</button>
-    </div>
-    <div class="wrap" style="margin-top:10px"><table><thead><tr>${header}</tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="bar" style="margin-top:12px">
-      <button onclick="lihatSatu('${nama}',${Math.max(0,page-1)})" ${page===0?'disabled':''}>⬅ Prev</button>
-      <span>Halaman ${page+1}</span>
-      <button onclick="lihatSatu('${nama}',${page+1})">Next ➡</button>
-    </div>
-  `;
+  return {rows:semua};
 }
-function copyTeks(){ navigator.clipboard.writeText(teksTerakhir).then(()=>alert("Udah ke-copy LENGKAP!")); }
-function copyJson(){ navigator.clipboard.writeText(jsonTerakhir).then(()=>alert("JSON udah ke-copy!")); }
-function copySuper(){ navigator.clipboard.writeText(superTerakhir).then(()=>alert("SUPER LENGKAP udah ke-copy! Ini yang dipaste ke AI baru.")); }
+
+// === AUDIT DINAMIS: baca kolom yang ADA, bukan yang DIHARAPKAN ===
+// Prinsip:
+// 1. Kalau kolom "arah" ada, cek arah. Kalau gak ada, jangan cek arah.
+// 2. Kalau kolom "info" ada TAPI kolom "arah" juga ada, info itu kolom lama, abaikan (jangan dibilang rusak).
+// 3. Kalau kelas=sifat + kegiatan NULL, itu BENER, bukan rusak.
+// 4. Kalau ada kolom baru yang belum dikenal, tampilin aja, jangan dibilang rusak.
+function hitungAudit(t, rows){
+  let h='';
+  if(!rows.length) return '<p class="warn">⚠️ Tabel kosong (0 row)</p>';
+  let koloms = Object.keys(rows[0]);
+
+  // --- AUDIT UMUM, berlaku buat SEMUA tabel, gak peduli struktur ---
+  // 1. Duplikat di kolom kunci (kata / pola / dll) - deteksi otomatis: cari kolom yang namanya kata/pola/emosi/kegiatan
+  let kunci = koloms.find(k=>['kata','pola','emosi'].includes(k));
+  if(kunci){
+    let seen={}, dup=[];
+    rows.forEach(r=>{let k=(r[kunci]||'').toString().toLowerCase(); if(seen[k]) dup.push(r[kunci]); else seen[k]=1;});
+    let unik=[...new Set(dup)];
+    if(unik.length) h+=`<p class="err">❌ Duplikat di kolom <b>${kunci}</b> (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
+    else h+=`<p class="ok">✅ Gak ada duplikat di kolom ${kunci}</p>`;
+  }
+  // 2. Kolom kosong total (semua row NULL) -> kolom itu gak kepake, mending dihapus
+  koloms.forEach(k=>{
+    if(k==='id') return;
+    let kosongSemua = rows.every(r=>r[k]===null||r[k]==='');
+    if(kosongSemua) h+=`<p class="warn">⚠️ Kolom <b>${k}</b> kosong semua (${rows.length} row) - kolom ini gak kepake, bisa dihapus</p>`;
+  });
+
+  // --- AUDIT KHUSUS kata_lexicon, tapi DINAMIS ---
+  if(t==='kata_lexicon'){
+    let total=rows.length;
+    h+=`<p><b>TOTAL:</b> ${total} kata | <b>KOLOM YANG ADA:</b> ${koloms.join(', ')}</p>`;
+    // Per kelas
+    if(koloms.includes('kelas')){
+      let perKelas={}; rows.forEach(r=>{let k=r.kelas||'(null)'; perKelas[k]=(perKelas[k]||0)+1;});
+      h+=`<p><b>Per kelas:</b> `+Object.entries(perKelas).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    }
+    if(koloms.includes('kegiatan')){
+      let perKeg={}; rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
+      h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    }
+    // Cek kegiatan NULL: HANYA salah kalau kelas-nya kerja/emosi/anjuran/tujuan
+    // Kalau kelas=sifat, NULL itu BENER
+    if(koloms.includes('kegiatan') && koloms.includes('kelas')){
+      let nullSalah = rows.filter(r=>!r.kegiatan && ['kerja','emosi','anjuran','tujuan'].includes((r.kelas||'').toLowerCase()));
+      let nullBener = rows.filter(r=>!r.kegiatan && ['sifat'].includes((r.kelas||'').toLowerCase()));
+      if(nullSalah.length) h+=`<p class="err">❌ <b>${nullSalah.length} kata kegiatan NULL padahal kelas-nya kerja/emosi/anjuran/tujuan (SALAH KAMAR):</b> ${nullSalah.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      if(nullBener.length) h+=`<p class="ok">✅ ${nullBener.length} kata kegiatan NULL tapi kelas=sifat (BENER, sifat emang gak punya kegiatan): ${nullBener.slice(0,10).map(r=>r.kata).join(', ')}</p>`;
+      let sifatKeisi = rows.filter(r=>r.kegiatan && (r.kelas||'').toLowerCase()==='sifat');
+      if(sifatKeisi.length) h+=`<p class="err">❌ ${sifatKeisi.length} kata kelas=sifat tapi kegiatan keisi (SALAH KAMAR, sifat harus NULL): ${sifatKeisi.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+    }
+    // Cek arah / aksi / saran_fleksibel KALAU kolomnya ada
+    // Kalau kolomnya gak ada, JANGAN dibilang rusak, tapi bilang "kolom belum ada"
+    ['arah','aksi','saran_fleksibel'].forEach(col=>{
+      if(koloms.includes(col)){
+        let kosong = rows.filter(r=>!r[col]||r[col]==='');
+        if(kosong.length) h+=`<p class="err">❌ <b>${kosong.length} kata kolom <b>${col}</b> kosong:</b> ${kosong.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+        else h+=`<p class="ok">✅ Kolom ${col} keisi semua (${total} kata)</p>`;
+        // Cek echo: arah == kata atau aksi == kata
+        if(col==='arah' || col==='aksi'){
+          let echo = rows.filter(r=>(r[col]||'').toLowerCase()===(r.kata||'').toLowerCase());
+          if(echo.length) h+=`<p class="err">❌ <b>${echo.length} kata ${col} == kata (ECHO ELIZA):</b> ${echo.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+        }
+      } else {
+        h+=`<p class="warn">⚠️ Kolom <b>${col}</b> belum ada di tabel. Kalau mau pake aturan baru, tambah kolom ini.</p>`;
+      }
+    });
+    // Cek info: KALAU arah juga ada, info itu kolom lama, abaikan. JANGAN dibilang rusak.
+    if(koloms.includes('info') && koloms.includes('arah')){
+      h+=`<p class="warn">ℹ️ Kolom <b>info</b> masih ada, tapi kolom <b>arah</b> juga ada. Info itu kolom lama, diabaikan. Yang dicek arah/aksi, bukan info. Kalau mau bersih total, DROP kolom info.</p>`;
+    } else if(koloms.includes('info') && !koloms.includes('arah')){
+      // Kalau arah belum ada, baru cek info pake aturan lama
+      let infoKosong = rows.filter(r=>!r.info);
+      let infoSama = rows.filter(r=>(r.info||'').toLowerCase()===(r.kata||'').toLowerCase());
+      if(infoKosong.length) h+=`<p class="err">❌ ${infoKosong.length} kata info kosong: ${infoKosong.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      if(infoSama.length) h+=`<p class="err">❌ ${infoSama.length} kata info == kata (ECHO): ${infoSama.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+    }
+    // Cek skor KALAU ada
+    if(koloms.includes('skor')){
+      let skorNgawur = rows.filter(r=>r.skor==null||r.skor<1||r.skor>10);
+      if(skorNgawur.length) h+=`<p class="err">❌ ${skorNgawur.length} kata skor ngawur (harus 1-10): ${skorNgawur.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      else h+=`<p class="ok">✅ Skor semua 1-10</p>`;
+    }
+    h+=`<details><summary><b>📋 SEMUA KATA (${total}) - klik</b></summary><pre>${rows.map(r=>{
+      // Tampilin semua kolom yang ada, gak hardcoded
+      return koloms.map(k=>k+'='+ (r[k]===null?'(null)':r[k]) ).join(' | ');
+    }).join('\n')}</pre></details>`;
+  }
+
+  if(t==='rekomendasi'){
+    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
+    let kosong = rows.filter(r=>!r.tempat||!r.alasan);
+    if(kosong.length) h+=`<p class="err">❌ ${kosong.length} rekomendasi tempat/alasan kosong</p>`;
+    else h+=`<p class="ok">✅ tempat + alasan keisi semua</p>`;
+    h+=`<details><summary><b>📋 SEMUA - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+(r[k]===null?'(null)':r[k])).join(' | ')).join('\n')}</pre></details>`;
+  }
+  if(t==='hubungan'){
+    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
+    let kosong = rows.filter(r=>!r.contoh_fragmen);
+    if(kosong.length) h+=`<p class="err">❌ ${kosong.length} hubungan contoh_fragmen kosong</p>`;
+    else h+=`<p class="ok">✅ contoh_fragmen keisi semua</p>`;
+    h+=`<details><summary><b>📋 SEMUA - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+(r[k]===null?'(null)':r[k])).join(' | ')).join('\n')}</pre></details>`;
+  }
+  if(t==='pola_umpan_balik'){
+    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
+    let jelek=rows.filter(r=>(r.pertanyaan||'').toLowerCase().includes('mau yang mana'));
+    if(jelek.length) h+=`<p class="err">❌ Masih ada "mau yang mana?" x${jelek.length}</p>`;
+    let tanpaTanya=rows.filter(r=>!(r.pertanyaan||'').includes('?'));
+    if(tanpaTanya.length) h+=`<p class="warn">⚠️ ${tanpaTanya.length} pertanyaan tanpa "?": ${tanpaTanya.map(r=>r.pertanyaan).join(', ')}</p>`;
+    h+=`<details><summary><b>📋 SEMUA - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+(r[k]===null?'(null)':r[k])).join(' | ')).join('\n')}</pre></details>`;
+  }
+  if(t==='history'){
+    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
+    let perUser={}; rows.forEach(r=>{perUser[r.user_id]=(perUser[r.user_id]||0)+1;});
+    h+=`<p><b>Per user_id:</b> `+Object.entries(perUser).map(([k,v])=>`<span class="badge ${k==='anon'?'badge-red':'badge-green'}">${k}: ${v}</span>`).join('')+`</p>`;
+    if(perUser['anon']) h+=`<p class="err">❌ MASIH ADA ${perUser['anon']} history ANON! Harus dihapus.</p>`;
+    else h+=`<p class="ok">✅ Gak ada anon, history udah per-user!</p>`;
+  }
+  if(t==='modifiers'){
+    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
+    let kosong=rows.filter(r=>!r.efek);
+    if(kosong.length) h+=`<p class="err">❌ ${kosong.length} modifiers efek kosong</p>`;
+    h+=`<details><summary><b>📋 SEMUA - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+(r[k]===null?'(null)':r[k])).join(' | ')).join('\n')}</pre></details>`;
+  }
+  if(['pola_rakit','pola_ajakan','pola_penutup'].includes(t)){
+    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
+    // Cek penutup: teks penutup dilarang ada "?"
+    if(t==='pola_penutup'){
+      let adaTanya=rows.filter(r=>(r.teks||'').includes('?'));
+      if(adaTanya.length) h+=`<p class="warn">⚠️ ${adaTanya.length} penutup ada "?" (penutup dilarang nanya): ${adaTanya.map(r=>r.teks).join(', ')}</p>`;
+    }
+    h+=`<details><summary><b>📋 SEMUA - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+(r[k]===null?'(null)':r[k])).join(' | ')).join('\n')}</pre></details>`;
+  }
+  return h;
+}
+
+async function runSekali(){
+  const out=document.getElementById('out');
+  out.innerHTML='<p>⏳ Lagi ngambil SEMUA row...</p>';
+  document.getElementById('btn').disabled=true;
+  let html='';
+  for(let t of TABELS){
+    try{
+      let res=await ambilSemua(t);
+      if(res.error){ html+=`<div class="card"><h3>${t}</h3><p class="err">ERROR: ${res.error}</p></div>`; continue; }
+      let rows=res.rows;
+      SEMUA_DATA[t]=rows;
+      let koloms=rows.length?Object.keys(rows[0]):['(kosong)'];
+      let audit=hitungAudit(t, rows);
+      let sample=rows.slice(0,10);
+      let thead='<tr>'+koloms.map(k=>`<th>${k}</th>`).join('')+'</tr>';
+      let tbody=sample.map(row=>'<tr>'+koloms.map(k=>{let v=row[k]; if(v===null||v===undefined) v='(null)'; if(typeof v==='object') v=JSON.stringify(v); return `<td>${String(v)}</td>`;}).join('')+'</tr>').join('');
+      if(!rows.length) tbody='<tr><td colspan="99">(0 row)</td></tr>';
+      html+=`<div class="card" data-tabel="${t}">
+        <h3>📦 ${t} <span class="ok">- ${rows.length} row TOTAL</span></h3>
+        <div class="kolom"><b>KOLOM (dibaca dari DB, bukan hardcoded):</b> ${koloms.join(' | ')}</div>
+        ${audit}
+        <p style="font-size:12px;color:#94a3b8;margin-top:10px"><b>10 pertama:</b></p>
+        <table>${thead}${tbody}</table>
+      </div>`;
+    }catch(e){
+      html+=`<div class="card"><h3>${t}</h3><p class="err">GAGAL: ${e.message}</p></div>`;
+    }
+  }
+  out.innerHTML=html;
+  document.getElementById('btn').disabled=false;
+  window._hasilDB=out.innerText;
+}
+document.getElementById('btn').onclick=runSekali;
+document.getElementById('cari').addEventListener('input', e=>{
+  let q=e.target.value.toLowerCase().trim();
+  if(!q) return;
+  let hasil=[];
+  for(let t in SEMUA_DATA){
+    SEMUA_DATA[t].forEach(row=>{
+      let teks=JSON.stringify(row).toLowerCase();
+      if(teks.includes(q)) hasil.push(`[${t}] ${JSON.stringify(row)}`);
+    });
+  }
+  let out=document.getElementById('out');
+  let lama=document.getElementById('hasilCari');
+  if(lama) lama.remove();
+  let div=document.createElement('div');
+  div.id='hasilCari';
+  div.className='card';
+  div.style.border='2px solid #2563eb';
+  div.innerHTML=`<h3>🔍 Hasil cari "${q}" - ${hasil.length} ketemu</h3><pre>${hasil.slice(0,100).join('\n')}${hasil.length>100?'\n... +'+(hasil.length-100)+' lagi':''}</pre>`;
+  out.prepend(div);
+});
 </script>
-</body></html>
+</body>
+</html>

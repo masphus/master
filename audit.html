@@ -2,39 +2,69 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>LIHAT DB BARENG - AUDIT DINAMIS</title>
 <style>
-body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:14px}
-button{width:100%;padding:14px;border:0;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;font-size:16px}
+*{box-sizing:border-box}
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--blue:#2563eb;--blue2:#60a5fa;--green:#4ade80;--red:#f87171;--yellow:#fbbf24}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:12px;padding-bottom:40px}
+.top{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.95);backdrop-filter:blur(8px);padding:10px 0 12px;margin:-12px -12px 12px;padding-left:12px;padding-right:12px;border-bottom:1px solid var(--line)}
+.top h2{margin:0;font-size:clamp(18px,5vw,26px);line-height:1.2}
+.top p{margin:6px 0 0;font-size:13px;color:var(--mut);line-height:1.4}
+button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;font-size:16px;cursor:pointer}
 button:disabled{opacity:.5}
-input{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;font-size:15px;margin-top:10px;box-sizing:border-box}
-.card{background:#1e293b;border-radius:12px;padding:12px;margin-top:14px}
-.card h3{margin:0 0 6px;color:#60a5fa}
-.kolom{font-size:12px;color:#fbbf24;word-break:break-all}
-table{width:100%;border-collapse:collapse;margin-top:8px;font-size:12px}
-th,td{border:1px solid #334155;padding:6px;text-align:left;vertical-align:top}
-th{background:#020617;color:#fff}
-td{max-width:180px;word-break:break-word}
-.err{color:#f87171}.ok{color:#4ade80}.warn{color:#fbbf24}
-pre{white-space:pre-wrap;font-size:12px;background:#020617;padding:10px;border-radius:8px}
-.badge{display:inline-block;background:#334155;padding:2px 8px;border-radius:20px;font-size:11px;margin:2px}
+input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#020617;color:#fff;font-size:15px;margin-top:10px;outline:none}
+input:focus{border-color:var(--blue2)}
+#out{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;overflow:hidden}
+.card h3{margin:0 0 8px;color:var(--blue2);font-size:16px;line-height:1.3}
+.kolom{font-size:12px;color:var(--yellow);word-break:break-all;line-height:1.5;background:#020617;padding:8px 10px;border-radius:8px}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:10px;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px}
+th,td{border-bottom:1px solid var(--line);padding:8px 8px;text-align:left;vertical-align:top}
+th{background:#020617;color:#fff;position:sticky;top:0;white-space:nowrap}
+td{max-width:220px;word-break:break-word;line-height:1.4}
+.err{color:var(--red)}.ok{color:var(--green)}.warn{color:var(--yellow)}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;background:#020617;padding:10px;border-radius:10px;overflow-x:auto}
+.badge{display:inline-block;background:#334155;padding:4px 9px;border-radius:20px;font-size:11px;margin:2px;line-height:1.3}
 .badge-red{background:#7f1d1d}.badge-green{background:#14532d}.badge-yellow{background:#713f12}
+details{margin-top:10px}
+details summary{cursor:pointer;padding:10px;background:#020617;border-radius:10px;font-size:13px}
+.audit p{margin:7px 0;font-size:13px;line-height:1.5}
+
+/* HP DIMIRINGIN = LANDSCAPE: jadi 2 kolom, biar gak panjang ke bawah */
+@media (orientation: landscape) and (max-width: 950px){
+  body{padding:10px 14px}
+  .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  .top h2{flex:1 1 100%;font-size:20px}
+  .top p{flex:1 1 100%;margin-top:0}
+  .top button{flex:1 1 180px}
+  .top input{flex:2 1 260px;margin-top:0}
+  #out{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  .card{margin:0}
+  table{min-width:480px}
+}
+/* TABLET / LAPTOP: 2 kolom juga */
+@media (min-width: 900px){
+  #out{display:grid;grid-template-columns:1fr 1fr;align-items:start}
+  body{max-width:1200px;margin:0 auto}
+  .card{margin:0}
+}
 </style>
 </head>
 <body>
+<div class="top">
 <h2>LIHAT DB BARENG - AUDIT DINAMIS</h2>
-<p style="font-size:13px;color:#94a3b8">Audit ini baca struktur dulu, baru ngecek. Kalau tambah kolom / tambah tabel, dia ngikutin sendiri, gak perlu rubah code lagi.</p>
+<p>Audit ini baca struktur dulu, baru ngecek. Kalau tambah kolom / tambah tabel, dia ngikutin sendiri, gak perlu rubah code lagi.</p>
 <button id="btn">▶ RUN 1X - AUDIT SEMUA TABEL</button>
 <input id="cari" placeholder="🔍 Cari kata di semua tabel... misal: jalan, makan, hai, bakso" />
+</div>
 <div id="out"><p style="color:#94a3b8">Belum di-run...</p></div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-// Daftar tabel: kalau tambah tabel baru, tambahin namanya di sini aja, audit-nya otomatis ngikutin
 const TABELS=['kata_lexicon','rekomendasi','hubungan','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','modifiers','history'];
 let SEMUA_DATA={};
-
 async function ambilSemua(t){
   let semua=[], offset=0;
   while(true){
@@ -49,40 +79,26 @@ async function ambilSemua(t){
   }
   return {rows:semua};
 }
-
-// === AUDIT DINAMIS: baca kolom yang ADA, bukan yang DIHARAPKAN ===
-// Prinsip:
-// 1. Kalau kolom "arah" ada, cek arah. Kalau gak ada, jangan cek arah.
-// 2. Kalau kolom "info" ada TAPI kolom "arah" juga ada, info itu kolom lama, abaikan (jangan dibilang rusak).
-// 3. Kalau kelas=sifat + kegiatan NULL, itu BENER, bukan rusak.
-// 4. Kalau ada kolom baru yang belum dikenal, tampilin aja, jangan dibilang rusak.
 function hitungAudit(t, rows){
-  let h='';
+  let h='<div class="audit">';
   if(!rows.length) return '<p class="warn">⚠️ Tabel kosong (0 row)</p>';
   let koloms = Object.keys(rows[0]);
-
-  // --- AUDIT UMUM, berlaku buat SEMUA tabel, gak peduli struktur ---
-  // 1. Duplikat di kolom kunci (kata / pola / dll) - deteksi otomatis: cari kolom yang namanya kata/pola/emosi/kegiatan
   let kunci = koloms.find(k=>['kata','pola','emosi'].includes(k));
   if(kunci){
     let seen={}, dup=[];
     rows.forEach(r=>{let k=(r[kunci]||'').toString().toLowerCase(); if(seen[k]) dup.push(r[kunci]); else seen[k]=1;});
     let unik=[...new Set(dup)];
-    if(unik.length) h+=`<p class="err">❌ Duplikat di kolom <b>${kunci}</b> (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
-    else h+=`<p class="ok">✅ Gak ada duplikat di kolom ${kunci}</p>`;
+    if(unik.length) h+=`<p class="err">❌ Duplikat di <b>${kunci}</b> (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
+    else h+=`<p class="ok">✅ Gak ada duplikat di ${kunci}</p>`;
   }
-  // 2. Kolom kosong total (semua row NULL) -> kolom itu gak kepake, mending dihapus
   koloms.forEach(k=>{
     if(k==='id') return;
     let kosongSemua = rows.every(r=>r[k]===null||r[k]==='');
-    if(kosongSemua) h+=`<p class="warn">⚠️ Kolom <b>${k}</b> kosong semua (${rows.length} row) - kolom ini gak kepake, bisa dihapus</p>`;
+    if(kosongSemua) h+=`<p class="warn">⚠️ Kolom <b>${k}</b> kosong semua (${rows.length} row) - bisa dihapus</p>`;
   });
-
-  // --- AUDIT KHUSUS kata_lexicon, tapi DINAMIS ---
   if(t==='kata_lexicon'){
     let total=rows.length;
-    h+=`<p><b>TOTAL:</b> ${total} kata | <b>KOLOM YANG ADA:</b> ${koloms.join(', ')}</p>`;
-    // Per kelas
+    h+=`<p><b>TOTAL:</b> ${total} kata | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
     if(koloms.includes('kelas')){
       let perKelas={}; rows.forEach(r=>{let k=r.kelas||'(null)'; perKelas[k]=(perKelas[k]||0)+1;});
       h+=`<p><b>Per kelas:</b> `+Object.entries(perKelas).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
@@ -91,54 +107,40 @@ function hitungAudit(t, rows){
       let perKeg={}; rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
       h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
     }
-    // Cek kegiatan NULL: HANYA salah kalau kelas-nya kerja/emosi/anjuran/tujuan
-    // Kalau kelas=sifat, NULL itu BENER
     if(koloms.includes('kegiatan') && koloms.includes('kelas')){
       let nullSalah = rows.filter(r=>!r.kegiatan && ['kerja','emosi','anjuran','tujuan'].includes((r.kelas||'').toLowerCase()));
       let nullBener = rows.filter(r=>!r.kegiatan && ['sifat'].includes((r.kelas||'').toLowerCase()));
-      if(nullSalah.length) h+=`<p class="err">❌ <b>${nullSalah.length} kata kegiatan NULL padahal kelas-nya kerja/emosi/anjuran/tujuan (SALAH KAMAR):</b> ${nullSalah.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
-      if(nullBener.length) h+=`<p class="ok">✅ ${nullBener.length} kata kegiatan NULL tapi kelas=sifat (BENER, sifat emang gak punya kegiatan): ${nullBener.slice(0,10).map(r=>r.kata).join(', ')}</p>`;
+      if(nullSalah.length) h+=`<p class="err">❌ <b>${nullSalah.length} kata kegiatan NULL padahal kelas kerja/emosi/anjuran/tujuan (SALAH KAMAR):</b> ${nullSalah.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      if(nullBener.length) h+=`<p class="ok">✅ ${nullBener.length} kata kegiatan NULL tapi kelas=sifat (BENER): ${nullBener.slice(0,10).map(r=>r.kata).join(', ')}</p>`;
       let sifatKeisi = rows.filter(r=>r.kegiatan && (r.kelas||'').toLowerCase()==='sifat');
-      if(sifatKeisi.length) h+=`<p class="err">❌ ${sifatKeisi.length} kata kelas=sifat tapi kegiatan keisi (SALAH KAMAR, sifat harus NULL): ${sifatKeisi.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      if(sifatKeisi.length) h+=`<p class="err">❌ ${sifatKeisi.length} kata kelas=sifat tapi kegiatan keisi (SALAH KAMAR): ${sifatKeisi.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
     }
-    // Cek arah / aksi / saran_fleksibel KALAU kolomnya ada
-    // Kalau kolomnya gak ada, JANGAN dibilang rusak, tapi bilang "kolom belum ada"
+    // FIX: cek ECHO cuma dari ARAH, bukan AKSI. Aksi == kata itu normal, karena aksi itu perintahnya.
     ['arah','aksi','saran_fleksibel'].forEach(col=>{
       if(koloms.includes(col)){
         let kosong = rows.filter(r=>!r[col]||r[col]==='');
-        if(kosong.length) h+=`<p class="err">❌ <b>${kosong.length} kata kolom <b>${col}</b> kosong:</b> ${kosong.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+        if(kosong.length) h+=`<p class="err">❌ <b>${kosong.length} kata kolom ${col} kosong:</b> ${kosong.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
         else h+=`<p class="ok">✅ Kolom ${col} keisi semua (${total} kata)</p>`;
-        // Cek echo: arah == kata atau aksi == kata
-        if(col==='arah' || col==='aksi'){
+        if(col==='arah'){
           let echo = rows.filter(r=>(r[col]||'').toLowerCase()===(r.kata||'').toLowerCase());
-          if(echo.length) h+=`<p class="err">❌ <b>${echo.length} kata ${col} == kata (ECHO ELIZA):</b> ${echo.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+          if(echo.length) h+=`<p class="err">❌ <b>${echo.length} kata arah == kata (ECHO ELIZA):</b> ${echo.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+          else h+=`<p class="ok">✅ Gak ada Echo di arah</p>`;
         }
+        // aksi gak dicek echo lagi, karena aksi == kata itu normal
       } else {
-        h+=`<p class="warn">⚠️ Kolom <b>${col}</b> belum ada di tabel. Kalau mau pake aturan baru, tambah kolom ini.</p>`;
+        h+=`<p class="warn">⚠️ Kolom <b>${col}</b> belum ada.</p>`;
       }
     });
-    // Cek info: KALAU arah juga ada, info itu kolom lama, abaikan. JANGAN dibilang rusak.
     if(koloms.includes('info') && koloms.includes('arah')){
-      h+=`<p class="warn">ℹ️ Kolom <b>info</b> masih ada, tapi kolom <b>arah</b> juga ada. Info itu kolom lama, diabaikan. Yang dicek arah/aksi, bukan info. Kalau mau bersih total, DROP kolom info.</p>`;
-    } else if(koloms.includes('info') && !koloms.includes('arah')){
-      // Kalau arah belum ada, baru cek info pake aturan lama
-      let infoKosong = rows.filter(r=>!r.info);
-      let infoSama = rows.filter(r=>(r.info||'').toLowerCase()===(r.kata||'').toLowerCase());
-      if(infoKosong.length) h+=`<p class="err">❌ ${infoKosong.length} kata info kosong: ${infoKosong.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
-      if(infoSama.length) h+=`<p class="err">❌ ${infoSama.length} kata info == kata (ECHO): ${infoSama.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      h+=`<p class="warn">ℹ️ Kolom <b>info</b> masih ada, tapi <b>arah</b> juga ada. Info itu kolom lama, diabaikan. Kalau mau bersih, DROP info.</p>`;
     }
-    // Cek skor KALAU ada
     if(koloms.includes('skor')){
       let skorNgawur = rows.filter(r=>r.skor==null||r.skor<1||r.skor>10);
       if(skorNgawur.length) h+=`<p class="err">❌ ${skorNgawur.length} kata skor ngawur (harus 1-10): ${skorNgawur.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
       else h+=`<p class="ok">✅ Skor semua 1-10</p>`;
     }
-    h+=`<details><summary><b>📋 SEMUA KATA (${total}) - klik</b></summary><pre>${rows.map(r=>{
-      // Tampilin semua kolom yang ada, gak hardcoded
-      return koloms.map(k=>k+'='+ (r[k]===null?'(null)':r[k]) ).join(' | ');
-    }).join('\n')}</pre></details>`;
+    h+=`<details><summary><b>📋 SEMUA KATA (${total}) - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+ (r[k]===null?'(null)':r[k]) ).join(' | ')).join('\n')}</pre></details>`;
   }
-
   if(t==='rekomendasi'){
     h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
     let kosong = rows.filter(r=>!r.tempat||!r.alasan);
@@ -165,8 +167,8 @@ function hitungAudit(t, rows){
     h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
     let perUser={}; rows.forEach(r=>{perUser[r.user_id]=(perUser[r.user_id]||0)+1;});
     h+=`<p><b>Per user_id:</b> `+Object.entries(perUser).map(([k,v])=>`<span class="badge ${k==='anon'?'badge-red':'badge-green'}">${k}: ${v}</span>`).join('')+`</p>`;
-    if(perUser['anon']) h+=`<p class="err">❌ MASIH ADA ${perUser['anon']} history ANON! Harus dihapus.</p>`;
-    else h+=`<p class="ok">✅ Gak ada anon, history udah per-user!</p>`;
+    if(perUser['anon']) h+=`<p class="err">❌ MASIH ADA ${perUser['anon']} history ANON!</p>`;
+    else h+=`<p class="ok">✅ Gak ada anon!</p>`;
   }
   if(t==='modifiers'){
     h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
@@ -176,16 +178,14 @@ function hitungAudit(t, rows){
   }
   if(['pola_rakit','pola_ajakan','pola_penutup'].includes(t)){
     h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    // Cek penutup: teks penutup dilarang ada "?"
     if(t==='pola_penutup'){
       let adaTanya=rows.filter(r=>(r.teks||'').includes('?'));
       if(adaTanya.length) h+=`<p class="warn">⚠️ ${adaTanya.length} penutup ada "?" (penutup dilarang nanya): ${adaTanya.map(r=>r.teks).join(', ')}</p>`;
     }
     h+=`<details><summary><b>📋 SEMUA - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+(r[k]===null?'(null)':r[k])).join(' | ')).join('\n')}</pre></details>`;
   }
-  return h;
+  return h+'</div>';
 }
-
 async function runSekali(){
   const out=document.getElementById('out');
   out.innerHTML='<p>⏳ Lagi ngambil SEMUA row...</p>';
@@ -205,10 +205,10 @@ async function runSekali(){
       if(!rows.length) tbody='<tr><td colspan="99">(0 row)</td></tr>';
       html+=`<div class="card" data-tabel="${t}">
         <h3>📦 ${t} <span class="ok">- ${rows.length} row TOTAL</span></h3>
-        <div class="kolom"><b>KOLOM (dibaca dari DB, bukan hardcoded):</b> ${koloms.join(' | ')}</div>
+        <div class="kolom"><b>KOLOM:</b> ${koloms.join(' | ')}</div>
         ${audit}
-        <p style="font-size:12px;color:#94a3b8;margin-top:10px"><b>10 pertama:</b></p>
-        <table>${thead}${tbody}</table>
+        <p style="font-size:12px;color:#94a3b8;margin-top:10px"><b>10 pertama (geser ke kiri kalau kepotong):</b></p>
+        <div class="table-wrap"><table>${thead}${tbody}</table></div>
       </div>`;
     }catch(e){
       html+=`<div class="card"><h3>${t}</h3><p class="err">GAGAL: ${e.message}</p></div>`;

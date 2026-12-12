@@ -24,13 +24,11 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;ba
 .badge{display:inline-block;background:#334155;padding:4px 9px;border-radius:20px;font-size:11px;margin:2px}
 .badge-red{background:#7f1d1d}.badge-green{background:#14532d}
 details{margin-top:10px} details summary{cursor:pointer;padding:10px;background:var(--card2);border-radius:10px;font-size:13px}
-/* INI KUNCINYA: 1 kata = 1 kartu kecil, bukan 1 baris tabel */
 .row-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .row-card{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .row-card .judul{font-weight:800;font-size:15px;color:#fff;margin-bottom:6px;word-break:break-word}
 .row-card .isi{font-size:12.5px;color:var(--mut);line-height:1.6;word-break:break-word}
 .row-card .isi b{color:var(--txt);font-weight:600}
-/* LANDSCAPE: tetep 1 kolom, tapi kartu row-nya jadi 2 kolom di DALAM kartu, biar lebar kepake */
 @media (orientation:landscape) and (max-width:950px){
   body{padding:0 16px 40px}
   .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -41,7 +39,6 @@ details{margin-top:10px} details summary{cursor:pointer;padding:10px;background:
   #out{max-width:900px;margin-left:auto;margin-right:auto}
   .row-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 }
-/* LAPTOP: baru boleh 2 kolom untuk card tabel besarnya, row-nya tetep nyaman */
 @media (min-width:900px){
   body{max-width:1100px;margin:0 auto}
   #out{display:grid;grid-template-columns:1fr 1fr;align-items:start}
@@ -59,7 +56,7 @@ details{margin-top:10px} details summary{cursor:pointer;padding:10px;background:
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const TABELS=['kata_lexicon','rekomendasi','hubungan','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','modifiers','history'];
+const TABELS=['kata_lexicon','frasa_lexicon','rekomendasi','hubungan','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','modifiers','history'];
 let SEMUA_DATA={};
 async function ambilSemua(t){
   let semua=[], offset=0;
@@ -78,13 +75,42 @@ function hitungAudit(t, rows){
   let h='<div class="audit">';
   if(!rows.length) return '<p class="warn">⚠️ Tabel kosong (0 row)</p>';
   let koloms = Object.keys(rows[0]);
-  let kunci = koloms.find(k=>['kata','pola','emosi'].includes(k));
-  if(kunci){
+  // === DUPLIKAT - LOGIKA BARU: cek UNIT, bukan kata doang ===
+  if(t==='kata_lexicon'){
     let seen={}, dup=[];
-    rows.forEach(r=>{let k=(r[kunci]||'').toString().toLowerCase(); if(seen[k]) dup.push(r[kunci]); else seen[k]=1;});
+    rows.forEach(r=>{
+      let k=((r.kata||'')+'|'+(r.kegiatan||'')+'|'+(r.arah||'')).toLowerCase();
+      if(seen[k]) dup.push(r.kata+' | '+r.kegiatan+' | '+r.arah);
+      else seen[k]=1;
+    });
     let unik=[...new Set(dup)];
-    if(unik.length) h+=`<p class="err">❌ Duplikat di <b>${kunci}</b> (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
-    else h+=`<p class="ok">✅ Gak ada duplikat di ${kunci}</p>`;
+    if(unik.length) h+=`<p class="err">❌ Duplikat UNIT kata+kegiatan+arah (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
+    else h+=`<p class="ok">✅ Gak ada duplikat unit kata+kegiatan+arah</p>`;
+    let kataCount={}; rows.forEach(r=>{let kk=(r.kata||'').toLowerCase(); kataCount[kk]=(kataCount[kk]||0)+1;});
+    let kataDobel=Object.entries(kataCount).filter(([k,v])=>v>1).length;
+    h+=`<p class="ok">ℹ️ ${kataDobel} kata punya >1 kegiatan/arah (BENER, ini fleksibel, bukan duplikat)</p>`;
+  } else if(t==='frasa_lexicon'){
+    let seen={}, dup=[];
+    rows.forEach(r=>{
+      let k=((r.frasa||'')+'|'+(r.kegiatan||'')+'|'+(r.arah||'')).toLowerCase();
+      if(seen[k]) dup.push(r.frasa+' | '+r.kegiatan+' | '+r.arah);
+      else seen[k]=1;
+    });
+    let unik=[...new Set(dup)];
+    if(unik.length) h+=`<p class="err">❌ Duplikat UNIT frasa+kegiatan+arah (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
+    else h+=`<p class="ok">✅ Gak ada duplikat unit frasa+kegiatan+arah</p>`;
+    let frasaCount={}; rows.forEach(r=>{let kk=(r.frasa||'').toLowerCase(); frasaCount[kk]=(frasaCount[kk]||0)+1;});
+    let frasaDobel=Object.entries(frasaCount).filter(([k,v])=>v>1).length;
+    h+=`<p class="ok">ℹ️ ${frasaDobel} frasa punya >1 kegiatan/arah (BENER, bukan duplikat)</p>`;
+  } else {
+    let kunci = koloms.find(k=>['kata','pola','emosi'].includes(k));
+    if(kunci){
+      let seen={}, dup=[];
+      rows.forEach(r=>{let k=(r[kunci]||'').toString().toLowerCase(); if(seen[k]) dup.push(r[kunci]); else seen[k]=1;});
+      let unik=[...new Set(dup)];
+      if(unik.length) h+=`<p class="err">❌ Duplikat di <b>${kunci}</b> (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
+      else h+=`<p class="ok">✅ Gak ada duplikat di ${kunci}</p>`;
+    }
   }
   koloms.forEach(k=>{
     if(k==='id') return;
@@ -102,13 +128,13 @@ function hitungAudit(t, rows){
       let perKeg={}; rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
       h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
     }
+    // LOGIKA BARU: sifat + kegiatan itu BENER, jangan disalahin
     if(koloms.includes('kegiatan') && koloms.includes('kelas')){
-      let nullSalah = rows.filter(r=>!r.kegiatan && ['kerja','emosi','anjuran','tujuan'].includes((r.kelas||'').toLowerCase()));
-      let nullBener = rows.filter(r=>!r.kegiatan && ['sifat'].includes((r.kelas||'').toLowerCase()));
-      if(nullSalah.length) h+=`<p class="err">❌ <b>${nullSalah.length} kata kegiatan NULL padahal kelas kerja/emosi/anjuran/tujuan:</b> ${nullSalah.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
-      if(nullBener.length) h+=`<p class="ok">✅ ${nullBener.length} kata kegiatan NULL tapi kelas=sifat (BENER): ${nullBener.slice(0,10).map(r=>r.kata).join(', ')}</p>`;
-      let sifatKeisi = rows.filter(r=>r.kegiatan && (r.kelas||'').toLowerCase()==='sifat');
-      if(sifatKeisi.length) h+=`<p class="err">❌ ${sifatKeisi.length} kata kelas=sifat tapi kegiatan keisi: ${sifatKeisi.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      let nullKegiatan = rows.filter(r=>!r.kegiatan);
+      if(nullKegiatan.length) h+=`<p class="warn">⚠️ ${nullKegiatan.length} kata kegiatan NULL (cek manual, boleh kalau kata netral): ${nullKegiatan.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
+      else h+=`<p class="ok">✅ Semua kata ada kegiatannya</p>`;
+      let sifatBadan = rows.filter(r=>r.kegiatan && ['sifat','ADJ'].includes(r.kelas));
+      if(sifatBadan.length) h+=`<p class="ok">✅ ${sifatBadan.length} kata sifat/ADJ + kegiatan keisi (BENER, contoh: linu + BADAN)</p>`;
     }
     ['arah','aksi','saran_fleksibel'].forEach(col=>{
       if(koloms.includes(col)){
@@ -129,6 +155,32 @@ function hitungAudit(t, rows){
       else h+=`<p class="ok">✅ Skor semua 1-10</p>`;
     }
     h+=`<details><summary><b>📋 SEMUA KATA (${total}) - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+ (r[k]===null?'(null)':r[k]) ).join(' | ')).join('\n')}</pre></details>`;
+  }
+  if(t==='frasa_lexicon'){
+    let total=rows.length;
+    h+=`<p><b>TOTAL:</b> ${total} frasa | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
+    if(koloms.includes('kegiatan')){
+      let perKeg={}; rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
+      h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    }
+    ['arah','aksi','saran_fleksibel'].forEach(col=>{
+      if(koloms.includes(col)){
+        let kosong = rows.filter(r=>!r[col]||r[col]==='');
+        if(kosong.length) h+=`<p class="err">❌ <b>${kosong.length} frasa kolom ${col} kosong</b></p>`;
+        else h+=`<p class="ok">✅ Kolom ${col} keisi semua (${total} frasa)</p>`;
+        if(col==='arah'){
+          let echo = rows.filter(r=>(r[col]||'').toLowerCase()===(r.frasa||'').toLowerCase());
+          if(echo.length) h+=`<p class="err">❌ <b>${echo.length} frasa arah == frasa (ECHO):</b> ${echo.slice(0,20).map(r=>r.frasa).join(', ')}</p>`;
+          else h+=`<p class="ok">✅ Gak ada Echo di arah frasa</p>`;
+        }
+      }
+    });
+    if(koloms.includes('skor')){
+      let ngawur = rows.filter(r=>r.skor==null||r.skor<1||r.skor>10);
+      if(ngawur.length) h+=`<p class="err">❌ ${ngawur.length} frasa skor ngawur</p>`;
+      else h+=`<p class="ok">✅ Skor semua 1-10</p>`;
+    }
+    h+=`<details><summary><b>📋 SEMUA FRASA (${total}) - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+ (r[k]===null?'(null)':r[k]) ).join(' | ')).join('\n')}</pre></details>`;
   }
   if(t==='rekomendasi'){
     h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
@@ -173,7 +225,7 @@ function hitungAudit(t, rows){
 function renderRows(t, rows){
   if(!rows.length) return '<p style="color:#94a3b8;font-size:13px">(0 row)</p>';
   let koloms = Object.keys(rows[0]);
-  let judulKey = koloms.find(k=>['kata','pola','tempat','teks','pertanyaan'].includes(k)) || koloms[0];
+  let judulKey = koloms.find(k=>['kata','frasa','pola','tempat','teks','pertanyaan'].includes(k)) || koloms[0];
   return `<div class="row-list">` + rows.slice(0,10).map(row=>{
     let judul = row[judulKey] ?? '(null)';
     let isi = koloms.filter(k=>k!==judulKey).map(k=>{

@@ -3,19 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DB V2 - DINAMIS + EDIT + SAKLAR</title>
+<title>DB V3</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#0f172a;--card:#1e293b;--card2:#020617;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--blue:#2563eb;--blue2:#60a5fa;--green:#4ade80;--red:#f87171;--yellow:#fbbf24}
 body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt);padding:0 12px 40px}
-.top{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.97);padding:12px 0;border-bottom:1px solid var(--line)}
+.top{position:sticky;top:0;z-index:30;background:rgba(15,23,42,.98);padding:12px 0;border-bottom:1px solid var(--line)}
 .top h2{margin:0;font-size:20px}
-.top p{margin:6px 0 0;font-size:13px;color:var(--mut)}
-button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;font-size:15px;margin-top:8px}
-button.mini{width:auto;padding:7px 12px;font-size:12px;margin:3px;background:#334155}
-button.mini.green{background:#14532d} button.mini.red{background:#7f1d1d} button.mini.yellow{background:#854d0e}
-button:disabled{opacity:.5}
-input,select{width:100%;padding:11px 10px;border-radius:10px;border:1px solid var(--line);background:#020617;color:#fff;font-size:14px;margin-top:8px;outline:none}
+.top-row{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+button{border:0;border-radius:12px;color:#fff;font-weight:800;cursor:pointer}
+.btn-run{flex:1;padding:14px;background:var(--blue);font-size:16px}
+.btn-menu{padding:14px 18px;background:#334155;font-size:16px;position:relative}
+.menu-wrap{position:relative}
+.menu-box{display:none;position:absolute;right:0;top:48px;width:280px;background:#1e293b;border:1px solid var(--line);border-radius:14px;padding:10px;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.menu-box.open{display:block}
+.menu-box h4{margin:14px 4px 6px;font-size:12px;color:var(--yellow);letter-spacing:.5px}
+.menu-box h4:first-child{margin-top:2px}
+.menu-box button{width:100%;padding:11px;margin-top:6px;font-size:13px}
+.red{background:#7f1d1d}.green{background:#14532d}.dark{background:#334155}
+input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#020617;color:#fff;font-size:15px;margin-top:10px;outline:none}
 input.edit{padding:8px 9px;font-size:13px;margin:2px 0}
 #out{display:flex;flex-direction:column;gap:14px;margin-top:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;overflow:hidden}
@@ -29,31 +35,37 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;ba
 .row-card{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .row-card label{font-size:11px;color:var(--mut);display:block;margin-top:6px}
 .row-card .saved{font-size:11px;color:var(--green);display:none}
-.saklar{background:#020617;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
-.saklar h4{margin:0 0 6px;font-size:13px;color:var(--yellow)}
-.saklar button{margin-top:6px;padding:10px;font-size:13px}
+details{margin-top:10px} details summary{cursor:pointer;padding:11px;background:var(--card2);border-radius:10px;font-size:13px;font-weight:700;list-style:none}
+details summary::-webkit-details-marker{display:none}
+.mini{width:auto!important;padding:7px 12px!important;font-size:12px!important;margin:3px!important;background:#334155}
+.mini.green{background:#14532d} .mini.red{background:#7f1d1d} .mini.yellow{background:#854d0e}
+.grup{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}
+.grup:first-child{border:0;margin:0;padding:0}
+.grup b{font-size:12px;color:var(--yellow)}
 @media(min-width:900px){body{max-width:1100px;margin:0 auto} #out{display:grid;grid-template-columns:1fr 1fr;align-items:start}}
 </style>
 </head>
 <body>
 <div class="top">
-<h2>DB V2 - DINAMIS + EDIT + SAKLAR</h2>
-<p>Tabel ngikutin DB otomatis. Edit langsung auto save. Saklar di bawah tetep bisa dipake walau ANON / GRANT dimatiin.</p>
-<button id="btn">▶ RUN - LOAD SEMUA TABEL DINAMIS</button>
-<input id="cari" placeholder="🔍 Cari di semua tabel..." />
-<input id="tabelBaru" placeholder="Nama tabel baru... misal: kata_slang" />
-<button id="btnTabelBaru" style="background:#14532d">+ BUAT TABEL BARU</button>
-
-<div class="saklar">
-<h4>🔐 SAKLAR KEAMANAN - Bisa dimatiin, bisa dinyalain lagi dari sini</h4>
-<button id="btnRLSOff" style="background:#7f1d1d">🔓 MATIKAN RLS SEMUA</button>
-<button id="btnRLSOn" style="background:#14532d">🔒 NYALAKAN RLS SEMUA</button>
-<button id="btnAnonOff" style="background:#7f1d1d">🚫 MATIKAN ANON</button>
-<button id="btnAnonOn" style="background:#14532d">✅ NYALAKAN ANON LAGI</button>
-<button id="btnGrantOff" style="background:#7f1d1d">🚫 MATIKAN GRANT SEMUA</button>
-<button id="btnGrantOn" style="background:#14532d">✅ NYALAKAN GRANT LAGI</button>
-<p style="font-size:11px;color:#94a3b8;margin:8px 0 0">Kalau GRANT dimatiin, list tabel mungkin jadi kosong, tapi tombol NYALAKAN GRANT di atas tetep jalan, karena izin tombolnya dipisah.</p>
+<h2>DB V3</h2>
+<div class="top-row">
+<button class="btn-run" id="btn">▶ RUN</button>
+<div class="menu-wrap">
+<button class="btn-menu" id="btnMenu">☰ MENU</button>
+<div class="menu-box" id="menuBox">
+<h4>🔐 1. RLS</h4>
+<button class="red" id="btnRLSOff">MATIKAN RLS SEMUA</button>
+<button class="green" id="btnRLSOn">NYALAKAN RLS SEMUA</button>
+<h4>👤 2. ANON</h4>
+<button class="red" id="btnAnonOff">MATIKAN ANON</button>
+<button class="green" id="btnAnonOn">NYALAKAN ANON</button>
+<h4>🔑 3. GRANT</h4>
+<button class="red" id="btnGrantOff">MATIKAN GRANT SEMUA</button>
+<button class="green" id="btnGrantOn">NYALAKAN GRANT LAGI</button>
 </div>
+</div>
+</div>
+<input id="cari" placeholder="🔍 Cari di semua tabel..." />
 </div>
 <div id="out"><p style="color:#94a3b8">Belum di-run...</p></div>
 <script>
@@ -61,10 +73,7 @@ const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 const H={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
 let SEMUA_DATA={}; let TABELS=[];
-async function rpc(nama, body={}){
-  let r=await fetch(URL+'/rest/v1/rpc/'+nama,{method:'POST',headers:H,body:JSON.stringify(body)});
-  let j=await r.json(); return j;
-}
+async function rpc(nama, body={}){ let r=await fetch(URL+'/rest/v1/rpc/'+nama,{method:'POST',headers:H,body:JSON.stringify(body)}); return await r.json(); }
 async function ambilSemua(t){
   let semua=[], offset=0;
   while(true){
@@ -93,7 +102,7 @@ function hitungAudit(t, rows){
     else h+=`<p class="ok">✅ Gak ada duplikat unit</p>`;
     if(koloms.includes('arah')){
       let echo=rows.filter(r=>(r.arah||'').toLowerCase()===(r[keyUtama]||'').toLowerCase());
-      if(echo.length) h+=`<p class="err">❌ ${echo.length} ECHO arah == ${keyUtama}: ${echo.map(r=>r[keyUtama]).join(', ')}</p>`;
+      if(echo.length) h+=`<p class="err">❌ ${echo.length} ECHO: ${echo.map(r=>r[keyUtama]).join(', ')}</p>`;
       else h+=`<p class="ok">✅ Gak ada Echo</p>`;
     }
     if(koloms.includes('kegiatan')){
@@ -109,7 +118,7 @@ function hitungAudit(t, rows){
       else h+=`<p class="ok">✅ Gak ada duplikat ${kunci}</p>`;
     }
   }
-  koloms.forEach(k=>{ if(k==='id') return; if(rows.every(r=>r[k]===null||r[k]==='')) h+=`<p class="warn">⚠️ Kolom <b>${k}</b> kosong semua - bisa dihapus</p>`; });
+  koloms.forEach(k=>{ if(k==='id') return; if(rows.every(r=>r[k]===null||r[k]==='')) h+=`<p class="warn">⚠️ Kolom <b>${k}</b> kosong semua</p>`; });
   return h+'</div>';
 }
 function renderRows(t, rows){
@@ -124,16 +133,17 @@ function renderRows(t, rows){
     return `<div class="row-card">${fields}<button class="mini red" onclick="hapusRow('${t}',${row.id})">🗑 Hapus row</button></div>`;
   }).join('')+`</div>`;
 }
-async function hapusRow(t,id){ if(!confirm('Hapus row id '+id+' di '+t+'?')) return; await fetch(URL+'/rest/v1/'+t+'?id=eq.'+id,{method:'DELETE',headers:H}); alert('Dihapus'); runSekali(); }
+async function hapusRow(t,id){ if(!confirm('Hapus row id '+id+' di '+t+'?')) return; await fetch(URL+'/rest/v1/'+t+'?id=eq.'+id,{method:'DELETE',headers:H}); runSekali(); }
 window.hapusRow=hapusRow;
 async function runSekali(){
   const out=document.getElementById('out');
-  out.innerHTML='<p>⏳ Lagi nanya ke DB tabel apa aja yang ada...</p>';
+  out.innerHTML='<p>⏳ Loading...</p>';
   document.getElementById('btn').disabled=true;
+  document.getElementById('menuBox').classList.remove('open');
   let list=await rpc('list_tabel');
-  if(!Array.isArray(list)){ out.innerHTML='<p class="err">Gagal list_tabel. Udah jalanin SQL-nya belum? '+JSON.stringify(list).slice(0,400)+'</p>'; document.getElementById('btn').disabled=false; return; }
+  if(!Array.isArray(list)){ out.innerHTML='<p class="err">Gagal list_tabel. '+JSON.stringify(list).slice(0,400)+'</p>'; document.getElementById('btn').disabled=false; return; }
   TABELS=list.map(r=>r.nama_tabel);
-  let html=`<div class="card" style="grid-column:1/-1"><h3>📦 Tabel ketemu otomatis: ${TABELS.length}</h3><p>${TABELS.join(', ')}</p></div>`;
+  let html=`<div class="card" style="grid-column:1/-1"><h3>📦 Tabel: ${TABELS.length}</h3><p>${TABELS.join(', ')}</p></div>`;
   for(let t of TABELS){
     try{
       let res=await ambilSemua(t);
@@ -142,17 +152,24 @@ async function runSekali(){
       let koloms=rows.length?Object.keys(rows[0]):['(kosong)'];
       html+=`<div class="card" data-tabel="${t}">
         <h3>📦 ${t} <span class="ok">- ${rows.length} row</span></h3>
-        <div class="kolom"><b>KOLOM:</b> ${koloms.join(' | ')}</div>
+        <div class="kolom">${koloms.join(' | ')}</div>
         ${hitungAudit(t, rows)}
-        <div style="margin-top:8px">
-          <button class="mini yellow" onclick="renameTabelPrompt('${t}')">✏️ Rename Tabel</button>
-          <button class="mini" onclick="tambahKolomPrompt('${t}')">+ Tambah Kolom</button>
-          <button class="mini" onclick="renameKolomPrompt('${t}')">✏️ Rename Kolom</button>
-          <button class="mini green" onclick="tambahRowPrompt('${t}')">+ Tambah Row</button>
-          <button class="mini red" onclick="matikanRLSTabel('${t}')">RLS OFF tabel ini</button>
-          <button class="mini green" onclick="nyalakanRLSTabel('${t}')">RLS ON tabel ini</button>
-        </div>
-        <p style="font-size:12px;color:#94a3b8;margin-top:10px"><b>20 pertama - edit langsung, auto save:</b></p>
+        <details><summary>⚙️ EDIT STRUKTUR - ${t}</summary>
+          <div class="grup"><b>1. TABEL</b><br>
+            <button class="mini yellow" onclick="renameTabelPrompt('${t}')">✏️ Rename Tabel</button>
+            <button class="mini red" onclick="hapusTabelPrompt('${t}')">🗑 Hapus Tabel</button>
+            <button class="mini red" onclick="matikanRLSTabel('${t}')">RLS OFF</button>
+            <button class="mini green" onclick="nyalakanRLSTabel('${t}')">RLS ON</button>
+          </div>
+          <div class="grup"><b>2. KOLOM</b><br>
+            <button class="mini" onclick="tambahKolomPrompt('${t}')">+ Tambah Kolom</button>
+            <button class="mini yellow" onclick="renameKolomPrompt('${t}')">✏️ Rename Kolom</button>
+            <button class="mini red" onclick="hapusKolomPrompt('${t}')">🗑 Hapus Kolom</button>
+          </div>
+          <div class="grup"><b>3. ROW / ISI</b><br>
+            <button class="mini green" onclick="tambahRowPrompt('${t}')">+ Tambah Row</button>
+          </div>
+        </details>
         ${renderRows(t, rows)}
       </div>`;
     }catch(e){ html+=`<div class="card"><h3>${t}</h3><p class="err">${e.message}</p></div>`; }
@@ -169,24 +186,23 @@ async function runSekali(){
     });
   });
 }
-async function renameTabelPrompt(lama){ let baru=prompt('Nama baru untuk tabel '+lama+':', lama); if(!baru||baru===lama) return; await rpc('rename_tabel',{lama, baru}); alert('Tabel direname jadi '+baru); runSekali(); }
-async function tambahKolomPrompt(t){ let nama=prompt('Nama kolom baru di '+t+':'); if(!nama) return; let tipe=prompt('Tipe kolom (TEXT / INT / BOOLEAN):','TEXT')||'TEXT'; await rpc('tambah_kolom',{nama_tabel:t, nama_kolom:nama, tipe_kolom:tipe}); alert('Kolom '+nama+' ditambah'); runSekali(); }
-async function renameKolomPrompt(t){ let lama=prompt('Nama kolom lama di '+t+':'); if(!lama) return; let baru=prompt('Nama kolom baru:'); if(!baru) return; await rpc('rename_kolom',{nama_tabel:t, lama, baru}); alert('Kolom direname'); runSekali(); }
-async function tambahRowPrompt(t){ let rows=SEMUA_DATA[t]||[]; let koloms=rows.length?Object.keys(rows[0]).filter(k=>k!=='id'&&k!=='created_at'):[]; if(!koloms.length){ alert('Tabel kosong, tambah kolom dulu'); return; } let obj={}; for(let k of koloms){ let v=prompt('Isi '+k+' (kosongin kalau mau null):'); if(v) obj[k]=v; } let r=await fetch(URL+'/rest/v1/'+t,{method:'POST',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify(obj)}); if(r.ok){ alert('Row ditambah'); runSekali(); } else alert('Gagal: '+(await r.text()).slice(0,300)); }
-async function matikanRLSTabel(t){ await rpc('matikan_rls_tabel',{nama_tabel:t}); alert('RLS OFF '+t); runSekali(); }
-async function nyalakanRLSTabel(t){ await rpc('nyalakan_rls_tabel',{nama_tabel:t}); alert('RLS ON '+t); runSekali(); }
-window.renameTabelPrompt=renameTabelPrompt; window.tambahKolomPrompt=tambahKolomPrompt; window.renameKolomPrompt=renameKolomPrompt; window.tambahRowPrompt=tambahRowPrompt; window.matikanRLSTabel=matikanRLSTabel; window.nyalakanRLSTabel=nyalakanRLSTabel;
+async function renameTabelPrompt(lama){ let baru=prompt('Nama baru untuk '+lama+':', lama); if(!baru||baru===lama) return; await rpc('rename_tabel',{lama, baru}); runSekali(); }
+async function hapusTabelPrompt(t){ if(!confirm('HAPUS TABEL '+t+' + SEMUA ISINYA? Gak bisa dibalikin!')) return; let konfirm=prompt('Ketik HAPUS buat konfirmasi:'); if(konfirm!=='HAPUS') return; await rpc('hapus_tabel',{nama_tabel:t}); runSekali(); }
+async function tambahKolomPrompt(t){ let nama=prompt('Nama kolom baru di '+t+':'); if(!nama) return; let tipe=prompt('Tipe (TEXT / INT / BOOLEAN):','TEXT')||'TEXT'; await rpc('tambah_kolom',{nama_tabel:t, nama_kolom:nama, tipe_kolom:tipe}); runSekali(); }
+async function renameKolomPrompt(t){ let lama=prompt('Nama kolom lama:'); if(!lama) return; let baru=prompt('Nama kolom baru:'); if(!baru) return; await rpc('rename_kolom',{nama_tabel:t, lama, baru}); runSekali(); }
+async function hapusKolomPrompt(t){ let nama=prompt('Nama kolom yang mau dihapus di '+t+':'); if(!nama) return; if(!confirm('Hapus kolom '+nama+' di '+t+'?')) return; await rpc('hapus_kolom',{nama_tabel:t, nama_kolom:nama}); runSekali(); }
+async function tambahRowPrompt(t){ let rows=SEMUA_DATA[t]||[]; let koloms=rows.length?Object.keys(rows[0]).filter(k=>k!=='id'&&k!=='created_at'):[]; if(!koloms.length){ alert('Tabel kosong, tambah kolom dulu'); return; } let obj={}; for(let k of koloms){ let v=prompt('Isi '+k+':'); if(v) obj[k]=v; } let r=await fetch(URL+'/rest/v1/'+t,{method:'POST',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify(obj)}); if(r.ok) runSekali(); else alert('Gagal: '+(await r.text()).slice(0,300)); }
+async function matikanRLSTabel(t){ await rpc('matikan_rls_tabel',{nama_tabel:t}); runSekali(); }
+async function nyalakanRLSTabel(t){ await rpc('nyalakan_rls_tabel',{nama_tabel:t}); runSekali(); }
+window.renameTabelPrompt=renameTabelPrompt; window.hapusTabelPrompt=hapusTabelPrompt; window.tambahKolomPrompt=tambahKolomPrompt; window.renameKolomPrompt=renameKolomPrompt; window.hapusKolomPrompt=hapusKolomPrompt; window.tambahRowPrompt=tambahRowPrompt; window.matikanRLSTabel=matikanRLSTabel; window.nyalakanRLSTabel=nyalakanRLSTabel;
 document.getElementById('btn').onclick=runSekali;
-document.getElementById('btnTabelBaru').onclick=async()=>{ let nama=document.getElementById('tabelBaru').value.trim(); if(!nama) return alert('Isi nama tabel dulu'); await rpc('buat_tabel_baru',{nama_tabel:nama}); alert('Tabel '+nama+' dibuat'); runSekali(); };
-async function saklar(namaRpc, pesan){
-  if(!confirm(pesan)) return;
-  let r=await rpc(namaRpc);
-  alert(JSON.stringify(r)); runSekali();
-}
-document.getElementById('btnRLSOff').onclick=()=>saklar('matikan_rls_semua','Matikan RLS semua tabel?');
-document.getElementById('btnRLSOn').onclick=()=>saklar('nyalakan_rls_semua','Nyalakan RLS semua tabel?');
-document.getElementById('btnAnonOff').onclick=()=>saklar('matikan_anon','Matikan ANON? Data gak bisa dibaca lagi sampe dinyalain lagi.');
-document.getElementById('btnAnonOn').onclick=()=>saklar('nyalakan_anon','Nyalakan ANON lagi?');
+document.getElementById('btnMenu').onclick=(e)=>{ e.stopPropagation(); document.getElementById('menuBox').classList.toggle('open'); };
+document.addEventListener('click', (e)=>{ if(!e.target.closest('.menu-wrap')) document.getElementById('menuBox').classList.remove('open'); });
+async function saklar(namaRpc, pesan){ if(!confirm(pesan)) return; let r=await rpc(namaRpc); alert(JSON.stringify(r)); runSekali(); }
+document.getElementById('btnRLSOff').onclick=()=>saklar('matikan_rls_semua','Matikan RLS semua?');
+document.getElementById('btnRLSOn').onclick=()=>saklar('nyalakan_rls_semua','Nyalakan RLS semua?');
+document.getElementById('btnAnonOff').onclick=()=>saklar('matikan_anon','Matikan ANON?');
+document.getElementById('btnAnonOn').onclick=()=>saklar('nyalakan_anon','Nyalakan ANON?');
 document.getElementById('btnGrantOff').onclick=()=>saklar('matikan_grant_semua','Matikan GRANT semua?');
 document.getElementById('btnGrantOn').onclick=()=>saklar('nyalakan_grant_semua','Nyalakan GRANT lagi?');
 document.getElementById('cari').addEventListener('input', e=>{

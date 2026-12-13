@@ -3,285 +3,198 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>LIHAT DB BARENG - AUDIT DINAMIS</title>
+<title>DB V2 - DINAMIS + EDIT + SAKLAR</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#0f172a;--card:#1e293b;--card2:#020617;--line:#334155;--txt:#e2e8f0;--mut:#94a3b8;--blue:#2563eb;--blue2:#60a5fa;--green:#4ade80;--red:#f87171;--yellow:#fbbf24}
-body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--txt);padding:0 12px 40px}
+body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt);padding:0 12px 40px}
 .top{position:sticky;top:0;z-index:20;background:rgba(15,23,42,.97);padding:12px 0;border-bottom:1px solid var(--line)}
-.top h2{margin:0;font-size:20px;line-height:1.2}
-.top p{margin:6px 0 0;font-size:13px;color:var(--mut);line-height:1.4}
-button{width:100%;padding:14px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;font-size:16px}
+.top h2{margin:0;font-size:20px}
+.top p{margin:6px 0 0;font-size:13px;color:var(--mut)}
+button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--blue);color:#fff;font-weight:800;font-size:15px;margin-top:8px}
+button.mini{width:auto;padding:7px 12px;font-size:12px;margin:3px;background:#334155}
+button.mini.green{background:#14532d} button.mini.red{background:#7f1d1d} button.mini.yellow{background:#854d0e}
 button:disabled{opacity:.5}
-input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#020617;color:#fff;font-size:15px;margin-top:10px;outline:none}
+input,select{width:100%;padding:11px 10px;border-radius:10px;border:1px solid var(--line);background:#020617;color:#fff;font-size:14px;margin-top:8px;outline:none}
+input.edit{padding:8px 9px;font-size:13px;margin:2px 0}
 #out{display:flex;flex-direction:column;gap:14px;margin-top:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;overflow:hidden}
 .card h3{margin:0 0 8px;color:var(--blue2);font-size:16px}
 .kolom{font-size:12px;color:var(--yellow);word-break:break-word;line-height:1.5;background:var(--card2);padding:8px 10px;border-radius:8px}
 .err{color:var(--red)}.ok{color:var(--green)}.warn{color:var(--yellow)}
 .audit p{margin:7px 0;font-size:13px;line-height:1.55}
-pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;background:var(--card2);padding:10px;border-radius:10px;overflow-x:auto}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;background:var(--card2);padding:10px;border-radius:10px}
 .badge{display:inline-block;background:#334155;padding:4px 9px;border-radius:20px;font-size:11px;margin:2px}
-.badge-red{background:#7f1d1d}.badge-green{background:#14532d}
-details{margin-top:10px} details summary{cursor:pointer;padding:10px;background:var(--card2);border-radius:10px;font-size:13px}
 .row-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .row-card{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.row-card .judul{font-weight:800;font-size:15px;color:#fff;margin-bottom:6px;word-break:break-word}
-.row-card .isi{font-size:12.5px;color:var(--mut);line-height:1.6;word-break:break-word}
-.row-card .isi b{color:var(--txt);font-weight:600}
-@media (orientation:landscape) and (max-width:950px){
-  body{padding:0 16px 40px}
-  .top{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-  .top h2{flex:1 1 100%}
-  .top p{flex:1 1 100%;margin-top:0}
-  .top button{flex:1 1 200px}
-  .top input{flex:2 1 280px;margin-top:0}
-  #out{max-width:900px;margin-left:auto;margin-right:auto}
-  .row-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-}
-@media (min-width:900px){
-  body{max-width:1100px;margin:0 auto}
-  #out{display:grid;grid-template-columns:1fr 1fr;align-items:start}
-}
+.row-card label{font-size:11px;color:var(--mut);display:block;margin-top:6px}
+.row-card .saved{font-size:11px;color:var(--green);display:none}
+.saklar{background:#020617;border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.saklar h4{margin:0 0 6px;font-size:13px;color:var(--yellow)}
+.saklar button{margin-top:6px;padding:10px;font-size:13px}
+@media(min-width:900px){body{max-width:1100px;margin:0 auto} #out{display:grid;grid-template-columns:1fr 1fr;align-items:start}}
 </style>
 </head>
 <body>
 <div class="top">
-<h2>LIHAT DB BARENG - AUDIT DINAMIS</h2>
-<p>Audit ini baca struktur dulu, baru ngecek. Kalau tambah kolom / tambah tabel, dia ngikutin sendiri.</p>
-<button id="btn">▶ RUN 1X - AUDIT SEMUA TABEL</button>
-<input id="cari" placeholder="🔍 Cari kata di semua tabel... misal: jalan, makan, hai, bakso" />
+<h2>DB V2 - DINAMIS + EDIT + SAKLAR</h2>
+<p>Tabel ngikutin DB otomatis. Edit langsung auto save. Saklar di bawah tetep bisa dipake walau ANON / GRANT dimatiin.</p>
+<button id="btn">▶ RUN - LOAD SEMUA TABEL DINAMIS</button>
+<input id="cari" placeholder="🔍 Cari di semua tabel..." />
+<input id="tabelBaru" placeholder="Nama tabel baru... misal: kata_slang" />
+<button id="btnTabelBaru" style="background:#14532d">+ BUAT TABEL BARU</button>
+
+<div class="saklar">
+<h4>🔐 SAKLAR KEAMANAN - Bisa dimatiin, bisa dinyalain lagi dari sini</h4>
+<button id="btnRLSOff" style="background:#7f1d1d">🔓 MATIKAN RLS SEMUA</button>
+<button id="btnRLSOn" style="background:#14532d">🔒 NYALAKAN RLS SEMUA</button>
+<button id="btnAnonOff" style="background:#7f1d1d">🚫 MATIKAN ANON</button>
+<button id="btnAnonOn" style="background:#14532d">✅ NYALAKAN ANON LAGI</button>
+<button id="btnGrantOff" style="background:#7f1d1d">🚫 MATIKAN GRANT SEMUA</button>
+<button id="btnGrantOn" style="background:#14532d">✅ NYALAKAN GRANT LAGI</button>
+<p style="font-size:11px;color:#94a3b8;margin:8px 0 0">Kalau GRANT dimatiin, list tabel mungkin jadi kosong, tapi tombol NYALAKAN GRANT di atas tetep jalan, karena izin tombolnya dipisah.</p>
+</div>
 </div>
 <div id="out"><p style="color:#94a3b8">Belum di-run...</p></div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const TABELS=['kata_lexicon','frasa_lexicon','rekomendasi','hubungan','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','modifiers','history'];
-let SEMUA_DATA={};
+const H={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
+let SEMUA_DATA={}; let TABELS=[];
+async function rpc(nama, body={}){
+  let r=await fetch(URL+'/rest/v1/rpc/'+nama,{method:'POST',headers:H,body:JSON.stringify(body)});
+  let j=await r.json(); return j;
+}
 async function ambilSemua(t){
   let semua=[], offset=0;
   while(true){
-    let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+offset,{headers:{'apikey':KEY,'Authorization':'Bearer '+KEY}});
+    let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+offset,{headers:H});
     let data=await r.json();
-    if(!Array.isArray(data)) return {error:JSON.stringify(data).slice(0,500)};
-    if(!data.length) break;
-    semua=semua.concat(data);
-    if(data.length<1000) break;
-    offset+=1000; if(offset>10000) break;
+    if(!Array.isArray(data)) return {error:JSON.stringify(data).slice(0,400)};
+    if(!data.length) break; semua=semua.concat(data);
+    if(data.length<1000) break; offset+=1000; if(offset>10000) break;
   }
   return {rows:semua};
+}
+async function saveCell(tabel, id, kolom, nilai){
+  let r=await fetch(URL+'/rest/v1/'+tabel+'?id=eq.'+id,{method:'PATCH',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify({[kolom]:nilai})});
+  return r.ok;
 }
 function hitungAudit(t, rows){
   let h='<div class="audit">';
   if(!rows.length) return '<p class="warn">⚠️ Tabel kosong (0 row)</p>';
-  let koloms = Object.keys(rows[0]);
-  // === DUPLIKAT - LOGIKA BARU: cek UNIT, bukan kata doang ===
-  if(t==='kata_lexicon'){
+  let koloms=Object.keys(rows[0]);
+  if(t==='kata_lexicon' || t==='frasa_lexicon'){
+    let keyUtama=t==='kata_lexicon'?'kata':'frasa';
     let seen={}, dup=[];
-    rows.forEach(r=>{
-      let k=((r.kata||'')+'|'+(r.kegiatan||'')+'|'+(r.arah||'')).toLowerCase();
-      if(seen[k]) dup.push(r.kata+' | '+r.kegiatan+' | '+r.arah);
-      else seen[k]=1;
-    });
+    rows.forEach(r=>{let k=((r[keyUtama]||'')+'|'+(r.kegiatan||'')+'|'+(r.arah||'')).toLowerCase(); if(seen[k]) dup.push(r[keyUtama]+' | '+r.kegiatan+' | '+r.arah); else seen[k]=1;});
     let unik=[...new Set(dup)];
-    if(unik.length) h+=`<p class="err">❌ Duplikat UNIT kata+kegiatan+arah (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
-    else h+=`<p class="ok">✅ Gak ada duplikat unit kata+kegiatan+arah</p>`;
-    let kataCount={}; rows.forEach(r=>{let kk=(r.kata||'').toLowerCase(); kataCount[kk]=(kataCount[kk]||0)+1;});
-    let kataDobel=Object.entries(kataCount).filter(([k,v])=>v>1).length;
-    h+=`<p class="ok">ℹ️ ${kataDobel} kata punya >1 kegiatan/arah (BENER, ini fleksibel, bukan duplikat)</p>`;
-  } else if(t==='frasa_lexicon'){
-    let seen={}, dup=[];
-    rows.forEach(r=>{
-      let k=((r.frasa||'')+'|'+(r.kegiatan||'')+'|'+(r.arah||'')).toLowerCase();
-      if(seen[k]) dup.push(r.frasa+' | '+r.kegiatan+' | '+r.arah);
-      else seen[k]=1;
-    });
-    let unik=[...new Set(dup)];
-    if(unik.length) h+=`<p class="err">❌ Duplikat UNIT frasa+kegiatan+arah (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
-    else h+=`<p class="ok">✅ Gak ada duplikat unit frasa+kegiatan+arah</p>`;
-    let frasaCount={}; rows.forEach(r=>{let kk=(r.frasa||'').toLowerCase(); frasaCount[kk]=(frasaCount[kk]||0)+1;});
-    let frasaDobel=Object.entries(frasaCount).filter(([k,v])=>v>1).length;
-    h+=`<p class="ok">ℹ️ ${frasaDobel} frasa punya >1 kegiatan/arah (BENER, bukan duplikat)</p>`;
+    if(unik.length) h+=`<p class="err">❌ Duplikat UNIT (${unik.length}): ${unik.slice(0,10).join(', ')}</p>`;
+    else h+=`<p class="ok">✅ Gak ada duplikat unit</p>`;
+    if(koloms.includes('arah')){
+      let echo=rows.filter(r=>(r.arah||'').toLowerCase()===(r[keyUtama]||'').toLowerCase());
+      if(echo.length) h+=`<p class="err">❌ ${echo.length} ECHO arah == ${keyUtama}: ${echo.map(r=>r[keyUtama]).join(', ')}</p>`;
+      else h+=`<p class="ok">✅ Gak ada Echo</p>`;
+    }
+    if(koloms.includes('kegiatan')){
+      let perKeg={}; rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
+      h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
+    }
   } else {
-    let kunci = koloms.find(k=>['kata','pola','emosi'].includes(k));
+    let kunci=koloms.find(k=>['kata','frasa','pola','emosi'].includes(k));
     if(kunci){
-      let seen={}, dup=[];
-      rows.forEach(r=>{let k=(r[kunci]||'').toString().toLowerCase(); if(seen[k]) dup.push(r[kunci]); else seen[k]=1;});
+      let seen={}, dup=[]; rows.forEach(r=>{let k=(r[kunci]||'').toString().toLowerCase(); if(seen[k]) dup.push(r[kunci]); else seen[k]=1;});
       let unik=[...new Set(dup)];
-      if(unik.length) h+=`<p class="err">❌ Duplikat di <b>${kunci}</b> (${unik.length}): ${unik.slice(0,20).join(', ')}</p>`;
-      else h+=`<p class="ok">✅ Gak ada duplikat di ${kunci}</p>`;
+      if(unik.length) h+=`<p class="err">❌ Duplikat ${kunci} (${unik.length}): ${unik.slice(0,10).join(', ')}</p>`;
+      else h+=`<p class="ok">✅ Gak ada duplikat ${kunci}</p>`;
     }
   }
-  koloms.forEach(k=>{
-    if(k==='id') return;
-    let kosongSemua = rows.every(r=>r[k]===null||r[k]==='');
-    if(kosongSemua) h+=`<p class="warn">⚠️ Kolom <b>${k}</b> kosong semua (${rows.length} row) - bisa dihapus</p>`;
-  });
-  if(t==='kata_lexicon'){
-    let total=rows.length;
-    h+=`<p><b>TOTAL:</b> ${total} kata | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    if(koloms.includes('kelas')){
-      let perKelas={}; rows.forEach(r=>{let k=r.kelas||'(null)'; perKelas[k]=(perKelas[k]||0)+1;});
-      h+=`<p><b>Per kelas:</b> `+Object.entries(perKelas).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
-    }
-    if(koloms.includes('kegiatan')){
-      let perKeg={}; rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
-      h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
-    }
-    // LOGIKA BARU: sifat + kegiatan itu BENER, jangan disalahin
-    if(koloms.includes('kegiatan') && koloms.includes('kelas')){
-      let nullKegiatan = rows.filter(r=>!r.kegiatan);
-      if(nullKegiatan.length) h+=`<p class="warn">⚠️ ${nullKegiatan.length} kata kegiatan NULL (cek manual, boleh kalau kata netral): ${nullKegiatan.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
-      else h+=`<p class="ok">✅ Semua kata ada kegiatannya</p>`;
-      let sifatBadan = rows.filter(r=>r.kegiatan && ['sifat','ADJ'].includes(r.kelas));
-      if(sifatBadan.length) h+=`<p class="ok">✅ ${sifatBadan.length} kata sifat/ADJ + kegiatan keisi (BENER, contoh: linu + BADAN)</p>`;
-    }
-    ['arah','aksi','saran_fleksibel'].forEach(col=>{
-      if(koloms.includes(col)){
-        let kosong = rows.filter(r=>!r[col]||r[col]==='');
-        if(kosong.length) h+=`<p class="err">❌ <b>${kosong.length} kata kolom ${col} kosong:</b> ${kosong.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
-        else h+=`<p class="ok">✅ Kolom ${col} keisi semua (${total} kata)</p>`;
-        if(col==='arah'){
-          let echo = rows.filter(r=>(r[col]||'').toLowerCase()===(r.kata||'').toLowerCase());
-          if(echo.length) h+=`<p class="err">❌ <b>${echo.length} kata arah == kata (ECHO):</b> ${echo.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
-          else h+=`<p class="ok">✅ Gak ada Echo di arah</p>`;
-        }
-      } else h+=`<p class="warn">⚠️ Kolom <b>${col}</b> belum ada.</p>`;
-    });
-    if(koloms.includes('info') && koloms.includes('arah')) h+=`<p class="warn">ℹ️ Kolom <b>info</b> masih ada, tapi <b>arah</b> juga ada. Info itu kolom lama, diabaikan.</p>`;
-    if(koloms.includes('skor')){
-      let ngawur = rows.filter(r=>r.skor==null||r.skor<1||r.skor>10);
-      if(ngawur.length) h+=`<p class="err">❌ ${ngawur.length} kata skor ngawur: ${ngawur.slice(0,20).map(r=>r.kata).join(', ')}</p>`;
-      else h+=`<p class="ok">✅ Skor semua 1-10</p>`;
-    }
-    h+=`<details><summary><b>📋 SEMUA KATA (${total}) - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+ (r[k]===null?'(null)':r[k]) ).join(' | ')).join('\n')}</pre></details>`;
-  }
-  if(t==='frasa_lexicon'){
-    let total=rows.length;
-    h+=`<p><b>TOTAL:</b> ${total} frasa | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    if(koloms.includes('kegiatan')){
-      let perKeg={}; rows.forEach(r=>{let k=r.kegiatan||'(null)'; perKeg[k]=(perKeg[k]||0)+1;});
-      h+=`<p><b>Per kegiatan:</b> `+Object.entries(perKeg).map(([k,v])=>`<span class="badge">${k}: ${v}</span>`).join('')+`</p>`;
-    }
-    ['arah','aksi','saran_fleksibel'].forEach(col=>{
-      if(koloms.includes(col)){
-        let kosong = rows.filter(r=>!r[col]||r[col]==='');
-        if(kosong.length) h+=`<p class="err">❌ <b>${kosong.length} frasa kolom ${col} kosong</b></p>`;
-        else h+=`<p class="ok">✅ Kolom ${col} keisi semua (${total} frasa)</p>`;
-        if(col==='arah'){
-          let echo = rows.filter(r=>(r[col]||'').toLowerCase()===(r.frasa||'').toLowerCase());
-          if(echo.length) h+=`<p class="err">❌ <b>${echo.length} frasa arah == frasa (ECHO):</b> ${echo.slice(0,20).map(r=>r.frasa).join(', ')}</p>`;
-          else h+=`<p class="ok">✅ Gak ada Echo di arah frasa</p>`;
-        }
-      }
-    });
-    if(koloms.includes('skor')){
-      let ngawur = rows.filter(r=>r.skor==null||r.skor<1||r.skor>10);
-      if(ngawur.length) h+=`<p class="err">❌ ${ngawur.length} frasa skor ngawur</p>`;
-      else h+=`<p class="ok">✅ Skor semua 1-10</p>`;
-    }
-    h+=`<details><summary><b>📋 SEMUA FRASA (${total}) - klik</b></summary><pre>${rows.map(r=>koloms.map(k=>k+'='+ (r[k]===null?'(null)':r[k]) ).join(' | ')).join('\n')}</pre></details>`;
-  }
-  if(t==='rekomendasi'){
-    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    let kosong = rows.filter(r=>!r.tempat||!r.alasan);
-    if(kosong.length) h+=`<p class="err">❌ ${kosong.length} rekomendasi tempat/alasan kosong</p>`;
-    else h+=`<p class="ok">✅ tempat + alasan keisi semua</p>`;
-  }
-  if(t==='hubungan'){
-    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    let kosong = rows.filter(r=>!r.contoh_fragmen);
-    if(kosong.length) h+=`<p class="err">❌ ${kosong.length} hubungan contoh_fragmen kosong</p>`;
-    else h+=`<p class="ok">✅ contoh_fragmen keisi semua</p>`;
-  }
-  if(t==='pola_umpan_balik'){
-    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    let jelek=rows.filter(r=>(r.pertanyaan||'').toLowerCase().includes('mau yang mana'));
-    if(jelek.length) h+=`<p class="err">❌ Masih ada "mau yang mana?" x${jelek.length}</p>`;
-    let tanpaTanya=rows.filter(r=>!(r.pertanyaan||'').includes('?'));
-    if(tanpaTanya.length) h+=`<p class="warn">⚠️ ${tanpaTanya.length} pertanyaan tanpa "?": ${tanpaTanya.map(r=>r.pertanyaan).join(', ')}</p>`;
-  }
-  if(t==='history'){
-    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    let perUser={}; rows.forEach(r=>{perUser[r.user_id]=(perUser[r.user_id]||0)+1;});
-    h+=`<p><b>Per user_id:</b> `+Object.entries(perUser).map(([k,v])=>`<span class="badge ${k==='anon'?'badge-red':'badge-green'}">${k}: ${v}</span>`).join('')+`</p>`;
-    if(perUser['anon']) h+=`<p class="err">❌ MASIH ADA ${perUser['anon']} history ANON!</p>`;
-    else h+=`<p class="ok">✅ Gak ada anon!</p>`;
-  }
-  if(t==='modifiers'){
-    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    let kosong=rows.filter(r=>!r.efek);
-    if(kosong.length) h+=`<p class="err">❌ ${kosong.length} modifiers efek kosong</p>`;
-  }
-  if(['pola_rakit','pola_ajakan','pola_penutup'].includes(t)){
-    h+=`<p><b>TOTAL:</b> ${rows.length} | <b>KOLOM:</b> ${koloms.join(', ')}</p>`;
-    if(t==='pola_penutup'){
-      let adaTanya=rows.filter(r=>(r.teks||'').includes('?'));
-      if(adaTanya.length) h+=`<p class="warn">⚠️ ${adaTanya.length} penutup ada "?" (penutup dilarang nanya)</p>`;
-    }
-  }
+  koloms.forEach(k=>{ if(k==='id') return; if(rows.every(r=>r[k]===null||r[k]==='')) h+=`<p class="warn">⚠️ Kolom <b>${k}</b> kosong semua - bisa dihapus</p>`; });
   return h+'</div>';
 }
 function renderRows(t, rows){
   if(!rows.length) return '<p style="color:#94a3b8;font-size:13px">(0 row)</p>';
-  let koloms = Object.keys(rows[0]);
-  let judulKey = koloms.find(k=>['kata','frasa','pola','tempat','teks','pertanyaan'].includes(k)) || koloms[0];
-  return `<div class="row-list">` + rows.slice(0,10).map(row=>{
-    let judul = row[judulKey] ?? '(null)';
-    let isi = koloms.filter(k=>k!==judulKey).map(k=>{
-      let v=row[k]; if(v===null||v===undefined) v='(null)'; if(typeof v==='object') v=JSON.stringify(v);
-      return `<b>${k}:</b> ${String(v)}`;
-    }).join('<br>');
-    return `<div class="row-card"><div class="judul">${judul}</div><div class="isi">${isi}</div></div>`;
-  }).join('') + `</div>`;
+  let koloms=Object.keys(rows[0]);
+  return `<div class="row-list">`+rows.slice(0,20).map(row=>{
+    let fields=koloms.map(k=>{
+      if(k==='id'||k==='created_at') return `<label>${k}</label><div style="font-size:13px;color:#fff">${row[k]}</div>`;
+      let v=row[k]===null?'':row[k];
+      return `<label>${k} <span class="saved" id="s-${t}-${row.id}-${k}">✅ tersimpan</span></label><input class="edit" data-tabel="${t}" data-id="${row.id}" data-kolom="${k}" value="${String(v).replace(/"/g,'&quot;')}" />`;
+    }).join('');
+    return `<div class="row-card">${fields}<button class="mini red" onclick="hapusRow('${t}',${row.id})">🗑 Hapus row</button></div>`;
+  }).join('')+`</div>`;
 }
+async function hapusRow(t,id){ if(!confirm('Hapus row id '+id+' di '+t+'?')) return; await fetch(URL+'/rest/v1/'+t+'?id=eq.'+id,{method:'DELETE',headers:H}); alert('Dihapus'); runSekali(); }
+window.hapusRow=hapusRow;
 async function runSekali(){
   const out=document.getElementById('out');
-  out.innerHTML='<p>⏳ Lagi ngambil SEMUA row...</p>';
+  out.innerHTML='<p>⏳ Lagi nanya ke DB tabel apa aja yang ada...</p>';
   document.getElementById('btn').disabled=true;
-  let html='';
+  let list=await rpc('list_tabel');
+  if(!Array.isArray(list)){ out.innerHTML='<p class="err">Gagal list_tabel. Udah jalanin SQL-nya belum? '+JSON.stringify(list).slice(0,400)+'</p>'; document.getElementById('btn').disabled=false; return; }
+  TABELS=list.map(r=>r.nama_tabel);
+  let html=`<div class="card" style="grid-column:1/-1"><h3>📦 Tabel ketemu otomatis: ${TABELS.length}</h3><p>${TABELS.join(', ')}</p></div>`;
   for(let t of TABELS){
     try{
       let res=await ambilSemua(t);
-      if(res.error){ html+=`<div class="card"><h3>${t}</h3><p class="err">ERROR: ${res.error}</p></div>`; continue; }
-      let rows=res.rows;
-      SEMUA_DATA[t]=rows;
+      if(res.error){ html+=`<div class="card"><h3>${t}</h3><p class="err">${res.error}</p></div>`; continue; }
+      let rows=res.rows; SEMUA_DATA[t]=rows;
       let koloms=rows.length?Object.keys(rows[0]):['(kosong)'];
-      let audit=hitungAudit(t, rows);
       html+=`<div class="card" data-tabel="${t}">
-        <h3>📦 ${t} <span class="ok">- ${rows.length} row TOTAL</span></h3>
+        <h3>📦 ${t} <span class="ok">- ${rows.length} row</span></h3>
         <div class="kolom"><b>KOLOM:</b> ${koloms.join(' | ')}</div>
-        ${audit}
-        <p style="font-size:12px;color:#94a3b8;margin-top:10px"><b>10 pertama:</b></p>
+        ${hitungAudit(t, rows)}
+        <div style="margin-top:8px">
+          <button class="mini yellow" onclick="renameTabelPrompt('${t}')">✏️ Rename Tabel</button>
+          <button class="mini" onclick="tambahKolomPrompt('${t}')">+ Tambah Kolom</button>
+          <button class="mini" onclick="renameKolomPrompt('${t}')">✏️ Rename Kolom</button>
+          <button class="mini green" onclick="tambahRowPrompt('${t}')">+ Tambah Row</button>
+          <button class="mini red" onclick="matikanRLSTabel('${t}')">RLS OFF tabel ini</button>
+          <button class="mini green" onclick="nyalakanRLSTabel('${t}')">RLS ON tabel ini</button>
+        </div>
+        <p style="font-size:12px;color:#94a3b8;margin-top:10px"><b>20 pertama - edit langsung, auto save:</b></p>
         ${renderRows(t, rows)}
       </div>`;
-    }catch(e){
-      html+=`<div class="card"><h3>${t}</h3><p class="err">GAGAL: ${e.message}</p></div>`;
-    }
+    }catch(e){ html+=`<div class="card"><h3>${t}</h3><p class="err">${e.message}</p></div>`; }
   }
   out.innerHTML=html;
   document.getElementById('btn').disabled=false;
-}
-document.getElementById('btn').onclick=runSekali;
-document.getElementById('cari').addEventListener('input', e=>{
-  let q=e.target.value.toLowerCase().trim();
-  if(!q) return;
-  let hasil=[];
-  for(let t in SEMUA_DATA){
-    SEMUA_DATA[t].forEach(row=>{
-      let teks=JSON.stringify(row).toLowerCase();
-      if(teks.includes(q)) hasil.push(`[${t}] ${JSON.stringify(row)}`);
+  document.querySelectorAll('input.edit').forEach(inp=>{
+    inp.addEventListener('change', async e=>{
+      let t=e.target.dataset.tabel, id=e.target.dataset.id, k=e.target.dataset.kolom, v=e.target.value;
+      let ok=await saveCell(t,id,k,v);
+      let label=document.getElementById(`s-${t}-${id}-${k}`);
+      if(label){ label.style.display='inline'; setTimeout(()=>label.style.display='none',1500); }
+      if(!ok) alert('Gagal save '+k);
     });
-  }
-  let out=document.getElementById('out');
-  let lama=document.getElementById('hasilCari');
-  if(lama) lama.remove();
-  let div=document.createElement('div');
-  div.id='hasilCari';
-  div.className='card';
-  div.style.border='2px solid #2563eb';
-  div.innerHTML=`<h3>🔍 Hasil cari "${q}" - ${hasil.length} ketemu</h3><pre>${hasil.slice(0,100).join('\n')}${hasil.length>100?'\n... +'+(hasil.length-100)+' lagi':''}</pre>`;
-  out.prepend(div);
+  });
+}
+async function renameTabelPrompt(lama){ let baru=prompt('Nama baru untuk tabel '+lama+':', lama); if(!baru||baru===lama) return; await rpc('rename_tabel',{lama, baru}); alert('Tabel direname jadi '+baru); runSekali(); }
+async function tambahKolomPrompt(t){ let nama=prompt('Nama kolom baru di '+t+':'); if(!nama) return; let tipe=prompt('Tipe kolom (TEXT / INT / BOOLEAN):','TEXT')||'TEXT'; await rpc('tambah_kolom',{nama_tabel:t, nama_kolom:nama, tipe_kolom:tipe}); alert('Kolom '+nama+' ditambah'); runSekali(); }
+async function renameKolomPrompt(t){ let lama=prompt('Nama kolom lama di '+t+':'); if(!lama) return; let baru=prompt('Nama kolom baru:'); if(!baru) return; await rpc('rename_kolom',{nama_tabel:t, lama, baru}); alert('Kolom direname'); runSekali(); }
+async function tambahRowPrompt(t){ let rows=SEMUA_DATA[t]||[]; let koloms=rows.length?Object.keys(rows[0]).filter(k=>k!=='id'&&k!=='created_at'):[]; if(!koloms.length){ alert('Tabel kosong, tambah kolom dulu'); return; } let obj={}; for(let k of koloms){ let v=prompt('Isi '+k+' (kosongin kalau mau null):'); if(v) obj[k]=v; } let r=await fetch(URL+'/rest/v1/'+t,{method:'POST',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify(obj)}); if(r.ok){ alert('Row ditambah'); runSekali(); } else alert('Gagal: '+(await r.text()).slice(0,300)); }
+async function matikanRLSTabel(t){ await rpc('matikan_rls_tabel',{nama_tabel:t}); alert('RLS OFF '+t); runSekali(); }
+async function nyalakanRLSTabel(t){ await rpc('nyalakan_rls_tabel',{nama_tabel:t}); alert('RLS ON '+t); runSekali(); }
+window.renameTabelPrompt=renameTabelPrompt; window.tambahKolomPrompt=tambahKolomPrompt; window.renameKolomPrompt=renameKolomPrompt; window.tambahRowPrompt=tambahRowPrompt; window.matikanRLSTabel=matikanRLSTabel; window.nyalakanRLSTabel=nyalakanRLSTabel;
+document.getElementById('btn').onclick=runSekali;
+document.getElementById('btnTabelBaru').onclick=async()=>{ let nama=document.getElementById('tabelBaru').value.trim(); if(!nama) return alert('Isi nama tabel dulu'); await rpc('buat_tabel_baru',{nama_tabel:nama}); alert('Tabel '+nama+' dibuat'); runSekali(); };
+async function saklar(namaRpc, pesan){
+  if(!confirm(pesan)) return;
+  let r=await rpc(namaRpc);
+  alert(JSON.stringify(r)); runSekali();
+}
+document.getElementById('btnRLSOff').onclick=()=>saklar('matikan_rls_semua','Matikan RLS semua tabel?');
+document.getElementById('btnRLSOn').onclick=()=>saklar('nyalakan_rls_semua','Nyalakan RLS semua tabel?');
+document.getElementById('btnAnonOff').onclick=()=>saklar('matikan_anon','Matikan ANON? Data gak bisa dibaca lagi sampe dinyalain lagi.');
+document.getElementById('btnAnonOn').onclick=()=>saklar('nyalakan_anon','Nyalakan ANON lagi?');
+document.getElementById('btnGrantOff').onclick=()=>saklar('matikan_grant_semua','Matikan GRANT semua?');
+document.getElementById('btnGrantOn').onclick=()=>saklar('nyalakan_grant_semua','Nyalakan GRANT lagi?');
+document.getElementById('cari').addEventListener('input', e=>{
+  let q=e.target.value.toLowerCase().trim(); if(!q) return;
+  let hasil=[]; for(let t in SEMUA_DATA){ SEMUA_DATA[t].forEach(row=>{ if(JSON.stringify(row).toLowerCase().includes(q)) hasil.push(`[${t}] ${JSON.stringify(row)}`); }); }
+  let out=document.getElementById('out'); let lama=document.getElementById('hasilCari'); if(lama) lama.remove();
+  let div=document.createElement('div'); div.id='hasilCari'; div.className='card'; div.style.border='2px solid #2563eb';
+  div.innerHTML=`<h3>🔍 "${q}" - ${hasil.length} ketemu</h3><pre>${hasil.slice(0,100).join('\n')}</pre>`; out.prepend(div);
 });
 </script>
 </body>

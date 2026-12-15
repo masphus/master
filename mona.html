@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V 8.4 - Frasa Dulu Baru Kata</title>
+<title>BOT V 8.5 - Kemana Bukan Pulang</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 #chat{height:58vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px}
@@ -17,7 +17,7 @@ small{color:#94a3b8;font-size:11px}
 </style>
 </head>
 <body>
-<h3 style="margin:0">BOT V 8.4 - Frasa Dulu</h3>
+<h3 style="margin:0">BOT V 8.5 - Frasa Dulu</h3>
 <small id="status">Loading...</small>
 <div id="chat"></div>
 <input id="inp" placeholder="Chat aja kayak sama sahabat..." />
@@ -35,7 +35,8 @@ small{color:#94a3b8;font-size:11px}
 9. Bot cuma chat doang.
 10. Tabel baru: Lexicon darurat / Lexicon butuh / Lexicon serius.
 11. User pake HP doang, kasih FULL script, jangan suruh edit potongan.
-12. FIX V8.4 - FRASA DULU, BARU KATA: jalan jalan / pagi pagi / sore sore itu FRASA, bukan kata. Bot harus cek frasa dulu, kalau ketemu frasa, jangan dipotong jadi kata. Baru kalau gak ketemu frasa, potong jadi kata. Tujuan diambil dari frasa-nya.
+12. FRASA DULU, BARU KATA: jalan jalan / pagi pagi / sore sore itu FRASA, bukan kata.
+13. FIX V8.5: Kalau nanya "kemana", tujuan JANGAN pulang / balik / tidur. Pulang itu kebalikannya jalan-jalan. Jawabnya harus tempat.
 */
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
@@ -108,23 +109,14 @@ function deteksiKoreksi(teksAsli){
   }
   return null;
 }
-// FIX V8.4 - FRASA DULU, BARU KATA
-// Langkah 1: cek frasa paling panjang dulu (3 kata -> 2 kata -> baru 1 kata)
-// Contoh: "jalan jalan" -> ketemu di frasa_lexicon, langsung ambil, jangan dipotong jadi "jalan" + "jalan"
-// "pagi pagi" / "sore sore" sama, itu frasa pengulangan, bukan 2 kata
-// Langkah 2: sisa yang gak ketemu frasa, baru dipotong jadi kata
 function pecahFrasaDulu(teks){
   let sisa=' '+teks+' ';
   let ketemuFrasa=[];
-  // Urut frasa dari yang paling panjang, biar "jalan jalan sore" ketemu "jalan jalan" dulu, bukan "jalan" doang
   let frasaSorted=[...POOL_FRASA].sort((a,b)=>b.teks.split(' ').length - a.teks.split(' ').length);
-  // Tambah frasa pengulangan otomatis: kalau teks ada "jalan jalan", "pagi pagi", "sore sore", itu frasa walau di DB belum ada
-  // Caranya: cek kata yang dobel berurutan
   let tokens=teks.split(/\s+/).filter(Boolean);
   for(let i=0;i<tokens.length-1;i++){
     if(tokens[i]===tokens[i+1]){
       let dobel=tokens[i]+' '+tokens[i+1];
-      // Kalau dobel ini belum ada di POOL_FRASA, buat frasa sementara dari kata-nya
       if(!POOL_FRASA.find(f=>f.teks===dobel)){
         let kataAsal=POOL_KATA.find(k=>k.teks===tokens[i]);
         if(kataAsal){
@@ -206,11 +198,10 @@ function jawab(teksAsli){
   }
   if(teks.includes('makasih')){ let b='Sama-sama, seneng bisa bantu 😁'; simpanHistory(teksAsli,'UMUM',b); return {teks:b, debug:debugLines.join('\n')}; }
   if(teks.includes('dadah')||teks.includes('bye')){ let b='Dadah, hati-hati ya 😁'; simpanHistory(teksAsli,'UMUM',b); return {teks:b, debug:debugLines.join('\n')}; }
-  // NGOBROL BIASA - FRASA DULU, BARU KATA
   let pecah=pecahFrasaDulu(teks);
   let ketemuFrasa=pecah.ketemuFrasa;
   let sisa=pecah.sisa;
-  debugLines.push('FRASA DULU: '+ (ketemuFrasa.length? ketemuFrasa.map(f=>f.teks+' ['+f.kelas+'|'+(f.keterangan||'-')+'|'+f.asal+']').join(', ') : '(gak ada frasa)') + ' | SISA BUAT KATA: "'+sisa+'"');
+  debugLines.push('FRASA DULU: '+ (ketemuFrasa.length? ketemuFrasa.map(f=>f.teks+' ['+f.kelas+'|'+(f.keterangan||'-')+'|'+f.asal+']').join(', ') : '(gak ada frasa)') + ' | SISA: "'+sisa+'"');
   let tokensSisa=[...new Set(sisa.split(/\s+/).filter(Boolean))];
   let ketemuKata=[];
   tokensSisa.forEach((t)=>{
@@ -221,17 +212,15 @@ function jawab(teksAsli){
   });
   let ketemu=[...ketemuFrasa.map(f=>({...f, kata:f.teks})), ...ketemuKata];
   let seen=new Set(); ketemu=ketemu.filter(k=>{ if(seen.has(k.kata)) return false; seen.add(k.kata); return true; });
-  debugLines.push('KETEMU TOTAL (frasa + kata sisa): '+ketemu.map(k=>k.kata+':'+(k.score||1)+'['+k.kelas+'|'+(k.keterangan||'-')+']').join(', '));
-  // KEGIATAN MENANG: dari FRASA dulu, baru kata. Karena frasa lebih spesifik, tujuannya lebih bener.
+  debugLines.push('KETEMU TOTAL: '+ketemu.map(k=>k.kata+':'+(k.score||1)+'['+k.kelas+'|'+(k.keterangan||'-')+']').join(', '));
   let kegiatanMenang=null;
   let dariFrasa=ketemuFrasa.map(f=>kegiatanDariKeterangan(f.keterangan)).filter(Boolean)[0];
   if(dariFrasa) kegiatanMenang=dariFrasa;
   else {
-    // Kalau frasa gak ada kegiatan, baru liat kata. Tapi kata "sore" yang keterangan WAKTU SORE jangan dihitung kegiatan.
     let dg=ketemu.map(k=>({...k, keg:kegiatanDariKeterangan(k.keterangan)})).filter(k=>k.keg).sort((a,b)=>(b.score||1)-(a.score||1))[0];
     if(dg) kegiatanMenang=dg.keg;
   }
-  debugLines.push('KEGIATAN MENANG (dari frasa dulu): '+(kegiatanMenang||'(gak ada)'));
+  debugLines.push('KEGIATAN MENANG: '+(kegiatanMenang||'(gak ada)'));
   let saranLalu=new Set(HISTORY.map(h=>(h.saran_dikasih||'').toLowerCase()));
   if(!kegiatanMenang){ let balasan='Gimana, mau ngobrolin apa? 😁'; simpanHistory(teksAsli,'UMUM',balasan); return {teks:balasan, debug:debugLines.join('\n')}; }
   let kataUserSet=new Set(tokens.map(t=>t.toLowerCase()));
@@ -239,22 +228,34 @@ function jawab(teksAsli){
   debugLines.push('FEEDBACK: '+(feedback||'(kosong)'));
   let jam=new Date().getHours(); let waktu=jam<11?'Pagi':jam<15?'Siang':jam<18?'Sore':'Malam';
   if(teks.includes('pagi')) waktu='Pagi'; else if(teks.includes('siang')) waktu='Siang'; else if(teks.includes('sore')) waktu='Sore'; else if(teks.includes('malam')) waktu='Malam';
+  // FIX V8.5: Kalau nanya "kemana", jangan kasih tujuan yang arahnya pulang / balik / tidur.
+  // "pengen pulang" itu JALAN, tapi arahnya pulang, bukan jalan-jalan. Harus dibuang kalau nanya kemana.
+  let nanyaKemana = teks.includes('kemana') || teks.includes('mana');
+  let JANGAN_KALAU_KEMANA = ['pulang','balik','balik lagi','pulang dulu','tidur','rebahan','istirahat','di rumah','di kos','di kosan'];
+  function tujuanDilarang(t){
+    if(!nanyaKemana) return false;
+    let low=t.toLowerCase();
+    return JANGAN_KALAU_KEMANA.some(w=>low.includes(w));
+  }
   function pilihTujuan(keg){
-    let calon1=POOL.filter(x=>x.kelas==='tujuan' && kegiatanDariKeterangan(x.keterangan)===keg && !kataUserSet.has(x.teks) && !saranLalu.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
+    // Tahap 1: tujuan yang kegiatannya pas, dan gak dilarang kalau nanya kemana
+    let calon1=POOL.filter(x=>x.kelas==='tujuan' && kegiatanDariKeterangan(x.keterangan)===keg && !kataUserSet.has(x.teks) && !saranLalu.has(x.teks) && !tujuanDilarang(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
     if(calon1.length) return calon1[0].teks;
-    let calonFrasa=POOL.filter(x=>x.asal==='frasa' && x.kelas==='tujuan' && kegiatanDariKeterangan(x.keterangan)===keg && !kataUserSet.has(x.teks) && !saranLalu.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
+    let calonFrasa=POOL.filter(x=>x.asal==='frasa' && x.kelas==='tujuan' && kegiatanDariKeterangan(x.keterangan)===keg && !kataUserSet.has(x.teks) && !saranLalu.has(x.teks) && !tujuanDilarang(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
     if(calonFrasa.length) return calonFrasa[0].teks;
-    let calon2=POOL.filter(x=>x.kelas==='tujuan' && !kegiatanDariKeterangan(x.keterangan) && !kataUserSet.has(x.teks) && !saranLalu.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
+    // Tahap 2: tujuan yang keterangannya kosong, tapi tetep jangan yang dilarang
+    let calon2=POOL.filter(x=>x.kelas==='tujuan' && !kegiatanDariKeterangan(x.keterangan) && !kataUserSet.has(x.teks) && !saranLalu.has(x.teks) && !tujuanDilarang(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
     if(calon2.length) return calon2[0].teks;
+    // Fallback: kalau JALAN + kemana, jangan pulang, kasih tempat yang aman
     if(keg==='JALAN') return 'jalan-jalan ke alun-alun';
     if(keg==='MAKAN') return 'bakso';
     if(keg==='TIDUR') return 'tidur bentar';
-    let calonKerja=POOL.filter(x=>x.kelas==='kerja' && kegiatanDariKeterangan(x.keterangan)===keg && !kataUserSet.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
+    let calonKerja=POOL.filter(x=>x.kelas==='kerja' && kegiatanDariKeterangan(x.keterangan)===keg && !kataUserSet.has(x.teks) && !tujuanDilarang(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1));
     if(calonKerja.length) return calonKerja[0].teks;
     return '';
   }
   let tujuanTeks=pilihTujuan(kegiatanMenang);
-  debugLines.push('TUJUAN (dari kegiatan '+kegiatanMenang+'): '+tujuanTeks);
+  debugLines.push('TUJUAN (dari '+kegiatanMenang+', nanya kemana='+nanyaKemana+', pulang dibuang): '+tujuanTeks);
   if(tujuanTeks.startsWith('pengen ')) tujuanTeks=tujuanTeks.replace('pengen ','');
   if(tujuanTeks.startsWith('mau ')) tujuanTeks=tujuanTeks.replace('mau ','');
   let sambil='';
@@ -262,7 +263,7 @@ function jawab(teksAsli){
   for(let c of calonSambil){ let ada=POOL.find(x=>x.teks===c && !kataUserSet.has(c)); if(ada){ sambil=c; break; } }
   if(kegiatanMenang==='JALAN') sambil='';
   let hasil='';
-  if(kegiatanMenang==='JALAN' && (teks.includes('kemana')||teks.includes('mana'))){
+  if(kegiatanMenang==='JALAN' && nanyaKemana){
     hasil='Kalau '+waktu.toLowerCase()+(feedback? ' '+feedback : '')+' begini, ya enaknya '+tujuanTeks+'.';
   } else if(feedback) hasil='Kalau '+waktu.toLowerCase()+' '+feedback+' begini, ya enaknya '+tujuanTeks+(sambil? ' sambil '+sambil : '')+'.';
   else hasil='Kalau '+waktu.toLowerCase()+' begini, ya enaknya '+tujuanTeks+(sambil? ' sambil '+sambil : '')+'.';

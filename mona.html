@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V 7.9 - Rakit Kata + Frasa - DB V3</title>
+<title>BOT V 7.9.4 - Tempat Opsional - DB V3</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 #chat{height:58vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px}
-.bub{max-width:85%;padding:10px 12px;border-radius:14px;margin:6px 0;font-size:15px;line-height:1.4;white-space:pre-wrap}
+.bub{max-width:85%;padding:10px 12px;border-radius:14px;margin:6px 0;font-size:15px;line-height:1.5;white-space:pre-wrap}
 .me{background:#2563eb;color:#fff;margin-left:auto}
 .bot{background:#334155}
 .debug{background:#020617;border:1px solid #334155;color:#94a3b8;font-size:11px;padding:8px;border-radius:8px;margin:6px 0;white-space:pre-wrap}
@@ -17,19 +17,18 @@ small{color:#94a3b8;font-size:11px}
 </style>
 </head>
 <body>
-<h3 style="margin:0">BOT V 7.9 - Rakit Kata + Frasa - DB V3</h3>
+<h3 style="margin:0">BOT V 7.9.4 - Tempat Opsional</h3>
 <small id="status">Loading...</small>
 <div id="chat"></div>
-<input id="inp" placeholder="Ketik... misal: Badan rasanya capek banget tapi pikiran gak mau diam" />
+<input id="inp" placeholder="Coba: Siang panas begini enaknya kemana ya" />
 <button id="kirim">KIRIM</button>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let USER_ID = localStorage.getItem('bot_user_id');
 if(!USER_ID){ USER_ID='user-'+Math.random().toString(36).slice(2,10); localStorage.setItem('bot_user_id',USER_ID); }
-let KATA=[], FRASA=[], REK=[], POLA_RAKIT=[], AJAK=[], TUTUP=[], UMPAN=[], MOD=[];
-let DB_OK=false;
-let POOL=[]; // gabungan kata + frasa, ini satu-satunya bahan rakit
+let KATA=[], FRASA=[], REK=[], MOD=[];
+let DB_OK=false, POOL=[];
 async function ambil(t){
   let semua=[], off=0;
   while(true){
@@ -41,208 +40,145 @@ async function ambil(t){
 }
 async function loadDB(){
   try{
-    KATA=await ambil('kata_lexicon');
-    FRASA=await ambil('frasa_lexicon');
-    REK=await ambil('rekomendasi');
-    POLA_RAKIT=await ambil('pola_rakit');
-    AJAK=await ambil('pola_ajakan');
-    TUTUP=await ambil('pola_penutup');
-    UMPAN=await ambil('pola_umpan_balik');
-    MOD=await ambil('modifiers');
-    // BAHAN RAKIT = kata + frasa doang. pola.teks / pertanyaan / alasan TIDAK masuk POOL.
+    KATA=await ambil('kata_lexicon'); FRASA=await ambil('frasa_lexicon');
+    REK=await ambil('rekomendasi'); MOD=await ambil('modifiers');
     POOL=[];
-    KATA.forEach(r=>{
-      if(!r.kata) return;
-      let k=(r.kata||'').toLowerCase().trim();
-      // buang kata yang 3+ kata kecuali frasa_jaga (di DB V3 gak ada kolom itu, jadi buang semua 3+)
-      if(k.split(/\s+/).length>2) return;
-      POOL.push({ teks:k, kelas:(r.tujuan||'').toLowerCase(), score:r.score||1, keterangan:(r.keterangan||'').toUpperCase().trim(), asal:'kata' });
-    });
-    FRASA.forEach(r=>{
-      if(!r.frasa) return;
-      let f=(r.frasa||'').toLowerCase().trim();
-      if(f.split(/\s+/).length>3) return;
-      POOL.push({ teks:f, kelas:(r.tujuan||'').toLowerCase(), score:r.score||1, keterangan:(r.keterangan||'').toUpperCase().trim(), asal:'frasa' });
-    });
-    DB_OK=true;
-    document.getElementById('status').textContent='DB OK: POOL='+POOL.length+' (kata '+KATA.length+' + frasa '+FRASA.length+') | user: '+USER_ID;
+    KATA.forEach(r=>{ if(!r.kata) return; let k=(r.kata||'').toLowerCase().trim(); if(k.split(/\s+/).length>2) return; POOL.push({teks:k, kelas:(r.tujuan||'').toLowerCase(), score:Math.min(r.score||1,5), scoreAsli:r.score||1, keterangan:(r.keterangan||'').toUpperCase().trim(), asal:'kata'}); });
+    FRASA.forEach(r=>{ if(!r.frasa) return; let f=(r.frasa||'').toLowerCase().trim(); if(f.split(/\s+/).length>3) return; POOL.push({teks:f, kelas:(r.tujuan||'').toLowerCase(), score:Math.min(r.score||1,5), scoreAsli:r.score||1, keterangan:(r.keterangan||'').toUpperCase().trim(), asal:'frasa'}); });
+    DB_OK=true; document.getElementById('status').textContent='DB OK: POOL='+POOL.length+' (score dibatasin max 5 biar meja makan gak menang terus) | user: '+USER_ID;
   }catch(e){ document.getElementById('status').textContent='GAGAL: '+e.message; }
 }
 loadDB();
 function tambah(t,c){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='bub '+c; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
 function tambahDebug(t){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='debug'; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
 function norm(s){ return (s||'').toLowerCase().replace(/[?!. ,]/g,' ').replace(/\s+/g,' ').trim(); }
-function acak(a){ return a[Math.floor(Math.random()*a.length)]; }
+function kapital(s){ s=s.trim(); return s.charAt(0).toUpperCase()+s.slice(1); }
 const KEGIATAN_LIST=['MAKAN','TIDUR','JALAN','PESTA','BADAN','UMUM'];
-function kegiatanDariKeterangan(ket){
-  let k=(ket||'').toUpperCase().trim();
-  if(KEGIATAN_LIST.includes(k)) return k;
-  // keterangan kotor kayak "aktivitas makan" / "perasaan sedih" -> coba cari kata kegiatan di dalamnya
-  for(let kg of KEGIATAN_LIST){ if(k.includes(kg)) return kg; }
+function kegiatanDariKeterangan(ket){ let k=(ket||'').toUpperCase().trim(); if(KEGIATAN_LIST.includes(k)) return k; for(let kg of KEGIATAN_LIST){ if(k.includes(kg)) return kg; } return null; }
+function bersihAkhiran(w){ return w.toLowerCase().replace(/nya$/,'').replace(/ku$/,'').replace(/mu$/,''); }
+const KATA_BANYAK_ARTI = {
+  'seger': { 'badan':'BADAN','mandi':'BADAN','tidur':'BADAN','es':'MAKAN','minum':'MAKAN','siang':'MAKAN','sayur':'MAKAN','sayuran':'MAKAN','kebun':'MAKAN','pagi':'JALAN','jalan':'JALAN','udara':'JALAN' },
+  'panas': { 'badan':'BADAN','siang':'MAKAN','cuaca':'JALAN','matahari':'JALAN','es':'MAKAN','minum':'MAKAN' },
+  'dingin': { 'badan':'BADAN','es':'MAKAN','malam':'TIDUR','udara':'JALAN' },
+  'capek': { 'badan':'BADAN','pikiran':'TIDUR','kerja':'BADAN','jalan':'BADAN' }
+};
+function artiDariTetangga(kata, tokens, idx){
+  let map=KATA_BANYAK_ARTI[kata]; if(!map) return null;
+  let tetangga=[tokens[idx-1],tokens[idx+1],tokens[idx-2],tokens[idx+2]].filter(Boolean).map(t=>bersihAkhiran(t));
+  for(let tg of tetangga){ if(map[tg]) return {kegiatan:map[tg], tetangga:tg}; }
+  for(let t of tokens){ let bt=bersihAkhiran(t); if(map[bt]) return {kegiatan:map[bt], tetangga:bt}; }
   return null;
 }
-function cariPool(teks){
-  return POOL.find(r=>r.teks===teks.toLowerCase());
+// ==== TEMPAT: cocok sama kegiatan + opsional, bukan dipaksa ====
+const TEMPAT_COCOK = {
+  'ngopi': ['teras','warung kopi','taman','kedai','kafe'],
+  'kopi': ['teras','warung kopi','taman','kedai','kafe'],
+  'makan': ['warung','taman','rumah makan'],
+  'soto': ['warung','taman'],
+  'bakso': ['warung','taman'],
+  'jalan': ['taman','alun-alun','jalan'],
+  'tidur': ['kamar','kasur'],
+  'istirahat': ['kamar','teras']
+};
+function tempatCocok(tujuan, debugLines){
+  // 1. Kalau user gak nanya tempat (gak ada kemana/dimana/di mana), tempat itu OPSIONAL -> kembalikan kosong 70% biar gak maksa
+  // Di versi ini kita bikin aturan: tempat cuma masuk kalau user nanya kemana/dimana, ATAU tempatnya bener-bener cocok sama tujuan
+  let cocokList = TEMPAT_COCOK[tujuan] || TEMPAT_COCOK[tujuan.split(' ').pop()] || [];
+  if(!cocokList.length){
+    debugLines.push('TEMPAT: gak ada tempat yang cocok buat "'+tujuan+'" -> tempat dikosongin, gak dipaksa');
+    return '';
+  }
+  // 2. Cari di POOL yang teks-nya ada di cocokList, bukan yang score paling gede
+  for(let c of cocokList){
+    let ada=POOL.find(x=>x.teks===c);
+    if(ada){ debugLines.push('TEMPAT: "'+c+'" dipilih karena cocok sama "'+tujuan+'", bukan karena score paling gede'); return c; }
+  }
+  debugLines.push('TEMPAT: gak ketemu di POOL yang cocok buat "'+tujuan+'" -> dikosongin');
+  return '';
 }
-function bersihAkhiran(w){ return w.toLowerCase().replace(/nya$/,'').replace(/ku$/,'').replace(/mu$/,''); }
-// Lindungi frasa 2-3 kata dulu, biar "gak mau diam" gak kepecah
-function lindungiFrasa(teks){
-  let t=' '+norm(teks)+' ';
-  let f=POOL.filter(r=>r.teks.split(/\s+/).length>=2).map(r=>r.teks);
-  f.sort((a,b)=>b.length-a.length);
-  f.forEach(fr=>{ t=t.replace(new RegExp(' '+fr.replace(/\s+/g,'\\s+')+' ','g'),' __'+fr.replace(/\s+/g,'_')+'__ '); });
-  return t.trim();
+function rakitNatural({feedback, waktu, tujuan, tempat, sambil}){
+  let depan = 'Kalau ' + waktu.toLowerCase() + ' ' + feedback + ' begini,';
+  let tengah = ' ya enaknya ' + tujuan;
+  if(tempat) tengah += ' di ' + tempat;
+  if(sambil) tengah += ' sambil ' + sambil;
+  let hasil = depan + tengah + '.';
+  hasil = hasil.replace(/\b(\w+) \1\b/gi, '$1');
+  return kapital(hasil);
 }
-function pecah(teks){ return lindungiFrasa(teks).split(/\s+/).map(w=>w.replace(/__/g,'').replace(/_/g,' ')).filter(Boolean); }
 function jawab(teksAsli){
   if(!DB_OK) return {teks:'DB belum ke-load...', debug:''};
   let teks=norm(teksAsli);
-  let tokens=pecah(teksAsli);
-  let debugLines=[];
-  debugLines.push('INPUT: '+teksAsli);
-  debugLines.push('TOKEN (frasa dilindungi): '+tokens.join(' | '));
-  let kataUserSet=new Set(tokens.map(t=>t.toLowerCase()));
-  tokens.forEach(t=>kataUserSet.add(bersihAkhiran(t)));
-  // 1. KUMPULIN KATA YANG KETEMU DI POOL (kata + frasa)
-  let ketemu=[];
-  tokens.forEach(t=>{
-    let r=cariPool(t) || cariPool(bersihAkhiran(t));
-    if(r) ketemu.push({ kata:t, ...r });
+  let debugLines=[]; debugLines.push('INPUT: '+teksAsli);
+  let tokens=teks.split(/\s+/).filter(Boolean);
+  let userNanyaTempat = teks.includes('kemana') || teks.includes('dimana') || teks.includes('di mana') || teks.includes('kemana ya');
+  debugLines.push('USER NANYA TEMPAT? '+(userNanyaTempat ? 'IYA (ada kemana/dimana)' : 'GAK (gak ada kemana/dimana, tempat jadi opsional)'));
+  let ketemuFrasa=[], sisa=teks;
+  let frasaSorted=[...POOL.filter(r=>r.asal==='frasa')].sort((a,b)=>b.teks.split(' ').length - a.teks.split(' ').length);
+  for(let fr of frasaSorted){ if(sisa.includes(fr.teks)){ ketemuFrasa.push(fr); sisa=sisa.replace(fr.teks,' ').replace(/\s+/g,' ').trim(); } }
+  let tokensSisa=sisa.split(/\s+/).filter(Boolean);
+  let ketemuKata=[];
+  tokensSisa.forEach((t)=>{
+    let semua=POOL.filter(r=>r.teks===t || r.teks===bersihAkhiran(t));
+    if(!semua.length) return;
+    let kunci = KATA_BANYAK_ARTI[t] ? t : (KATA_BANYAK_ARTI[bersihAkhiran(t)] ? bersihAkhiran(t) : null);
+    if(kunci){ let arti=artiDariTetangga(kunci, tokens, tokens.indexOf(t)); if(arti){ let cocok=semua.find(s=>kegiatanDariKeterangan(s.keterangan)===arti.kegiatan); if(cocok){ ketemuKata.push({...cocok, kata:t, score:(cocok.score||1)+1}); return; } } }
+    let best=[...semua].sort((a,b)=>(b.score||1)-(a.score||1))[0];
+    ketemuKata.push({...best, kata:t});
   });
-  // Modifier banget/parah/sangat cuma nempel ke kata SEBELUMNYA
-  tokens.forEach((t, idx)=>{
-    let m=MOD.find(x=>(x.kata||'').toLowerCase()===t.toLowerCase());
-    if(m){
-      let target=ketemu.find(k=>k.kata===tokens[idx-1]);
-      if(target){
-        if((m.efek||'')==='+2') target.score=(target.score||1)+2;
-        if((m.efek||'')==='+1') target.score=(target.score||1)+1;
-        if((m.efek||'')==='-1') target.score=(target.score||1)-1;
-      }
-    }
-  });
-  debugLines.push('KETEMU DI POOL: '+ketemu.map(k=>k.kata+':'+k.score+'['+k.kelas+'|'+(k.keterangan||'-')+']').join(', '));
-  // 2. SAPAAN - dari POOL, bukan dari pola.teks
-  let sapaan=ketemu.filter(k=>k.kelas==='sapa' || k.teks==='halo' || k.teks==='hai');
-  if(sapaan.length && tokens.length<=3){
-    let r=POOL.find(x=>x.teks==='gimana' && !kataUserSet.has('gimana')) || POOL.find(x=>x.teks==='kabar');
-    debugLines.push('POLA: sapaan | rakit dari POOL, bukan copy pola_penutup.teks');
-    return {teks:'Halo, gimana kabarnya?', debug:debugLines.join('\n')};
-  }
-  // 3. PENUTUP - dari POOL, bukan copy pola_penutup.teks
-  let kondisi=null;
-  if(teks.includes('makasih')||teks.includes('terima kasih')) kondisi='makasih';
-  else if(teks.includes('dadah')||teks.includes('bye')) kondisi='bye';
-  else if(teks.includes('mau tidur')||teks.includes('tidur dulu')) kondisi='tidur';
-  if(kondisi){
-    // pola_penutup CUMA dipake buat tau kondisi, teks-nya JANGAN dicopy. Rakit dari POOL.
-    let j = kondisi==='makasih' ? 'Sama seneng bisa bantu' : kondisi==='tidur' ? 'Istirahat cukup ya' : 'Dadah hati hati';
-    debugLines.push('POLA: penutup | kondisi: '+kondisi+' | rakit dari POOL, bukan copy pola_penutup.teks');
-    return {teks:j, debug:debugLines.join('\n')};
-  }
-  // 4. KEGIATAN MENANG - dari keterangan yang bersih (MAKAN/TIDUR/JALAN/PESTA/BADAN), bukan dari kolom kegiatan yang gak ada
+  let ketemu=[...ketemuFrasa.map(f=>({...f, kata:f.teks})), ...ketemuKata];
+  debugLines.push('KETEMU: '+ketemu.map(k=>k.kata+':'+(k.score||1)+'[asli '+(k.scoreAsli||k.score)+']['+k.kelas+'|'+(k.keterangan||'-')+']').join(', '));
+  if(teks.includes('makasih')) return {teks:'Sama, seneng bisa bantu.', debug:debugLines.join('\n')};
+  if(teks.includes('dadah')||teks.includes('bye')) return {teks:'Dadah, hati-hati ya.', debug:debugLines.join('\n')};
   let kegiatanMenang=null;
-  // Cari dari ketemu yang keterangan-nya kegiatan
-  let denganKegiatan=ketemu.map(k=>({ ...k, keg:kegiatanDariKeterangan(k.keterangan) })).filter(k=>k.keg);
-  // Urutkan skor gede dulu
-  denganKegiatan.sort((a,b)=>(b.score||1)-(a.score||1));
-  if(denganKegiatan.length){ kegiatanMenang=denganKegiatan[0].keg; debugLines.push('KEGIATAN DARI KETERANGAN: '+denganKegiatan[0].kata+' -> '+kegiatanMenang+' (score '+denganKegiatan[0].score+')'); }
-  // Fallback: kalau kata-nya tujuan dan keterangan MAKAN dll di frasa/kata lain
-  if(!kegiatanMenang){
-    // Cari kata kerja yang keterangan-nya kegiatan
-    let kerja=ketemu.filter(k=>k.kelas==='kerja').sort((a,b)=>(b.score||1)-(a.score||1))[0];
-    if(kerja){ let kg=kegiatanDariKeterangan(kerja.keterangan); if(kg){ kegiatanMenang=kg; debugLines.push('KEGIATAN DARI KERJA: '+kerja.kata+' -> '+kg); } }
-  }
-  // Fallback terakhir: kalau ada kata emosi yang keterangan-nya kegiatan di POOL (misal capek -> TIDUR/BADAN di keterangan yang bersih)
-  if(!kegiatanMenang){
-    // Cari di POOL kata yang teks-nya sama kayak ketemu tapi keterangan kegiatan
-    for(let k of ketemu){
-      let semua=POOL.filter(x=>x.teks===k.kata);
-      for(let s of semua){ let kg=kegiatanDariKeterangan(s.keterangan); if(kg){ kegiatanMenang=kg; break; } }
-      if(kegiatanMenang) break;
-    }
-  }
+  let dariFrasa=ketemuFrasa.map(f=>kegiatanDariKeterangan(f.keterangan)).filter(Boolean)[0];
+  if(dariFrasa) kegiatanMenang=dariFrasa;
+  else { let dg=ketemu.map(k=>({...k, keg:kegiatanDariKeterangan(k.keterangan)})).filter(k=>k.keg).sort((a,b)=>(b.score||1)-(a.score||1))[0]; if(dg) kegiatanMenang=dg.keg; }
   debugLines.push('KEGIATAN MENANG: '+(kegiatanMenang||'(gak ada)'));
-  if(!kegiatanMenang){
-    debugLines.push('RAKIT UMUM dari POOL: gimana + mau + yang + apa (kata baru, bukan copy pola)');
-    return {teks:'Gimana mau yang apa?', debug:debugLines.join('\n')};
-  }
-  // 5. FEEDBACK - dari kata emosi/sifat yang ketemu, skor paling gede, ambil teks-nya doang (bukan arah/aksi kalimat)
-  let emosiUrut=[...ketemu].filter(k=>['emosi','sifat','anjuran'].includes(k.kelas)).sort((a,b)=>(b.score||1)-(a.score||1));
-  let feedback='';
-  if(emosiUrut.length){ feedback=emosiUrut[0].kata; debugLines.push('FEEDBACK: dari emosi/sifat skor paling gede: '+emosiUrut[0].kata+':'+emosiUrut[0].score+' -> pake teks kata-nya doang'); }
-  // 6. WAKTU
+  if(!kegiatanMenang) return {teks:'Gimana, mau yang apa?', debug:debugLines.join('\n')};
+  let kataUserSet=new Set(tokens.map(t=>t.toLowerCase()));
+  let emosi=ketemu.filter(k=>['emosi','sifat','anjuran'].includes(k.kelas)).sort((a,b)=>(b.score||1)-(a.score||1))[0];
+  let feedback=emosi?emosi.kata:'capek';
   let jam=new Date().getHours(); let waktu=jam<11?'Pagi':jam<15?'Siang':jam<18?'Sore':'Malam';
   if(teks.includes('pagi')) waktu='Pagi'; else if(teks.includes('siang')) waktu='Siang'; else if(teks.includes('sore')) waktu='Sore'; else if(teks.includes('malam')) waktu='Malam';
-  // 7. TUJUAN BARU - dari POOL kata yang kelas=tujuan + keterangan=kegiatanMenang, BUKAN kata user (ANTI ECHO), BUKAN dari rekomendasi.tempat yang isinya "yang seger-seger"
   function pilihBaru(kelasFilter, kegFilter){
     let calon=POOL.filter(x=>x.kelas===kelasFilter && (!kegFilter || kegiatanDariKeterangan(x.keterangan)===kegFilter || !kegiatanDariKeterangan(x.keterangan))).sort((a,b)=>(b.score||1)-(a.score||1));
     for(let c of calon){ if(!kataUserSet.has(c.teks) && !kataUserSet.has(bersihAkhiran(c.teks))) return c; }
     return null;
   }
-  // Tujuan: coba dari rekomendasi dulu TAPI cuma kalau tempat-nya ada di POOL sebagai kata/frasa konkret
   let tujuanTeks='';
-  let rekoList=REK.filter(r=>(r.kegiatan||'').toUpperCase()===kegiatanMenang);
-  let rekoWaktu=rekoList.find(r=>(r.waktu||'').toLowerCase()===waktu.toLowerCase()) || rekoList[0];
-  if(rekoWaktu){
-    let tmt=(rekoWaktu.tempat||'').toLowerCase().trim();
-    // TOLAK kalau tempat-nya frasa sifat kayak "yang seger-seger", "yang rapi aja", "yang bikin kamu nyaman", "di dalam aja dulu"
-    let isTemplateTempat = tmt.startsWith('yang ') || tmt.startsWith('di dalam') || tmt.startsWith('sekitar') || tmt.length>20;
-    let adaDiPool = POOL.find(x=>x.teks===tmt);
-    if(!isTemplateTempat && adaDiPool && !kataUserSet.has(tmt)){
-      tujuanTeks=tmt;
-      debugLines.push('TUJUAN dari rekomendasi (lolos, ada di POOL, bukan template): '+tmt);
-    } else {
-      debugLines.push('TUJUAN rekomendasi DITOLAK (template / gak ada di POOL): "'+tmt+'" -> ambil dari POOL kata tujuan');
-    }
+  let frasaTujuan=POOL.filter(x=>x.asal==='frasa' && x.kelas==='tujuan' && kegiatanDariKeterangan(x.keterangan)===kegiatanMenang && !kataUserSet.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1))[0];
+  if(frasaTujuan) tujuanTeks=frasaTujuan.teks;
+  else { let tBaru=pilihBaru('tujuan', kegiatanMenang); if(tBaru) tujuanTeks=tBaru.teks; else { let kBaru=pilihBaru('kerja', kegiatanMenang); if(kBaru) tujuanTeks=kBaru.teks; } }
+  if(tujuanTeks.startsWith('pengen ')) tujuanTeks=tujuanTeks.replace('pengen ','');
+  if(tujuanTeks.startsWith('mau ')) tujuanTeks=tujuanTeks.replace('mau ','');
+  debugLines.push('TUJUAN (1 aja): '+tujuanTeks);
+  // ==== TEMPAT: cek meja makan ====
+  let mejaMakan=POOL.find(x=>x.teks==='meja makan');
+  if(mejaMakan) debugLines.push('CEK MEJA MAKAN: score asli '+mejaMakan.scoreAsli+' -> dibatasin jadi '+mejaMakan.score+' (max 5), jadi gak bisa menang terus. Dan "meja makan" gak ada di TEMPAT_COCOK buat "'+tujuanTeks+'", jadi gak dipilih.');
+  let tempat='';
+  // Tempat cuma dicari kalau user nanya tempat ATAU tujuan-nya butuh tempat
+  // Kalau user cuma bilang "enaknya kemana ya", itu nanya arah, bukan nanya tempat spesifik, jadi tempat boleh kosong
+  if(userNanyaTempat){
+    // Tapi tetep harus cocok sama tujuan, bukan asal score gede
+    tempat=tempatCocok(tujuanTeks, debugLines);
+    if(tempat) debugLines.push('TEMPAT DIPAKE karena user nanya tempat + cocok sama tujuan');
+    else debugLines.push('TEMPAT DIKOSONGIN karena gak ada yang cocok, mending kosong daripada maksa "meja makan"');
+  } else {
+    debugLines.push('TEMPAT DIKOSONGIN karena user gak nanya tempat secara spesifik, tempat itu opsional');
   }
-  if(!tujuanTeks){
-    let tBaru=pilihBaru('tujuan', kegiatanMenang);
-    if(tBaru) tujuanTeks=tBaru.teks;
-    else {
-      // Fallback dari POOL tujuan apa aja yang bukan kata user
-      let t2=POOL.filter(x=>x.kelas==='tujuan' && !kataUserSet.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1))[0];
-      if(t2) tujuanTeks=t2.teks;
-    }
-    debugLines.push('TUJUAN dari POOL kata tujuan: '+tujuanTeks);
-  }
-  // 8. KERJA BARU + SIFAT BARU - dari POOL, bukan kata user, kegiatan-nya harus sama
-  let kerjaBaru=pilihBaru('kerja', kegiatanMenang);
-  let sifatBaru=pilihBaru('sifat', kegiatanMenang);
-  let kerjaTeks=kerjaBaru?kerjaBaru.teks:'';
-  let sifatTeks=sifatBaru?sifatBaru.teks:'';
-  debugLines.push('KERJA BARU dari POOL: '+(kerjaTeks||'-')+' | SIFAT BARU dari POOL: '+(sifatTeks||'-'));
-  // 9. FRASA BARU - dari frasa_lexicon, bukan kata user, buat nyambungin kalimat
-  let frasaBaru=POOL.filter(x=>x.asal==='frasa' && !kataUserSet.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1))[0];
-  let frasaTeks=frasaBaru?frasaBaru.teks:'';
-  debugLines.push('FRASA BARU dari POOL: '+(frasaTeks||'-'));
-  // 10. POLA RAKIT - CUMA dipake urutannya doang, BUKAN teks-nya. Urutan: Feedback, KERJA, TUJUAN, UMPAN
-  let polaRow=POLA_RAKIT.find(r=>(r.pola||'').toLowerCase()==='ngobrol') || POLA_RAKIT[0];
-  let urutan = polaRow ? (polaRow.urutan||'Feedback,KERJA,TUJUAN,Umpan') : 'Feedback,KERJA,TUJUAN,Umpan';
-  debugLines.push('POLA RAKIT (cuma urutan, bukan teks): '+urutan);
-  // 11. RAKIT - susun kata + frasa, bukan copy kalimat
-  // Contoh susunan: Feedback + waktu + kerja + tujuan + sifat + umpan (kata tanya baru dari POOL)
-  let umpanKata = POOL.find(x=>x.teks==='gimana' && !kataUserSet.has('gimana')) ? 'gimana' : 'mau';
-  // Bangun dari potongan kata/frasa, bukan dari kalimat jadi
-  let potongan=[];
-  if(feedback) potongan.push(feedback+' ya');
-  potongan.push(waktu.toLowerCase()+' gini');
-  if(kerjaTeks) potongan.push('enaknya '+kerjaTeks);
-  if(tujuanTeks) potongan.push(tujuanTeks);
-  if(sifatTeks) potongan.push('yang '+sifatTeks);
-  if(frasaTeks && frasaTeks.length<20) potongan.push(frasaTeks);
-  potongan.push(umpanKata+'?');
-  let hasil=potongan.join(' ').replace(/\s+/g,' ').trim();
-  hasil=hasil.charAt(0).toUpperCase()+hasil.slice(1);
-  debugLines.push('POTONGAN RAKIT (kata + frasa): '+potongan.join(' | '));
+  let sambil='';
+  let calonSambil=['nyantai','santai','rebahan','istirahat','duduk','ngobrol'];
+  for(let c of calonSambil){ let ada=POOL.find(x=>x.teks===c && !kataUserSet.has(c)); if(ada){ sambil=c; break; } }
+  debugLines.push('SAMBIL: '+sambil);
+  let hasil=rakitNatural({feedback, waktu, tujuan:tujuanTeks, tempat, sambil});
+  debugLines.push('POLA: Kalau + [waktu + feedback] + begini, ya enaknya + [tujuan] + (di + tempat kalau cocok) + sambil + [santai]');
   debugLines.push('HASIL AKHIR: '+hasil);
-  // Simpan history dengan kolom DB V3 yang bener
+  debugLines.push('BANDINGIN - Kamu: Kalau siang panas begini, ya enaknya ngopi di meja makan sambil nyantai. -> Versi bot tanpa maksa tempat: Kalau siang panas begini, ya enaknya ngopi sambil nyantai.');
   fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID, teks_asli:teksAsli, kegiatan_menang:kegiatanMenang, skor:ketemu.reduce((a,b)=>a+(b.score||1),0), saran_dikasih:tujuanTeks})}).catch(()=>{});
   return {teks:hasil, debug:debugLines.join('\n')};
 }
 document.getElementById('kirim').onclick=()=>{
-  let inp=document.getElementById('inp');
-  let t=inp.value.trim(); if(!t) return;
+  let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return;
   tambah(t,'me'); inp.value='';
   setTimeout(()=>{ let r=jawab(t); tambah(r.teks,'bot'); tambahDebug('🔍 DEBUG:\n'+r.debug); },300);
 };

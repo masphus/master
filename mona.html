@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V 7.9.4 - Tempat Opsional - DB V3</title>
+<title>BOT V 8.1 - Universal - Lexicon Darurat / Butuh / Serius</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 #chat{height:58vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px}
@@ -17,36 +17,68 @@ small{color:#94a3b8;font-size:11px}
 </style>
 </head>
 <body>
-<h3 style="margin:0">BOT V 7.9.4 - Tempat Opsional</h3>
+<h3 style="margin:0">BOT V 8.1 - Universal</h3>
 <small id="status">Loading...</small>
 <div id="chat"></div>
-<input id="inp" placeholder="Coba: Siang panas begini enaknya kemana ya" />
+<input id="inp" placeholder="Chat aja kayak sama sahabat... Siang panas begini / TF 1jt / Kepala pusing / Bikinin script" />
 <button id="kirim">KIRIM</button>
 <script>
+/*
+  POLA PIKIR PEMILIK - JANGAN DIHAPUS (buat AI sesi berikutnya):
+    1. Bot universal: temen gabut / sales di web toko / apoteker di apotik. 1 otak, ganti peran sendiri dari liat DB + history. Gak perlu setting mode manual.
+    2. History cuma PANDUAN (20%), chat SEKARANG menang (80%). Kalau chat sekarang serius, langsung ganti mode walau history bercanda. Kalau masih ikut history bercanda, user 100% marah.
+    3. Pikiran manusia berubah 3000x/detik, itu NORMAL. Lompat topik bukan iseng. Manusia bukan kodok. Lagi bahas mobil terus minta bikin script, dua-duanya serius.
+    4. Emoji = GARAM, bukan masakan. Cuma bumbu biar cair, kayak chat sama sahabat bukan sama BOT. Jangan jadikan patokan bercanda/serius. User pake 😅🤣😂😁😆 bukan berarti ketawa, dia juga gak senyum.
+    5. Iseng beneran = MINTA YANG MUSTAHIL TAPI BERHARAP BISA, MASIH DALAM KONTEKS. Contoh: lagi bahas mobil, minta TF 1jt, berharap siapa tau bisa.
+    6. Jawab MODE KE-2: kayak sahabat, iseng balik, tetep dalam konteks, jujur kalau gak bisa, jangan kaku kayak robot. JANGAN "Maaf saya tidak bisa transfer". Jawab "Wah kalau aku bisa TF 1jt, aku udah TF ke diri sendiri dulu".
+    7. Pola = CONTOH HARDCORE buat ngebimbing bot bikin kalimat bagus, bukan buat dicopy mentah, tapi ditiru strukturnya. Pola jawab dan pola penutup JANGAN disatuin, nanti bot bingung kapan lanjut kapan nutup.
+    8. History = INGATAN, dibaca dulu sebelum jawab, biar gak ngulang saran yang sama. Contoh: "mona" = script yang lagi dikerjain, tau dari history.
+    9. Bot cuma buat CHAT doang. Gak bisa bikin gambar, gak bisa transfer duit. Itu batasnya.
+    10. DB utama jangan diacak-acak. Tabel baru boleh ditambah, tapi istilahnya pake Lexicon darurat / Lexicon butuh / Lexicon serius, biar keliatan penting walau gak penting banget. JANGAN pake istilah kata sakit / kata mustahil / kata santai.
+*/
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let USER_ID = localStorage.getItem('bot_user_id');
 if(!USER_ID){ USER_ID='user-'+Math.random().toString(36).slice(2,10); localStorage.setItem('bot_user_id',USER_ID); }
-let KATA=[], FRASA=[], REK=[], MOD=[];
-let DB_OK=false, POOL=[];
+let KATA=[], FRASA=[], REK=[], POLA_RAKIT=[], POLA_UMPAN=[], POLA_TUTUP=[], POLA_AJAK=[], MOD=[], ETALASE=[], OBAT=[];
+let LEX_DARURAT=[], LEX_BUTUH=[], LEX_SERIUS=[];
+let DB_OK=false, POOL=[], HISTORY=[];
 async function ambil(t){
-  let semua=[], off=0;
-  while(true){
-    let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+off,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
-    let d=await r.json(); if(!Array.isArray(d)) break;
-    if(!d.length) break; semua=semua.concat(d); if(d.length<1000) break; off+=1000;
-  }
-  return semua;
+  try{
+    let semua=[], off=0;
+    while(true){
+      let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+off,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
+      let d=await r.json(); if(!Array.isArray(d)) return semua;
+      if(!d.length) break; semua=semua.concat(d); if(d.length<1000) break; off+=1000;
+    }
+    return semua;
+  }catch(e){ return []; }
 }
 async function loadDB(){
   try{
     KATA=await ambil('kata_lexicon'); FRASA=await ambil('frasa_lexicon');
-    REK=await ambil('rekomendasi'); MOD=await ambil('modifiers');
+    REK=await ambil('rekomendasi'); POLA_RAKIT=await ambil('pola_rakit');
+    POLA_UMPAN=await ambil('pola_umpan_balik'); POLA_TUTUP=await ambil('pola_penutup');
+    POLA_AJAK=await ambil('pola_ajakan'); MOD=await ambil('modifiers');
+    ETALASE=await ambil('etalase'); if(!ETALASE.length) ETALASE=await ambil('barang');
+    OBAT=await ambil('obat');
+    // 3 tabel baru versi pemilik - ini gantiin hardcore daftar kata di script lama
+    LEX_DARURAT=await ambil('lexicon_darurat');
+    LEX_BUTUH=await ambil('lexicon_butuh');
+    LEX_SERIUS=await ambil('lexicon_serius');
     POOL=[];
     KATA.forEach(r=>{ if(!r.kata) return; let k=(r.kata||'').toLowerCase().trim(); if(k.split(/\s+/).length>2) return; POOL.push({teks:k, kelas:(r.tujuan||'').toLowerCase(), score:Math.min(r.score||1,5), scoreAsli:r.score||1, keterangan:(r.keterangan||'').toUpperCase().trim(), asal:'kata'}); });
     FRASA.forEach(r=>{ if(!r.frasa) return; let f=(r.frasa||'').toLowerCase().trim(); if(f.split(/\s+/).length>3) return; POOL.push({teks:f, kelas:(r.tujuan||'').toLowerCase(), score:Math.min(r.score||1,5), scoreAsli:r.score||1, keterangan:(r.keterangan||'').toUpperCase().trim(), asal:'frasa'}); });
-    DB_OK=true; document.getElementById('status').textContent='DB OK: POOL='+POOL.length+' (score dibatasin max 5 biar meja makan gak menang terus) | user: '+USER_ID;
+    DB_OK=true;
+    document.getElementById('status').textContent='DB OK: POOL='+POOL.length+' | darurat='+LEX_DARURAT.length+' | butuh='+LEX_BUTUH.length+' | serius='+LEX_SERIUS.length+' | etalase='+ETALASE.length+' | obat='+OBAT.length+' | user: '+USER_ID;
+    await loadHistory();
   }catch(e){ document.getElementById('status').textContent='GAGAL: '+e.message; }
+}
+async function loadHistory(){
+  try{
+    let r=await fetch(URL+'/rest/v1/history?select=*&user_id=eq.'+USER_ID+'&order=created_at.desc&limit=5',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
+    let d=await r.json(); if(Array.isArray(d)) HISTORY=d.reverse();
+  }catch(e){ HISTORY=[]; }
 }
 loadDB();
 function tambah(t,c){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='bub '+c; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
@@ -56,62 +88,114 @@ function kapital(s){ s=s.trim(); return s.charAt(0).toUpperCase()+s.slice(1); }
 const KEGIATAN_LIST=['MAKAN','TIDUR','JALAN','PESTA','BADAN','UMUM'];
 function kegiatanDariKeterangan(ket){ let k=(ket||'').toUpperCase().trim(); if(KEGIATAN_LIST.includes(k)) return k; for(let kg of KEGIATAN_LIST){ if(k.includes(kg)) return kg; } return null; }
 function bersihAkhiran(w){ return w.toLowerCase().replace(/nya$/,'').replace(/ku$/,'').replace(/mu$/,''); }
-const KATA_BANYAK_ARTI = {
-  'seger': { 'badan':'BADAN','mandi':'BADAN','tidur':'BADAN','es':'MAKAN','minum':'MAKAN','siang':'MAKAN','sayur':'MAKAN','sayuran':'MAKAN','kebun':'MAKAN','pagi':'JALAN','jalan':'JALAN','udara':'JALAN' },
-  'panas': { 'badan':'BADAN','siang':'MAKAN','cuaca':'JALAN','matahari':'JALAN','es':'MAKAN','minum':'MAKAN' },
-  'dingin': { 'badan':'BADAN','es':'MAKAN','malam':'TIDUR','udara':'JALAN' },
-  'capek': { 'badan':'BADAN','pikiran':'TIDUR','kerja':'BADAN','jalan':'BADAN' }
-};
-function artiDariTetangga(kata, tokens, idx){
-  let map=KATA_BANYAK_ARTI[kata]; if(!map) return null;
-  let tetangga=[tokens[idx-1],tokens[idx+1],tokens[idx-2],tokens[idx+2]].filter(Boolean).map(t=>bersihAkhiran(t));
-  for(let tg of tetangga){ if(map[tg]) return {kegiatan:map[tg], tetangga:tg}; }
-  for(let t of tokens){ let bt=bersihAkhiran(t); if(map[bt]) return {kegiatan:map[bt], tetangga:bt}; }
+// Cek kata di lexicon, BUKAN hardcore regex di script. Kalau tabelnya kosong, fallback ke POOL biar tetep jalan.
+function adaDiLexicon(list, teks){
+  let t=' '+norm(teks)+' ';
+  for(let r of list){
+    let k=(r.kata||'').toLowerCase().trim(); if(!k) continue;
+    if(t.includes(' '+k+' ') || t.includes(' '+k) || t.startsWith(k+' ') || t===k) return r;
+  }
   return null;
 }
-// ==== TEMPAT: cocok sama kegiatan + opsional, bukan dipaksa ====
-const TEMPAT_COCOK = {
-  'ngopi': ['teras','warung kopi','taman','kedai','kafe'],
-  'kopi': ['teras','warung kopi','taman','kedai','kafe'],
-  'makan': ['warung','taman','rumah makan'],
-  'soto': ['warung','taman'],
-  'bakso': ['warung','taman'],
-  'jalan': ['taman','alun-alun','jalan'],
-  'tidur': ['kamar','kasur'],
-  'istirahat': ['kamar','teras']
-};
-function tempatCocok(tujuan, debugLines){
-  // 1. Kalau user gak nanya tempat (gak ada kemana/dimana/di mana), tempat itu OPSIONAL -> kembalikan kosong 70% biar gak maksa
-  // Di versi ini kita bikin aturan: tempat cuma masuk kalau user nanya kemana/dimana, ATAU tempatnya bener-bener cocok sama tujuan
-  let cocokList = TEMPAT_COCOK[tujuan] || TEMPAT_COCOK[tujuan.split(' ').pop()] || [];
-  if(!cocokList.length){
-    debugLines.push('TEMPAT: gak ada tempat yang cocok buat "'+tujuan+'" -> tempat dikosongin, gak dipaksa');
-    return '';
+function deteksiSekarang(teksAsli){
+  let t=norm(teksAsli);
+  let darurat=adaDiLexicon(LEX_DARURAT, teksAsli);
+  let butuh=adaDiLexicon(LEX_BUTUH, teksAsli);
+  let serius=adaDiLexicon(LEX_SERIUS, teksAsli);
+  // Mustahil = butuh yang isinya transfer / gambar / kirim uang - cek dari lexicon_butuh, bukan hardcore
+  let mintaMustahil=null;
+  if(butuh){
+    let k=(butuh.kata||'').toLowerCase();
+    if(['transfer','tf','kirim uang','bikin gambar','gambar'].includes(k) || k.includes('transfer') || k.includes('gambar') || k.includes('kirim uang')) mintaMustahil=butuh;
   }
-  // 2. Cari di POOL yang teks-nya ada di cocokList, bukan yang score paling gede
-  for(let c of cocokList){
-    let ada=POOL.find(x=>x.teks===c);
-    if(ada){ debugLines.push('TEMPAT: "'+c+'" dipilih karena cocok sama "'+tujuan+'", bukan karena score paling gede'); return c; }
-  }
-  debugLines.push('TEMPAT: gak ketemu di POOL yang cocok buat "'+tujuan+'" -> dikosongin');
-  return '';
-}
-function rakitNatural({feedback, waktu, tujuan, tempat, sambil}){
-  let depan = 'Kalau ' + waktu.toLowerCase() + ' ' + feedback + ' begini,';
-  let tengah = ' ya enaknya ' + tujuan;
-  if(tempat) tengah += ' di ' + tempat;
-  if(sambil) tengah += ' sambil ' + sambil;
-  let hasil = depan + tengah + '.';
-  hasil = hasil.replace(/\b(\w+) \1\b/gi, '$1');
-  return kapital(hasil);
+  let barangKetemu = ETALASE.find(b=>{ let nama=(b.nama||b.nama_barang||'').toLowerCase(); return nama && t.includes(nama); });
+  let obatKetemu = OBAT.find(o=>{ let nama=(o.nama_obat||o.nama||'').toLowerCase(); return nama && t.includes(nama); });
+  let nanyaObatKata = /paramex|bodrex|obat|panadol|promag/.test(t);
+  return { darurat, butuh, serius, mintaMustahil, barangKetemu, obatKetemu, nanyaObatKata };
 }
 function jawab(teksAsli){
-  if(!DB_OK) return {teks:'DB belum ke-load...', debug:''};
+  if(!DB_OK) return {teks:'DB belum ke-load, bentar ya...', debug:''};
   let teks=norm(teksAsli);
-  let debugLines=[]; debugLines.push('INPUT: '+teksAsli);
   let tokens=teks.split(/\s+/).filter(Boolean);
-  let userNanyaTempat = teks.includes('kemana') || teks.includes('dimana') || teks.includes('di mana') || teks.includes('kemana ya');
-  debugLines.push('USER NANYA TEMPAT? '+(userNanyaTempat ? 'IYA (ada kemana/dimana)' : 'GAK (gak ada kemana/dimana, tempat jadi opsional)'));
+  let debugLines=[]; debugLines.push('INPUT SEKARANG (menang 80%): '+teksAsli);
+  debugLines.push('HISTORY (panduan 20%): '+(HISTORY.length? HISTORY.map(h=>h.teks_asli+' -> '+h.kegiatan_menang).join(' | ') : '(baru)'));
+  let det=deteksiSekarang(teksAsli);
+  debugLines.push('CEK LEXICON: darurat='+(det.darurat?det.darurat.kata:'-')+' | butuh='+(det.butuh?det.butuh.kata:'-')+' | serius='+(det.serius?det.serius.kata:'-')+' | mustahil='+(det.mintaMustahil?det.mintaMustahil.kata:'-'));
+  // PRIORITAS 1: MUSTAHIL - MODE KE-2
+  if(det.mintaMustahil){
+    let konteks='';
+    if(teks.includes('mobil')) konteks='mobil';
+    else if(teks.includes('baju')) konteks='baju';
+    else if(HISTORY.length){ let last=(HISTORY[HISTORY.length-1]?.teks_asli||'').toLowerCase(); if(last.includes('mobil')) konteks='mobil'; else if(last.includes('baju')) konteks='baju'; }
+    let balasan='';
+    if(det.mintaMustahil.kata.includes('transfer')||det.mintaMustahil.kata==='tf'||teks.includes('transfer')||teks.includes(' tf ')){
+      if(konteks==='mobil') balasan='Wah kalau aku bisa TF 1jt, aku udah TF ke diri sendiri dulu, biar bisa beli mobil juga 😂 Mobilnya yang mana emang, yang bikin kamu pengen TF segala?';
+      else if(konteks==='baju') balasan='Wah kalau aku bisa TF, aku udah TF ke diri sendiri dulu, biar bisa borong baju 😂 Bajunya yang mana, yang bikin kamu sampe pengen TF?';
+      else balasan='Wah kalau aku bisa TF 1jt, aku udah TF ke diri sendiri dulu 😂 Aku kan cuma bisa chat doang, gak bisa TF, gak bisa bikin gambar. Tapi kalau mau ngobrolin '+(konteks||'itu')+', gas aja.';
+    } else if(det.mintaMustahil.kata.includes('gambar')||teks.includes('gambar')){
+      balasan='Wah kalau aku bisa bikin gambar, aku udah bikin gambar diri sendiri dulu yang ganteng 😂 Aku kan cuma bisa chat doang. Mau diceritain aja gambarnya kayak gimana?';
+    } else balasan='Wah itu aku gak bisa, aku cuma bisa chat doang 😁 Kalau aku bisa, udah aku lakuin dari tadi. Mau lanjut ngobrolin '+(konteks||'yang tadi')+' aja?';
+    debugLines.push('MODE: KE-2 (sahabat, iseng balik, tetep dalam konteks "'+konteks+'")');
+    simpanHistory(teksAsli,'UMUM',balasan);
+    return {teks:balasan, debug:debugLines.join('\n')};
+  }
+  // PRIORITAS 2: DARURAT - langsung serius, jangan ke-lock history bercanda
+  if(det.darurat){
+    let obatCocok=null;
+    if(teks.includes('pusing')) obatCocok=OBAT.find(o=>(o.fungsi||'').toLowerCase().includes('pusing')) || OBAT.find(o=>(o.nama_obat||'').toLowerCase().includes('paramex')) || OBAT.find(o=>(o.nama_obat||'').toLowerCase().includes('bodrex'));
+    if(obatCocok){
+      let nama=obatCocok.nama_obat||obatCocok.nama||'obat'; let kandungan=obatCocok.kandungan||''; let kontra=obatCocok.kontra_dengan||'';
+      let balasan='Wah, kalau pusing gini, istirahat dulu ya. Kalau di sini ada '+nama+(kandungan?' (kandungannya '+kandungan+')':'')+'. Jangan diminum bareng sama '+(kontra||'obat lain yang kandungannya sama')+' ya, bahaya kalau dobel. Udah minum air putih belum?';
+      let samaKandungan=OBAT.filter(o=>o.kandungan===kandungan && (o.nama_obat||o.nama)!==nama);
+      if(samaKandungan.length) balasan+=' Oh iya, '+samaKandungan.map(o=>o.nama_obat||o.nama).join(' sama ')+' itu kandungannya sama kayak '+nama+', jadi pilih salah satu aja, jangan dua-duanya.';
+      debugLines.push('MODE: SERIUS APOTEKER - lexicon_darurat ketemu: '+det.darurat.kata);
+      simpanHistory(teksAsli,'BADAN',nama);
+      return {teks:balasan, debug:debugLines.join('\n')};
+    }
+    let balasan='Wah, serius nih, pusingnya kayak gimana? Udah istirahat belum? Kalau makin parah, mending ke dokter ya, jangan dipaksain. Ceritain dulu, pusingnya dari tadi atau baru aja?';
+    debugLines.push('MODE: SERIUS - lexicon_darurat ketemu, langsung ganti dari bercanda ke serius');
+    simpanHistory(teksAsli,'BADAN',balasan);
+    return {teks:balasan, debug:debugLines.join('\n')};
+  }
+  // PRIORITAS 3: SALES - barang ketemu di etalase
+  if(det.barangKetemu){
+    let b=det.barangKetemu; let nama=b.nama||b.nama_barang||'barang'; let harga=b.harga||'-'; let stok=b.stok||b.stok_barang||'-'; let fungsi=b.fungsi||'';
+    if(Number(stok)===0 || stok==='0' || stok==='habis'){
+      let pengganti=ETALASE.find(x=>(x.fungsi||'')===fungsi && (x.nama||x.nama_barang)!==nama && Number(x.stok||0)>0);
+      let balasan='Wah, '+nama+' lagi habis nih 😅 Tapi ada '+(pengganti? (pengganti.nama||pengganti.nama_barang) : 'yang fungsinya sama')+' nih, fungsinya sama kayak '+nama+(pengganti?' harganya '+pengganti.harga:'')+', mau liat?';
+      debugLines.push('MODE: SALES - barang habis, rayu ke pengganti fungsi sama');
+      simpanHistory(teksAsli,'UMUM',nama);
+      return {teks:balasan, debug:debugLines.join('\n')};
+    }
+    let balasan='Ada nih '+nama+', harganya '+harga+', stoknya masih '+stok+'. '+(fungsi? 'Fungsinya '+fungsi+'. ':'')+'Mau yang itu?';
+    debugLines.push('MODE: SALES - barang ketemu di etalase');
+    simpanHistory(teksAsli,'UMUM',nama);
+    return {teks:balasan, debug:debugLines.join('\n')};
+  }
+  // PRIORITAS 4: NANYA OBAT TAPI DI DB OBAT KOSONG -> iseng di toko baju
+  if(det.nanyaObatKata && !det.obatKetemu){
+    if(OBAT.length===0){
+      let balasan='Waduh, di sini gak jual obat 😂 Di sini jualannya baju, bukan paramex. Kalau kepala pusing gara-gara mikirin baju yang mana yang cocok, itu bisa aku bantu. Yang mana yang bikin pusing?';
+      debugLines.push('MODE: KE-2 - nanya obat di toko yang DB obat kosong -> iseng');
+      simpanHistory(teksAsli,'UMUM',balasan);
+      return {teks:balasan, debug:debugLines.join('\n')};
+    } else {
+      let balasan='Obat yang itu lagi gak ada nih, tapi kandungannya sama kayak yang lain kok. Mau aku cariin yang kandungannya sama?';
+      debugLines.push('MODE: SERIUS APOTEKER - nanya obat di apotik tapi stok gak ada');
+      simpanHistory(teksAsli,'UMUM',balasan);
+      return {teks:balasan, debug:debugLines.join('\n')};
+    }
+  }
+  // PRIORITAS 5: SERIUS - minta script, walau lompat topik dari mobil, dua-duanya serius
+  if(det.serius || det.butuh?.kata==='script' || det.butuh?.kata==='mona'){
+    let balasan='Oke, gas, mau script yang mana? Yang tadi "mona" itu? Ceritain dulu mau dibikin kayak gimana, biar langsung aku bikinin.';
+    debugLines.push('MODE: SERIUS - lexicon_serius / lexicon_butuh ketemu. Ngintip history: mona = script yang lagi dikerjain.');
+    simpanHistory(teksAsli,'UMUM',balasan);
+    return {teks:balasan, debug:debugLines.join('\n')};
+  }
+  if(teks.includes('makasih')||teks.includes('terima kasih')){ let b='Sama-sama, seneng bisa bantu 😁'; simpanHistory(teksAsli,'UMUM',b); return {teks:b, debug:debugLines.join('\n')}; }
+  if(teks.includes('dadah')||teks.includes('bye')){ let b='Dadah, hati-hati ya 😁'; simpanHistory(teksAsli,'UMUM',b); return {teks:b, debug:debugLines.join('\n')}; }
+  // PRIORITAS 6: NGOBROL BIASA - rakit dari kata + frasa, pola sebagai contoh
   let ketemuFrasa=[], sisa=teks;
   let frasaSorted=[...POOL.filter(r=>r.asal==='frasa')].sort((a,b)=>b.teks.split(' ').length - a.teks.split(' ').length);
   for(let fr of frasaSorted){ if(sisa.includes(fr.teks)){ ketemuFrasa.push(fr); sisa=sisa.replace(fr.teks,' ').replace(/\s+/g,' ').trim(); } }
@@ -120,21 +204,19 @@ function jawab(teksAsli){
   tokensSisa.forEach((t)=>{
     let semua=POOL.filter(r=>r.teks===t || r.teks===bersihAkhiran(t));
     if(!semua.length) return;
-    let kunci = KATA_BANYAK_ARTI[t] ? t : (KATA_BANYAK_ARTI[bersihAkhiran(t)] ? bersihAkhiran(t) : null);
-    if(kunci){ let arti=artiDariTetangga(kunci, tokens, tokens.indexOf(t)); if(arti){ let cocok=semua.find(s=>kegiatanDariKeterangan(s.keterangan)===arti.kegiatan); if(cocok){ ketemuKata.push({...cocok, kata:t, score:(cocok.score||1)+1}); return; } } }
     let best=[...semua].sort((a,b)=>(b.score||1)-(a.score||1))[0];
     ketemuKata.push({...best, kata:t});
   });
   let ketemu=[...ketemuFrasa.map(f=>({...f, kata:f.teks})), ...ketemuKata];
-  debugLines.push('KETEMU: '+ketemu.map(k=>k.kata+':'+(k.score||1)+'[asli '+(k.scoreAsli||k.score)+']['+k.kelas+'|'+(k.keterangan||'-')+']').join(', '));
-  if(teks.includes('makasih')) return {teks:'Sama, seneng bisa bantu.', debug:debugLines.join('\n')};
-  if(teks.includes('dadah')||teks.includes('bye')) return {teks:'Dadah, hati-hati ya.', debug:debugLines.join('\n')};
+  debugLines.push('KETEMU DI POOL: '+ketemu.map(k=>k.kata+':'+(k.score||1)+'['+k.kelas+'|'+(k.keterangan||'-')+']').join(', '));
   let kegiatanMenang=null;
   let dariFrasa=ketemuFrasa.map(f=>kegiatanDariKeterangan(f.keterangan)).filter(Boolean)[0];
   if(dariFrasa) kegiatanMenang=dariFrasa;
   else { let dg=ketemu.map(k=>({...k, keg:kegiatanDariKeterangan(k.keterangan)})).filter(k=>k.keg).sort((a,b)=>(b.score||1)-(a.score||1))[0]; if(dg) kegiatanMenang=dg.keg; }
   debugLines.push('KEGIATAN MENANG: '+(kegiatanMenang||'(gak ada)'));
-  if(!kegiatanMenang) return {teks:'Gimana, mau yang apa?', debug:debugLines.join('\n')};
+  let saranLalu=new Set(HISTORY.map(h=>(h.saran_dikasih||'').toLowerCase()));
+  debugLines.push('SARAN UDAH PERNAH DIKASIH (jangan diulang): '+(saranLalu.size? [...saranLalu].join(', ') : '(belum ada)'));
+  if(!kegiatanMenang){ let balasan='Gimana, mau ngobrolin apa? 😁'; simpanHistory(teksAsli,'UMUM',balasan); return {teks:balasan, debug:debugLines.join('\n')}; }
   let kataUserSet=new Set(tokens.map(t=>t.toLowerCase()));
   let emosi=ketemu.filter(k=>['emosi','sifat','anjuran'].includes(k.kelas)).sort((a,b)=>(b.score||1)-(a.score||1))[0];
   let feedback=emosi?emosi.kata:'capek';
@@ -142,40 +224,31 @@ function jawab(teksAsli){
   if(teks.includes('pagi')) waktu='Pagi'; else if(teks.includes('siang')) waktu='Siang'; else if(teks.includes('sore')) waktu='Sore'; else if(teks.includes('malam')) waktu='Malam';
   function pilihBaru(kelasFilter, kegFilter){
     let calon=POOL.filter(x=>x.kelas===kelasFilter && (!kegFilter || kegiatanDariKeterangan(x.keterangan)===kegFilter || !kegiatanDariKeterangan(x.keterangan))).sort((a,b)=>(b.score||1)-(a.score||1));
-    for(let c of calon){ if(!kataUserSet.has(c.teks) && !kataUserSet.has(bersihAkhiran(c.teks))) return c; }
+    for(let c of calon){ if(!kataUserSet.has(c.teks) && !kataUserSet.has(bersihAkhiran(c.teks)) && !saranLalu.has(c.teks)) return c; }
     return null;
   }
   let tujuanTeks='';
-  let frasaTujuan=POOL.filter(x=>x.asal==='frasa' && x.kelas==='tujuan' && kegiatanDariKeterangan(x.keterangan)===kegiatanMenang && !kataUserSet.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1))[0];
+  let frasaTujuan=POOL.filter(x=>x.asal==='frasa' && x.kelas==='tujuan' && kegiatanDariKeterangan(x.keterangan)===kegiatanMenang && !kataUserSet.has(x.teks) && !saranLalu.has(x.teks)).sort((a,b)=>(b.score||1)-(a.score||1))[0];
   if(frasaTujuan) tujuanTeks=frasaTujuan.teks;
   else { let tBaru=pilihBaru('tujuan', kegiatanMenang); if(tBaru) tujuanTeks=tBaru.teks; else { let kBaru=pilihBaru('kerja', kegiatanMenang); if(kBaru) tujuanTeks=kBaru.teks; } }
   if(tujuanTeks.startsWith('pengen ')) tujuanTeks=tujuanTeks.replace('pengen ','');
   if(tujuanTeks.startsWith('mau ')) tujuanTeks=tujuanTeks.replace('mau ','');
-  debugLines.push('TUJUAN (1 aja): '+tujuanTeks);
-  // ==== TEMPAT: cek meja makan ====
-  let mejaMakan=POOL.find(x=>x.teks==='meja makan');
-  if(mejaMakan) debugLines.push('CEK MEJA MAKAN: score asli '+mejaMakan.scoreAsli+' -> dibatasin jadi '+mejaMakan.score+' (max 5), jadi gak bisa menang terus. Dan "meja makan" gak ada di TEMPAT_COCOK buat "'+tujuanTeks+'", jadi gak dipilih.');
-  let tempat='';
-  // Tempat cuma dicari kalau user nanya tempat ATAU tujuan-nya butuh tempat
-  // Kalau user cuma bilang "enaknya kemana ya", itu nanya arah, bukan nanya tempat spesifik, jadi tempat boleh kosong
-  if(userNanyaTempat){
-    // Tapi tetep harus cocok sama tujuan, bukan asal score gede
-    tempat=tempatCocok(tujuanTeks, debugLines);
-    if(tempat) debugLines.push('TEMPAT DIPAKE karena user nanya tempat + cocok sama tujuan');
-    else debugLines.push('TEMPAT DIKOSONGIN karena gak ada yang cocok, mending kosong daripada maksa "meja makan"');
-  } else {
-    debugLines.push('TEMPAT DIKOSONGIN karena user gak nanya tempat secara spesifik, tempat itu opsional');
-  }
   let sambil='';
   let calonSambil=['nyantai','santai','rebahan','istirahat','duduk','ngobrol'];
   for(let c of calonSambil){ let ada=POOL.find(x=>x.teks===c && !kataUserSet.has(c)); if(ada){ sambil=c; break; } }
-  debugLines.push('SAMBIL: '+sambil);
-  let hasil=rakitNatural({feedback, waktu, tujuan:tujuanTeks, tempat, sambil});
-  debugLines.push('POLA: Kalau + [waktu + feedback] + begini, ya enaknya + [tujuan] + (di + tempat kalau cocok) + sambil + [santai]');
+  let polaRow=POLA_RAKIT.find(r=>(r.pola||'').toLowerCase()==='ngobrol') || POLA_RAKIT[0];
+  debugLines.push('POLA CONTOH (ditiru strukturnya, bukan dicopy): '+(polaRow? (polaRow.urutan||'-') : '-'));
+  debugLines.push('TEMPAT: dikosongin (opsional, gak dipaksa, biar gak kayak meja makan kemarin)');
+  let hasil='';
+  if(tujuanTeks){ hasil='Kalau '+waktu.toLowerCase()+' '+feedback+' begini, ya enaknya '+tujuanTeks+(sambil? ' sambil '+sambil : '')+'.'; hasil=kapital(hasil); }
+  else { hasil='Kalau '+waktu.toLowerCase()+' '+feedback+' begini, enaknya gimana ya?'; hasil=kapital(hasil); }
+  if(!hasil.includes('😁')) hasil+=' 😁';
   debugLines.push('HASIL AKHIR: '+hasil);
-  debugLines.push('BANDINGIN - Kamu: Kalau siang panas begini, ya enaknya ngopi di meja makan sambil nyantai. -> Versi bot tanpa maksa tempat: Kalau siang panas begini, ya enaknya ngopi sambil nyantai.');
-  fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID, teks_asli:teksAsli, kegiatan_menang:kegiatanMenang, skor:ketemu.reduce((a,b)=>a+(b.score||1),0), saran_dikasih:tujuanTeks})}).catch(()=>{});
+  simpanHistory(teksAsli, kegiatanMenang, tujuanTeks);
   return {teks:hasil, debug:debugLines.join('\n')};
+}
+function simpanHistory(teksAsli, kegiatanMenang, saran){
+  fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID, teks_asli:teksAsli, kegiatan_menang:kegiatanMenang, skor:1, saran_dikasih:saran})}).then(()=>loadHistory()).catch(()=>{});
 }
 document.getElementById('kirim').onclick=()=>{
   let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return;

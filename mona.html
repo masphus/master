@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4.3.6 - Sehari-hari</title>
+<title>BOT V4.4 - Mode Dokter</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -12,6 +12,7 @@ body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12p
 .bub{max-width:85%;padding:10px 12px;border-radius:14px;margin:6px 0;font-size:15px;line-height:1.5;white-space:pre-wrap}
 .me{background:#2563eb;color:#fff;margin-left:auto}
 .bot{background:#334155}
+.bot.darurat{background:#7f1d1d;border:1px solid #ef4444}
 .debug{display:none}
 input{width:100%;padding:13px;border-radius:12px;border:1px solid #334155;background:#020617;color:#fff;font-size:15px;box-sizing:border-box;margin-top:10px}
 button{width:100%;padding:13px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:700;font-size:16px;margin-top:8px}
@@ -21,7 +22,7 @@ small{color:#94a3b8;font-size:11px}
 </head>
 <body>
 <div class="top">
-<h3>BOT V4.3.6</h3>
+<h3>BOT V4.4 - Mode Dokter</h3>
 <button id="btnCopy" class="kecil" onclick="copyChat()">COPY</button>
 </div>
 <small id="status">Loading...</small>
@@ -74,7 +75,7 @@ async function loadHistory(){
   try{ let r=await fetch(URL+'/rest/v1/history?select=*&user_id=eq.'+encodeURIComponent(USER_ID)+'&order=created_at.desc&limit=3',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}}); let d=await r.json(); if(Array.isArray(d)) HISTORY=d.reverse(); }catch(e){ HISTORY=[]; }
 }
 loadDB();
-function tambah(t,c){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='bub '+c; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
+function tambah(t,c,extra){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='bub '+c+(extra?' '+extra:''); d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
 function tambahDebug(t){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='debug'; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
 function norm(s){ return (s||'').toLowerCase().replace(/[?!. ,]/g,' ').replace(/\s+/g,' ').trim(); }
 function normKeg(s){ return norm(s).replace(/\s+/g,'_').toUpperCase(); }
@@ -86,11 +87,9 @@ function daftarKegiatan(){
 function daftarWaktu(){
   let s=[]; let seen=new Set(); (DB.rekomendasi||[]).forEach(r=>{ let w=norm(r.waktu||''); if(w && !seen.has(w)){ seen.add(w); s.push({waktu:w, asli:r.waktu}); } }); return s;
 }
-// FIX V4.3.6-1: Urutin jam pake angkanya, bukan pake abjad nama kunci
 function waktuDariJam(){
   let jam=new Date().getHours(); let listWaktu=daftarWaktu();
   let kunciJam=Object.keys(KONTROL).filter(k=>k.startsWith('jam_'));
-  // urutin berdasarkan angka awal range: jam_pagi 0-11 -> 0, jam_siang 11-15 -> 11, dst
   kunciJam.sort((a,b)=>{
     let ra=String(KONTROL[a]||'0').split('-')[0]; let rb=String(KONTROL[b]||'0').split('-')[0];
     return Number(ra)-Number(rb);
@@ -128,7 +127,6 @@ function normalisasiWaktu(teksWaktu, keteranganWaktu){
   if(kata.length>1 && kata[0]===kata[1]) return kata[0];
   return teksWaktu;
 }
-// FIX V4.3.6-2: anget-anget == anget, seger-seger == seger, biar dobelnya ke-buang
 function akarKata(w){
   let nw = norm(w).replace(/-/g,' ').split(' ')[0] || '';
   return nw;
@@ -151,7 +149,7 @@ function buangDuplikat(alasan, sudahDisebut){
   return teks || alasan;
 }
 function jawab(teksAsli){
-  if(!DB_OK) return {teks:kontrol('teks_kosong')||'', debug:'DB belum OK'};
+  if(!DB_OK) return {teks:kontrol('teks_kosong')||'', debug:'DB belum OK', darurat:false};
   let teks=norm(teksAsli); let debug=['INPUT: '+teksAsli];
   let LEX=semuaLexicon(); let KEG_SET=daftarKegiatan();
   let tujuanBuang=norm(kontrol('tujuan_buang')); let tujuanLarang=norm(kontrol('tujuan_larang')); let tujuanWaktu=norm(kontrol('tujuan_waktu'));
@@ -183,6 +181,9 @@ function jawab(teksAsli){
     if(cands.length>1) debug.push('DUPLIKAT "'+t+'" -> pilih '+cands[0].keterangan+' dari '+cands.map(c=>c.keterangan+':'+c.skorFinal).join(', '));
   }
   debug.push('KETEMU: '+ketemuFinal.map(k=>k.teks+':'+k.tujuan+':'+k.keterangan).join(' | '));
+  // FIX V4.4 - MODE DOKTER: Kalau ada 1 aja tujuan darurat, DARURAT menang, jangan kalah sama BADAN
+  let adaDarurat = ketemuFinal.some(k=>k.tujuan==='darurat');
+  debug.push('ADA DARURAT: '+(adaDarurat? 'YA -> MODE DOKTER AKTIF' : 'TIDAK'));
   let skorKeg={}; let posisiKeg={};
   ketemuFinal.forEach(k=>{
     if(tujuanBuang && k.tujuan===tujuanBuang) return;
@@ -191,16 +192,30 @@ function jawab(teksAsli){
     skorKeg[kegCocok]=(skorKeg[kegCocok]||0)+(k.skorFinal||k.score||1);
     let pos=teks.indexOf(k.teks);
     if(pos>=0 && (posisiKeg[kegCocok]===undefined || pos<posisiKeg[kegCocok])) posisiKeg[kegCocok]=pos;
+    // Kalau tokennya darurat, kasih skor gede ke kegiatan DARURAT juga
+    if(k.tujuan==='darurat' && KEG_SET.has('DARURAT')){
+      skorKeg['DARURAT']=(skorKeg['DARURAT']||0)+10;
+      if(posisiKeg['DARURAT']===undefined || pos<posisiKeg['DARURAT']) posisiKeg['DARURAT']=pos;
+    }
   });
   let kegiatanList=Object.entries(skorKeg).sort((a,b)=>{
     let pa=posisiKeg[a[0]]??999, pb=posisiKeg[b[0]]??999;
     if(pa!==pb) return pa-pb;
     return b[1]-a[1];
   }).slice(0,maksKeg).map(e=>e[0]);
+  // Paksa DARURAT jadi nomor 1 kalau ada darurat
+  if(adaDarurat && kegiatanList.includes('DARURAT')){
+    kegiatanList = ['DARURAT', ...kegiatanList.filter(k=>k!=='DARURAT')].slice(0,maksKeg);
+  }
   let kegiatanMenang=kegiatanList[0]||'';
   debug.push('KEGIATAN LIST (urut ngomong): '+(kegiatanList.join(', ')||'(gak ada)'));
   let larangKata=new Set(ketemuFinal.filter(k=>tujuanLarang && k.tujuan===tujuanLarang).map(k=>k.teks));
   let feedback=ketemuFinal.filter(k=>daftarFeedback.includes(k.tujuan)).sort((a,b)=>(b.skorFinal||0)-(a.skorFinal||0))[0]?.teks||'';
+  // Kalau darurat, feedbacknya jangan cuma "capek", tapi keluhan daruratnya
+  if(adaDarurat){
+    let daruratToken = ketemuFinal.find(k=>k.tujuan==='darurat');
+    if(daruratToken) feedback = daruratToken.teks;
+  }
   let waktuRow=ketemuFinal.find(k=>tujuanWaktu && k.tujuan===tujuanWaktu);
   let waktuMentah=waktuRow? waktuRow.teks : (waktuDariFrasa || waktuDariJam());
   let waktu=normalisasiWaktu(waktuMentah, waktuRow? waktuRow.keterangan : '');
@@ -212,9 +227,14 @@ function jawab(teksAsli){
   debug.push('REKOMENDASI 2: '+(rek2? rek2.tempat+' | '+rek2.alasan : '(kosong)'));
   let namaPola=penutupRow? kontrol('pola_penutup') : (kegiatanList.length>=2? kontrol('pola_ganda') : (kegiatanMenang? kontrol('pola_default') : kontrol('pola_sapaan')));
   let polaRow=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm(namaPola));
-  if(!polaRow){ return {teks:kontrol('teks_gagal'), debug:debug.join('\n')+'\nPOLA GAK KETEMU: '+namaPola}; }
+  if(!polaRow){ return {teks:kontrol('teks_gagal'), debug:debug.join('\n')+'\nPOLA GAK KETEMU: '+namaPola, darurat:adaDarurat}; }
   let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
   let umpanArr=(DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || keteranganMengandung(r.kegiatan,kegiatanMenang)); if(!umpanArr.length) umpanArr=DB.pola_umpan_balik||[];
+  // Kalau darurat, umpan baliknya harus yang medis, bukan yang nongkrong
+  if(adaDarurat){
+    let umpanDarurat=(DB.pola_umpan_balik||[]).filter(r=>['DARURAT','VITAL','PASIEN'].includes(normKeg(r.kegiatan)));
+    if(umpanDarurat.length) umpanArr=umpanDarurat;
+  }
   let umpan=umpanArr.length? umpanArr[Math.floor(Math.random()*umpanArr.length)].pertanyaan||'' : '';
   let ajakan=(DB.pola_ajakan||[])[0]?.teks||'';
   let kerja2='', kamu2='';
@@ -237,8 +257,12 @@ function jawab(teksAsli){
   }
   let kamu1Bersih = rek1? buangDuplikat(rek1.alasan||'', [waktu, rek1.tempat||'', feedback]) : '';
   let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek1? rek1.tempat||'':'','KAMU':kamu1Bersih,'KERJA2':kerja2,'KAMU2':kamu2,'Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupRow? penutupRow.teks||'':''};
+  // Kalau darurat, AKU (waktu) gak usah ditampilin, langsung ke tindakan. Biar gak jadi "Sesak nafas, Malam, ..."
   let parts=[];
-  for(let u of urutan){ let v=(slot[u]||'').trim(); if(v) parts.push({kunci:u, teks:v}); }
+  for(let u of urutan){ 
+    if(adaDarurat && u==='AKU') continue;
+    let v=(slot[u]||'').trim(); if(v) parts.push({kunci:u, teks:v}); 
+  }
   let hasil='';
   parts.forEach((p,i)=>{
     hasil+=p.teks;
@@ -253,10 +277,10 @@ function jawab(teksAsli){
   hasil=kapital(hasil); if(!hasil) hasil=kontrol('teks_gagal');
   debug.push('POLA: '+polaRow.pola+' | URUTAN: '+polaRow.urutan);
   simpanHistory(teksAsli, kegiatanList.join('+')||kegiatanUmum, rek1? rek1.tempat||hasil : hasil);
-  return {teks:hasil, debug:debug.join('\n')};
+  return {teks:hasil, debug:debug.join('\n'), darurat:adaDarurat};
 }
 function simpanHistory(teksAsli,kegiatanMenang,saran){ fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID,teks_asli:teksAsli,kegiatan_menang:kegiatanMenang,skor:1,saran_dikasih:saran})}).then(()=>loadHistory()).catch(()=>{}); }
-document.getElementById('kirim').onclick=()=>{ let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return; tambah(t,'me'); inp.value=''; setTimeout(()=>{ let r=jawab(t); if(r.teks) tambah(r.teks,'bot'); tambahDebug('DEBUG:\n'+r.debug); },200); };
+document.getElementById('kirim').onclick=()=>{ let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return; tambah(t,'me'); inp.value=''; setTimeout(()=>{ let r=jawab(t); if(r.teks) tambah(r.teks,'bot', r.darurat? 'darurat':''); tambahDebug('DEBUG:\n'+r.debug); },200); };
 document.getElementById('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('kirim').click(); });
 </script>
 </body>

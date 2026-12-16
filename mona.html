@@ -113,7 +113,6 @@ function jawab(teksAsli){
     if(cands.length>1) debug.push('DUPLIKAT "'+t+'" -> pilih '+cands[0].keterangan+' dari '+cands.map(c=>c.keterangan+':'+c.skorFinal).join(', '));
   }
   debug.push('KETEMU: '+ketemuFinal.map(k=>k.teks+':'+k.tujuan+':'+k.keterangan).join(' | '));
-  // KEGIATAN LIST: ambil sampai maks_kegiatan, bukan cuma 1
   let skorKeg={};
   ketemuFinal.forEach(k=>{
     if(tujuanBuang && k.tujuan===tujuanBuang) return;
@@ -125,7 +124,6 @@ function jawab(teksAsli){
   let kegiatanMenang=kegiatanList[0]||'';
   debug.push('KEGIATAN LIST: '+(kegiatanList.join(', ')||'(gak ada)'));
   let larangKata=new Set(ketemuFinal.filter(k=>tujuanLarang && k.tujuan===tujuanLarang).map(k=>k.teks));
-  // Feedback hanya dari tujuan_feedback di kontrol, biar gak ngulang kata kerja
   let feedback=ketemuFinal.filter(k=>daftarFeedback.includes(k.tujuan)).sort((a,b)=>(b.skorFinal||0)-(a.skorFinal||0))[0]?.teks||'';
   let waktuRow=ketemuFinal.find(k=>tujuanWaktu && k.tujuan===tujuanWaktu);
   let waktu=waktuRow? waktuRow.teks : waktuDariJam();
@@ -135,13 +133,12 @@ function jawab(teksAsli){
   debug.push('REKOMENDASI 1: '+(rek1? rek1.tempat+' | '+rek1.alasan : '(kosong)'));
   debug.push('REKOMENDASI 2: '+(rek2? rek2.tempat+' | '+rek2.alasan : '(kosong)'));
   let namaPola=penutupRow? kontrol('pola_penutup') : (kegiatanList.length>=2? kontrol('pola_ganda') : (kegiatanMenang? kontrol('pola_default') : kontrol('pola_sapaan')));
-  let polaRow=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm(namaPola))||(DB.pola_rakit||[])[0];
-  if(!polaRow) return {teks:kontrol('teks_gagal'), debug:debug.join('\n')};
+  let polaRow=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm(namaPola));
+  if(!polaRow){ return {teks:kontrol('teks_gagal'), debug:debug.join('\n')+'\nPOLA GAK KETEMU: '+namaPola}; }
   let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
   let umpanArr=(DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || keteranganMengandung(r.kegiatan,kegiatanMenang)); if(!umpanArr.length) umpanArr=DB.pola_umpan_balik||[];
   let umpan=umpanArr.length? umpanArr[Math.floor(Math.random()*umpanArr.length)].pertanyaan||'' : '';
   let ajakan=(DB.pola_ajakan||[])[0]?.teks||'';
-  // KERJA2 nempel ke tempat pertama pakai penghubung dari kontrol
   let kerja2='', kamu2='';
   if(rek2){
     kerja2 = rek2.tempat||'';

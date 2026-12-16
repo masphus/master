@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4.3.5 - Tanpa Debug</title>
+<title>BOT V4.3.6 - Sehari-hari</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -21,7 +21,7 @@ small{color:#94a3b8;font-size:11px}
 </head>
 <body>
 <div class="top">
-<h3>BOT V4.3.5</h3>
+<h3>BOT V4.3.6</h3>
 <button id="btnCopy" class="kecil" onclick="copyChat()">COPY</button>
 </div>
 <small id="status">Loading...</small>
@@ -33,7 +33,6 @@ const URL = 'https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY = 'sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let USER_ID = localStorage.getItem('bot_user_id');
 if(!USER_ID){ USER_ID = 'user-' + Math.random().toString(36).slice(2,10); localStorage.setItem('bot_user_id', USER_ID); }
-// COPY di atas, debug selalu ikut ke-copy walau gak ditampilin
 function copyChat(){
   let teks='';
   let items = document.querySelectorAll('#chat > div');
@@ -87,9 +86,15 @@ function daftarKegiatan(){
 function daftarWaktu(){
   let s=[]; let seen=new Set(); (DB.rekomendasi||[]).forEach(r=>{ let w=norm(r.waktu||''); if(w && !seen.has(w)){ seen.add(w); s.push({waktu:w, asli:r.waktu}); } }); return s;
 }
+// FIX V4.3.6-1: Urutin jam pake angkanya, bukan pake abjad nama kunci
 function waktuDariJam(){
   let jam=new Date().getHours(); let listWaktu=daftarWaktu();
-  let kunciJam=Object.keys(KONTROL).filter(k=>k.startsWith('jam_')).sort();
+  let kunciJam=Object.keys(KONTROL).filter(k=>k.startsWith('jam_'));
+  // urutin berdasarkan angka awal range: jam_pagi 0-11 -> 0, jam_siang 11-15 -> 11, dst
+  kunciJam.sort((a,b)=>{
+    let ra=String(KONTROL[a]||'0').split('-')[0]; let rb=String(KONTROL[b]||'0').split('-')[0];
+    return Number(ra)-Number(rb);
+  });
   for(let i=0;i<kunciJam.length && i<listWaktu.length;i++){
     let range=String(KONTROL[kunciJam[i]]||'').split('-').map(x=>Number(x.trim()));
     if(range.length===2 && jam>=range[0] && jam<range[1]) return listWaktu[i].asli;
@@ -123,18 +128,23 @@ function normalisasiWaktu(teksWaktu, keteranganWaktu){
   if(kata.length>1 && kata[0]===kata[1]) return kata[0];
   return teksWaktu;
 }
+// FIX V4.3.6-2: anget-anget == anget, seger-seger == seger, biar dobelnya ke-buang
+function akarKata(w){
+  let nw = norm(w).replace(/-/g,' ').split(' ')[0] || '';
+  return nw;
+}
 function buangDuplikat(alasan, sudahDisebut){
   if(!alasan) return '';
   let kataSudah = new Set();
   (sudahDisebut||[]).forEach(s=>{
-    norm(s).split(' ').forEach(w=>{ if(w) kataSudah.add(w); });
+    norm(s).split(' ').forEach(w=>{ if(w) kataSudah.add(akarKata(w)); });
   });
   let kataJanganDibuang = new Set(['yang','enaknya','enak','buat','aja','deh','nih']);
   let hasil = (alasan||'').split(' ').filter(w=>{
     let nw = norm(w);
     if(!nw) return false;
     if(kataJanganDibuang.has(nw)) return true;
-    if(kataSudah.has(nw)) return false;
+    if(kataSudah.has(akarKata(w))) return false;
     return true;
   });
   let teks = hasil.join(' ').replace(/\s+/g,' ').trim();

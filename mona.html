@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4.9 - Chat Biasa Dulu, Baru Dokter</title>
+<title>BOT V4.10 - Buat USER</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -14,12 +14,11 @@ body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12p
 .bot{background:#334155}
 .bot.kuning{background:#713f12;border:1px solid #facc15;color:#fef9c3}
 .bot.darurat{background:#7f1d1d;border:1px solid #ef4444}
-.debug{background:#020617;color:#4ade80;padding:8px;border-radius:8px;font-size:11px;white-space:pre-wrap;margin:6px 0}
+.debug{font-size:11px;color:#94a3b8;white-space:pre-wrap;margin:6px 0}
 input{width:100%;padding:13px;border-radius:12px;border:1px solid #334155;background:#020617;color:#fff;font-size:15px;box-sizing:border-box;margin-top:10px}
 button{width:100%;padding:13px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:700;font-size:16px;margin-top:8px}
 button.kecil{width:auto;padding:8px 14px;font-size:12px;border-radius:8px;margin-top:0;background:#059669;white-space:nowrap}
 .callbox{margin-top:10px;background:#450a0a;border:1px solid #ef4444;border-radius:12px;padding:10px}
-.callbox p{margin:0 0 8px 0;font-size:13px}
 .callbox a{display:block;text-align:center;padding:12px;border-radius:10px;font-weight:700;text-decoration:none;margin-top:6px}
 .a-call{background:#dc2626;color:#fff}
 .a-wa{background:#16a34a;color:#fff}
@@ -29,12 +28,12 @@ small{color:#94a3b8;font-size:11px}
 </head>
 <body>
 <div class="top">
-<h3>BOT V4.9 - Chat Biasa Dulu</h3>
+<h3>BOT V4.10 - Buat USER</h3>
 <button id="btnCopy" class="kecil" onclick="copyChat()">COPY</button>
 </div>
 <small id="status">Loading...</small>
 <div id="chat"></div>
-<input id="inp">
+<input id="inp" placeholder="Chat aja..." />
 <button id="kirim">KIRIM</button>
 <script>
 const URL = 'https://msfzsebownnsrpyjusoc.supabase.co';
@@ -42,210 +41,192 @@ const KEY = 'sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let USER_ID = localStorage.getItem('bot_user_id');
 if(!USER_ID){ USER_ID = 'user-' + Math.random().toString(36).slice(2,10); localStorage.setItem('bot_user_id', USER_ID); }
 
-// TRIASE CUMA DI MEMORI, GAK DISIMPEN DI HP - BIAR GAK KEBAWA KE CHAT BARU
-let triase = {mode:"chat_biasa", step:0, gejala:"", konsumsi:"", obat:"", alergi:"", kondisi:""};
+// STATE TRIASE - hanya memori, bukan localStorage
+let TRIASE = { step: 0, data: [] };
+function resetTriase(){ TRIASE = { step: 0, data: [] }; }
 
 function copyChat(){
-  let teks=''; let items = document.querySelectorAll('#chat > div');
-  items.forEach(el=>{ if(el.classList.contains('bub')){ let siapa=el.classList.contains('me') ? 'KAMU' : 'BOT'; teks+=siapa+': '+el.textContent+'\n'; } else if(el.classList.contains('debug')){ teks+='\n'+el.textContent+'\n'; } else if(el.classList.contains('callbox')){ teks+='\n[CALLBOX] '+el.innerText+'\n'; } });
+  let teks=''; document.querySelectorAll('#chat > div').forEach(el=>{ if(el.classList.contains('bub')){ teks+=(el.classList.contains('me')?'KAMU':'BOT')+': '+el.textContent+'\n'; } else if(el.classList.contains('debug')){ teks+='\n'+el.textContent+'\n'; } });
   if(!teks) return; navigator.clipboard.writeText(teks).then(()=>{ let b=document.getElementById('btnCopy'); b.textContent='KE-COPY!'; setTimeout(()=>{b.textContent='COPY';},1500); });
 }
 const TABELS = ['kata_lexicon','frasa_lexicon','lexicon_darurat','lexicon_butuh','lexicon_serius','modifiers','aturan_sifat','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','rekomendasi','aturan_kontrol'];
 let DB = {}; let HISTORY = []; let DB_OK = false; let KONTROL = {};
 async function ambil(t){ try{ let semua=[], off=0; while(true){ let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+off,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}}); let d=await r.json(); if(!Array.isArray(d)) return semua; if(!d.length) break; semua=semua.concat(d); if(d.length<1000) break; off+=1000; } return semua; }catch(e){ return []; } }
-async function loadDB(){ for(let t of TABELS){ DB[t]=await ambil(t); } (DB.aturan_kontrol||[]).forEach(r=>{ if(r.kunci) KONTROL[r.kunci]=r.nilai; }); DB_OK = true; let jKata=(DB.kata_lexicon||[]).length, jFrasa=(DB.frasa_lexicon||[]).length; document.getElementById('status').textContent = (jKata===0 && jFrasa===0) ? 'DB GAGAL: kata=0 frasa=0' : 'DB OK: kata='+jKata+' frasa='+jFrasa+' | user: '+USER_ID; await loadHistory(); }
+async function loadDB(){ for(let t of TABELS){ DB[t]=await ambil(t); } (DB.aturan_kontrol||[]).forEach(r=>{ if(r.kunci) KONTROL[r.kunci]=r.nilai; }); DB_OK=true; let jKata=(DB.kata_lexicon||[]).length, jFrasa=(DB.frasa_lexicon||[]).length; document.getElementById('status').textContent=(jKata===0&&jFrasa===0)?(KONTROL['teks_kosong']||''):('DB OK: kata='+jKata+' frasa='+jFrasa+' | user: '+USER_ID); await loadHistory(); }
 async function loadHistory(){ try{ let r=await fetch(URL+'/rest/v1/history?select=*&user_id=eq.'+encodeURIComponent(USER_ID)+'&order=created_at.desc&limit=3',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}}); let d=await r.json(); if(Array.isArray(d)) HISTORY=d.reverse(); }catch(e){ HISTORY=[]; } }
 loadDB();
 function tambah(t,c,extra){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='bub '+c+(extra?' '+extra:''); d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; return d; }
 function tambahDebug(t){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='debug'; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
-function tambahCallBox(td){
-  let nomor = KONTROL['nomor_darurat']||'119';
-  let menit = Number(KONTROL['waktu_tunggu_medis']||5);
-  let ch=document.getElementById('chat');
-  let box=document.createElement('div'); box.className='callbox';
-  let pesanWA = encodeURIComponent('BUTUH BANTUAN\nGejala: '+td.gejala+'\nMakan/minum: '+td.konsumsi+'\nObat: '+td.obat+'\nAlergi: '+td.alergi+'\nKondisi: '+td.kondisi);
-  box.innerHTML = '<p>Kalau <b>'+menit+' menit</b> gak mendingan, hubungi team medis.<br><b>GRATIS, gak perlu pulsa, 24 jam.</b><br>Sisa waktu: <span class="timer" id="timerText">'+String(menit).padStart(2,'0')+':00</span></p><a class="a-call" href="tel:'+nomor+'">📞 HUBUNGI '+nomor+' - GRATIS</a><a class="a-wa" href="https://wa.me/6281234567890?text='+pesanWA+'" target="_blank">💬 KIRIM KE WA (isi otomatis)</a>';
+function tambahCallBox(data){
+  let nomor=KONTROL['nomor_darurat']||'';
+  let menit=Number(KONTROL['waktu_tunggu_medis']||5);
+  let ch=document.getElementById('chat'); let box=document.createElement('div'); box.className='callbox';
+  let pesan=encodeURIComponent(data.map(d=>d.teks).join(' | '));
+  box.innerHTML='<p><span class="timer" id="timerText">'+String(menit).padStart(2,'0')+':00</span></p><a class="a-call" href="tel:'+nomor+'">'+nomor+'</a><a class="a-wa" href="https://wa.me/6281234567890?text='+pesan+'" target="_blank">WA</a>';
   ch.appendChild(box); ch.scrollTop=ch.scrollHeight;
-  let sisa = menit*60; let el=document.getElementById('timerText');
-  let iv=setInterval(()=>{ sisa--; if(sisa<=0){ clearInterval(iv); if(el) el.textContent='00:00 - SEGERA HUBUNGI '+nomor; return; } let m=Math.floor(sisa/60), s=sisa%60; if(el) el.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
+  let sisa=menit*60; let el=document.getElementById('timerText');
+  let iv=setInterval(()=>{ sisa--; if(sisa<=0){ clearInterval(iv); if(el) el.textContent='00:00'; return; } let m=Math.floor(sisa/60), s=sisa%60; if(el) el.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
 }
 function norm(s){ return (s||'').toLowerCase().replace(/[?!. ,]/g,' ').replace(/\s+/g,' ').trim(); }
+function normKeg(s){ return norm(s).replace(/\s+/g,'_').toUpperCase(); }
+function kapital(s){ s=(s||'').trim(); return s.charAt(0).toUpperCase()+s.slice(1); }
+function kontrol(k){ return KONTROL[k]||''; }
 
-// ===== PERANGKAI KATA - BUKAN NEMPEL TEMPLATE =====
-function acak(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
-function rangkaiTanyaKenapaPusing(){
-  return acak([
-    "Pusing kenapa emangnya? Kerjaan numpuk ya? Atau ada urusan yang belum beres?",
-    "Pusingnya karena mikirin apa? Kerjaan? Atau badan lagi gak enak?",
-    "Waduh pusing, gara-gara apa? Kecapean mikir? Atau badan mulai gak enak?"
-  ]);
+// SEMUA LEXICON - tanpa bedain kata keras, semua dari DB
+function semuaLexicon(){
+  let out=[]; const map=[['kata_lexicon','kata'],['frasa_lexicon','frasa'],['lexicon_darurat','kata'],['lexicon_butuh','kata'],['lexicon_serius','kata']];
+  for(let [tabel,kolom] of map){ (DB[tabel]||[]).forEach(r=>{
+    let teks=norm(r[kolom]||''); if(!teks) return;
+    // jenis = keterangan di DB. Ini yang jadi rumus: KERJA / TEMPAT / IMBUHAN / WAKTU / SIFAT dll, bukan kata-nya
+    // pusing / pening / puyeng akan ketemu sama di sini karena keterangan-nya sama
+    out.push({teks, tujuan:norm(r.tujuan||''), score:Number(r.score||1), jenis:normKeg(r.keterangan||''), keterangan:normKeg(r.keterangan||''), tabel});
+  }); } return out;
 }
-function rangkaiTanyaIzinDokter(){
-  return acak([
-    "Oh, ini kayaknya sakit beneran ya? Boleh gue tanya lebih lanjut soal badannya?",
-    "Kedengerannya kayak sakit badan nih, bukan cuma capek mikir. Boleh gue tanya-tanya dikit?",
-    "Kalau udah ada badan panas sama mual gitu, kita cek bareng ya? Gue tanya dikit-dikit."
-  ]);
+// MODIFIER - efek dari DB, format +2 / -1
+function hitungBonus(teks){
+  let bonus=0;
+  (DB.modifiers||[]).forEach(m=>{ let k=norm(m.kata||''); if(k && (' '+teks+' ').includes(' '+k+' ')){ let mm=String(m.efek||'').trim().match(/^([+-])\s*(\d+)/); if(mm) bonus+=(mm[1]==='-'?-1:1)*Number(mm[2]); } });
+  return bonus;
 }
-function rangkaiTanyaMakan(){
-  return acak([
-    "Tadi udah makan atau minum apa?",
-    "Terakhir makan apa? Minum apa?",
-    "Udah makan belum tadi? Minumnya apa?"
-  ]);
+// CARI LEXICON YANG KETEMU DI INPUT
+function cariKetemu(teks, LEX){
+  let sisa=' '+teks+' '; let ketemu=[];
+  let frasaSorted=LEX.filter(x=>x.teks.includes(' ')).sort((a,b)=>b.teks.split(' ').length-a.teks.split(' ').length);
+  for(let f of frasaSorted){ if(sisa.includes(' '+f.teks+' ')){ ketemu.push({...f}); sisa=sisa.replaceAll(' '+f.teks+' ',' ').replace(/\s+/g,' ').trim(); sisa=' '+sisa+' '; } }
+  let tokens=norm(sisa).split(/\s+/).filter(Boolean);
+  tokens.forEach(t=>{ let c=LEX.filter(x=>x.teks===t && !x.teks.includes(' ')); if(c.length){ c.sort((a,b)=>b.score-a.score); ketemu.push({...c[0]}); } });
+  return ketemu;
 }
-function rangkaiTanyaObat(){
-  return acak([
-    "Udah minum obat apa? Kalau belum bilang aja belum.",
-    "Sebelumnya udah minum apa-apa belum?",
-    "Ada obat yang udah diminum?"
-  ]);
+// NILAI RUMUS: pola_rakit.urutan = daftar JENIS, misal KERJA,TEMPAT,IMBUHAN
+// Skor rumus = jumlah skor kata yang jenis-nya masuk rumus + bonus modifier
+function nilaiRumus(polaRow, ketemu, bonus){
+  let jenisList=(polaRow.urutan||'').split(',').map(s=>normKeg(s.trim())).filter(Boolean);
+  if(!jenisList.length) return { skor:0, cocok:0, terpakai:[] };
+  let terpakai=[]; let skor=0;
+  jenisList.forEach(jenis=>{
+    // cari kata yang jenis-nya sama dengan jenis di rumus, atau keterangan-nya mengandung jenis itu
+    let calon=ketemu.filter(k=>k.jenis===jenis || k.jenis.includes(jenis) || jenis.includes(k.jenis));
+    if(calon.length){ calon.sort((a,b)=>b.score-a.score); terpakai.push(calon[0]); skor+=calon[0].score; }
+  });
+  // bonus konteks: kalau ada 2+ kata dengan jenis sama, tambah
+  let countJenis={}; ketemu.forEach(k=>{ countJenis[k.jenis]=(countJenis[k.jenis]||0)+1; });
+  Object.values(countJenis).forEach(v=>{ if(v>1) skor+=2; });
+  skor+=bonus;
+  return { skor, cocok: terpakai.length, terpakai };
 }
-function rangkaiTanyaAlergi(){
-  return acak([
-    "Ngomong-ngomong, ada alergi apa? Alergi obat atau makanan?",
-    "Ada alergi gak? Soalnya ngaruh ke obat.",
-    "Biar aman, alerginya apa aja?"
-  ]);
+// RAKIT KALIMAT DARI RUMUS: ambil kata terbaik per jenis, susun sesuai urutan rumus
+// Bukan nempel kalimat jadi dari rekomendasi. Kalimat dirakit dari kata.
+function rakitDariRumus(polaRow, ketemu, cadangan){
+  let jenisList=(polaRow.urutan||'').split(',').map(s=>normKeg(s.trim())).filter(Boolean);
+  let parts=[];
+  jenisList.forEach(jenis=>{
+    let dariKetemu=ketemu.filter(k=>k.jenis===jenis || k.jenis.includes(jenis) || jenis.includes(k.jenis));
+    if(dariKetemu.length){ dariKetemu.sort((a,b)=>b.score-a.score); parts.push(dariKetemu[0].teks); return; }
+    // kalau di input gak ada, ambil dari cadangan (rekomendasi / umpan balik yang jenis-nya sama)
+    let dariCadangan=(cadangan||[]).filter(k=>k.jenis===jenis || k.jenis.includes(jenis) || jenis.includes(k.jenis));
+    if(dariCadangan.length){ dariCadangan.sort((a,b)=>b.score-a.score); parts.push(dariCadangan[0].teks); }
+  });
+  if(!parts.length) return '';
+  let hasil=parts.join(' ');
+  return kapital(hasil);
 }
-function rangkaiTanyaKondisi(){
-  return acak([
-    "Ada maag, asma, hamil, atau yang lain gak?",
-    "Punya riwayat maag atau asma gak? Lagi hamil gak?",
-    "Ada kondisi khusus gak? Kayak maag, asma, hamil?"
-  ]);
+// CADANGAN KATA DARI REKOMENDASI + UMPAN BALIK, dipecah jadi kata, bukan kalimat jadi
+function cadanganKata(){
+  let out=[];
+  (DB.rekomendasi||[]).forEach(r=>{
+    let teksGabung=norm((r.tempat||'')+' '+(r.alasan||''));
+    teksGabung.split(' ').filter(Boolean).forEach(w=>{
+      let lex=(semuaLexicon()).find(x=>x.teks===w);
+      if(lex) out.push(lex); else out.push({teks:w, tujuan:'', score:1, jenis:normKeg(r.kegiatan||''), keterangan:normKeg(r.kegiatan||'')});
+    });
+  });
+  (DB.pola_umpan_balik||[]).forEach(r=>{
+    norm(r.pertanyaan||'').split(' ').filter(Boolean).forEach(w=>{
+      let lex=(semuaLexicon()).find(x=>x.teks===w);
+      if(lex) out.push(lex);
+    });
+  });
+  return out;
 }
-
-// ===== PENENTU MODE - BACA KALIMAT UTUH DULU =====
-function cekTanda(teks){
-  let t = norm(teks);
-  let tandaBadan = /demam|badan panas|panas|mual|muntah|sesak|sesek|lemas|lemah|pingsan|diare|batuk|pilek|meriang|nyeri|perih|kram|kejang|sakit banget|sakit kepala|kepala sakit/.test(t);
-  let tandaDarurat = /tolong|sakit banget|gak kuat|nggak kuat|parah banget|darurat|ambulans|pingsan/.test(t);
-  let tandaPikiran = /kerjaan|kerja|urusan|masalah|rumit|numpuk|numuk|stres|stress|mikir|pikiran|capek mikir|puyeng mikir/.test(t);
-  // Racun itu langsung darurat, bukan chat biasa
-  let tandaRacun = /baygon|racun tikus|pembersih lantai|bensin|minum baygon/.test(t);
-  return {tandaBadan, tandaDarurat, tandaPikiran, tandaRacun};
-}
-
 function jawab(teksAsli){
-  if(!DB_OK) return {teks:'Bentar ya, lagi loading...', debug:'DB belum OK', darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
-  let teks=norm(teksAsli);
-  let debug=['INPUT: '+teksAsli, 'MODE SEBELUM: '+triase.mode];
+  if(!DB_OK) return {teks:kontrol('teks_kosong')||'', debug:'DB belum OK', darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
+  let teks=norm(teksAsli); let debug=['INPUT: '+teksAsli];
+  let LEX=semuaLexicon(); let bonus=hitungBonus(teks);
+  let ketemu=cariKetemu(teks, LEX);
+  debug.push('KETEMU: '+ketemu.map(k=>k.teks+'['+k.jenis+':'+k.score+']').join(', '));
+  let polaList=DB.pola_rakit||[];
+  // Pisah pola triase vs pola ngobrol dari kolom pola di DB. Pola triase ditandai di DB, bukan di script.
+  // Script baca: kalau pola diawali penanda triase dari kontrol, itu pola triase. Penandanya dari DB, bukan kata keras.
+  let penandaTriase=norm(kontrol('penanda_triase')||'triase');
+  let polaTriase=polaList.filter(p=>norm(p.pola||'').startsWith(penandaTriase));
+  let polaNgobrol=polaList.filter(p=>!norm(p.pola||'').startsWith(penandaTriase));
 
-  if(/udah baikan|udah mendingan|sudah baikan|udah sembuh|gak sakit lagi/.test(teks)){
-    triase = {mode:"chat_biasa", step:0, gejala:"", konsumsi:"", obat:"", alergi:"", kondisi:""};
-    return {teks:'Syukurlah kalau udah baikan. Istirahat dulu ya, minum air putih.', debug:'RESET - Balik ke chat biasa', darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
-  }
-
-  let cek = cekTanda(teksAsli);
-
-  // RACUN = LANGSUNG DARURAT, GAK LEWAT CHAT BIASA
-  if(cek.tandaRacun){
-    debug.push('TANDA: Racun -> Langsung DARURAT');
-    return {teks:'Itu bukan obat, itu racun. Jangan dimuntahin, jangan minum susu, bawa kemasannya. Langsung hubungi 119, gratis.', debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:{gejala:teksAsli, konsumsi:"-", obat:teksAsli, alergi:"-", kondisi:"-"}};
-  }
-
-  // ===== MODE CHAT BIASA =====
-  if(triase.mode === "chat_biasa"){
-    // Kalau cuma pusing / puyeng doang, tanpa tanda badan, tetep chat biasa
-    let cumaPusing = /pusing|puyeng|mumet|kepala/.test(teks) && !cek.tandaBadan && !cek.tandaDarurat;
-    if(cumaPusing){
-      debug.push('ARAH: Pusing doang, belum ada tanda badan -> Tetep CHAT BIASA');
-      return {teks:rangkaiTanyaKenapaPusing(), debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
-    }
-    // Kalau ada tanda pikiran, tetep chat biasa
-    if(cek.tandaPikiran && !cek.tandaBadan && !cek.tandaDarurat){
-      debug.push('ARAH: Pusing pikiran -> Tetep CHAT BIASA');
-      return {teks:acak(["Waduh, kerjaan numpuk emang bikin puyeng. Yang paling numpuk yang mana? Ceritain aja.", "Urusan yang belum beres emang bikin kepala mumet. Yang mana yang paling kepikiran?"]), debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
-    }
-    // Kalau ada tanda badan / darurat, minta izin pindah ke dokter
-    if(cek.tandaBadan || cek.tandaDarurat){
-      triase.mode = "tanya_izin_dokter";
-      triase.gejala = teksAsli;
-      debug.push('ARAH: Ada tanda badan / darurat -> Minta izin pindah ke DOKTER');
-      return {teks:rangkaiTanyaIzinDokter(), debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
-    }
-    // Chat biasa lainnya - jangan pake template lama, jawab santai aja
-    debug.push('ARAH: Chat biasa');
-    return {teks:acak(["Oke, ceritain aja. Gue dengerin.", "Terus gimana? Ceritain aja pelan-pelan.", "Hmm, terus?"]), debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
-  }
-
-  // ===== TANYA IZIN DOKTER =====
-  if(triase.mode === "tanya_izin_dokter"){
-    if(/iya|boleh|oke|ya|lanjut/.test(teks)){
-      triase.mode = "dokter";
-      triase.step = 1;
-      debug.push('USER IZIN -> Pindah ke DOKTER, Step 1: Tanya makan');
-      return {teks:rangkaiTanyaMakan(), debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
-    }
-    if(/gak|tidak|nggak|ga /.test(teks)){
-      triase.mode = "chat_biasa";
-      debug.push('USER NOLAK -> Balik ke CHAT BIASA');
-      return {teks:'Oke, gak apa-apa. Kita ngobrol aja dulu. Yang bikin pusing tadi apa?', debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
-    }
-    // Kalau user langsung jawab gejala lagi, anggap izin
-    if(cek.tandaBadan){
-      triase.mode = "dokter"; triase.step = 1;
-      debug.push('USER LANGSUNG KASIH GEJALA -> Anggap izin, ke DOKTER');
-      return {teks:rangkaiTanyaMakan(), debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
-    }
-    return {teks:rangkaiTanyaIzinDokter(), debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
-  }
-
-  // ===== MODE DOKTER =====
-  if(triase.mode === "dokter"){
-    if(triase.step === 1){
-      triase.konsumsi = teksAsli; triase.step = 2;
-      debug.push('DOKTER Step 1->2, Makan='+teksAsli);
-      return {teks:rangkaiTanyaObat(), debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
-    }
-    if(triase.step === 2){
-      triase.obat = teksAsli; triase.step = 3;
-      debug.push('DOKTER Step 2->3, Obat='+teksAsli);
-      return {teks:rangkaiTanyaAlergi(), debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
-    }
-    if(triase.step === 3){
-      triase.alergi = teksAsli; triase.step = 4;
-      // Cek alergi vs obat - cuma kalau obatnya disebut jelas
-      let obatKecil = norm(triase.obat);
-      let alergiKecil = norm(triase.alergi);
-      if(obatKecil.includes("paracetamol") && alergiKecil.includes("paracetamol")){
-        debug.push('BAHAYA: Alergi paracetamol + minum paracetamol');
-        return {teks:'Kamu alergi paracetamol tapi udah minum paracetamol. Jangan minum lagi. Langsung hubungi 119, gratis.', debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:triase};
+  // === TRIASE: jalan pakai rumus, bukan pakai kalimat ===
+  // Kalau lagi di tengah triase, jawaban USER dihitung pakai rumus triase yang lagi jalan
+  if(TRIASE.step>0 && TRIASE.step<=polaTriase.length){
+    let polaJalan=polaTriase[TRIASE.step-1];
+    let nilai=nilaiRumus(polaJalan, ketemu, bonus);
+    TRIASE.data.push({step:TRIASE.step, teks:teksAsli, pola:polaJalan.pola, skor:nilai.skor});
+    debug.push('TRIASE STEP '+TRIASE.step+' RUMUS '+polaJalan.pola+' SKOR '+nilai.skor);
+    // Cek tolak: kalau rumus yang menang adalah pola penutup / larang dari DB
+    let tujuanLarang=norm(kontrol('tujuan_larang'));
+    let adaLarang=ketemu.some(k=>tujuanLarang && k.tujuan===tujuanLarang);
+    if(adaLarang){ resetTriase(); return {teks:rakitDariRumus(polaNgobrol[0]||polaList[0], ketemu, cadanganKata())||kontrol('teks_gagal'), debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null}; }
+    TRIASE.step++;
+    if(TRIASE.step>polaTriase.length){
+      // Semua langkah triase selesai. Hitung arah akhir dari semua data triase.
+      // Kalau total skor kelompok darurat menang, baru merah. Kalau enggak, kuning / ngobrol.
+      let totalSkor=TRIASE.data.reduce((a,d)=>a+d.skor,0);
+      let batas=Number(kontrol('batas_skor_darurat')||10)||10;
+      let dataSelesai=[...TRIASE.data];
+      resetTriase();
+      if(totalSkor>=batas){
+        // Merah: rakit kalimat dari rumus triase terakhir + tampilkan callbox paling terakhir
+        let hasil=rakitDariRumus(polaTriase[polaTriase.length-1], ketemu, cadanganKata())||kontrol('teks_gagal');
+        simpanHistory(teksAsli, kontrol('kegiatan_umum')||'', hasil);
+        return {teks:hasil, debug:debug.join('\n')+'\nTOTAL SKOR TRIASE='+totalSkor+' BATAS='+batas, darurat:true, kuning:false, triaseSelesai:true, triaseData:dataSelesai};
+      } else {
+        let hasil=rakitDariRumus(polaNgobrol[0]||polaList[0], ketemu, cadanganKata())||kontrol('teks_gagal');
+        simpanHistory(teksAsli, kontrol('kegiatan_umum')||'', hasil);
+        return {teks:hasil, debug:debug.join('\n')+'\nTOTAL SKOR TRIASE='+totalSkor+' BATAS='+batas, darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
       }
-      if(obatKecil.includes("ibuprofen") && alergiKecil.includes("ibuprofen")){
-        debug.push('BAHAYA: Alergi ibuprofen + minum ibuprofen');
-        return {teks:'Kamu alergi ibuprofen tapi udah minum ibuprofen. Jangan minum lagi. Langsung hubungi 119, gratis.', debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:triase};
-      }
-      debug.push('DOKTER Step 3->4, Alergi='+teksAsli);
-      return {teks:rangkaiTanyaKondisi(), debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
-    }
-    if(triase.step === 4){
-      triase.kondisi = teksAsli;
-      let kondisiKecil = norm(triase.kondisi);
-      let obatKecil = norm(triase.obat);
-      let bahaya = "";
-      if(obatKecil.includes("ibuprofen") && kondisiKecil.includes("maag")) bahaya = "Ibuprofen gak boleh buat yang punya maag, bisa bikin maag kambuh. Jangan minum lagi.";
-      if(obatKecil.includes("ibuprofen") && kondisiKecil.includes("hamil")) bahaya = "Ibuprofen gak boleh buat yang lagi hamil, bahaya buat bayi. Jangan minum lagi.";
-      if(obatKecil.includes("ibuprofen") && kondisiKecil.includes("asma")) bahaya = "Ibuprofen bisa bikin sesak kambuh buat yang punya asma. Jangan minum lagi.";
-      let ringkas = "Jadi keluhannya " + triase.gejala + ". Tadi makannya " + triase.konsumsi + ". Obatnya " + triase.obat + ". Alerginya " + triase.alergi + ". Kondisinya " + triase.kondisi + ".";
-      if(bahaya){
-        debug.push('BAHAYA: Obat vs Kondisi');
-        return {teks:bahaya + " " + ringkas + " Langsung hubungi 119, gratis.", debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:triase};
-      }
-      let gejalaKecil = norm(triase.gejala);
-      if(/sesak|sesek|pingsan|muntah|kejang/.test(gejalaKecil)){
-        debug.push('DOKTER SELESAI -> MERAH');
-        return {teks:ringkas + " Ini keliatannya gawat. Panggil ambulans sekarang, jangan ditunda. Hubungi 119, gratis. Gimana sekarang?", debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:triase};
-      }
-      debug.push('DOKTER SELESAI -> KUNING');
-      return {teks:ringkas + " Pantau dulu 5 menit. Kalau makin parah, langsung 119. Gimana sekarang?", debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:true, triaseData:triase};
+    } else {
+      // Masih ada langkah triase berikutnya: rakit pertanyaan berikutnya dari rumus berikutnya
+      // Bukan ambil kalimat jadi. Rakit dari kata.
+      let polaBerikutnya=polaTriase[TRIASE.step-1];
+      let pertanyaan=rakitDariRumus(polaBerikutnya, ketemu, cadanganKata())||kontrol('teks_gagal');
+      return {teks:pertanyaan, debug:debug.join('\n')+'\nNEXT RUMUS '+polaBerikutnya.pola, darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
     }
   }
 
-  return {teks:'Gimana sekarang?', debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
+  // === DETEKSI AWAL: apakah ini pemicu triase? ===
+  // Pemicu bukan 1 kata. Pemicu = ada rumus triase yang skornya menang di input ini.
+  // Contoh: pusing doang = skor rumus triase rendah, karena cuma 1 jenis ketemu. Jadi gak langsung triase.
+  // pusing + demam + mual = banyak jenis ketemu, skor rumus triase tinggi, baru masuk triase.
+  let nilaiTriase=polaTriase.map(p=>({pola:p, nilai:nilaiRumus(p, ketemu, bonus)})).sort((a,b)=>b.nilai.skor-a.nilai.skor);
+  let nilaiNgobrol=polaNgobrol.map(p=>({pola:p, nilai:nilaiRumus(p, ketemu, bonus)})).sort((a,b)=>b.nilai.skor-a.nilai.skor);
+  let skorTriaseTerbaik=nilaiTriase.length?nilaiTriase[0].nilai.skor:0;
+  let skorNgobrolTerbaik=nilaiNgobrol.length?nilaiNgobrol[0].nilai.skor:0;
+  debug.push('SKOR TRIASE TERBAIK='+skorTriaseTerbaik+' SKOR NGOBROL TERBAIK='+skorNgobrolTerbaik);
+  let batasMasukTriase=Number(kontrol('batas_masuk_triase')||12)||12;
+  if(polaTriase.length && skorTriaseTerbaik>=batasMasukTriase && skorTriaseTerbaik>skorNgobrolTerbaik){
+    // Masuk triase: mulai dari langkah pertama, rakit pertanyaan pertama dari rumus pertama
+    TRIASE.step=1; TRIASE.data=[{step:0, teks:teksAsli, pola:'MASUK', skor:skorTriaseTerbaik}];
+    let pertanyaanPertama=rakitDariRumus(polaTriase[0], ketemu, cadanganKata())||kontrol('teks_gagal');
+    return {teks:pertanyaanPertama, debug:debug.join('\n')+'\nMASUK TRIASE RUMUS '+polaTriase[0].pola, darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
+  }
+  // Kalau skor triase rendah, misal cuma pusing doang, jangan masuk triase. Lanjut ngobrol.
+  // === NGOBROL BIASA: pilih rumus ngobrol dengan skor tertinggi ===
+  let pemenang=nilaiNgobrol[0];
+  if(!pemenang || pemenang.nilai.cocok===0){
+    return {teks:kontrol('teks_gagal'), debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
+  }
+  let hasil=rakitDariRumus(pemenang.pola, ketemu, cadanganKata());
+  if(!hasil) hasil=kontrol('teks_gagal');
+  simpanHistory(teksAsli, pemenang.pola.pola||kontrol('kegiatan_umum')||'', hasil);
+  return {teks:hasil, debug:debug.join('\n')+'\nMENANG RUMUS '+pemenang.pola.pola+' SKOR '+pemenang.nilai.skor+' COCOK '+pemenang.nilai.cocok, darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
 }
-
+function simpanHistory(teksAsli,kegiatanMenang,saran){ fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID,teks_asli:teksAsli,kegiatan_menang:kegiatanMenang,skor:1,saran_dikasih:saran})}).then(()=>loadHistory()).catch(()=>{}); }
 document.getElementById('kirim').onclick=()=>{ let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return; tambah(t,'me'); inp.value=''; setTimeout(()=>{ let r=jawab(t); if(r.teks) tambah(r.teks,'bot', r.darurat? 'darurat' : (r.kuning? 'kuning':'')); if(r.triaseSelesai && r.triaseData){ tambahCallBox(r.triaseData); } tambahDebug('DEBUG:\n'+r.debug); },200); };
 document.getElementById('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('kirim').click(); });
 </script>

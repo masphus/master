@@ -3,74 +3,58 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4.3.2 - Debug Umpet + Copy</title>
+<title>BOT V4.3.5 - Tanpa Debug</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
-.top h3{margin:0;font-size:17px}
-#chat{height:52vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px;margin-top:10px}
+.top h3{margin:0;font-size:17px;flex:1}
+#chat{height:56vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px;margin-top:10px}
 .bub{max-width:85%;padding:10px 12px;border-radius:14px;margin:6px 0;font-size:15px;line-height:1.5;white-space:pre-wrap}
 .me{background:#2563eb;color:#fff;margin-left:auto}
 .bot{background:#334155}
-.debug{background:#020617;border:1px solid #334155;color:#94a3b8;font-size:11px;padding:8px;border-radius:8px;margin:6px 0;white-space:pre-wrap;display:none}
-.debug.show{display:block}
+.debug{display:none}
 input{width:100%;padding:13px;border-radius:12px;border:1px solid #334155;background:#020617;color:#fff;font-size:15px;box-sizing:border-box;margin-top:10px}
 button{width:100%;padding:13px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:700;font-size:16px;margin-top:8px}
-button.kecil{width:auto;padding:7px 10px;font-size:12px;border-radius:8px;margin-top:0;background:#334155}
-button.kecil.on{background:#f59e0b;color:#000}
-.row{display:flex;gap:8px;margin-top:8px}
-.row button{margin-top:0}
-.row button.ghost{background:#334155}
+button.kecil{width:auto;padding:8px 14px;font-size:12px;border-radius:8px;margin-top:0;background:#059669;white-space:nowrap}
 small{color:#94a3b8;font-size:11px}
 </style>
 </head>
 <body>
 <div class="top">
-<h3>BOT V4.3.2 - Susunan Rapi</h3>
-<button id="btnDebug" class="kecil" onclick="toggleDebug()">LIHAT DEBUG</button>
+<h3>BOT V4.3.5</h3>
+<button id="btnCopy" class="kecil" onclick="copyChat()">COPY</button>
 </div>
 <small id="status">Loading...</small>
 <div id="chat"></div>
 <input id="inp" placeholder="Chat aja..." />
-<div class="row">
 <button id="kirim">KIRIM</button>
-<button id="btnCopy" class="ghost">COPY CHAT</button>
-</div>
 <script>
 const URL = 'https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY = 'sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let USER_ID = localStorage.getItem('bot_user_id');
 if(!USER_ID){ USER_ID = 'user-' + Math.random().toString(36).slice(2,10); localStorage.setItem('bot_user_id', USER_ID); }
-let DEBUG_ON = false;
-function toggleDebug(){
-  DEBUG_ON = !DEBUG_ON;
-  document.querySelectorAll('.debug').forEach(d=>{ d.classList.toggle('show', DEBUG_ON); });
-  let b=document.getElementById('btnDebug');
-  b.textContent = DEBUG_ON ? 'UMPETIN DEBUG' : 'LIHAT DEBUG';
-  b.classList.toggle('on', DEBUG_ON);
-}
+// COPY di atas, debug selalu ikut ke-copy walau gak ditampilin
 function copyChat(){
   let teks='';
-  document.querySelectorAll('#chat .bub').forEach(b=>{
-    let siapa=b.classList.contains('me') ? 'KAMU' : 'BOT';
-    teks+=siapa+': '+b.textContent+'\n';
+  let items = document.querySelectorAll('#chat > div');
+  items.forEach(el=>{
+    if(el.classList.contains('bub')){
+      let siapa=el.classList.contains('me') ? 'KAMU' : 'BOT';
+      teks+=siapa+': '+el.textContent+'\n';
+    } else if(el.classList.contains('debug')){
+      teks+='\n'+el.textContent+'\n';
+    }
   });
-  // kalau debug lagi kebuka, ikut ke-copy juga
-  if(DEBUG_ON){
-    document.querySelectorAll('#chat .debug.show').forEach(d=>{ teks+='\n'+d.textContent+'\n'; });
-  }
   if(!teks) return;
   navigator.clipboard.writeText(teks).then(()=>{
     let btn=document.getElementById('btnCopy');
-    let lama=btn.textContent; btn.textContent='UDAH KE-COPY!';
+    let lama=btn.textContent; btn.textContent='KE-COPY!';
     setTimeout(()=>{ btn.textContent=lama; },1500);
   }).catch(()=>{
-    // fallback HP lama
     let ta=document.createElement('textarea'); ta.value=teks; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-    let btn=document.getElementById('btnCopy'); btn.textContent='UDAH KE-COPY!'; setTimeout(()=>{ btn.textContent='COPY CHAT'; },1500);
+    let btn=document.getElementById('btnCopy'); btn.textContent='KE-COPY!'; setTimeout(()=>{ btn.textContent='COPY'; },1500);
   });
 }
-document.getElementById('btnCopy').onclick=copyChat;
 const TABELS = ['kata_lexicon','frasa_lexicon','lexicon_darurat','lexicon_butuh','lexicon_serius','modifiers','aturan_sifat','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','rekomendasi','aturan_kontrol'];
 let DB = {}; let HISTORY = []; let DB_OK = false; let KONTROL = {};
 async function ambil(t){
@@ -92,7 +76,7 @@ async function loadHistory(){
 }
 loadDB();
 function tambah(t,c){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='bub '+c; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
-function tambahDebug(t){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='debug'+(DEBUG_ON?' show':''); d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
+function tambahDebug(t){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='debug'; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
 function norm(s){ return (s||'').toLowerCase().replace(/[?!. ,]/g,' ').replace(/\s+/g,' ').trim(); }
 function normKeg(s){ return norm(s).replace(/\s+/g,'_').toUpperCase(); }
 function kapital(s){ s=(s||'').trim(); return s.charAt(0).toUpperCase()+s.slice(1); }
@@ -138,6 +122,23 @@ function normalisasiWaktu(teksWaktu, keteranganWaktu){
   let kata = t.split(' ').filter(Boolean);
   if(kata.length>1 && kata[0]===kata[1]) return kata[0];
   return teksWaktu;
+}
+function buangDuplikat(alasan, sudahDisebut){
+  if(!alasan) return '';
+  let kataSudah = new Set();
+  (sudahDisebut||[]).forEach(s=>{
+    norm(s).split(' ').forEach(w=>{ if(w) kataSudah.add(w); });
+  });
+  let kataJanganDibuang = new Set(['yang','enaknya','enak','buat','aja','deh','nih']);
+  let hasil = (alasan||'').split(' ').filter(w=>{
+    let nw = norm(w);
+    if(!nw) return false;
+    if(kataJanganDibuang.has(nw)) return true;
+    if(kataSudah.has(nw)) return false;
+    return true;
+  });
+  let teks = hasil.join(' ').replace(/\s+/g,' ').trim();
+  return teks || alasan;
 }
 function jawab(teksAsli){
   if(!DB_OK) return {teks:kontrol('teks_kosong')||'', debug:'DB belum OK'};
@@ -221,9 +222,11 @@ function jawab(teksAsli){
     } else {
       debug.push('KERJA2 GAK NEMPEL (udah ada penghubung / tempat generik): '+kerja2);
     }
-    kamu2 = rek2.alasan||'';
+    kamu2 = buangDuplikat(rek2.alasan||'', [waktu, kerja2, feedback]);
+    debug.push('KAMU2 BERSIH: "'+(rek2.alasan||'')+'" -> "'+kamu2+'"');
   }
-  let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek1? rek1.tempat||'':'','KAMU':rek1? rek1.alasan||'':'','KERJA2':kerja2,'KAMU2':kamu2,'Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupRow? penutupRow.teks||'':''};
+  let kamu1Bersih = rek1? buangDuplikat(rek1.alasan||'', [waktu, rek1.tempat||'', feedback]) : '';
+  let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek1? rek1.tempat||'':'','KAMU':kamu1Bersih,'KERJA2':kerja2,'KAMU2':kamu2,'Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupRow? penutupRow.teks||'':''};
   let parts=[];
   for(let u of urutan){ let v=(slot[u]||'').trim(); if(v) parts.push({kunci:u, teks:v}); }
   let hasil='';
@@ -236,6 +239,7 @@ function jawab(teksAsli){
       else hasil+=' ';
     }
   });
+  hasil = hasil.split('. ').map(s=>kapital(s)).join('. ');
   hasil=kapital(hasil); if(!hasil) hasil=kontrol('teks_gagal');
   debug.push('POLA: '+polaRow.pola+' | URUTAN: '+polaRow.urutan);
   simpanHistory(teksAsli, kegiatanList.join('+')||kegiatanUmum, rek1? rek1.tempat||hasil : hasil);

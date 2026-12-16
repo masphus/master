@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4.1 - 0 Hardcore</title>
+<title>BOT V4.2 - Multi Pertanyaan</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 #chat{height:58vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px}
@@ -17,7 +17,7 @@ small{color:#94a3b8;font-size:11px}
 </style>
 </head>
 <body>
-<h3 style="margin:0">BOT V4.1 - Script Cuma Algoritma</h3>
+<h3 style="margin:0">BOT V4.2 - Script Cuma Algoritma</h3>
 <small id="status">Loading...</small>
 <div id="chat"></div>
 <input id="inp" placeholder="Chat aja..." />
@@ -53,7 +53,6 @@ function norm(s){ return (s||'').toLowerCase().replace(/[?!. ,]/g,' ').replace(/
 function normKeg(s){ return norm(s).replace(/\s+/g,'_').toUpperCase(); }
 function kapital(s){ s=(s||'').trim(); return s.charAt(0).toUpperCase()+s.slice(1); }
 function kontrol(kunci){ return KONTROL[kunci]||''; }
-// Semua nilai keputusan diambil dari KONTROL / DB, bukan ditulis di script
 function daftarKegiatan(){
   let s=new Set(); (DB.rekomendasi||[]).forEach(r=>{ if(r.kegiatan) s.add(normKeg(r.kegiatan)); }); (DB.pola_umpan_balik||[]).forEach(r=>{ if(r.kegiatan) s.add(normKeg(r.kegiatan)); }); return s;
 }
@@ -62,7 +61,6 @@ function daftarWaktu(){
 }
 function waktuDariJam(){
   let jam=new Date().getHours(); let listWaktu=daftarWaktu();
-  // Urutan jam diambil dari kontrol jam_*, urutan waktu diambil dari rekomendasi.waktu
   let kunciJam=Object.keys(KONTROL).filter(k=>k.startsWith('jam_')).sort();
   for(let i=0;i<kunciJam.length && i<listWaktu.length;i++){
     let range=String(KONTROL[kunciJam[i]]||'').split('-').map(x=>Number(x.trim()));
@@ -77,6 +75,15 @@ function semuaLexicon(){
   let out=[]; const map=[['kata_lexicon','kata'],['frasa_lexicon','frasa'],['lexicon_darurat','kata'],['lexicon_butuh','kata'],['lexicon_serius','kata']];
   for(let [tabel,kolom] of map){ (DB[tabel]||[]).forEach(r=>{ let teks=norm(r[kolom]||''); if(!teks) return; out.push({teks,tujuan:norm(r.tujuan||''),score:Number(r.score||1),keterangan:normKeg(r.keterangan||''),tabel}); }); }
   return out;
+}
+function cariRek(kegiatanMenang, waktu, larangKata, saranLalu){
+  let calonRek=(DB.rekomendasi||[]).filter(r=>{
+    if(kegiatanMenang && !keteranganMengandung(r.kegiatan,kegiatanMenang)) return false; if(!kegiatanMenang) return false;
+    let w=norm(r.waktu||''); if(w && w!==norm(waktu)) return false;
+    let tempatNorm=norm(r.tempat||''); for(let lk of larangKata){ if(lk && tempatNorm.includes(lk)) return false; } if(saranLalu.has(tempatNorm)) return false; return true;
+  });
+  if(!calonRek.length) calonRek=(DB.rekomendasi||[]).filter(r=>keteranganMengandung(r.kegiatan,kegiatanMenang) && !norm(r.waktu||''));
+  return calonRek[Math.floor(Math.random()*calonRek.length)]||null;
 }
 function jawab(teksAsli){
   if(!DB_OK) return {teks:kontrol('teks_kosong')||'', debug:'DB belum OK'};
@@ -101,7 +108,6 @@ function jawab(teksAsli){
     if(cands.length>1) debug.push('DUPLIKAT "'+t+'" -> pilih '+cands[0].keterangan+' dari '+cands.map(c=>c.keterangan+':'+c.skorFinal).join(', '));
   }
   debug.push('KETEMU: '+ketemuFinal.map(k=>k.teks+':'+k.tujuan+':'+k.keterangan).join(' | '));
-  // Kegiatan: keterangan mengandung kegiatan dari DB, bukan ===
   let skorKeg={};
   ketemuFinal.forEach(k=>{
     if(tujuanBuang && k.tujuan===tujuanBuang) return;
@@ -109,21 +115,20 @@ function jawab(teksAsli){
     if(!kegCocok) return;
     skorKeg[kegCocok]=(skorKeg[kegCocok]||0)+(k.skorFinal||k.score||1);
   });
-  let kegiatanMenang=Object.entries(skorKeg).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';
-  debug.push('KEGIATAN: '+(kegiatanMenang||'(gak ada)'));
+  let urutanKeg=Object.entries(skorKeg).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+  let kegiatanMenang=urutanKeg[0]||'';
+  let kegiatanKedua=urutanKeg[1]||'';
+  debug.push('KEGIATAN: '+(kegiatanMenang||'(gak ada)')+' | KEGIATAN 2: '+(kegiatanKedua||'-'));
   let larangKata=new Set(ketemuFinal.filter(k=>tujuanLarang && k.tujuan===tujuanLarang).map(k=>k.teks));
   let feedback=ketemuFinal.filter(k=>k.tujuan!==tujuanBuang && k.tujuan!==tujuanWaktu).sort((a,b)=>(b.skorFinal||0)-(a.skorFinal||0))[0]?.teks||'';
   let waktuRow=ketemuFinal.find(k=>tujuanWaktu && k.tujuan===tujuanWaktu);
   let waktu=waktuRow? waktuRow.teks : waktuDariJam();
   let saranLalu=new Set(HISTORY.map(h=>norm(h.saran_dikasih||'')));
-  let calonRek=(DB.rekomendasi||[]).filter(r=>{
-    if(kegiatanMenang && !keteranganMengandung(r.kegiatan,kegiatanMenang)) return false; if(!kegiatanMenang) return false;
-    let w=norm(r.waktu||''); if(w && w!==norm(waktu)) return false;
-    let tempatNorm=norm(r.tempat||''); for(let lk of larangKata){ if(lk && tempatNorm.includes(lk)) return false; } if(saranLalu.has(tempatNorm)) return false; return true;
-  });
-  if(!calonRek.length) calonRek=(DB.rekomendasi||[]).filter(r=>keteranganMengandung(r.kegiatan,kegiatanMenang) && !norm(r.waktu||''));
-  let rek=calonRek[Math.floor(Math.random()*calonRek.length)]||null;
-  debug.push('REKOMENDASI: '+(rek? rek.tempat+' | '+rek.alasan : '(kosong)'));
+  let rek=cariRek(kegiatanMenang, waktu, larangKata, saranLalu);
+  let rek2=kegiatanKedua ? cariRek(kegiatanKedua, waktu, larangKata, saranLalu) : null;
+  if(rek2 && rek && norm(rek2.tempat)===norm(rek.tempat)) rek2=null;
+  debug.push('REKOMENDASI 1: '+(rek? rek.tempat+' | '+rek.alasan : '(kosong)'));
+  debug.push('REKOMENDASI 2: '+(rek2? rek2.tempat+' | '+rek2.alasan : '(kosong)'));
   let sifatRow=(DB.aturan_sifat||[]).find(r=>keteranganMengandung(r.kondisi_user,kegiatanMenang));
   let namaPola=penutupRow? kontrol('pola_penutup') : (kegiatanMenang? kontrol('pola_default') : kontrol('pola_sapaan'));
   let polaRow=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm(namaPola))||(DB.pola_rakit||[])[0];
@@ -131,10 +136,19 @@ function jawab(teksAsli){
   let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
   let umpanArr=(DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || keteranganMengandung(r.kegiatan,kegiatanMenang)); if(!umpanArr.length) umpanArr=DB.pola_umpan_balik||[];
   let umpan=umpanArr.length? umpanArr[Math.floor(Math.random()*umpanArr.length)].pertanyaan||'' : '';
+  let umpanArr2=kegiatanKedua ? (DB.pola_umpan_balik||[]).filter(r=>keteranganMengandung(r.kegiatan,kegiatanKedua)) : [];
+  let umpan2=umpanArr2.length? umpanArr2[Math.floor(Math.random()*umpanArr2.length)].pertanyaan||'' : '';
   let ajakan=(DB.pola_ajakan||[])[0]?.teks||'';
   let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek? rek.tempat||'':'','KAMU':rek? rek.alasan||'':'','Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupRow? penutupRow.teks||'':''};
   let hasil=urutan.map(u=>slot[u]||'').filter(Boolean).join(' ');
-  hasil=kapital(hasil); if(!hasil) hasil=kontrol('teks_gagal');
+  hasil=kapital(hasil);
+  if(rek2){
+    let kalimat2 = 'Atau ' + (umpan2 || ('mau ' + kegiatanKedua.toLowerCase() + ' juga?')) + ' ' + rek2.tempat + ' ' + (rek2.alasan||'');
+    kalimat2 = kalimat2.replace(/\s+/g,' ').trim();
+    kalimat2 = kalimat2.charAt(0).toUpperCase() + kalimat2.slice(1);
+    hasil = hasil + ' ' + kalimat2;
+  }
+  if(!hasil) hasil=kontrol('teks_gagal');
   debug.push('POLA: '+polaRow.pola+' | URUTAN: '+polaRow.urutan+' | SIFAT: '+(sifatRow? sifatRow.sifat_bot:'-'));
   simpanHistory(teksAsli, kegiatanMenang||kegiatanUmum, rek? rek.tempat||hasil : hasil);
   return {teks:hasil, debug:debug.join('\n')};

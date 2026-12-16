@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4 - DB V3 - 0 Hardcore</title>
+<title>BOT V4.1 - 0 Hardcore</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 #chat{height:58vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px}
@@ -17,7 +17,7 @@ small{color:#94a3b8;font-size:11px}
 </style>
 </head>
 <body>
-<h3 style="margin:0">BOT V4 - Script Cuma Algoritma</h3>
+<h3 style="margin:0">BOT V4.1 - Script Cuma Algoritma</h3>
 <small id="status">Loading...</small>
 <div id="chat"></div>
 <input id="inp" placeholder="Chat aja..." />
@@ -27,35 +27,24 @@ const URL = 'https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY = 'sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let USER_ID = localStorage.getItem('bot_user_id');
 if(!USER_ID){ USER_ID = 'user-' + Math.random().toString(36).slice(2,10); localStorage.setItem('bot_user_id', USER_ID); }
-const TABELS = ['kata_lexicon','frasa_lexicon','lexicon_darurat','lexicon_butuh','lexicon_serius','modifiers','aturan_sifat','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','rekomendasi','history'];
-let DB = {};
-let HISTORY = [];
-let DB_OK = false;
+const TABELS = ['kata_lexicon','frasa_lexicon','lexicon_darurat','lexicon_butuh','lexicon_serius','modifiers','aturan_sifat','pola_rakit','pola_ajakan','pola_penutup','pola_umpan_balik','rekomendasi','aturan_kontrol'];
+let DB = {}; let HISTORY = []; let DB_OK = false; let KONTROL = {};
 async function ambil(t){
-  try{
-    let semua=[], off=0;
-    while(true){
-      let r = await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+off,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
-      let d = await r.json(); if(!Array.isArray(d)) return semua;
-      if(!d.length) break; semua = semua.concat(d); if(d.length<1000) break; off+=1000;
-    }
-    return semua;
-  }catch(e){ return []; }
+  try{ let semua=[], off=0;
+    while(true){ let r=await fetch(URL+'/rest/v1/'+t+'?select=*&limit=1000&offset='+off,{headers:{apikey:KEY,Authorization:'Bearer '+KEY}}); let d=await r.json(); if(!Array.isArray(d)) return semua; if(!d.length) break; semua=semua.concat(d); if(d.length<1000) break; off+=1000; }
+    return semua; }catch(e){ return []; }
 }
 async function loadDB(){
-  for(let t of TABELS){
-    if(t==='history') continue;
-    DB[t] = await ambil(t);
-  }
+  for(let t of TABELS){ DB[t]=await ambil(t); }
+  (DB.aturan_kontrol||[]).forEach(r=>{ if(r.kunci) KONTROL[r.kunci]=r.nilai; });
   DB_OK = true;
-  document.getElementById('status').textContent = 'DB OK: kata='+(DB.kata_lexicon||[]).length+' frasa='+(DB.frasa_lexicon||[]).length+' | user: '+USER_ID;
+  let jKata=(DB.kata_lexicon||[]).length, jFrasa=(DB.frasa_lexicon||[]).length;
+  if(jKata===0 && jFrasa===0){ document.getElementById('status').textContent='DB GAGAL: kata=0 frasa=0 - cek URL / KEY / RLS'; }
+  else{ document.getElementById('status').textContent='DB OK: kata='+jKata+' frasa='+jFrasa+' | user: '+USER_ID; }
   await loadHistory();
 }
 async function loadHistory(){
-  try{
-    let r = await fetch(URL+'/rest/v1/history?select=*&user_id=eq.'+encodeURIComponent(USER_ID)+'&order=created_at.desc&limit=3',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}});
-    let d = await r.json(); if(Array.isArray(d)) HISTORY = d.reverse();
-  }catch(e){ HISTORY=[]; }
+  try{ let r=await fetch(URL+'/rest/v1/history?select=*&user_id=eq.'+encodeURIComponent(USER_ID)+'&order=created_at.desc&limit=3',{headers:{apikey:KEY,Authorization:'Bearer '+KEY}}); let d=await r.json(); if(Array.isArray(d)) HISTORY=d.reverse(); }catch(e){ HISTORY=[]; }
 }
 loadDB();
 function tambah(t,c){ let ch=document.getElementById('chat'); let d=document.createElement('div'); d.className='bub '+c; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
@@ -63,147 +52,95 @@ function tambahDebug(t){ let ch=document.getElementById('chat'); let d=document.
 function norm(s){ return (s||'').toLowerCase().replace(/[?!. ,]/g,' ').replace(/\s+/g,' ').trim(); }
 function normKeg(s){ return norm(s).replace(/\s+/g,'_').toUpperCase(); }
 function kapital(s){ s=(s||'').trim(); return s.charAt(0).toUpperCase()+s.slice(1); }
+function kontrol(kunci){ return KONTROL[kunci]||''; }
+// Semua nilai keputusan diambil dari KONTROL / DB, bukan ditulis di script
 function daftarKegiatan(){
-  let s = new Set();
-  (DB.rekomendasi||[]).forEach(r=>{ if(r.kegiatan) s.add(normKeg(r.kegiatan)); });
-  (DB.pola_umpan_balik||[]).forEach(r=>{ if(r.kegiatan) s.add(normKeg(r.kegiatan)); });
-  return s;
+  let s=new Set(); (DB.rekomendasi||[]).forEach(r=>{ if(r.kegiatan) s.add(normKeg(r.kegiatan)); }); (DB.pola_umpan_balik||[]).forEach(r=>{ if(r.kegiatan) s.add(normKeg(r.kegiatan)); }); return s;
+}
+function daftarWaktu(){
+  let s=[]; let seen=new Set(); (DB.rekomendasi||[]).forEach(r=>{ let w=norm(r.waktu||''); if(w && !seen.has(w)){ seen.add(w); s.push({waktu:w, asli:r.waktu}); } }); return s;
+}
+function waktuDariJam(){
+  let jam=new Date().getHours(); let listWaktu=daftarWaktu();
+  // Urutan jam diambil dari kontrol jam_*, urutan waktu diambil dari rekomendasi.waktu
+  let kunciJam=Object.keys(KONTROL).filter(k=>k.startsWith('jam_')).sort();
+  for(let i=0;i<kunciJam.length && i<listWaktu.length;i++){
+    let range=String(KONTROL[kunciJam[i]]||'').split('-').map(x=>Number(x.trim()));
+    if(range.length===2 && jam>=range[0] && jam<range[1]) return listWaktu[i].asli;
+  }
+  return listWaktu.length? listWaktu[0].asli : '';
+}
+function keteranganMengandung(keterangan, kegiatan){
+  let k=normKeg(keterangan), g=normKeg(kegiatan); if(!k||!g) return false; return k.includes(g)||g.includes(k);
 }
 function semuaLexicon(){
-  let out=[];
-  const map = [
-    ['kata_lexicon','kata'],['frasa_lexicon','frasa'],
-    ['lexicon_darurat','kata'],['lexicon_butuh','kata'],['lexicon_serius','kata']
-  ];
-  for(let [tabel, kolom] of map){
-    (DB[tabel]||[]).forEach(r=>{
-      let teks = norm(r[kolom]||''); if(!teks) return;
-      out.push({teks, tujuan:norm(r.tujuan||''), score:Number(r.score||1), keterangan:normKeg(r.keterangan||''), tabel});
-    });
-  }
+  let out=[]; const map=[['kata_lexicon','kata'],['frasa_lexicon','frasa'],['lexicon_darurat','kata'],['lexicon_butuh','kata'],['lexicon_serius','kata']];
+  for(let [tabel,kolom] of map){ (DB[tabel]||[]).forEach(r=>{ let teks=norm(r[kolom]||''); if(!teks) return; out.push({teks,tujuan:norm(r.tujuan||''),score:Number(r.score||1),keterangan:normKeg(r.keterangan||''),tabel}); }); }
   return out;
 }
-function cariModifiers(teksNorm){
-  let ketemu=[];
-  (DB.modifiers||[]).forEach(r=>{
-    let k = norm(r.kata||''); if(!k) return;
-    if((' '+teksNorm+' ').includes(' '+k+' ')) ketemu.push({kata:k, efek:String(r.efek||'')});
-  });
-  return ketemu;
-}
-function nilaiModifier(efek){
-  let m = String(efek).trim().match(/^([+-])\s*(\d+)/);
-  if(m) return (m[1]==='-'?-1:1)*Number(m[2]);
-  return 0;
-}
 function jawab(teksAsli){
-  if(!DB_OK) return {teks:'Maaf, database belum ke-load. Coba lagi sebentar.', debug:'DB belum OK'};
-  let teks = norm(teksAsli);
-  let debug = ['INPUT: '+teksAsli];
-  let LEX = semuaLexicon();
-  let KEG_SET = daftarKegiatan();
-  let penutupRow = (DB.pola_penutup||[]).find(r=>{ let k=norm(r.kondisi||''); return k && (' '+teks+' ').includes(' '+k+' '); });
-  let sisa = ' '+teks+' ';
-  let ketemu = [];
-  let frasaSorted = LEX.filter(x=>x.teks.includes(' ')).sort((a,b)=>b.teks.split(' ').length - a.teks.split(' ').length);
-  for(let f of frasaSorted){
-    if(sisa.includes(' '+f.teks+' ')){
-      ketemu.push({...f});
-      sisa = sisa.replaceAll(' '+f.teks+' ',' ').replace(/\s+/g,' ').trim(); sisa=' '+sisa+' ';
-    }
-  }
-  let sisaNorm = norm(sisa);
-  let tokens = sisaNorm.split(/\s+/).filter(Boolean);
-  let perToken = {};
-  tokens.forEach(t=>{
-    let cands = LEX.filter(x=>x.teks===t && !x.teks.includes(' '));
-    if(cands.length) perToken[t]=cands;
-  });
-  let konteksCount = {};
-  ketemu.forEach(k=>{ if(k.keterangan) konteksCount[k.keterangan]=(konteksCount[k.keterangan]||0)+1; });
-  Object.values(perToken).forEach(arr=>arr.forEach(c=>{ if(c.keterangan) konteksCount[c.keterangan]=(konteksCount[c.keterangan]||0)+1; }));
-  let historyKeg = HISTORY.length ? normKeg(HISTORY[HISTORY.length-1].kegiatan_menang||'') : '';
-  debug.push('HISTORY KEG: '+(historyKeg||'-'));
-  let modifiers = cariModifiers(teks);
-  let bonusMod = modifiers.reduce((a,m)=>a+nilaiModifier(m.efek),0);
-  debug.push('MODIFIERS: '+(modifiers.map(m=>m.kata+'='+m.efek).join(', ')||'-'));
-  let ketemuFinal = [...ketemu];
+  if(!DB_OK) return {teks:kontrol('teks_kosong')||'', debug:'DB belum OK'};
+  let teks=norm(teksAsli); let debug=['INPUT: '+teksAsli];
+  let LEX=semuaLexicon(); let KEG_SET=daftarKegiatan();
+  let tujuanBuang=norm(kontrol('tujuan_buang')); let tujuanLarang=norm(kontrol('tujuan_larang')); let tujuanWaktu=norm(kontrol('tujuan_waktu'));
+  let kegiatanUmum=kontrol('kegiatan_umum')||'';
+  let penutupRow=(DB.pola_penutup||[]).find(r=>{ let k=norm(r.kondisi||''); return k && (' '+teks+' ').includes(' '+k+' '); });
+  let sisa=' '+teks+' '; let ketemu=[];
+  let frasaSorted=LEX.filter(x=>x.teks.includes(' ')).sort((a,b)=>b.teks.split(' ').length-a.teks.split(' ').length);
+  for(let f of frasaSorted){ if(sisa.includes(' '+f.teks+' ')){ ketemu.push({...f}); sisa=sisa.replaceAll(' '+f.teks+' ',' ').replace(/\s+/g,' ').trim(); sisa=' '+sisa+' '; } }
+  let tokens=norm(sisa).split(/\s+/).filter(Boolean);
+  let perToken={}; tokens.forEach(t=>{ let c=LEX.filter(x=>x.teks===t && !x.teks.includes(' ')); if(c.length) perToken[t]=c; });
+  let konteksCount={}; ketemu.forEach(k=>{ if(k.keterangan) konteksCount[k.keterangan]=(konteksCount[k.keterangan]||0)+1; }); Object.values(perToken).forEach(arr=>arr.forEach(c=>{ if(c.keterangan) konteksCount[c.keterangan]=(konteksCount[c.keterangan]||0)+1; }));
+  let historyKeg=HISTORY.length? normKeg(HISTORY[HISTORY.length-1].kegiatan_menang||''):'';
+  let modifiers=(DB.modifiers||[]).filter(r=>{ let k=norm(r.kata||''); return k && (' '+teks+' ').includes(' '+k+' '); });
+  let bonusMod=modifiers.reduce((a,m)=>{ let mm=String(m.efek||'').trim().match(/^([+-])\s*(\d+)/); return a+(mm? (mm[1]==='-'?-1:1)*Number(mm[2]) : 0); },0);
+  let ketemuFinal=[...ketemu];
   for(let t in perToken){
-    let cands = perToken[t].map(c=>{
-      let skor = c.score;
-      if(konteksCount[c.keterangan] && konteksCount[c.keterangan]>1) skor += 2;
-      if(historyKeg && c.keterangan===historyKeg) skor += 1;
-      skor += bonusMod;
-      return {...c, skorFinal:skor};
-    });
-    cands.sort((a,b)=>b.skorFinal-a.skorFinal);
-    ketemuFinal.push(cands[0]);
-    if(cands.length>1) debug.push('DUPLIKAT "'+t+'" -> pilih '+cands[0].keterangan+' (skor '+cands[0].skorFinal+') dari '+cands.map(c=>c.keterangan+':'+c.skorFinal).join(', '));
+    let cands=perToken[t].map(c=>{ let skor=c.score; if(konteksCount[c.keterangan] && konteksCount[c.keterangan]>1) skor+=2; if(historyKeg && c.keterangan===historyKeg) skor+=1; skor+=bonusMod; return {...c,skorFinal:skor}; });
+    cands.sort((a,b)=>b.skorFinal-a.skorFinal); ketemuFinal.push(cands[0]);
+    if(cands.length>1) debug.push('DUPLIKAT "'+t+'" -> pilih '+cands[0].keterangan+' dari '+cands.map(c=>c.keterangan+':'+c.skorFinal).join(', '));
   }
   debug.push('KETEMU: '+ketemuFinal.map(k=>k.teks+':'+k.tujuan+':'+k.keterangan).join(' | '));
-  let skorKeg = {};
+  // Kegiatan: keterangan mengandung kegiatan dari DB, bukan ===
+  let skorKeg={};
   ketemuFinal.forEach(k=>{
-    if(k.tujuan==='buangan') return;
-    if(!KEG_SET.has(k.keterangan)) return;
-    skorKeg[k.keterangan]=(skorKeg[k.keterangan]||0)+(k.skorFinal||k.score||1);
+    if(tujuanBuang && k.tujuan===tujuanBuang) return;
+    let kegCocok=[...KEG_SET].find(g=>keteranganMengandung(k.keterangan,g));
+    if(!kegCocok) return;
+    skorKeg[kegCocok]=(skorKeg[kegCocok]||0)+(k.skorFinal||k.score||1);
   });
-  let kegiatanMenang = Object.entries(skorKeg).sort((a,b)=>b[1]-a[1])[0]?.[0] || '';
+  let kegiatanMenang=Object.entries(skorKeg).sort((a,b)=>b[1]-a[1])[0]?.[0]||'';
   debug.push('KEGIATAN: '+(kegiatanMenang||'(gak ada)'));
-  let larangKata = new Set(ketemuFinal.filter(k=>k.tujuan==='larang').map(k=>k.teks));
-  let feedback = ketemuFinal.filter(k=>k.tujuan==='sifat' || k.tujuan==='darurat' || k.tujuan==='serius' || k.tujuan==='butuh').sort((a,b)=>(b.skorFinal||0)-(a.skorFinal||0))[0]?.teks || '';
-  let waktuRow = ketemuFinal.find(k=>k.keterangan.startsWith('WAKTU'));
-  let waktu = waktuRow ? waktuRow.teks : '';
-  if(!waktu){ let jam=new Date().getHours(); waktu = jam<11?'pagi':jam<15?'siang':jam<18?'sore':'malam'; }
-  let saranLalu = new Set(HISTORY.map(h=>norm(h.saran_dikasih||'')));
-  let calonRek = (DB.rekomendasi||[]).filter(r=>{
-    if(kegiatanMenang && normKeg(r.kegiatan||'')!==kegiatanMenang) return false;
-    if(!kegiatanMenang) return false;
-    let w = norm(r.waktu||'');
-    if(w && w!==norm(waktu)) return false;
-    let tempatNorm = norm(r.tempat||'');
-    for(let lk of larangKata){ if(lk && tempatNorm.includes(lk)) return false; }
-    if(saranLalu.has(tempatNorm)) return false;
-    return true;
+  let larangKata=new Set(ketemuFinal.filter(k=>tujuanLarang && k.tujuan===tujuanLarang).map(k=>k.teks));
+  let feedback=ketemuFinal.filter(k=>k.tujuan!==tujuanBuang && k.tujuan!==tujuanWaktu).sort((a,b)=>(b.skorFinal||0)-(a.skorFinal||0))[0]?.teks||'';
+  let waktuRow=ketemuFinal.find(k=>tujuanWaktu && k.tujuan===tujuanWaktu);
+  let waktu=waktuRow? waktuRow.teks : waktuDariJam();
+  let saranLalu=new Set(HISTORY.map(h=>norm(h.saran_dikasih||'')));
+  let calonRek=(DB.rekomendasi||[]).filter(r=>{
+    if(kegiatanMenang && !keteranganMengandung(r.kegiatan,kegiatanMenang)) return false; if(!kegiatanMenang) return false;
+    let w=norm(r.waktu||''); if(w && w!==norm(waktu)) return false;
+    let tempatNorm=norm(r.tempat||''); for(let lk of larangKata){ if(lk && tempatNorm.includes(lk)) return false; } if(saranLalu.has(tempatNorm)) return false; return true;
   });
-  if(!calonRek.length) calonRek = (DB.rekomendasi||[]).filter(r=>normKeg(r.kegiatan||'')===kegiatanMenang && !norm(r.waktu||''));
-  let rek = calonRek[Math.floor(Math.random()*calonRek.length)] || null;
+  if(!calonRek.length) calonRek=(DB.rekomendasi||[]).filter(r=>keteranganMengandung(r.kegiatan,kegiatanMenang) && !norm(r.waktu||''));
+  let rek=calonRek[Math.floor(Math.random()*calonRek.length)]||null;
   debug.push('REKOMENDASI: '+(rek? rek.tempat+' | '+rek.alasan : '(kosong)'));
-  let sifatRow = (DB.aturan_sifat||[]).find(r=>normKeg(r.kondisi_user||'')===kegiatanMenang) || (DB.aturan_sifat||[]).find(r=>normKeg(r.kondisi_user||'')===normKeg(feedback));
-  let sifatBot = sifatRow ? sifatRow.sifat_bot : '';
-  let namaPola = penutupRow ? 'penutup' : (kegiatanMenang ? 'ngobrol' : 'sapaan');
-  let polaRow = (DB.pola_rakit||[]).find(p=>norm(p.pola||'')===namaPola) || (DB.pola_rakit||[])[0];
-  if(!polaRow) return {teks:feedback||'Hmm?', debug:debug.join('\n')};
-  let urutan = (polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
-  let umpanRow = (DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || normKeg(r.kegiatan||'')===kegiatanMenang);
-  if(!umpanRow.length) umpanRow = DB.pola_umpan_balik||[];
-  let umpan = umpanRow.length ? umpanRow[Math.floor(Math.random()*umpanRow.length)].pertanyaan||'' : '';
-  let ajakanRow = (DB.pola_ajakan||[])[0];
-  let ajakan = ajakanRow ? ajakanRow.teks||'' : '';
-  let slot = {
-    'Feedback': feedback,
-    'AKU': waktu,
-    'KERJA': rek ? rek.tempat||'' : '',
-    'KAMU': rek ? rek.alasan||'' : '',
-    'Umpan balik': umpan,
-    'Ajakan': ajakan,
-    'Penutup': penutupRow ? penutupRow.teks||'' : ''
-  };
-  let hasil = urutan.map(u=>slot[u]||'').filter(Boolean).join(' ');
-  if(sifatBot && !hasil.includes(sifatBot)) hasil = hasil;
-  hasil = kapital(hasil);
-  if(!hasil) hasil = feedback || 'Hmm?';
-  debug.push('POLA: '+polaRow.pola+' | URUTAN: '+polaRow.urutan+' | SIFAT: '+(sifatBot||'-'));
-  simpanHistory(teksAsli, kegiatanMenang||'UMUM', rek? rek.tempat||hasil : hasil);
+  let sifatRow=(DB.aturan_sifat||[]).find(r=>keteranganMengandung(r.kondisi_user,kegiatanMenang));
+  let namaPola=penutupRow? kontrol('pola_penutup') : (kegiatanMenang? kontrol('pola_default') : kontrol('pola_sapaan'));
+  let polaRow=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm(namaPola))||(DB.pola_rakit||[])[0];
+  if(!polaRow) return {teks:kontrol('teks_gagal'), debug:debug.join('\n')};
+  let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
+  let umpanArr=(DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || keteranganMengandung(r.kegiatan,kegiatanMenang)); if(!umpanArr.length) umpanArr=DB.pola_umpan_balik||[];
+  let umpan=umpanArr.length? umpanArr[Math.floor(Math.random()*umpanArr.length)].pertanyaan||'' : '';
+  let ajakan=(DB.pola_ajakan||[])[0]?.teks||'';
+  let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek? rek.tempat||'':'','KAMU':rek? rek.alasan||'':'','Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupRow? penutupRow.teks||'':''};
+  let hasil=urutan.map(u=>slot[u]||'').filter(Boolean).join(' ');
+  hasil=kapital(hasil); if(!hasil) hasil=kontrol('teks_gagal');
+  debug.push('POLA: '+polaRow.pola+' | URUTAN: '+polaRow.urutan+' | SIFAT: '+(sifatRow? sifatRow.sifat_bot:'-'));
+  simpanHistory(teksAsli, kegiatanMenang||kegiatanUmum, rek? rek.tempat||hasil : hasil);
   return {teks:hasil, debug:debug.join('\n')};
 }
-function simpanHistory(teksAsli, kegiatanMenang, saran){
-  fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID, teks_asli:teksAsli, kegiatan_menang:kegiatanMenang, skor:1, saran_dikasih:saran})}).then(()=>loadHistory()).catch(()=>{});
-}
-document.getElementById('kirim').onclick=()=>{
-  let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return;
-  tambah(t,'me'); inp.value='';
-  setTimeout(()=>{ let r=jawab(t); if(r.teks) tambah(r.teks,'bot'); tambahDebug('DEBUG:\n'+r.debug); },200);
-};
+function simpanHistory(teksAsli,kegiatanMenang,saran){ fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID,teks_asli:teksAsli,kegiatan_menang:kegiatanMenang,skor:1,saran_dikasih:saran})}).then(()=>loadHistory()).catch(()=>{}); }
+document.getElementById('kirim').onclick=()=>{ let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return; tambah(t,'me'); inp.value=''; setTimeout(()=>{ let r=jawab(t); if(r.teks) tambah(r.teks,'bot'); tambahDebug('DEBUG:\n'+r.debug); },200); };
 document.getElementById('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('kirim').click(); });
 </script>
 </body>

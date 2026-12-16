@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4.4 - Mode Dokter</title>
+<title>BOT V4.5 - Kata Rapi</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -22,7 +22,7 @@ small{color:#94a3b8;font-size:11px}
 </head>
 <body>
 <div class="top">
-<h3>BOT V4.4 - Mode Dokter</h3>
+<h3>BOT V4.5</h3>
 <button id="btnCopy" class="kecil" onclick="copyChat()">COPY</button>
 </div>
 <small id="status">Loading...</small>
@@ -108,7 +108,7 @@ function semuaLexicon(){
   for(let [tabel,kolom] of map){ (DB[tabel]||[]).forEach(r=>{ let teks=norm(r[kolom]||''); if(!teks) return; out.push({teks,tujuan:norm(r.tujuan||''),score:Number(r.score||1),keterangan:normKeg(r.keterangan||''),tabel}); }); }
   return out;
 }
-function cariRekomendasi(kegiatanMenang, waktu, larangKata, saranLalu){
+function cariRekomendasi(kegiatanMenang, waktu, larangKata, saranLalu, teksInput){
   let calon=(DB.rekomendasi||[]).filter(r=>{
     if(!kegiatanMenang) return false;
     if(!keteranganMengandung(r.kegiatan,kegiatanMenang)) return false;
@@ -117,6 +117,15 @@ function cariRekomendasi(kegiatanMenang, waktu, larangKata, saranLalu){
   });
   if(!calon.length) calon=(DB.rekomendasi||[]).filter(r=>keteranganMengandung(r.kegiatan,kegiatanMenang) && !norm(r.waktu||''));
   if(!calon.length) return null;
+  // FIX V4.5-1: Kalau user udah nyebut tempat, itu yang dipilih duluan, jangan random
+  if(teksInput){
+    let teksN = norm(teksInput);
+    let cocok = calon.filter(r=>{
+      let tempatKata = norm(r.tempat||'').split(' ').filter(w=>w && w!=='yang' && w!=='di' && w!=='sekitar' && w!=='aja' && w!=='dulu');
+      return tempatKata.some(tk=>tk.length>=3 && teksN.includes(tk));
+    });
+    if(cocok.length) return cocok[Math.floor(Math.random()*cocok.length)];
+  }
   return calon[Math.floor(Math.random()*calon.length)];
 }
 function normalisasiWaktu(teksWaktu, keteranganWaktu){
@@ -131,6 +140,7 @@ function akarKata(w){
   let nw = norm(w).replace(/-/g,' ').split(' ')[0] || '';
   return nw;
 }
+// FIX V4.5-2: Jangan buang kata kalau sebelumnya ada "udah", "sudah", "masih" - itu 1 paket
 function buangDuplikat(alasan, sudahDisebut){
   if(!alasan) return '';
   let kataSudah = new Set();
@@ -138,10 +148,15 @@ function buangDuplikat(alasan, sudahDisebut){
     norm(s).split(' ').forEach(w=>{ if(w) kataSudah.add(akarKata(w)); });
   });
   let kataJanganDibuang = new Set(['yang','enaknya','enak','buat','aja','deh','nih']);
-  let hasil = (alasan||'').split(' ').filter(w=>{
+  let kataPengikat = new Set(['udah','sudah','masih','lagi']);
+  let kataArr = (alasan||'').split(' ').filter(Boolean);
+  let hasil = kataArr.filter((w, idx)=>{
     let nw = norm(w);
     if(!nw) return false;
     if(kataJanganDibuang.has(nw)) return true;
+    // Kalau sebelumnya ada "udah / sudah / masih", jangan dibuang, itu 1 paket: "udah malam"
+    let prev = idx>0 ? norm(kataArr[idx-1]) : '';
+    if(kataPengikat.has(prev)) return true;
     if(kataSudah.has(akarKata(w))) return false;
     return true;
   });
@@ -158,6 +173,9 @@ function jawab(teksAsli){
   let daftarFeedback=String(kontrol('tujuan_feedback')||'').split(',').map(s=>norm(s.trim())).filter(Boolean);
   let penghubung=kontrol('penghubung_tempat')||'';
   let penutupRow=(DB.pola_penutup||[]).find(r=>{ let k=norm(r.kondisi||''); return k && (' '+teks+' ').includes(' '+k+' '); });
+  // FIX V4.5-3: Deteksi ajakan ikut / temenin
+  let adaAjakan = /ikut|temenin|temani|nemenin|bareng/.test(teks);
+  debug.push('ADA AJAKAN IKUT: '+(adaAjakan? 'YA' : 'TIDAK'));
   let sisa=' '+teks+' '; let ketemu=[];
   let frasaSorted=LEX.filter(x=>x.teks.includes(' ')).sort((a,b)=>b.teks.split(' ').length-a.teks.split(' ').length);
   let waktuDariFrasa='';
@@ -181,7 +199,6 @@ function jawab(teksAsli){
     if(cands.length>1) debug.push('DUPLIKAT "'+t+'" -> pilih '+cands[0].keterangan+' dari '+cands.map(c=>c.keterangan+':'+c.skorFinal).join(', '));
   }
   debug.push('KETEMU: '+ketemuFinal.map(k=>k.teks+':'+k.tujuan+':'+k.keterangan).join(' | '));
-  // FIX V4.4 - MODE DOKTER: Kalau ada 1 aja tujuan darurat, DARURAT menang, jangan kalah sama BADAN
   let adaDarurat = ketemuFinal.some(k=>k.tujuan==='darurat');
   debug.push('ADA DARURAT: '+(adaDarurat? 'YA -> MODE DOKTER AKTIF' : 'TIDAK'));
   let skorKeg={}; let posisiKeg={};
@@ -192,7 +209,6 @@ function jawab(teksAsli){
     skorKeg[kegCocok]=(skorKeg[kegCocok]||0)+(k.skorFinal||k.score||1);
     let pos=teks.indexOf(k.teks);
     if(pos>=0 && (posisiKeg[kegCocok]===undefined || pos<posisiKeg[kegCocok])) posisiKeg[kegCocok]=pos;
-    // Kalau tokennya darurat, kasih skor gede ke kegiatan DARURAT juga
     if(k.tujuan==='darurat' && KEG_SET.has('DARURAT')){
       skorKeg['DARURAT']=(skorKeg['DARURAT']||0)+10;
       if(posisiKeg['DARURAT']===undefined || pos<posisiKeg['DARURAT']) posisiKeg['DARURAT']=pos;
@@ -203,7 +219,6 @@ function jawab(teksAsli){
     if(pa!==pb) return pa-pb;
     return b[1]-a[1];
   }).slice(0,maksKeg).map(e=>e[0]);
-  // Paksa DARURAT jadi nomor 1 kalau ada darurat
   if(adaDarurat && kegiatanList.includes('DARURAT')){
     kegiatanList = ['DARURAT', ...kegiatanList.filter(k=>k!=='DARURAT')].slice(0,maksKeg);
   }
@@ -211,7 +226,6 @@ function jawab(teksAsli){
   debug.push('KEGIATAN LIST (urut ngomong): '+(kegiatanList.join(', ')||'(gak ada)'));
   let larangKata=new Set(ketemuFinal.filter(k=>tujuanLarang && k.tujuan===tujuanLarang).map(k=>k.teks));
   let feedback=ketemuFinal.filter(k=>daftarFeedback.includes(k.tujuan)).sort((a,b)=>(b.skorFinal||0)-(a.skorFinal||0))[0]?.teks||'';
-  // Kalau darurat, feedbacknya jangan cuma "capek", tapi keluhan daruratnya
   if(adaDarurat){
     let daruratToken = ketemuFinal.find(k=>k.tujuan==='darurat');
     if(daruratToken) feedback = daruratToken.teks;
@@ -221,8 +235,8 @@ function jawab(teksAsli){
   let waktu=normalisasiWaktu(waktuMentah, waktuRow? waktuRow.keterangan : '');
   debug.push('WAKTU: '+waktu+' (mentah: '+waktuMentah+', dari '+(waktuRow? 'kata langsung' : (waktuDariFrasa? 'dalam frasa' : 'jam HP'))+')');
   let saranLalu=new Set(HISTORY.map(h=>norm(h.saran_dikasih||'')));
-  let rek1=kegiatanList[0]? cariRekomendasi(kegiatanList[0], waktu, larangKata, saranLalu):null;
-  let rek2=kegiatanList[1]? cariRekomendasi(kegiatanList[1], waktu, larangKata, saranLalu):null;
+  let rek1=kegiatanList[0]? cariRekomendasi(kegiatanList[0], waktu, larangKata, saranLalu, teksAsli):null;
+  let rek2=kegiatanList[1]? cariRekomendasi(kegiatanList[1], waktu, larangKata, saranLalu, teksAsli):null;
   debug.push('REKOMENDASI 1: '+(rek1? rek1.tempat+' | '+rek1.alasan : '(kosong)'));
   debug.push('REKOMENDASI 2: '+(rek2? rek2.tempat+' | '+rek2.alasan : '(kosong)'));
   let namaPola=penutupRow? kontrol('pola_penutup') : (kegiatanList.length>=2? kontrol('pola_ganda') : (kegiatanMenang? kontrol('pola_default') : kontrol('pola_sapaan')));
@@ -230,7 +244,6 @@ function jawab(teksAsli){
   if(!polaRow){ return {teks:kontrol('teks_gagal'), debug:debug.join('\n')+'\nPOLA GAK KETEMU: '+namaPola, darurat:adaDarurat}; }
   let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
   let umpanArr=(DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || keteranganMengandung(r.kegiatan,kegiatanMenang)); if(!umpanArr.length) umpanArr=DB.pola_umpan_balik||[];
-  // Kalau darurat, umpan baliknya harus yang medis, bukan yang nongkrong
   if(adaDarurat){
     let umpanDarurat=(DB.pola_umpan_balik||[]).filter(r=>['DARURAT','VITAL','PASIEN'].includes(normKeg(r.kegiatan)));
     if(umpanDarurat.length) umpanArr=umpanDarurat;
@@ -257,7 +270,6 @@ function jawab(teksAsli){
   }
   let kamu1Bersih = rek1? buangDuplikat(rek1.alasan||'', [waktu, rek1.tempat||'', feedback]) : '';
   let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek1? rek1.tempat||'':'','KAMU':kamu1Bersih,'KERJA2':kerja2,'KAMU2':kamu2,'Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupRow? penutupRow.teks||'':''};
-  // Kalau darurat, AKU (waktu) gak usah ditampilin, langsung ke tindakan. Biar gak jadi "Sesak nafas, Malam, ..."
   let parts=[];
   for(let u of urutan){ 
     if(adaDarurat && u==='AKU') continue;
@@ -275,6 +287,10 @@ function jawab(teksAsli){
   });
   hasil = hasil.split('. ').map(s=>kapital(s)).join('. ');
   hasil=kapital(hasil); if(!hasil) hasil=kontrol('teks_gagal');
+  // Kalau diajak ikut, jawab dulu di depan
+  if(adaAjakan && !adaDarurat){
+    hasil = 'Ikut dong. ' + hasil;
+  }
   debug.push('POLA: '+polaRow.pola+' | URUTAN: '+polaRow.urutan);
   simpanHistory(teksAsli, kegiatanList.join('+')||kegiatanUmum, rek1? rek1.tempat||hasil : hasil);
   return {teks:hasil, debug:debug.join('\n'), darurat:adaDarurat};

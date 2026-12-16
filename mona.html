@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V4.2 - Jawaban Ganda</title>
+<title>BOT V4.3 - Susunan Rapi</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 #chat{height:58vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px}
@@ -17,7 +17,7 @@ small{color:#94a3b8;font-size:11px}
 </style>
 </head>
 <body>
-<h3 style="margin:0">BOT V4.2 - Script Cuma Algoritma</h3>
+<h3 style="margin:0">BOT V4.3 - Susunan Rapi</h3>
 <small id="status">Loading...</small>
 <div id="chat"></div>
 <input id="inp" placeholder="Chat aja..." />
@@ -99,7 +99,16 @@ function jawab(teksAsli){
   let penutupRow=(DB.pola_penutup||[]).find(r=>{ let k=norm(r.kondisi||''); return k && (' '+teks+' ').includes(' '+k+' '); });
   let sisa=' '+teks+' '; let ketemu=[];
   let frasaSorted=LEX.filter(x=>x.teks.includes(' ')).sort((a,b)=>b.teks.split(' ').length-a.teks.split(' ').length);
-  for(let f of frasaSorted){ if(sisa.includes(' '+f.teks+' ')){ ketemu.push({...f}); sisa=sisa.replaceAll(' '+f.teks+' ',' ').replace(/\s+/g,' ').trim(); sisa=' '+sisa+' '; } }
+  // FIX V4.3-1: Frasa jangan nelan kata waktu. Kalau frasa ada kata waktu di dalamnya, simpen juga sebagai waktu.
+  let waktuDariFrasa='';
+  for(let f of frasaSorted){ if(sisa.includes(' '+f.teks+' ')){ ketemu.push({...f}); 
+    // cek apakah di dalam frasa ini ada kata waktu
+    let kataDalamFrasa=f.teks.split(' ');
+    for(let kw of kataDalamFrasa){
+      let lexWaktu=LEX.find(x=>x.teks===kw && x.tujuan===tujuanWaktu);
+      if(lexWaktu && !waktuDariFrasa){ waktuDariFrasa=lexWaktu.teks; debug.push('WAKTU DARI DALAM FRASA "'+f.teks+'" -> '+waktuDariFrasa); }
+    }
+    sisa=sisa.replaceAll(' '+f.teks+' ',' ').replace(/\s+/g,' ').trim(); sisa=' '+sisa+' '; } }
   let tokens=norm(sisa).split(/\s+/).filter(Boolean);
   let perToken={}; tokens.forEach(t=>{ let c=LEX.filter(x=>x.teks===t && !x.teks.includes(' ')); if(c.length) perToken[t]=c; });
   let konteksCount={}; ketemu.forEach(k=>{ if(k.keterangan) konteksCount[k.keterangan]=(konteksCount[k.keterangan]||0)+1; }); Object.values(perToken).forEach(arr=>arr.forEach(c=>{ if(c.keterangan) konteksCount[c.keterangan]=(konteksCount[c.keterangan]||0)+1; }));
@@ -113,20 +122,30 @@ function jawab(teksAsli){
     if(cands.length>1) debug.push('DUPLIKAT "'+t+'" -> pilih '+cands[0].keterangan+' dari '+cands.map(c=>c.keterangan+':'+c.skorFinal).join(', '));
   }
   debug.push('KETEMU: '+ketemuFinal.map(k=>k.teks+':'+k.tujuan+':'+k.keterangan).join(' | '));
-  let skorKeg={};
+  let skorKeg={}; let posisiKeg={};
   ketemuFinal.forEach(k=>{
     if(tujuanBuang && k.tujuan===tujuanBuang) return;
     let kegCocok=[...KEG_SET].find(g=>keteranganMengandung(k.keterangan,g));
     if(!kegCocok) return;
     skorKeg[kegCocok]=(skorKeg[kegCocok]||0)+(k.skorFinal||k.score||1);
+    // FIX V4.3-3: Catat posisi pertama kegiatan ini muncul di kalimat
+    let pos=teks.indexOf(k.teks);
+    if(pos>=0 && (posisiKeg[kegCocok]===undefined || pos<posisiKeg[kegCocok])) posisiKeg[kegCocok]=pos;
   });
-  let kegiatanList=Object.entries(skorKeg).sort((a,b)=>b[1]-a[1]).slice(0,maksKeg).map(e=>e[0]);
+  // Urutkan kegiatan: yang muncul duluan di kalimat duluan, skor jadi tie-breaker
+  let kegiatanList=Object.entries(skorKeg).sort((a,b)=>{
+    let pa=posisiKeg[a[0]]??999, pb=posisiKeg[b[0]]??999;
+    if(pa!==pb) return pa-pb;
+    return b[1]-a[1];
+  }).slice(0,maksKeg).map(e=>e[0]);
   let kegiatanMenang=kegiatanList[0]||'';
-  debug.push('KEGIATAN LIST: '+(kegiatanList.join(', ')||'(gak ada)'));
+  debug.push('KEGIATAN LIST (urut ngomong): '+(kegiatanList.join(', ')||'(gak ada)'));
   let larangKata=new Set(ketemuFinal.filter(k=>tujuanLarang && k.tujuan===tujuanLarang).map(k=>k.teks));
   let feedback=ketemuFinal.filter(k=>daftarFeedback.includes(k.tujuan)).sort((a,b)=>(b.skorFinal||0)-(a.skorFinal||0))[0]?.teks||'';
   let waktuRow=ketemuFinal.find(k=>tujuanWaktu && k.tujuan===tujuanWaktu);
-  let waktu=waktuRow? waktuRow.teks : waktuDariJam();
+  // FIX V4.3-1: Prioritas waktu: 1. kata waktu langsung, 2. waktu dari dalam frasa, 3. jam HP
+  let waktu=waktuRow? waktuRow.teks : (waktuDariFrasa || waktuDariJam());
+  debug.push('WAKTU: '+waktu+' (dari '+(waktuRow? 'kata langsung' : (waktuDariFrasa? 'dalam frasa' : 'jam HP'))+')');
   let saranLalu=new Set(HISTORY.map(h=>norm(h.saran_dikasih||'')));
   let rek1=kegiatanList[0]? cariRekomendasi(kegiatanList[0], waktu, larangKata, saranLalu):null;
   let rek2=kegiatanList[1]? cariRekomendasi(kegiatanList[1], waktu, larangKata, saranLalu):null;
@@ -142,11 +161,34 @@ function jawab(teksAsli){
   let kerja2='', kamu2='';
   if(rek2){
     kerja2 = rek2.tempat||'';
-    if(rek1 && penghubung && kerja2) kerja2 = kerja2 + ' ' + penghubung + ' ' + (rek1.tempat||'');
+    // FIX V4.3-2: Jangan dobel penghubung, jangan tempel kalau tempat pertama generik
+    let tempat1=(rek1? rek1.tempat||'' : '');
+    let tempat2Norm=norm(kerja2);
+    let penghubungKata=norm(penghubung).split(' ');
+    let udahAdaPenghubung=penghubungKata.some(pk=>pk && tempat2Norm.includes(pk));
+    let tempat1Generik=norm(tempat1).startsWith('yang ') || norm(tempat1).includes('yang ');
+    if(rek1 && penghubung && kerja2 && !udahAdaPenghubung && !tempat1Generik){
+      kerja2 = kerja2 + ' ' + penghubung + ' ' + tempat1;
+      debug.push('KERJA2 NEMPEL: '+kerja2);
+    } else {
+      debug.push('KERJA2 GAK NEMPEL (udah ada penghubung / tempat1 generik): '+kerja2);
+    }
     kamu2 = rek2.alasan||'';
   }
   let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek1? rek1.tempat||'':'','KAMU':rek1? rek1.alasan||'':'','KERJA2':kerja2,'KAMU2':kamu2,'Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupRow? penutupRow.teks||'':''};
-  let hasil=urutan.map(u=>slot[u]||'').filter(Boolean).join(' ');
+  // FIX V4.3-3: Nempel pake koma + titik, bukan spasi doang, biar kebaca
+  let parts=[];
+  for(let u of urutan){ let v=(slot[u]||'').trim(); if(v) parts.push({kunci:u, teks:v}); }
+  let hasil='';
+  parts.forEach((p,i)=>{
+    hasil+=p.teks;
+    if(i<parts.length-1){
+      if(p.kunci==='Feedback') hasil+=', ';
+      else if(p.kunci==='KAMU' || p.kunci==='KAMU2') hasil+='. ';
+      else if(p.kunci==='Umpan balik') hasil+=' ';
+      else hasil+=' ';
+    }
+  });
   hasil=kapital(hasil); if(!hasil) hasil=kontrol('teks_gagal');
   debug.push('POLA: '+polaRow.pola+' | URUTAN: '+polaRow.urutan);
   simpanHistory(teksAsli, kegiatanList.join('+')||kegiatanUmum, rek1? rek1.tempat||hasil : hasil);

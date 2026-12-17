@@ -3,255 +3,137 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BOT V7.3 - Copy Script</title>
+<title>Chatbot V7.3 - Tujuan Dulu</title>
 <style>
-  *{box-sizing:border-box}
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0;margin:0;padding:16px}
-  .wrap{max-width:900px;margin:0 auto}
-  h1{font-size:20px;margin:8px 0 4px}
-  p{font-size:13px;color:#94a3b8;margin:0 0 12px;line-height:1.5}
-  .badge{display:inline-block;background:#22c55e;color:#000;font-size:11px;font-weight:700;padding:4px 8px;border-radius:999px;margin-bottom:10px}
-  button{width:100%;padding:14px;border:0;border-radius:12px;background:#22c55e;color:#000;font-weight:800;font-size:16px;cursor:pointer}
-  button:active{transform:scale(.98)}
-  .ok{display:none;background:#14532d;border:1px solid #22c55e;padding:10px;border-radius:10px;margin-top:10px;font-size:13px}
-  pre{background:#020617;border:1px solid #334155;border-radius:12px;padding:14px;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;max-height:60vh}
-  .row{display:flex;gap:8px;margin-top:10px}
-  .row button{flex:1;background:#334155;color:#fff}
+*{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
+header{padding:12px 16px;background:#020617;border-bottom:1px solid #334155} header b{font-size:16px} header span{font-size:11px;color:#22c55e;display:block;margin-top:2px}
+#chat{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.me{align-self:flex-end;background:#22c55e;color:#000;border-bottom-right-radius:4px}
+.bot{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
+.debug{font-size:11px;color:#94a3b8;background:#020617;border:1px dashed #334155;padding:8px 10px;border-radius:10px}
+.input{display:flex;gap:8px;padding:12px;background:#020617;border-top:1px solid #334155}
+input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff;outline:none}
+button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-weight:800;cursor:pointer}
+.chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 12px 10px;background:#020617}
+.chips button{background:#334155;color:#fff;font-size:12px;padding:7px 10px;font-weight:600}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <span class="badge">V7.3 • TUJUAN DULU, BARU PECAH KATA</span>
-  <h1>BOT V7.3 - Full Script</h1>
-  <p>Prinsip: Lihat kalimat utuh dulu → kunci tujuan → baru pecah kata sesuai tujuan.<br>DARURAT cuma boleh keluar kalau tujuan udah dikunci TRIASE. Di CHAT BIASA, DARURAT dilarang total.</p>
-  <button onclick="copyScript()">📋 COPY SCRIPT V7.3</button>
-  <div id="ok" class="ok">✅ Berhasil ke-copy! Tinggal paste ke Apps Script lu, Ko.</div>
-  <div class="row">
-    <button onclick="copyScript()">Copy Lagi</button>
-    <button onclick="downloadTxt()">Download .txt</button>
-  </div>
-  <pre id="code">// ============================================
-// BOT V7.3 - TUJUAN DULU, BARU PECAH KATA
-// Prinsip: Lihat kalimat utuh -&gt; kunci tujuan -&gt; baru pecah kata buat jawab sesuai tujuan
-// DARURAT cuma boleh keluar kalau tujuan udah dikunci TRIASE. Di CHAT_BIASA, DARURAT dilarang total.
-// DB cuma buat kata dasar, bukan template kalimat.
-// ============================================
-
-function doPost(e){ return handleChat(e); }
-function doGet(e){ return ContentService.createTextOutput("BOT V7.3 AKTIF"); }
-
-function handleChat(e){
-  try{
-    let data = JSON.parse(e.postData.contents);
-    let teksAsli = (data.message || data.text || "").trim();
-    if(!teksAsli) return jsonOut({teks:"Halo, cerita aja."});
-    let res = jawab(teksAsli);
-    return jsonOut({teks: res.teks, debug: res.debug});
-  }catch(err){ return jsonOut({teks:"Maaf, error: "+err.message}); }
-}
-function jsonOut(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-
-// ---------- DB ----------
-let DB = null;
-function loadDB(){
-  if(DB) return DB;
-  let ss = SpreadsheetApp.getActiveSpreadsheet();
-  function getSheet(nama){
-    let s = ss.getSheetByName(nama); if(!s) return [];
-    let v = s.getDataRange().getValues(); if(v.length&lt;2) return [];
-    let h = v[0].map(x=&gt;String(x).toLowerCase().trim());
-    let out=[];
-    for(let i=1;i&lt;v.length;i++){ let o={}; h.forEach((k,j)=&gt;o[k]=v[i][j]); out.push(o); }
-    return out;
-  }
-  DB = {
-    kata: getSheet('kata_lexicon'),
-    frasa: getSheet('frasa_lexicon'),
-    kontrol: getSheet('aturan_kontrol'),
-    rekomendasi: getSheet('rekomendasi'),
-    polaRakit: getSheet('pola_rakit'),
-    polaUmpan: getSheet('pola_umpan_balik'),
-    polaTanya: getSheet('pola_tanya_balik'),
-    kolomStatus: getSheet('kolom_status')
-  };
-  return DB;
-}
+<header><b>🤖 BOT V7.3 - Tujuan Dulu</b><span>● ONLINE • Tujuan dulu, baru pecah kata • DARURAT dilarang di chat biasa</span></header>
+<div id="chat"></div>
+<div class="chips">
+  <button onclick="quick('Badan gemetar kepala pusing mungkin karena dari pagi belum makan')">Test 1: Belum makan</button>
+  <button onclick="quick('Aku merasa mual setelah melihat film tadi')">Test 2: Mual film</button>
+  <button onclick="quick('Tolong, aku pusing mau pingsan, harus gimana?')">Test 3: Tolong pingsan</button>
+</div>
+<div class="input">
+  <input id="inp" placeholder="Ketik... misal: aku mual setelah melihat film tadi" onkeydown="if(event.key==='Enter')send()">
+  <button onclick="send()">Kirim</button>
+</div>
+<script>
+// ===== DB MINI - gantinya Spreadsheet, biar bisa jalan di HTML =====
+const DB_KATA = {
+  gejala: ['mual','muntah','pusing','gemetar','enek','meriang','demam','batuk','pilek','sakit kepala'],
+  penyebab: ['belum makan','belum','karena','gara gara','dari pagi','habis makan','telat makan'],
+  pemicu: ['melihat','menonton','nonton','memikirkan','keinget','kecelakaan','film'],
+  waktu: ['tadi','kemarin','dulu','pagi','siang','malam'],
+  kiasan: ['mual banget','pusing tujuh keliling']
+};
 function norm(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
-function normKeg(s){ return norm(s).toUpperCase().replace(/ /g,'_'); }
-function kontrol(kunci){
-  loadDB();
-  let r = DB.kontrol.find(x=&gt;norm(x.kunci)===norm(kunci));
-  return r ? String(r.nilai||'').trim() : '';
-}
-function kataDariTujuanKontrol(kunciKontrol){
-  loadDB();
-  let tujuan = kontrol(kunciKontrol); if(!tujuan) return [];
-  return DB.kata.filter(x=&gt;norm(x.tujuan)===norm(tujuan)).map(x=&gt;norm(x.kata)).filter(Boolean);
-}
-function frasaDariTujuanKontrol(kunciKontrol){
-  loadDB();
-  let tujuan = kontrol(kunciKontrol); if(!tujuan) return [];
-  return DB.frasa.filter(x=&gt;norm(x.tujuan)===norm(tujuan)).map(x=&gt;norm(x.frasa)).filter(Boolean);
-}
-function keteranganMengandung(teks, kegiatan){
-  if(!teks||!kegiatan) return false;
-  return norm(teks).split(/[ ,;]+/).map(normKeg).includes(normKeg(kegiatan));
-}
 
-// ---------- V7.3 INTI: TUJUAN DARI KALIMAT UTUH ----------
+// ===== V7.3 INTI: TUJUAN DARI KALIMAT UTUH =====
 function tentukanTujuanUtuh(teksAsli){
   let t = ' ' + norm(teksAsli) + ' ';
-  let adaMintaTolong = /\btolong\b|\bbantuin\b|\bbantu\b|harus gimana|gimana dong|butuh bantuan|butuh dokter|darurat|emergency/.test(t);
-  let adaDaruratKeras = /pingsan|kejang|sesak napas|tidak bisa napas|nyeri dada|tidak sadar|muntah darah|berdarah|pingsan/.test(t);
-  let adaGejala = /mual|muntah|pusing|gemetar|enek|meriang|demam|batuk|pilek|sakit/.test(t);
-  let adaRaguPenyebab = /mungkin karena|karena|gara gara|habis|setelah|abis|sepertinya/.test(t);
-  let adaCeritaLampau = /\btadi\b|kemarin|dulu|kejadian|waktu itu|\bpas\b/.test(t);
-  let adaCerita = /aku merasa|aku ngerasa|aku habis|aku baru|tadi aku|aku lagi/.test(t);
-  let adaBercanda = /haha|wkwk|hehe|lol|becanda|bercanda/.test(t);
-  let adaCurhat = /curhat|capek banget|sedih|galau|kesel|nangis/.test(t);
-  let adaTanya = /\?|gimana|kenapa|apa|kapan|dimana|bagaimana/.test(t);
+  let mintaTolong = /\btolong\b|\bbantuin\b|\bbantu\b|harus gimana|gimana dong|butuh bantuan|butuh dokter|darurat|emergency/.test(t);
+  let daruratKeras = /pingsan|kejang|sesak napas|tidak bisa napas|nyeri dada|tidak sadar|muntah darah|berdarah/.test(t);
+  let gejala = /mual|muntah|pusing|gemetar|enek|meriang|demam|batuk|pilek|sakit/.test(t);
+  let raguPenyebab = /mungkin karena|karena|gara gara|habis|setelah|abis|sepertinya/.test(t);
+  let ceritaLampau = /\btadi\b|kemarin|dulu|kejadian|waktu itu|\bpas\b/.test(t);
+  let cerita = /aku merasa|aku ngerasa|aku habis|aku baru|tadi aku|aku lagi/.test(t);
+  let bercanda = /haha|wkwk|hehe|lol|becanda|bercanda/.test(t);
+  let curhat = /curhat|capek banget|sedih|galau|kesel|nangis/.test(t);
 
-  if(adaMintaTolong &amp;&amp; adaDaruratKeras) return {tujuan:'TRIASE_DARURAT', alasan:'minta_tolong + darurat_keras di kalimat utuh'};
-  if(adaMintaTolong &amp;&amp; adaGejala) return {tujuan:'TRIASE_RINGAN', alasan:'minta_tolong + gejala di kalimat utuh'};
-  if(adaMintaTolong) return {tujuan:'TRIASE_RINGAN', alasan:'minta_tolong di kalimat utuh'};
-  if(adaBercanda) return {tujuan:'CHAT_BIASA_BERCANDA', alasan:'bercanda di kalimat utuh, bukan darurat'};
-  if(adaCurhat) return {tujuan:'CHAT_BIASA_CURHAT', alasan:'curhat di kalimat utuh'};
-  if(adaRaguPenyebab || adaCeritaLampau || adaCerita) return {tujuan:'CHAT_BIASA_CERITA', alasan:'penyebab / cerita / lampau di kalimat utuh, gak minta tolong'};
-  if(adaTanya) return {tujuan:'CHAT_BIASA_TANYA', alasan:'tanya_biasa'};
-  return {tujuan:'CHAT_BIASA', alasan:'default chat biasa, gak minta tolong'};
+  if(mintaTolong && daruratKeras) return {tujuan:'TRIASE_DARURAT', alasan:'minta_tolong + darurat_keras'};
+  if(mintaTolong && gejala) return {tujuan:'TRIASE_RINGAN', alasan:'minta_tolong + gejala'};
+  if(mintaTolong) return {tujuan:'TRIASE_RINGAN', alasan:'minta_tolong'};
+  if(bercanda) return {tujuan:'CHAT_BIASA_BERCANDA', alasan:'bercanda'};
+  if(curhat) return {tujuan:'CHAT_BIASA_CURHAT', alasan:'curhat'};
+  if(raguPenyebab || ceritaLampau || cerita) return {tujuan:'CHAT_BIASA_CERITA', alasan:'penyebab / cerita / lampau, gak minta tolong'};
+  return {tujuan:'CHAT_BIASA', alasan:'default chat biasa'};
 }
 
-// ---------- PECAH KATA, TAPI HANYA SESUAI TUJUAN ----------
-function pecahKataSesuaiTujuan(teksAsli, tujuanUtuh){
-  let t = ' ' + norm(teksAsli) + ' ';
-  let out = {penyebab:[], pemicu:[], gejala:[], waktu:[], objekLampau:[], kiasan:[], darurat:[]};
-  if(tujuanUtuh.startsWith('CHAT_BIASA')){
-    out.penyebab = [...kataDariTujuanKontrol('tujuan_penyebab'), ...frasaDariTujuanKontrol('tujuan_penyebab')].filter(k=&gt;t.includes(' '+k+' ')||t.includes(k));
-    out.pemicu = kataDariTujuanKontrol('tujuan_pemicu_psikis').filter(k=&gt;t.includes(' '+k+' '));
-    out.gejala = kataDariTujuanKontrol('tujuan_gejala_ringan').filter(k=&gt;t.includes(' '+k+' '));
-    out.waktu = kataDariTujuanKontrol('tujuan_objek_lampau').filter(k=&gt;t.includes(' '+k+' '));
-    out.objekLampau = out.waktu;
-    out.kiasan = kataDariTujuanKontrol('tujuan_kiasan').filter(k=&gt;t.includes(' '+k+' '));
-    out.darurat = [];
+// ===== PECAH KATA SESUAI TUJUAN =====
+function pecahKata(teks, tujuan){
+  let t = ' ' + norm(teks) + ' ';
+  let out = {penyebab:[], pemicu:[], gejala:[], waktu:[], darurat:[]};
+  if(tujuan.startsWith('CHAT_BIASA')){
+    out.penyebab = DB_KATA.penyebab.filter(k=>t.includes(k));
+    out.pemicu = DB_KATA.pemicu.filter(k=>t.includes(' '+k+' ')||t.includes(' '+k));
+    out.gejala = DB_KATA.gejala.filter(k=>t.includes(k));
+    out.waktu = DB_KATA.waktu.filter(k=>t.includes(' '+k+' '));
+    out.darurat = []; // SENGAJA KOSONG - DARURAT DILARANG DI CHAT BIASA
   } else {
-    out.darurat = [...kataDariTujuanKontrol('tujuan_darurat_keras'), ...frasaDariTujuanKontrol('tujuan_darurat_keras')].filter(k=&gt;t.includes(k));
-    out.gejala = kataDariTujuanKontrol('tujuan_gejala_ringan').filter(k=&gt;t.includes(' '+k+' '));
-    out.penyebab = [...kataDariTujuanKontrol('tujuan_penyebab'), ...frasaDariTujuanKontrol('tujuan_penyebab')].filter(k=&gt;t.includes(k));
-    out.pemicu = kataDariTujuanKontrol('tujuan_pemicu_psikis').filter(k=&gt;t.includes(' '+k+' '));
-    out.waktu = kataDariTujuanKontrol('tujuan_objek_lampau').filter(k=&gt;t.includes(' '+k+' '));
+    out.darurat = ['pingsan','kejang','sesak napas'].filter(k=>t.includes(k));
+    out.gejala = DB_KATA.gejala.filter(k=>t.includes(k));
+    out.penyebab = DB_KATA.penyebab.filter(k=>t.includes(k));
   }
   return out;
 }
 
-// ---------- JAWAB UTAMA ----------
 function jawab(teksAsli){
-  loadDB();
-  let debug = [];
-  debug.push('INPUT: '+teksAsli);
   let tujuanInfo = tentukanTujuanUtuh(teksAsli);
-  debug.push('TUJUAN UTUH: '+tujuanInfo.tujuan+' | '+tujuanInfo.alasan);
-  let pecah = pecahKataSesuaiTujuan(teksAsli, tujuanInfo.tujuan);
-  debug.push('PECAH KATA: penyebab=['+pecah.penyebab.join(',')+'] pemicu=['+pecah.pemicu.join(',')+'] gejala=['+pecah.gejala.join(',')+'] waktu=['+pecah.waktu.join(',')+'] darurat=['+pecah.darurat.join(',')+']');
+  let pecah = pecahKata(teksAsli, tujuanInfo.tujuan);
+  let debug = `TUJUAN: ${tujuanInfo.tujuan} | ${tujuanInfo.alasan}\nPECAH: gejala=[${pecah.gejala}] penyebab=[${pecah.penyebab}] pemicu=[${pecah.pemicu}] waktu=[${pecah.waktu}] darurat=[${pecah.darurat}]`;
+
   if(tujuanInfo.tujuan === 'TRIASE_DARURAT'){
-    debug.push('KEPUTUSAN: TRIASE_MERAH - tujuan dikunci darurat');
-    return {teks: jawabTriaseDarurat(teksAsli, pecah), debug: debug.join('\n')};
+    return {teks:`Ini darurat ya. Panggil ambulans sekarang, jangan ditunda. Pasiennya sadar atau tidak? Tetap di sampingnya, jangan ditinggal.`, debug};
   }
   if(tujuanInfo.tujuan === 'TRIASE_RINGAN'){
-    debug.push('KEPUTUSAN: TRIASE_KUNING - tujuan dikunci minta tolong');
-    return {teks: jawabTriaseRingan(teksAsli, pecah), debug: debug.join('\n')};
+    let g = pecah.gejala.length ? pecah.gejala.join(', ') : 'gejala yang lu rasain';
+    return {teks:`Oke, aku bantu. Lu bilang ada ${g}. Sejak kapan? Masih bisa duduk / jalan sendiri gak? Kalau makin berat, langsung ke IGD ya.`, debug};
   }
-  debug.push('KEPUTUSAN: '+tujuanInfo.tujuan+' - DARURAT DILARANG, jawab ngobrol');
-  return {teks: jawabChatBiasaDariTujuan(teksAsli, tujuanInfo, pecah, debug), debug: debug.join('\n')};
-}
-
-// ---------- TRIASE ----------
-function jawabTriaseDarurat(teksAsli, pecah){
-  return "Ini darurat ya. Panggil ambulans sekarang, jangan ditunda. Pasiennya sadar atau tidak? Tetap di sampingnya, jangan ditinggal.";
-}
-function jawabTriaseRingan(teksAsli, pecah){
-  let gejala = pecah.gejala.length ? pecah.gejala.join(', ') : 'gejala yang lu rasain';
-  return "Oke, aku bantu. Lu bilang ada "+gejala+". Sejak kapan? Masih bisa duduk / jalan sendiri gak? Kalau makin berat, langsung ke IGD ya.";
-}
-
-// ---------- CHAT BIASA - DARI TUJUAN, BUKAN DARI SKOR KATA ----------
-function jawabChatBiasaDariTujuan(teksAsli, tujuanInfo, pecah, debug){
-  loadDB();
+  // CHAT BIASA
   let t = norm(teksAsli);
-  let kegiatan = '';
-  let feedback = '';
-  if(pecah.penyebab.length){
-    if(pecah.penyebab.join(' ').includes('makan') || t.includes('belum makan') || t.includes('belum')) kegiatan = 'MAKAN';
-    else kegiatan = 'NGOBROL';
-    feedback = pecah.gejala.length ? pecah.gejala.join(', ') : '';
-  } else if(pecah.pemicu.length){
-    kegiatan = 'CERITA';
-    feedback = pecah.gejala.length ? pecah.gejala.join(', ') : pecah.pemicu.join(', ');
-  } else if(pecah.gejala.length){
-    kegiatan = 'NGOBROL';
-    feedback = pecah.gejala.join(', ');
-  } else {
-    kegiatan = 'NGOBROL';
+  if(pecah.penyebab.length && (pecah.penyebab.join(' ').includes('makan') || t.includes('belum makan') || t.includes('belum'))){
+    let fb = pecah.gejala.length ? pecah.gejala.join(', ') : 'Oh gitu';
+    fb = fb.charAt(0).toUpperCase()+fb.slice(1);
+    return {teks:`${fb} karena belum makan ya? Pantesan. Coba makan dulu yang seger-seger, jangan dipaksa. Udah mendingan belum abis makan?`, debug};
   }
-  debug.push('KEGIATAN DARI TUJUAN: '+kegiatan+' (bukan dari skor DARURAT) | feedback='+feedback);
-
-  let umpanList = (DB.polaUmpan||[]).filter(r=&gt;normKeg(r.kegiatan||'')===normKeg(kegiatan));
-  if(!umpanList.length) umpanList = (DB.polaUmpan||[]).filter(r=&gt;normKeg(r.kegiatan||'')==='UMUM');
-  if(!umpanList.length) umpanList = (DB.polaUmpan||[]);
-
-  let rek = null;
-  if(kegiatan &amp;&amp; kegiatan!=='NGOBROL' &amp;&amp; kegiatan!=='CERITA'){
-    let calon = (DB.rekomendasi||[]).filter(r=&gt;{
-      let keg = normKeg(r.kegiatan||'');
-      if(keg==='DARURAT'||keg==='AMBULANS'||keg==='MERAH') return false;
-      return keteranganMengandung(r.kegiatan, kegiatan);
-    });
-    if(calon.length) rek = calon[Math.floor(Math.random()*calon.length)];
+  if(pecah.pemicu.length){
+    let fb = pecah.gejala.length ? pecah.gejala.join(', ') : 'Oh gitu';
+    fb = fb.charAt(0).toUpperCase()+fb.slice(1);
+    return {teks:`${fb} abis ${pecah.pemicu.join(' ')} ya? Yang bikin mual bagian yang mana? Cerita aja, aku dengerin.`, debug};
   }
-  debug.push('REKOMENDASI (bukan DARURAT): '+(rek? rek.tempat+' | '+rek.keterangan : 'tidak ada, ngobrol aja'));
-
-  let bagian = [];
-  if(feedback) bagian.push(feedback);
-  if(pecah.penyebab.length) bagian.push('karena '+pecah.penyebab.join(' '));
-  if(pecah.pemicu.length &amp;&amp; kegiatan==='CERITA') bagian.push('abis '+pecah.pemicu.join(' '));
-  if(pecah.waktu.length) bagian.push(pecah.waktu.join(' '));
-
-  let pembuka = bagian.length ? bagian.join(' ') : 'Oh gitu';
-  pembuka = pembuka.charAt(0).toUpperCase() + pembuka.slice(1);
-
-  let isi = '';
-  if(kegiatan==='MAKAN'){
-    isi = pembuka + ' ya? Pantesan. Coba makan dulu yang seger-seger, jangan dipaksa. Udah mendingan belum abis makan?';
-    if(rek) isi = pembuka + ' ya? Pantesan. Coba ' + rek.tempat + ' dulu, ' + (rek.keterangan||'istirahat bentar aja') + '. Udah mendingan belum?';
-  } else if(kegiatan==='CERITA'){
-    isi = pembuka + ' ya? Yang bikin mual bagian yang mana? Cerita aja, aku dengerin.';
-    if(umpanList.length){
-      let u = umpanList[Math.floor(Math.random()*umpanList.length)];
-      if(u.pertanyaan &amp;&amp; norm(u.pertanyaan).length &gt; 10) isi = u.pertanyaan;
-    }
-  } else {
-    if(umpanList.length){
-      let u = umpanList[Math.floor(Math.random()*umpanList.length)];
-      isi = u.pertanyaan || (pembuka + '. Gimana sekarang, udah mendingan belum?');
-    } else {
-      isi = pembuka + '. Gimana sekarang, udah mendingan belum?';
-    }
+  if(tujuanInfo.tujuan==='CHAT_BIASA_BERCANDA') return {teks:`Wkwkwk 😁 Terus terus, gimana lanjutannya?`, debug};
+  if(tujuanInfo.tujuan==='CHAT_BIASA_CURHAT') return {teks:`Capek banget ya rasanya. Cerita aja, aku dengerin sampe habis. Yang paling bikin kesel bagian mana?`, debug};
+  if(pecah.gejala.length){
+    return {teks:`${pecah.gejala.join(', ')} ya? Gimana sekarang, udah mendingan belum?`, debug};
   }
-  return isi;
-}</pre>
-</div>
-<script>
-function getCode(){ return document.getElementById('code').innerText; }
-async function copyScript(){
-  try{ await navigator.clipboard.writeText(getCode()); }
-  catch(e){
-    let ta=document.createElement('textarea'); ta.value=getCode(); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
-  }
-  document.getElementById('ok').style.display='block';
-  setTimeout(()=>{ document.getElementById('ok').style.display='none'; },3000);
+  return {teks:`Oh gitu. Cerita lagi dong, aku dengerin.`, debug};
 }
-function downloadTxt(){
-  let blob=new Blob([getCode()],{type:'text/plain'}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='bot-v73.js'; a.click();
+
+// ===== UI CHAT =====
+const chatEl = document.getElementById('chat');
+function addMsg(teks, cls){
+  let d = document.createElement('div'); d.className = 'msg '+cls; d.textContent = teks; chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
 }
+function addDebug(teks){
+  let d = document.createElement('div'); d.className = 'debug'; d.textContent = teks; chatEl.appendChild(d);
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+function send(){
+  let inp = document.getElementById('inp');
+  let teks = inp.value.trim(); if(!teks) return;
+  addMsg(teks, 'me'); inp.value = '';
+  let r = jawab(teks);
+  setTimeout(()=>{ addMsg(r.teks, 'bot'); addDebug(r.debug); }, 300);
+}
+function quick(teks){
+  document.getElementById('inp').value = teks; send();
+}
+addMsg('Halo Ko! 👋 Coba ketik 3 test di bawah, atau ketik bebas. Aku udah pake V7.3: tujuan dulu, baru pecah kata.', 'bot');
 </script>
 </body>
 </html>

@@ -37,17 +37,25 @@ input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;backgroun
 <script>
 let history = [];
 const DB_KATA = {
-  gejala: ['mual','muntah','pusing','gemetar','enek','meriang','demam','batuk','pilek','sakit kepala'],
+  gejala: ['mual','muntah','pusing','gemetar','enek','meriang','demam','batuk','pilek','sakit kepala','gak enak','tidak enak','berbusa','kejang','sesak','lemas','pingsan','perut sakit','diare','mencret'],
   penyebab: ['belum makan','belum','karena','gara gara','dari pagi','habis makan','telat makan'],
   pemicu: ['melihat','menonton','nonton','memikirkan','keinget','kecelakaan','film','lihat','ingat','teringat'],
   waktu: ['tadi','kemarin','dulu','pagi','siang','malam','sore'],
 };
+// ===== DAFTAR RACUN - INI YANG PALING PENTING, CEK PALING DULUAN =====
+const RACUN = ['obat nyamuk','racun','baygon','hit','vaping','insektisida','pestisida','pemutih','bayclin','wantex','alkohol 70','spirtus','bensin','solar','obat tikus','racun tikus','racun serangga','pembersih lantai','detergen','sabun cuci','obat berlebihan','overdosis','minum obat banyak','makan obat banyak','aut','obat tidur banyak'];
 function norm(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
 function tentukanTujuanUtuh(teksAsli){
   let t = ' ' + norm(teksAsli) + ' ';
+  // FIX DARURAT RACUN: cek ini PALING DULUAN, sebelum chat biasa, sebelum tolong
+  // habis makan/minum + racun = DARURAT, walau ngomongnya santai, walau gak bilang tolong
+  let kenaRacun = RACUN.find(r => t.includes(r));
+  let habisTelan = /habis makan|abis makan|habis minum|abis minum|ketelan|tertelan|kemakan|keminum|makan| minum|telan/.test(t);
+  if(kenaRacun && habisTelan) return {tujuan:'TRIASE_DARURAT', alasan:'KERACUNAN: telan ' + kenaRacun};
+  if(kenaRacun) return {tujuan:'TRIASE_DARURAT', alasan:'KERACUNAN: ' + kenaRacun};
   let mintaTolong = /\btolong\b|\bbantuin\b|\bbantu\b|harus gimana|gimana dong|butuh bantuan|butuh dokter|darurat|emergency/.test(t);
-  let daruratKeras = /pingsan|kejang|sesak napas|tidak bisa napas|nyeri dada|tidak sadar|muntah darah|berdarah/.test(t);
-  let gejala = /mual|muntah|pusing|gemetar|enek|meriang|demam|batuk|pilek|sakit/.test(t);
+  let daruratKeras = /pingsan|kejang|sesak napas|tidak bisa napas|nyeri dada|tidak sadar|muntah darah|berdarah|berbusa|tidak bisa bernapas/.test(t);
+  let gejala = /mual|muntah|pusing|gemetar|enek|meriang|demam|batuk|pilek|sakit|gak enak|tidak enak|lemas/.test(t);
   let raguPenyebab = /mungkin karena|karena|gara gara|habis|setelah|abis|sepertinya/.test(t);
   let ceritaLampau = /\btadi\b|kemarin|dulu|kejadian|waktu itu|\bpas\b/.test(t);
   let cerita = /aku merasa|aku ngerasa|aku habis|aku baru|tadi aku|aku lagi/.test(t);
@@ -56,6 +64,7 @@ function tentukanTujuanUtuh(teksAsli){
   if(mintaTolong && daruratKeras) return {tujuan:'TRIASE_DARURAT', alasan:'minta_tolong + darurat_keras'};
   if(mintaTolong && gejala) return {tujuan:'TRIASE_RINGAN', alasan:'minta_tolong + gejala'};
   if(mintaTolong) return {tujuan:'TRIASE_RINGAN', alasan:'minta_tolong'};
+  if(daruratKeras) return {tujuan:'TRIASE_DARURAT', alasan:'darurat_keras tanpa tolong'};
   if(bercanda) return {tujuan:'CHAT_BIASA_BERCANDA', alasan:'bercanda'};
   if(curhat) return {tujuan:'CHAT_BIASA_CURHAT', alasan:'curhat'};
   if(raguPenyebab || ceritaLampau || cerita) return {tujuan:'CHAT_BIASA_CERITA', alasan:'penyebab / cerita / lampau, gak minta tolong'};
@@ -71,7 +80,7 @@ function pecahKata(teks, tujuan){
     out.waktu = DB_KATA.waktu.filter(k=>t.includes(' '+k+' '));
     out.darurat = [];
   } else {
-    out.darurat = ['pingsan','kejang','sesak napas'].filter(k=>t.includes(k));
+    out.darurat = ['pingsan','kejang','sesak napas','berbusa'].filter(k=>t.includes(k));
     out.gejala = DB_KATA.gejala.filter(k=>t.includes(k));
     out.penyebab = DB_KATA.penyebab.filter(k=>t.includes(k));
   }
@@ -83,6 +92,11 @@ function jawab(teksAsli){
   let debug = `TUJUAN: ${tujuanInfo.tujuan} | ${tujuanInfo.alasan}\nPECAH: gejala=[${pecah.gejala}] penyebab=[${pecah.penyebab}] pemicu=[${pecah.pemicu}] waktu=[${pecah.waktu}] darurat=[${pecah.darurat}]`;
   let t = norm(teksAsli);
   if(tujuanInfo.tujuan === 'TRIASE_DARURAT'){
+    // Kalau keracunan, jawabnya beda, jangan suruh muntah sembarangan
+    if(tujuanInfo.alasan.includes('KERACUNAN')){
+      let racun = RACUN.find(r=>t.includes(r)) || 'racun itu';
+      return {teks:`INI DARURAT KERACUNAN. Jangan ditunggu, langsung ke IGD / panggil ambulans sekarang. Jangan dipaksa muntah, jangan dikasih susu / air banyak kalau dia sesak / gak sadar. Bawa bungkus ${racun}nya ke RS biar dokter tau isinya. Yang makan sadar atau tidak? Umur berapa?`, debug};
+    }
     return {teks:`Ini darurat ya. Panggil ambulans sekarang, jangan ditunda. Pasiennya sadar atau tidak? Tetap di sampingnya, jangan ditinggal.`, debug};
   }
   if(tujuanInfo.tujuan === 'TRIASE_RINGAN'){

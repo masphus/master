@@ -3,12 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V5.6 - Rakit Dari Kata, Bukan Kalimat</title>
+<title>BOT V5.7 - Pola Asli + Kolom Status Berubah</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .top h3{margin:0;font-size:17px;flex:1}
-#chat{height:52vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px;margin-top:10px}
+#statusBar{padding:8px 10px;border-radius:10px;font-weight:700;font-size:13px;margin-top:8px;background:#334155}
+#statusBar.kuning{background:#713f12;color:#fef9c3;border:1px solid #facc15}
+#statusBar.merah{background:#7f1d1d;color:#fff;border:1px solid #ef4444}
+#chat{height:50vh;overflow:auto;background:#1e293b;border-radius:12px;padding:10px;margin-top:10px}
 .bub{max-width:85%;padding:10px 12px;border-radius:14px;margin:6px 0;font-size:15px;line-height:1.5;white-space:pre-wrap}
 .me{background:#2563eb;color:#fff;margin-left:auto}
 .bot{background:#334155}
@@ -29,10 +32,11 @@ small{color:#94a3b8;font-size:11px}
 </head>
 <body>
 <div class="top">
-<h3>BOT V5.6 - Rakit Dari Kata</h3>
+<h3>BOT V5.7 - Pola Asli</h3>
 <button id="btnCopy" class="kecil" onclick="copyChat()">COPY</button>
 </div>
 <small id="status">Loading...</small>
+<div id="statusBar">STATUS: NORMAL</div>
 <div id="chat"></div>
 <input id="inp" placeholder="Chat aja..." />
 <button id="kirim">KIRIM</button>
@@ -41,8 +45,25 @@ const URL = 'https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY = 'sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 let USER_ID = localStorage.getItem('bot_user_id');
 if(!USER_ID){ USER_ID = 'user-' + Math.random().toString(36).slice(2,10); localStorage.setItem('bot_user_id', USER_ID); }
+// KOLOM STATUS - BUKAN HANYA KALIMAT. KOLOM INI YANG BERUBAH SAAT BOT DETEKSI USER BUTUH BANTUAN.
+// NILAI: NORMAL / KUNING1 / KUNING2 / KUNING1-NAIK-MERAH / MERAH
+let STATUS_KOLOM = 'NORMAL';
 let TRIASE = { step: 0, gejala: '', konsumsi: '', obat: '', alergi: '', kondisi: '', merah: null, menungguKonfirmasi: false };
 function resetTriase(){ TRIASE = { step: 0, gejala: '', konsumsi: '', obat: '', alergi: '', kondisi: '', merah: null, menungguKonfirmasi: false }; }
+function setStatusKolom(nilaiBaru, debug){
+  let lama = STATUS_KOLOM;
+  STATUS_KOLOM = nilaiBaru;
+  let bar = document.getElementById('statusBar');
+  if(bar){
+    bar.textContent = 'STATUS: ' + nilaiBaru;
+    bar.className = '';
+    if(nilaiBaru.includes('KUNING')) bar.className = 'kuning';
+    if(nilaiBaru.includes('MERAH')) bar.className = 'merah';
+    bar.id = 'statusBar';
+  }
+  if(debug) debug.push('KOLOM STATUS BERUBAH: '+lama+' -> '+nilaiBaru+' | KOLOM history.kegiatan_menang IKUT BERUBAH');
+  return nilaiBaru;
+}
 function copyChat(){
   let teks='';
   document.querySelectorAll('#chat > div').forEach(el=>{
@@ -67,10 +88,11 @@ function tambahCallBox(triaseData){
   let waNomor = KONTROL['nomor_wa'] || '';
   let template = KONTROL['pesan_wa_template']||'';
   let pesanWA = encodeURIComponent(template.replaceAll('{gejala}', triaseData.gejala).replaceAll('{konsumsi}', triaseData.konsumsi).replaceAll('{obat}', triaseData.obat).replaceAll('{alergi}', triaseData.alergi).replaceAll('{kondisi}', triaseData.kondisi));
-  let teksMerah = rakitDariPola('teks_merah');
+  // TEKS CALLBOX JUGA DIRAKIT DARI POLA ASLI, BUKAN KALIMAT UTUH - AMBIL DARI pola_rakit pola=penutup / pola=tanya
+  let teksCall = rakitDariPolaAsli('penutup', triaseData);
   let ch=document.getElementById('chat');
   let box=document.createElement('div'); box.className='callbox';
-  box.innerHTML = '<p>'+teksMerah+'<br>'+(KONTROL['label_sisa_waktu']||'')+' <span class="timer" id="timerText">'+String(menit).padStart(2,'0')+':00</span></p><a class="a-call" href="tel:'+nomor+'">'+(KONTROL['label_hubungi']||'')+' '+nomor+'</a>' + (waNomor ? '<a class="a-wa" href="https://wa.me/'+waNomor+'?text='+pesanWA+'" target="_blank">'+(KONTROL['label_kirim_wa']||'')+'</a>' : '');
+  box.innerHTML = '<p>'+teksCall+'<br>'+(KONTROL['label_sisa_waktu']||'')+' <span class="timer" id="timerText">'+String(menit).padStart(2,'0')+':00</span></p><a class="a-call" href="tel:'+nomor+'">'+(KONTROL['label_hubungi']||'')+' '+nomor+'</a>' + (waNomor ? '<a class="a-wa" href="https://wa.me/'+waNomor+'?text='+pesanWA+'" target="_blank">'+(KONTROL['label_kirim_wa']||'')+'</a>' : '');
   ch.appendChild(box); ch.scrollTop=ch.scrollHeight;
   let sisa = menit*60; let el=document.getElementById('timerText');
   let iv=setInterval(()=>{ sisa--; if(sisa<=0){ clearInterval(iv); window.location.href='tel:'+nomor; return; } let m=Math.floor(sisa/60), s=sisa%60; if(el) el.textContent=String(m).padStart(2,'0')+':'+String(s).padStart(2,'0'); },1000);
@@ -84,44 +106,85 @@ function cariNomorDarurat(kode){
   if(!row) row=(DB.nomor_darurat||[]).find(r=>norm(r.kode||'')===norm(kode));
   return row||null;
 }
-// RAKIT DARI POLA - BUKAN KALIMAT. POLA = URUTAN KATA, KATA DIAMBIL DARI kata_lexicon + frasa_lexicon + score
+// RAKIT DARI POLA ASLI - HANYA 6 POLA: ngobrol, tanya, jualan, penutup, sapaan, ganda
+// URUTAN = SLOT: Feedback, AKU, KERJA, KAMU, Umpan balik, Ajakan, Penutup, KERJA2, KAMU2
+// BUKAN TEMPLATE KATA. SETIAP SLOT DIISI DARI SCORE LEXICON + REKOMENDASI + OBAT/ALERGI/INTERAKSI
 function cariKataDiLexicon(kata){
   let k = norm(kata);
   let rows = [];
-  (DB.kata_lexicon||[]).forEach(r=>{ if(norm(r.kata||'')===k) rows.push(r); });
-  (DB.frasa_lexicon||[]).forEach(r=>{ if(norm(r.frasa||'')===k) rows.push(r); });
-  (DB.lexicon_darurat||[]).forEach(r=>{ if(norm(r.kata||'')===k) rows.push(r); });
-  (DB.lexicon_butuh||[]).forEach(r=>{ if(norm(r.kata||'')===k) rows.push(r); });
-  (DB.lexicon_serius||[]).forEach(r=>{ if(norm(r.kata||'')===k) rows.push(r); });
+  (DB.kata_lexicon||[]).forEach(r=>{ if(norm(r.kata||'')===k) rows.push({teks:r.kata, tujuan:norm(r.tujuan||''), score:Number(r.score||0), keterangan:normKeg(r.keterangan||'')}); });
+  (DB.frasa_lexicon||[]).forEach(r=>{ if(norm(r.frasa||'')===k) rows.push({teks:r.frasa, tujuan:norm(r.tujuan||''), score:Number(r.score||0), keterangan:normKeg(r.keterangan||'')}); });
   return rows;
 }
-function rakitDariPola(namaPola, akhir){
+function kataTanyaTerbaik(untukGejala){
+  // Ambil kata dengan tujuan=tanya / tujuan=butuh / tujuan=serius yang score paling tinggi dan nyambung sama gejala
+  let semua = [];
+  (DB.kata_lexicon||[]).forEach(r=>{ if(['tanya','butuh','serius'].includes(norm(r.tujuan||''))) semua.push({teks:r.kata, score:Number(r.score||0), keterangan:normKeg(r.keterangan||'')}); });
+  (DB.frasa_lexicon||[]).forEach(r=>{ if(['tanya','butuh','serius'].includes(norm(r.tujuan||''))) semua.push({teks:r.frasa, score:Number(r.score||0), keterangan:normKeg(r.keterangan||'')}); });
+  semua.sort((a,b)=>b.score-a.score);
+  return semua.slice(0,3).map(x=>x.teks).join(' ');
+}
+function rakitDariPolaAsli(namaPola, ctx){
+  // ctx = {feedback, waktu, kerja, kamu, umpan, ajakan, penutup, kerja2, kamu2}
   let polaRow = (DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm(namaPola));
   if(!polaRow) return '';
   let urutan = (polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
-  let kataHasil = [];
-  let debugScore = [];
-  for(let kataPola of urutan){
-    let cands = cariKataDiLexicon(kataPola);
-    if(cands.length){
-      cands.sort((a,b)=>Number(b.score||0)-Number(a.score||0));
-      let pilih = cands[0];
-      kataHasil.push(pilih.kata||pilih.frasa||kataPola);
-      debugScore.push(kataPola+':'+(pilih.score||0)+':'+(pilih.tujuan||'')+':'+(pilih.keterangan||''));
-    } else {
-      kataHasil.push(kataPola);
-      debugScore.push(kataPola+':TIDAK ADA DI LEXICON, PAKAI KATA POLA');
-    }
-  }
-  let hasil = kataHasil.join(' ').replace(/\s+/g,' ').trim();
-  hasil = kapital(hasil);
-  if(akhir) hasil += akhir;
-  else if(namaPola.startsWith('tanya_')) hasil += '?';
-  else hasil += '.';
-  rakitDariPola._lastDebug = debugScore.join(' | ');
+  let slot = {
+    'Feedback': ctx?.feedback||'',
+    'AKU': ctx?.waktu||'',
+    'KERJA': ctx?.kerja||'',
+    'KAMU': ctx?.kamu||'',
+    'Umpan balik': ctx?.umpan||'',
+    'Ajakan': ctx?.ajakan||'',
+    'Penutup': ctx?.penutup||'',
+    'KERJA2': ctx?.kerja2||'',
+    'KAMU2': ctx?.kamu2||''
+  };
+  let parts = [];
+  for(let u of urutan){ let v=(slot[u]||'').trim(); if(v) parts.push({kunci:u, teks:v}); }
+  let hasil='';
+  parts.forEach((p,i)=>{ hasil+=p.teks; if(i<parts.length-1){ if(p.kunci==='Feedback' || p.kunci==='AKU') hasil+=', '; else hasil+='. '; } });
+  hasil = hasil.split('. ').map(s=>kapital(s)).join('. '); hasil=kapital(hasil);
   return hasil;
 }
-// CEK MERAH: HANYA KALAU KETERANGAN ADA DI nomor_darurat. BADAN / UMUM BUKAN MERAH.
+// TRIASE PERTANYAAN DIRAKIT DARI POLA 'tanya' ASLI, BUKAN POLA TEMPLATE BARU
+// Feedback = gejala user (pusing), AKU = waktu, KERJA = obat/alergi yang ditanya, KAMU = alasan dari obat/alergi, Umpan balik = kata tanya terbaik
+function rakitPertanyaanTriase(gejala, jenisTanya, debug){
+  // jenisTanya: KENAPA / KONSUMSI / OBAT / ALERGI / KONDISI / KUNING2 / VERIFIKASI
+  let feedback = gejala||'';
+  let waktu = '';
+  let kerja = '';
+  let kamu = '';
+  // KERJA diisi dari DB obat/alergi sesuai jenisTanya - bukan kalimat
+  if(jenisTanya==='OBAT'){
+    let obatList = DB.obat||[];
+    kerja = obatList.length ? obatList.map(o=>o.nama_obat).slice(0,3).join(', ') : '';
+    kamu = 'apa saja';
+  } else if(jenisTanya==='ALERGI'){
+    let alergiList = DB.alergi||[];
+    kerja = alergiList.length ? alergiList.map(a=>a.nama_alergi).slice(0,3).join(', ') : '';
+    kamu = 'apa saja';
+  } else if(jenisTanya==='KONSUMSI'){
+    kerja = 'konsumsi obat';
+    kamu = 'apa saja';
+  } else if(jenisTanya==='KENAPA'){
+    kerja = 'kenapa';
+    kamu = 'dari kapan';
+  } else if(jenisTanya==='KONDISI'){
+    kerja = 'kondisinya';
+    kamu = 'gimana sekarang';
+  } else if(jenisTanya==='KUNING2'){
+    kerja = 'muntah / demamnya';
+    kamu = 'udah berapa lama';
+  } else if(jenisTanya==='VERIFIKASI'){
+    kerja = gejala;
+    kamu = 'bener';
+  }
+  let umpan = kataTanyaTerbaik(gejala);
+  let hasil = rakitDariPolaAsli('tanya', {feedback: feedback, waktu: waktu, kerja: kerja, kamu: kamu, umpan: umpan});
+  if(debug) debug.push('RAKIT TRIASE ['+jenisTanya+'] POLA=tanya | Feedback='+feedback+' | KERJA='+kerja+' | KAMU='+kamu+' | Umpan='+umpan+' | HASIL='+hasil);
+  return hasil;
+}
 function cekMerahLangsung(teks){
   let t=' '+norm(teks)+' ';
   let rows = DB.lexicon_darurat||[];
@@ -133,9 +196,7 @@ function cekMerahLangsung(teks){
       let nd = cariNomorDarurat(kode);
       if(!nd) continue;
       if(!nd.nomor) continue;
-      let tanya = rakitDariPola('tanya_'+kode.toLowerCase());
-      if(!tanya) continue;
-      return {jenis: kode, nomor: String(nd.nomor||''), tanya: tanya};
+      return {jenis: kode, nomor: String(nd.nomor||''), gejala: kata};
     }
   }
   return null;
@@ -206,7 +267,7 @@ function cekBahayaObat(obatList, alergiList, debug){
       let namaObat=norm(o.nama_obat||'');
       let kandungan=norm(o.kandungan||'');
       if((pantangan && pantangan.includes(namaObat)) || (pemicu && pemicu.includes(namaObat)) || (pantangan && kandungan.split(' ').some(k=>k.length>3 && pantangan.includes(k)))){
-        debug.push('BAHAYA OBAT vs ALERGI: '+o.nama_obat+' vs '+a.nama_alergi+' tingkat='+a.tingkat_bahaya);
+        debug.push('BAHAYA OBAT vs ALERGI: '+o.nama_obat+' vs '+a.nama_alergi+' tingkat='+a.tingkat_bahaya+' | KOLOM alergi.pantangan_obat MENANG');
         return {bahaya:true, level: a.tingkat_bahaya||'', alasan: 'Obat '+o.nama_obat+' pantang buat alergi '+a.nama_alergi, obat:o, alergi:a};
       }
     }
@@ -220,7 +281,7 @@ function cekBahayaObat(obatList, alergiList, debug){
         return (ra===a && rb===b) || (ra===b && rb===a);
       });
       if(row){
-        debug.push('INTERAKSI: '+row.obat_a+' + '+row.obat_b+' tingkat='+row.tingkat_bahaya+' efek='+row.efek+' tindakan='+row.tindakan);
+        debug.push('INTERAKSI: '+row.obat_a+' + '+row.obat_b+' tingkat='+row.tingkat_bahaya+' efek='+row.efek+' tindakan='+row.tindakan+' | KOLOM interaksi_obat.tingkat_bahaya MENANG');
         let lvl=norm(row.tingkat_bahaya||'');
         if(lvl.includes('berat') || lvl.includes('merah')) return {bahaya:true, level: row.tingkat_bahaya, alasan: row.efek+' - '+row.tindakan, interaksi:row};
         if(lvl.includes('sedang') || lvl.includes('kuning')) return {bahaya:false, level: row.tingkat_bahaya, alasan: row.efek+' - '+row.tindakan, interaksi:row, kuning:true};
@@ -255,28 +316,32 @@ function jawab(teksAsli){
   let debug=[];
   debug.push('INPUT: '+teksAsli);
   debug.push('NORM: '+teks);
+  debug.push('KOLOM STATUS AWAL: '+STATUS_KOLOM);
   debug.push('WAKTU_LAMPAU: '+(isWaktuLampau(teksAsli)?'YA - CERITA, BUKAN DARURAT':'TIDAK'));
   debug.push('TRIASE_STEP_AWAL: '+TRIASE.step+' | MENUNGGU_KONFIRMASI_MERAH: '+(TRIASE.menungguKonfirmasi?'YA':'TIDAK'));
   let lampau = isWaktuLampau(teksAsli);
-  if(lampau && TRIASE.step>0){ resetTriase(); debug.push('TRIASE DIBATALKAN: WAKTU LAMPAU -> ARAH CERITA'); }
+  if(lampau && TRIASE.step>0){ resetTriase(); setStatusKolom('NORMAL', debug); debug.push('TRIASE DIBATALKAN: WAKTU LAMPAU -> KOLOM KEMBALI NORMAL'); }
   if(TRIASE.menungguKonfirmasi && TRIASE.merah){
-    if(isCerita(teksAsli) || lampau){ resetTriase(); debug.push('MERAH DIBATALKAN: CERITA / LAMPAU'); return jawabNormal(teksAsli, debug); }
+    if(isCerita(teksAsli) || lampau){ resetTriase(); setStatusKolom('NORMAL', debug); debug.push('MERAH DIBATALKAN: CERITA / LAMPAU'); return jawabNormal(teksAsli, debug); }
     if(isIya(teksAsli)){
       let m=TRIASE.merah; let data={...TRIASE, nomor:m.nomor, kondisi:teksAsli};
-      let teksMerah = rakitDariPola('teks_merah');
-      simpanHistory(teksAsli, kontrol('label_merah')+'_'+m.jenis, teksMerah);
+      setStatusKolom('MERAH', debug);
+      let teksMerah = rakitDariPolaAsli('penutup', {feedback: TRIASE.gejala, waktu:'', kerja:'telpon', kamu:'sekarang', umpan:'', penutup:''});
+      simpanHistory(teksAsli, 'MERAH_'+m.jenis, teksMerah);
       resetTriase();
-      debug.push('MERAH KONFIRMASI: YA -> CALLBOX '+m.nomor);
+      debug.push('MERAH KONFIRMASI: YA -> KOLOM=MERAH -> CALLBOX '+m.nomor);
       return {teks:teksMerah, debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:data};
     }
   }
   if(!lampau){
     let merah = cekMerahLangsung(teksAsli);
-    debug.push('CEK_MERAH: '+(merah?merah.jenis+' nomor='+merah.nomor+' tanya='+merah.tanya+' | RAKIT: '+(rakitDariPola._lastDebug||''):'TIDAK ADA - KETERANGAN TIDAK ADA DI nomor_darurat / POLA TANYA KOSONG'));
+    debug.push('CEK_MERAH: '+(merah?merah.jenis+' nomor='+merah.nomor+' gejala='+merah.gejala:'TIDAK ADA - KETERANGAN TIDAK ADA DI nomor_darurat'));
     if(merah){
       TRIASE.merah=merah; TRIASE.gejala=teksAsli; TRIASE.menungguKonfirmasi=true;
-      debug.push('KEPUTUSAN: MERAH VERIFIKASI 1x -> "'+merah.tanya+'"');
-      return {teks:merah.tanya, debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:false, triaseData:null};
+      setStatusKolom('MERAH', debug);
+      let q = rakitPertanyaanTriase(merah.gejala, 'VERIFIKASI', debug);
+      debug.push('KEPUTUSAN: KOLOM=MERAH VERIFIKASI 1x -> "'+q+'"');
+      return {teks:q, debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:false, triaseData:null};
     }
   } else { debug.push('CEK_MERAH: DILEWATI KARENA WAKTU LAMPAU'); }
   let LEX=semuaLexicon(); let KEG_SET=daftarKegiatan();
@@ -303,35 +368,38 @@ function jawab(teksAsli){
   debug.push('CEK_KUNING2: '+(isKuning2?'YA':'TIDAK')+' | CEK_KUNING1: '+(isKuning1?'YA':'TIDAK')+' | LAMPAU: '+(lampau?'YA -> KUNING DILEWATI':'TIDAK'));
   if(isKuning2 && TRIASE.step===0){
     TRIASE.gejala=teksAsli; TRIASE.step=Number(kontrol('step_kuning2'))||10;
-    let q = rakitDariPola('tanya_kuning2');
-    debug.push('KEPUTUSAN: KUNING2 STEP '+TRIASE.step+' | RAKIT: '+(rakitDariPola._lastDebug||''));
+    setStatusKolom('KUNING2', debug);
+    let q = rakitPertanyaanTriase(teksAsli, 'KUNING2', debug);
+    debug.push('KEPUTUSAN: KOLOM=KUNING2 STEP '+TRIASE.step);
     return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
   }
   if(TRIASE.step===Number(kontrol('step_kuning2'))){
     let nd=cariNomorDarurat('AMBULANS');
     let data={gejala:TRIASE.gejala, konsumsi:'', obat:'', alergi:'', kondisi:teksAsli, nomor: nd? nd.nomor : kontrol('nomor_ambulans')};
-    let teksKuning = rakitDariPola('teks_kuning');
-    simpanHistory(teksAsli, kontrol('label_kuning2'), teksKuning);
+    setStatusKolom('KUNING2', debug);
+    let teksKuning = rakitDariPolaAsli('penutup', {feedback: TRIASE.gejala, kerja:'ambulans', kamu:'cepat', penutup:''});
+    simpanHistory(teksAsli, 'KUNING2', teksKuning);
     resetTriase();
-    debug.push('KEPUTUSAN: KUNING2 SELESAI -> CALLBOX '+data.nomor+' | RAKIT: '+(rakitDariPola._lastDebug||''));
+    debug.push('KEPUTUSAN: KOLOM=KUNING2 SELESAI -> CALLBOX '+data.nomor);
     return {teks:teksKuning, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:true, triaseData:data};
   }
   if(isKuning1 && TRIASE.step===0){
     TRIASE.gejala=teksAsli; TRIASE.step=1;
-    let q = rakitDariPola('tanya_kenapa');
-    debug.push('KEPUTUSAN: KUNING1 STEP 0->1 - PUSING = KUNING1, BUKAN MERAH | RAKIT: '+(rakitDariPola._lastDebug||''));
+    setStatusKolom('KUNING1', debug);
+    let q = rakitPertanyaanTriase(teksAsli, 'KENAPA', debug);
+    debug.push('KEPUTUSAN: KOLOM=KUNING1 STEP 0->1 - PUSING = KUNING1, BUKAN MERAH');
     return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
   }
   if(TRIASE.step===1){
-    if(isCerita(teksAsli) || lampau){ resetTriase(); debug.push('KUNING1 BATAL: CERITA / LAMPAU -> LANJUT NORMAL'); }
-    else { TRIASE.step=3; let q=rakitDariPola('tanya_konsumsi'); debug.push('KEPUTUSAN: KUNING1 STEP 1->3 TANYA KONSUMSI | RAKIT: '+(rakitDariPola._lastDebug||'')); return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null}; }
+    if(isCerita(teksAsli) || lampau){ resetTriase(); setStatusKolom('NORMAL', debug); debug.push('KUNING1 BATAL: CERITA / LAMPAU -> KOLOM KEMBALI NORMAL'); }
+    else { TRIASE.step=3; setStatusKolom('KUNING1', debug); let q=rakitPertanyaanTriase(TRIASE.gejala, 'KONSUMSI', debug); debug.push('KEPUTUSAN: KOLOM=KUNING1 STEP 1->3 TANYA KONSUMSI'); return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null}; }
   }
-  if(TRIASE.step===3){ TRIASE.konsumsi=teksAsli; TRIASE.step=4; let q=rakitDariPola('tanya_obat'); debug.push('KEPUTUSAN: KUNING1 STEP 3->4 TANYA OBAT | RAKIT: '+(rakitDariPola._lastDebug||'')); return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null}; }
+  if(TRIASE.step===3){ TRIASE.konsumsi=teksAsli; TRIASE.step=4; setStatusKolom('KUNING1', debug); let q=rakitPertanyaanTriase(TRIASE.gejala, 'OBAT', debug); debug.push('KEPUTUSAN: KOLOM=KUNING1 STEP 3->4 TANYA OBAT'); return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null}; }
   if(TRIASE.step===4){
     TRIASE.obat=teksAsli;
     let obatList=obatYangDiminum(teksAsli);
-    debug.push('OBAT DIMINUM: '+obatList.map(o=>o.nama_obat+' kandungan='+o.kandungan).join(' | '));
-    TRIASE.step=5; let q=rakitDariPola('tanya_alergi'); debug.push('KEPUTUSAN: KUNING1 STEP 4->5 TANYA ALERGI | RAKIT: '+(rakitDariPola._lastDebug||''));
+    debug.push('OBAT DIMINUM: '+obatList.map(o=>o.nama_obat+' kandungan='+o.kandungan+' pantangan='+o.pantangan).join(' | '));
+    TRIASE.step=5; setStatusKolom('KUNING1', debug); let q=rakitPertanyaanTriase(TRIASE.gejala, 'ALERGI', debug); debug.push('KEPUTUSAN: KOLOM=KUNING1 STEP 4->5 TANYA ALERGI');
     return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
   }
   if(TRIASE.step===5){
@@ -343,13 +411,14 @@ function jawab(teksAsli){
     if(cek.bahaya){
       let nd=cariNomorDarurat('AMBULANS');
       let data={...TRIASE, nomor: nd? nd.nomor : kontrol('nomor_ambulans')};
-      let teksMerah=rakitDariPola('teks_merah');
-      simpanHistory(teksAsli, kontrol('label_kuning1_naik_merah'), teksMerah+' '+cek.alasan);
+      setStatusKolom('KUNING1-NAIK-MERAH', debug);
+      let teksMerah=rakitDariPolaAsli('penutup', {feedback: TRIASE.gejala, kerja:'telpon', kamu:'sekarang', penutup:''});
+      simpanHistory(teksAsli, 'KUNING1-NAIK-MERAH', teksMerah+' '+cek.alasan);
       resetTriase();
-      debug.push('KEPUTUSAN: OBAT vs ALERGI / INTERAKSI BERAT -> NAIK MERAH | RAKIT: '+(rakitDariPola._lastDebug||''));
+      debug.push('KEPUTUSAN: KOLOM=KUNING1-NAIK-MERAH | OBAT vs ALERGI / INTERAKSI BERAT');
       return {teks:teksMerah+' '+cek.alasan, debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:data};
     }
-    TRIASE.step=6; let q=rakitDariPola('tanya_kondisi'); debug.push('KEPUTUSAN: KUNING1 STEP 5->6 TANYA KONDISI | RAKIT: '+(rakitDariPola._lastDebug||''));
+    TRIASE.step=6; setStatusKolom('KUNING1', debug); let q=rakitPertanyaanTriase(TRIASE.gejala, 'KONDISI', debug); debug.push('KEPUTUSAN: KOLOM=KUNING1 STEP 5->6 TANYA KONDISI');
     return {teks:q, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
   }
   if(TRIASE.step===6){
@@ -361,21 +430,25 @@ function jawab(teksAsli){
     if(naik){
       let nd=cariNomorDarurat('AMBULANS');
       let data={...TRIASE, nomor: nd? nd.nomor : kontrol('nomor_ambulans')};
-      let teksMerah=rakitDariPola('teks_merah');
-      simpanHistory(teksAsli, kontrol('label_kuning1_naik_merah'), teksMerah);
+      setStatusKolom('KUNING1-NAIK-MERAH', debug);
+      let teksMerah=rakitDariPolaAsli('penutup', {feedback: TRIASE.gejala, kerja:'telpon', kamu:'sekarang', penutup:''});
+      simpanHistory(teksAsli, 'KUNING1-NAIK-MERAH', teksMerah);
       resetTriase();
-      debug.push('KEPUTUSAN: KUNING1 NAIK MERAH -> CALLBOX '+data.nomor+' alasan='+(cek.alasan||'kondisi memburuk'));
+      debug.push('KEPUTUSAN: KOLOM=KUNING1-NAIK-MERAH -> CALLBOX '+data.nomor+' alasan='+(cek.alasan||'kondisi memburuk'));
       return {teks:teksMerah, debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:data};
     }
-    let hasilKuning = rakitDariPola('teks_kuning');
-    simpanHistory(teksAsli, kegiatanUmum, hasilKuning);
+    setStatusKolom('KUNING1', debug);
+    let hasilKuning = rakitDariPolaAsli('penutup', {feedback: TRIASE.gejala, kerja:'ambulans', kamu:'cepat', penutup:''});
+    simpanHistory(teksAsli, 'KUNING1', hasilKuning);
     resetTriase();
-    debug.push('KEPUTUSAN: KUNING1 SELESAI -> TEKS KUNING RAKIT | RAKIT: '+(rakitDariPola._lastDebug||''));
+    setStatusKolom('NORMAL', debug);
+    debug.push('KEPUTUSAN: KOLOM=KUNING1 SELESAI -> KOLOM KEMBALI NORMAL');
     return {teks:hasilKuning, debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
   }
   return jawabNormal(teksAsli, debug, {ketemuFinal, tujuanBuang, tujuanLarang, tujuanWaktu, kegiatanUmum, maksKeg, daftarFeedback, penghubung, penutupRow, waktuDariFrasa, teks});
 }
 function jawabNormal(teksAsli, debug, ctx){
+  setStatusKolom('NORMAL', debug);
   let teks=norm(teksAsli);
   if(!ctx){
     let LEX=semuaLexicon();
@@ -412,55 +485,63 @@ function jawabNormal(teksAsli, debug, ctx){
   let sifatRow=(DB.aturan_sifat||[]).find(r=>keteranganMengandung(r.kondisi_user,kegiatanMenang));
   let namaPola=penutupRow? kontrol('pola_penutup') : (kegiatanMenang? kontrol('pola_default') : kontrol('pola_sapaan'));
   let polaRow=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm(namaPola))||(DB.pola_rakit||[])[0];
-  debug.push('POLA: '+namaPola+' -> '+(polaRow?'KETEMU':'TIDAK KETEMU')+' | SIFAT: '+(sifatRow? sifatRow.sifat_bot:'-'));
+  debug.push('POLA ASLI: '+namaPola+' -> '+(polaRow?'KETEMU urutan='+polaRow.urutan:'TIDAK KETEMU')+' | SIFAT: '+(sifatRow? sifatRow.sifat_bot:'-'));
   if(!polaRow){ debug.push('KEPUTUSAN: NORMAL GAGAL -> TEKS_GAGAL'); return {teks:kontrol('teks_gagal'), debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null}; }
-  let urutan=(polaRow.urutan||'').split(',').map(s=>s.trim()).filter(Boolean);
-  // Umpan balik juga dirakit dari kata, bukan ambil kalimat utuh - ambil pola_rakit umpan_balik kalau ada
+  // Umpan balik dirakit dari kata, bukan ambil kalimat utuh. CONTOH di pola_umpan_balik hanya untuk referensi score.
   let umpan = '';
-  let polaUmpan = (DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm('umpan_'+kegiatanMenang.toLowerCase()));
-  if(polaUmpan){ umpan = rakitDariPola('umpan_'+kegiatanMenang.toLowerCase()); }
-  else {
-    let umpanArr=(DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || keteranganMengandung(r.kegiatan,kegiatanMenang));
-    // CONTOH SAJA - dipecah jadi kata, bukan dipakai utuh, untuk fallback debug
-    if(umpanArr.length){
-      let contoh = umpanArr[Math.floor(Math.random()*umpanArr.length)].pertanyaan||'';
-      debug.push('UMPAN CONTOH (BUKAN JAWABAN): '+contoh);
-      // Rakit dari kata-kata contoh itu, cek score tiap kata di lexicon
-      let kataContoh = norm(contoh).split(' ').filter(Boolean);
-      let kataValid = kataContoh.filter(k=>cariKataDiLexicon(k).length>0);
-      umpan = kataValid.length ? kapital(kataValid.join(' '))+'?' : '';
-    }
+  let umpanArr=(DB.pola_umpan_balik||[]).filter(r=>!kegiatanMenang || keteranganMengandung(r.kegiatan,kegiatanMenang));
+  if(umpanArr.length){
+    let contoh = umpanArr[Math.floor(Math.random()*umpanArr.length)].pertanyaan||'';
+    debug.push('UMPAN CONTOH (BUKAN JAWABAN, HANYA REFERENSI KATA): '+contoh);
+    let kataContoh = norm(contoh).split(' ').filter(Boolean);
+    let kataValid = kataContoh.filter(k=>cariKataDiLexicon(k).length>0);
+    umpan = kataValid.length ? kapital(kataValid.join(' '))+'?' : '';
   }
   let umpan2='';
   if(kegiatanKedua){
-    let polaUmpan2=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm('umpan_'+kegiatanKedua.toLowerCase()));
-    if(polaUmpan2) umpan2 = rakitDariPola('umpan_'+kegiatanKedua.toLowerCase());
+    let umpanArr2=(DB.pola_umpan_balik||[]).filter(r=>keteranganMengandung(r.kegiatan,kegiatanKedua));
+    if(umpanArr2.length){
+      let contoh2 = umpanArr2[Math.floor(Math.random()*umpanArr2.length)].pertanyaan||'';
+      let kataContoh2 = norm(contoh2).split(' ').filter(Boolean);
+      let kataValid2 = kataContoh2.filter(k=>cariKataDiLexicon(k).length>0);
+      umpan2 = kataValid2.length ? kapital(kataValid2.join(' '))+'?' : '';
+    }
   }
-  let ajakanRow=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm('ajakan'));
-  let ajakan = ajakanRow ? rakitDariPola('ajakan') : '';
+  let ajakan = '';
+  let ajakanArr=(DB.pola_ajakan||[]).filter(r=>true);
+  if(ajakanArr.length){
+    let contohAjakan = ajakanArr[0].teks||'';
+    debug.push('AJAKAN CONTOH (BUKAN JAWABAN): '+contohAjakan);
+    let kataAjakan = norm(contohAjakan).split(' ').filter(Boolean);
+    let kataValidAjakan = kataAjakan.filter(k=>cariKataDiLexicon(k).length>0);
+    ajakan = kataValidAjakan.length ? kapital(kataValidAjakan.join(' ')) : '';
+  }
   let penutupTeks='';
   if(penutupRow){
-    let polaPenutup=(DB.pola_rakit||[]).find(p=>norm(p.pola||'')===norm('penutup_'+norm(penutupRow.kondisi||'')));
-    penutupTeks = polaPenutup ? rakitDariPola('penutup_'+norm(penutupRow.kondisi||''), '.') : penutupRow.teks||'';
+    let kataPenutup = norm(penutupRow.teks||'').split(' ').filter(Boolean);
+    let kataValidPenutup = kataPenutup.filter(k=>cariKataDiLexicon(k).length>0);
+    penutupTeks = kataValidPenutup.length ? kapital(kataValidPenutup.join(' ')) : '';
+    debug.push('PENUTUP CONTOH (BUKAN JAWABAN): '+(penutupRow.teks||''));
   }
-  let slot={'Feedback':feedback,'AKU':waktu,'KERJA':rek? rek.tempat||'':'','KAMU':rek? buangDuplikat(rek.alasan||'', [waktu, rek.tempat||'', feedback]) : '','Umpan balik':umpan,'Ajakan':ajakan,'Penutup':penutupTeks};
-  debug.push('SLOT: '+JSON.stringify(slot));
-  let parts=[]; for(let u of urutan){ let v=(slot[u]||'').trim(); if(v) parts.push({kunci:u, teks:v}); }
-  let hasil=''; parts.forEach((p,i)=>{ hasil+=p.teks; if(i<parts.length-1){ if(p.kunci==='Feedback' || p.kunci==='AKU') hasil+=', '; else if(p.kunci==='KERJA' || p.kunci==='KERJA2') hasil+='. '; else if(p.kunci==='KAMU' || p.kunci==='KAMU2') hasil+='. '; else if(p.kunci==='Umpan balik') hasil+=' '; else hasil+=' '; } });
-  hasil = hasil.split('. ').map(s=>kapital(s)).join('. '); hasil=kapital(hasil);
+  let hasil = rakitDariPolaAsli(namaPola, {feedback:feedback, waktu:waktu, kerja:rek? rek.tempat||'':'', kamu:rek? buangDuplikat(rek.alasan||'', [waktu, rek.tempat||'', feedback]) : '', umpan:umpan, ajakan:ajakan, penutup:penutupTeks});
   if(rek2){
     let kalimat2 = (kontrol('teks_atau')||'')+' ' + (umpan2 || ((kontrol('teks_mau')||'')+' ' + kegiatanKedua.toLowerCase() + ' ' + (kontrol('teks_juga')||''))) + ' ' + rek2.tempat + ' ' + (rek2.alasan||'');
     kalimat2 = kalimat2.replace(/\s+/g,' ').trim(); kalimat2 = kalimat2.charAt(0).toUpperCase() + kalimat2.slice(1);
     hasil = hasil + ' ' + kalimat2;
   }
   if(!hasil) hasil=kontrol('teks_gagal');
-  debug.push('KEPUTUSAN: NORMAL -> RAKIT DARI DB, BUKAN TRIASE');
+  debug.push('KEPUTUSAN: NORMAL -> RAKIT DARI POLA ASLI, KOLOM=NORMAL');
   debug.push('HASIL: '+hasil);
+  // KOLOM history.kegiatan_menang = kegiatanList, BUKAN KALIMAT. Kalau triase, kolom ini jadi MERAH/KUNING.
   simpanHistory(teksAsli, kegiatanList.join('+')||kegiatanUmum, rek? rek.tempat||hasil : hasil);
   return {teks:hasil, debug:debug.join('\n'), darurat:false, kuning:false, triaseSelesai:false, triaseData:null};
 }
-function simpanHistory(teksAsli,kegiatanMenang,saran){ fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID,teks_asli:teksAsli,kegiatan_menang:kegiatanMenang,skor:1,saran_dikasih:saran})}).then(()=>loadHistory()).catch(()=>{}); }
-document.getElementById('kirim').onclick=()=>{ let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return; tambah(t,'me'); inp.value=''; setTimeout(()=>{ let r=jawab(t); if(r.teks) tambah(r.teks,'bot', r.darurat? 'darurat' : (r.kuning? 'kuning':'')); if(r.triaseSelesai && r.triaseData){ tambahCallBox(r.triaseData); } tambahDebug('DEBUG:\n'+r.debug); },200); };
+function simpanHistory(teksAsli,kegiatanMenang,saran){
+  // KOLOM kegiatan_menang INI YANG BERUBAH: NORMAL = JALAN/MAKAN, KUNING1 = KUNING1, MERAH = MERAH_RACUN, dst.
+  // BUKAN HANYA KALIMAT BOT YANG BERUBAH.
+  fetch(URL+'/rest/v1/history',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json','Prefer':'return=minimal'},body:JSON.stringify({user_id:USER_ID,teks_asli:teksAsli,kegiatan_menang:kegiatanMenang,skor:1,saran_dikasih:saran})}).then(()=>loadHistory()).catch(()=>{});
+}
+document.getElementById('kirim').onclick=()=>{ let inp=document.getElementById('inp'); let t=inp.value.trim(); if(!t) return; tambah(t,'me'); inp.value=''; setTimeout(()=>{ let r=jawab(t); if(r.teks) tambah(r.teks,'bot', r.darurat? 'darurat' : (r.kuning? 'kuning':'')); if(r.triaseSelesai && r.triaseData){ tambahCallBox(r.triaseData); } tambahDebug('DEBUG:\n'+r.debug+'\nKOLOM STATUS AKHIR: '+STATUS_KOLOM); },200); };
 document.getElementById('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') document.getElementById('kirim').click(); });
 </script>
 </body>

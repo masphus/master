@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT V5.4 - Obat + Alergi + Nomor Darurat</title>
+<title>BOT V5.5 - Fix Pusing Bukan Merah</title>
 <style>
 body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;padding:12px}
 .top{display:flex;gap:8px;align-items:center;justify-content:space-between}
@@ -29,7 +29,7 @@ small{color:#94a3b8;font-size:11px}
 </head>
 <body>
 <div class="top">
-<h3>BOT V5.4 - Obat + Alergi</h3>
+<h3>BOT V5.5 - Fix Pusing Bukan Merah</h3>
 <button id="btnCopy" class="kecil" onclick="copyChat()">COPY</button>
 </div>
 <small id="status">Loading...</small>
@@ -84,6 +84,7 @@ function cariNomorDarurat(kode){
   if(!row) row=(DB.nomor_darurat||[]).find(r=>norm(r.kode||'')===norm(kode));
   return row||null;
 }
+// FIX: MERAH HANYA KALAU KETERANGAN ADA DI TABEL nomor_darurat. BADAN / UMUM BUKAN MERAH.
 function cekMerahLangsung(teks){
   let t=' '+norm(teks)+' ';
   let rows = DB.lexicon_darurat||[];
@@ -93,7 +94,9 @@ function cekMerahLangsung(teks){
     if(t.includes(' '+kata+' ') || t.includes(' '+kata)){
       let kode = normKeg(r.keterangan||'');
       let nd = cariNomorDarurat(kode);
-      return {jenis: kode, nomor: nd? String(nd.nomor||'') : kontrol('nomor_ambulans'), tanya: nd? (nd.tanya_verifikasi||kontrol('tanya_verifikasi_default')||'') : (kontrol('tanya_verifikasi_default')||'')};
+      if(!nd) continue;
+      if(!nd.nomor || !nd.tanya_verifikasi) continue;
+      return {jenis: kode, nomor: String(nd.nomor||''), tanya: nd.tanya_verifikasi||''};
     }
   }
   return null;
@@ -125,13 +128,21 @@ function isKuning2DariDB(teks){
 }
 function isKuning1DariDB(teks){
   let t=' '+norm(teks)+' ';
+  // KUNING 1 = kata di lexicon_darurat yang keterangan-nya BUKAN di nomor_darurat (misal BADAN) + lexicon_serius
+  let daruratRows = DB.lexicon_darurat||[];
+  for(let r of daruratRows){
+    let kata=norm(r.kata||'');
+    if(!kata) continue;
+    if(t.includes(' '+kata+' ') || t.includes(' '+kata)){
+      let kode = normKeg(r.keterangan||'');
+      let nd = cariNomorDarurat(kode);
+      if(!nd) return true;
+    }
+  }
   let rows = DB.lexicon_serius||[];
   for(let r of rows){ let kata=norm(r.kata||r.frasa||''); if(kata && (t.includes(' '+kata+' ') || t.includes(' '+kata))) return true; }
-  let daruratRows = DB.lexicon_darurat||[];
-  for(let r of daruratRows){ let kata=norm(r.kata||''); if(kata && (t.includes(' '+kata+' ') || t.includes(' '+kata))) return true; }
   return false;
 }
-// OBAT + ALERGI + INTERAKSI - SEMUA DARI DB, BUKAN HARDCORE
 function obatYangDiminum(teks){
   let t=' '+norm(teks)+' ';
   let out=[];
@@ -154,7 +165,6 @@ function alergiYangDimiliki(teks){
   return out;
 }
 function cekBahayaObat(obatList, alergiList, debug){
-  // 1. OBAT vs ALERGI
   for(let o of obatList){
     for(let a of alergiList){
       let pantangan=norm(a.pantangan_obat||'');
@@ -166,10 +176,8 @@ function cekBahayaObat(obatList, alergiList, debug){
         return {bahaya:true, level: a.tingkat_bahaya||'', alasan: 'Obat '+o.nama_obat+' pantang buat alergi '+a.nama_alergi, obat:o, alergi:a};
       }
     }
-    // 2. OBAT vs PANTANGAN SENDIRI
     if(o.pantangan) debug.push('PANTANGAN '+o.nama_obat+': '+o.pantangan);
   }
-  // 3. OBAT A vs OBAT B
   for(let i=0;i<obatList.length;i++){
     for(let j=i+1;j<obatList.length;j++){
       let a=norm(obatList[i].nama_obat||''), b=norm(obatList[j].nama_obat||'');
@@ -183,7 +191,6 @@ function cekBahayaObat(obatList, alergiList, debug){
         if(lvl.includes('berat') || lvl.includes('merah')) return {bahaya:true, level: row.tingkat_bahaya, alasan: row.efek+' - '+row.tindakan, interaksi:row};
         if(lvl.includes('sedang') || lvl.includes('kuning')) return {bahaya:false, level: row.tingkat_bahaya, alasan: row.efek+' - '+row.tindakan, interaksi:row, kuning:true};
       }
-      // Kandungan sama tapi belum ada di interaksi_obat
       let kandA=norm(obatList[i].kandungan||''), kandB=norm(obatList[j].kandungan||'');
       let kataA=kandA.split(' ').filter(w=>w.length>4), kataB=kandB.split(' ').filter(w=>w.length>4);
       if(kataA.some(k=>kataB.includes(k))){
@@ -230,7 +237,7 @@ function jawab(teksAsli){
   }
   if(!lampau){
     let merah = cekMerahLangsung(teksAsli);
-    debug.push('CEK_MERAH: '+(merah?merah.jenis+' nomor='+merah.nomor+' tanya='+merah.tanya:'TIDAK ADA'));
+    debug.push('CEK_MERAH: '+(merah?merah.jenis+' nomor='+merah.nomor+' tanya='+merah.tanya:'TIDAK ADA - KETERANGAN TIDAK ADA DI nomor_darurat'));
     if(merah){
       TRIASE.merah=merah; TRIASE.gejala=teksAsli; TRIASE.menungguKonfirmasi=true;
       debug.push('KEPUTUSAN: MERAH VERIFIKASI 1x -> "'+merah.tanya+'"');
@@ -274,7 +281,7 @@ function jawab(teksAsli){
   }
   if(isKuning1 && TRIASE.step===0){
     TRIASE.gejala=teksAsli; TRIASE.step=1;
-    debug.push('KEPUTUSAN: KUNING1 STEP 0->1');
+    debug.push('KEPUTUSAN: KUNING1 STEP 0->1 - PUSING = KUNING1, BUKAN MERAH');
     return {teks:kontrol('tanya_kenapa')||'', debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};
   }
   if(TRIASE.step===1){
@@ -302,9 +309,6 @@ function jawab(teksAsli){
       resetTriase();
       debug.push('KEPUTUSAN: OBAT vs ALERGI / INTERAKSI BERAT -> NAIK MERAH');
       return {teks:(kontrol('teks_triase_merah')||'')+' '+cek.alasan, debug:debug.join('\n'), darurat:true, kuning:false, triaseSelesai:true, triaseData:data};
-    }
-    if(cek.kuning){
-      debug.push('KEPUTUSAN: INTERAKSI SEDANG -> TETAP KUNING, LANJUT TANYA KONDISI');
     }
     TRIASE.step=6; debug.push('KEPUTUSAN: KUNING1 STEP 5->6 TANYA KONDISI');
     return {teks:kontrol('tanya_kondisi')||'', debug:debug.join('\n'), darurat:false, kuning:true, triaseSelesai:false, triaseData:null};

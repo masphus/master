@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.11 - DB V3 Supabase</title>
+<title>BOT V7.12 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -12,7 +12,7 @@ header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;
 .input{display:flex;gap:8px;padding:12px;background:#020617}input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff}
 button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-weight:800;cursor:pointer}
 </style></head><body>
-<header><b>🤖 BOT V7.11</b><span id="status">● Menyambung ke DB...</span></header>
+<header><b>🤖 BOT V7.12</b><span id="status">● Menyambung ke DB...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
 <div id="chat"></div>
 <div class="input"><input id="inp" placeholder="Ketik..." onkeydown="if(event.key==='Enter')send()"><button onclick="send()">Kirim</button></div>
@@ -49,7 +49,6 @@ function alasanBersih(r){
     a=a.replace(new RegExp(',?\\s*'+r.tempat+'( aja)?','i'),'').trim();
   return a.replace(/,$/,'');
 }
-
 function kataDikenal(){
   let s=new Set();
   ['kata_lexicon','lexicon_darurat','lexicon_serius','lexicon_butuh'].forEach(t=>{
@@ -60,7 +59,6 @@ function kataDikenal(){
     .forEach(r=>{if(r.kata)String(r.kata).toLowerCase().split(' ').forEach(w=>s.add(w))});
   return s;
 }
-
 function calonDasar(kata){
   let awal=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_awal').map(m=>m.kata).sort((a,b)=>b.length-a.length);
   let akhir=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_akhir').map(m=>m.kata).sort((a,b)=>b.length-a.length);
@@ -69,14 +67,20 @@ function calonDasar(kata){
     let baru=[];
     lapis.forEach(w=>{
       akhir.forEach(a=>{if(w.length>a.length+2&&w.endsWith(a))baru.push(w.slice(0,-a.length))});
-      awal.forEach(a=>{if(w.length>a.length+2&&w.startsWith(a))baru.push(w.slice(a.length))});
+      awal.forEach(a=>{
+        if(w.length>a.length+2&&w.startsWith(a)){
+          let sisa=w.slice(a.length);
+          baru.push(sisa);
+          // huruf awal yang melebur: ter+rasa=terasa, me+pikir=memikir, me+tulis=menulis
+          ['r','k','p','t','s'].forEach(h=>baru.push(h+sisa));
+        }
+      });
     });
     baru.forEach(w=>hasil.add(w));lapis=baru;
     if(!lapis.length)break;
   }
   return [...hasil];
 }
-
 function pecah(teks){
   let t=norm(teks),sisa=t;
   let frasa=[...(DB.frasa_lexicon||[])].filter(f=>f.frasa)
@@ -107,7 +111,13 @@ function pecah(teks){
 
 function cekTriase(p){
   let semua=[...p.semuaMentah,...p.darurat];
-  if(semua.some(x=>sama(x.keterangan,'RACUN')))return'RACUN';
+  if(semua.some(x=>sama(x.keterangan,'RACUN'))){
+    // bedakan sudah kejadian vs masih kepikiran / bertanya
+    let sudah=/habis|sudah|udah|barusan|tadi/.test(p.t)&&/minum|makan|telan/.test(p.t);
+    let kepikiran=/kalau|mungkin|enaknya|pengen|mau|apa/.test(p.t);
+    if(kepikiran&&!sudah)return'RACUN_KEPIKIRAN';
+    return'RACUN';
+  }
   if(semua.some(x=>sama(x.keterangan,'API')))return'API';
   if(semua.some(x=>sama(x.keterangan,'RAMPOK')))return'RAMPOK';
   let emosi=p.semuaMentah.some(x=>String(x.keterangan||'').includes('EMOSI'));
@@ -134,6 +144,11 @@ function jawab(teksUser){
     ? `\n\n⚠️ Kata/frasa ini belum ada di databaseku: ${p.belumAda.join(', ')}. Tolong ditambal ya, biar aku ngerti.`
     : '';
   let kode=cekTriase(p);
+  if(kode==='RACUN_KEPIKIRAN'){
+    let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,'RACUN'))||{};
+    return{teks:`Eh, jangan ya. Aku dengerin dulu, kamu lagi kepikiran itu karena apa? Kamu belum minum apa-apa kan, dan sekarang kamu aman? Jauhin dulu baygonnya dari dekatmu, jangan sendirian, temenin ngobrol sama aku di sini. Kalau rasanya makin kuat dan kamu takut nggak bisa nahan, langsung hubungi orang terdekat atau ${d.nomor||'119'} ya, jangan ditahan sendiri.`+laporan,
+           debug:'TRIASE: RACUN_KEPIKIRAN\n'+debug};
+  }
   if(kode){
     let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,kode))||{};
     return{teks:`Ini perlu ditangani sekarang ya, jangan ditunggu. ${d.jenis||kode}, nomornya ${d.nomor||'119'}. ${d.tanya_verifikasi||''}`+laporan,
@@ -186,7 +201,7 @@ function send(){
     history.push('BOT: '+r.teks);history.push('DEBUG: '+r.debug);},250);
 }
 function copySemua(){
-  navigator.clipboard?.writeText('=== BOT V7.11 DB V3 ===\n\n'+history.join('\n\n'))
+  navigator.clipboard?.writeText('=== BOT V7.12 DB V3 ===\n\n'+history.join('\n\n'))
     .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

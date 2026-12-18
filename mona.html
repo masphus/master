@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.16 - DB V3 Supabase</title>
+<title>BOT V7.17 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -11,7 +11,6 @@ header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;
 .me{align-self:flex-end;background:#22c55e;color:#000}.bot{align-self:flex-start;background:#1e293b}
 .input{display:flex;gap:8px;padding:12px;background:#020617}input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff}
 button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-weight:800;cursor:pointer}
-/* MODE RIBUT */
 @keyframes kedipMerah{0%,100%{opacity:0}50%{opacity:.35}}
 body.bahaya::after{content:'';position:fixed;inset:0;background:#dc2626;pointer-events:none;z-index:999;animation:kedipMerah .7s infinite}
 body.bahaya header,body.bahaya .topbar,body.bahaya .input{background:#7f1d1d}
@@ -21,11 +20,10 @@ body.bahaya header,body.bahaya .topbar,body.bahaya .input{background:#7f1d1d}
 .callBtn{display:block;text-align:center;margin-top:14px;padding:18px;background:#16a34a;color:#fff;font-size:24px;font-weight:900;border-radius:999px;text-decoration:none;border:4px solid #fff}
 #stopBahaya{display:none;width:100%;padding:16px;font-size:18px;background:#fff;color:#dc2626}
 body.bahaya #stopBahaya{display:block}
-/* MODE SENYAP: tidak berkedip, tidak mencolok */
 .msg.senyap{max-width:92%;align-self:flex-start;background:#1e293b;color:#e2e8f0;font-size:15px}
 .msg.senyap .callBtn{padding:10px;font-size:15px;background:#334155;border:0}
 </style></head><body>
-<header><b>🤖 BOT V7.16</b><span id="status">● Menyambung ke DB...</span></header>
+<header><b>🤖 BOT V7.17</b><span id="status">● Menyambung ke DB...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
 <button id="stopBahaya" onclick="document.body.classList.remove('bahaya')">✋ SAYA BACA, BERHENTI BERKEDIP</button>
 <div id="chat"></div>
@@ -57,10 +55,8 @@ const sama=(a,b)=>String(a||'').toLowerCase()===String(b||'').toLowerCase();
 const kontrol=k=>(DB.aturan_kontrol||[]).find(x=>x.kunci===k)?.nilai;
 const kapital=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
 
-/* RAKIT LANGKAH dari gudang, bukan tempel paragraf */
 function rakitLangkah(kode){
-  let peta=(DB.kode_langkah||[]).filter(x=>sama(x.kode,kode))
-    .sort((a,b)=>(a.urutan||0)-(b.urutan||0));
+  let peta=(DB.kode_langkah||[]).filter(x=>sama(x.kode,kode)).sort((a,b)=>(a.urutan||0)-(b.urutan||0));
   if(!peta.length)return null;
   let gudang={};(DB.langkah||[]).forEach(l=>gudang[l.id]=l);
   let baris=peta.map(p=>gudang[p.langkah_id]).filter(Boolean);
@@ -69,13 +65,6 @@ function rakitLangkah(kode){
   let teks=utama.map((l,i)=>(i+1)+'. '+l.teks).join('\n');
   if(larangan.length)teks+='\n\n'+larangan.map(l=>'🚫 '+l.teks).join('\n');
   return teks;
-}
-
-function alasanBersih(r){
-  let a=String(r.alasan||'');
-  if(a.toLowerCase().includes(String(r.tempat).toLowerCase()))
-    a=a.replace(new RegExp(',?\\s*'+r.tempat+'( aja)?','i'),'').trim();
-  return a.replace(/,$/,'');
 }
 function kataDikenal(){
   let s=new Set();
@@ -116,25 +105,20 @@ function pecah(teks){
   let kataMentah=(DB.kata_lexicon||[]).filter(k=>k.kata&&sisa.includes(' '+String(k.kata).toLowerCase()+' '));
   let darurat=(DB.lexicon_darurat||[]).filter(k=>k.kata&&t.includes(String(k.kata).toLowerCase()));
   let efek=(DB.modifiers||[]).filter(m=>m.kata&&!String(m.efek||'').startsWith('imbuhan')&&t.includes(String(m.kata).toLowerCase()));
-  let dikenal=kataDikenal();
-  let token=t.trim().split(' ').filter(Boolean);
+  let dikenal=kataDikenal(),token=t.trim().split(' ').filter(Boolean);
   let belumAda=[],imbuhan=[];
   [...new Set(token.filter(w=>!dikenal.has(w)))].forEach(w=>{
     let dasar=calonDasar(w).find(d=>dikenal.has(d));
-    if(dasar){
-      imbuhan.push({kata:w,dasar});
+    if(dasar){imbuhan.push({kata:w,dasar});
       (DB.kata_lexicon||[]).filter(k=>sama(k.kata,dasar)).forEach(k=>kataMentah.push(k));
     }else belumAda.push(w);
   });
   let perKata={};
-  kataMentah.forEach(k=>{
-    let key=String(k.kata).toLowerCase();
-    if(!perKata[key]||(k.score||0)>(perKata[key].score||0))perKata[key]=k;
-  });
+  kataMentah.forEach(k=>{let key=String(k.kata).toLowerCase();
+    if(!perKata[key]||(k.score||0)>(perKata[key].score||0))perKata[key]=k;});
   let kata=Object.values(perKata);
   return{t,frasa,kata,kataMentah,darurat,efek,belumAda,imbuhan,semua:[...frasa,...kata],semuaMentah:[...frasa,...kataMentah]};
 }
-
 function cekTriase(p){
   let semua=[...p.semuaMentah,...p.darurat];
   let emosi=p.semuaMentah.some(x=>String(x.keterangan||'').includes('EMOSI'));
@@ -155,7 +139,6 @@ function cekTriase(p){
   if(p.darurat.some(x=>sama(x.kata,'tolong'))||(gejala&&!psikis&&p.t.includes('habis makan')))return'AMBULANS';
   return null;
 }
-
 function rekomendasiUntuk(kegiatan,waktu){
   let semua=(DB.rekomendasi||[]).filter(r=>sama(r.kegiatan,kegiatan));
   let cocok=semua.filter(r=>sama(r.waktu,waktu));
@@ -164,12 +147,35 @@ function rekomendasiUntuk(kegiatan,waktu){
   return cocok;
 }
 
+/* ===== TAHAP 1: TUJUAN UTAMA dari keseluruhan kalimat ===== */
+function tujuanUtama(p){
+  if(/\b(apa|mana|gimana|bagaimana|enaknya|dimana|di mana)\b/.test(p.t))return'NANYA';
+  if(/\b(pengen|pengin|mau|ingin|rasanya enak|sepertinya|kayaknya)\b/.test(p.t))return'PENGEN';
+  if(/\b(banget|capek|pusing|haus|lapar|ngantuk|pegal)\b/.test(p.t))return'NGELUH';
+  return'NYEBUT';
+}
+/* ===== TAHAP 5: NILAI LUNAK, bukan aturan ===== */
+function nilaiCalon(teks,point){
+  let kata=teks.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);
+  let skor=0,alasan=[];
+  let kena=point.filter(pt=>pt && teks.toLowerCase().includes(String(pt).toLowerCase())).length;
+  skor+=kena*10;alasan.push('point '+kena+'/'+point.length);
+  if(kata.length>=18&&kata.length<=38){skor+=15;alasan.push('panjang pas '+kata.length)}
+  else if(kata.length<10){skor-=10;alasan.push('kependekan '+kata.length)}
+  else if(kata.length>45){skor-=(kata.length-45);alasan.push('kepanjangan '+kata.length)}
+  else{skor+=5;alasan.push('panjang lumayan '+kata.length)}
+  let ulang=kata.length-new Set(kata).size;
+  if(ulang>2){skor-=(ulang-2)*3;alasan.push('kata ulang '+ulang)}
+  if(/\b(sama|dan|tapi|karena|biar|atau)\b/.test(teks.toLowerCase())){skor+=5;alasan.push('ada penghubung')}
+  if(/[?.]$/.test(teks.trim()))skor+=2;
+  return{skor,alasan:alasan.join(', ')};
+}
+
 function jawab(teksUser){
   let p=pecah(teksUser);
   let debug=`FRASA: ${JSON.stringify(p.frasa)}\nKATA_MENTAH: ${JSON.stringify(p.kataMentah)}\nKATA_DIPAKAI: ${JSON.stringify(p.kata)}\nDARURAT: ${JSON.stringify(p.darurat)}\nEFEK: ${JSON.stringify(p.efek)}\nIMBUHAN: ${JSON.stringify(p.imbuhan)}\nBELUM_ADA: ${JSON.stringify(p.belumAda)}`;
   let laporan=p.belumAda.length
-    ? `\n\n⚠️ Kata/frasa ini belum ada di databaseku: ${p.belumAda.join(', ')}. Tolong ditambal ya, biar aku ngerti.`
-    : '';
+    ? `\n\n⚠️ Kata/frasa ini belum ada di databaseku: ${p.belumAda.join(', ')}. Tolong ditambal ya, biar aku ngerti.`:'';
   let kode=cekTriase(p);
   if(kode==='RACUN_KEPIKIRAN'){
     let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,'RACUN'))||{};
@@ -180,53 +186,58 @@ function jawab(teksUser){
   if(kode){
     let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,kode))||{};
     let senyap=sama(d.sifat,'SENYAP');
-    let langkah=rakitLangkah(kode);
-    let isi=langkah||d.keterangan||'';
-    let judul=senyap
-      ? `${d.jenis||kode}. Aku di sini, jawab pendek saja ya.`
-      : `${String(d.jenis||kode).toUpperCase()}\nTELEPON ${d.nomor||'119'}`;
-    let tanya=senyap
-      ? 'Pelakunya masih di situ? Jawab YA atau TIDAK saja.'
-      : (d.tanya_verifikasi||'');
+    let langkah=rakitLangkah(kode),isi=langkah||d.keterangan||'';
+    let judul=senyap?`${d.jenis||kode}. Aku di sini, jawab pendek saja ya.`
+      :`${String(d.jenis||kode).toUpperCase()}\nTELEPON ${d.nomor||'119'}`;
+    let tanya=senyap?'Pelakunya masih di situ? Jawab YA atau TIDAK saja.':(d.tanya_verifikasi||'');
     return{bahaya:!senyap,senyap,nomor:d.nomor||'119',
       teks:`${judul}\n\n${isi}\n\n${tanya}`+laporan,
       debug:'TRIASE: '+kode+(senyap?' SENYAP':' RIBUT')+' LANGKAH:'+(langkah?'rakitan':'paragraf lama')+'\n'+debug};
   }
+
+  /* TAHAP 1-3 */
+  let tujuan=tujuanUtama(p);
   let waktuRow=p.semuaMentah.find(x=>/^WAKTU (PAGI|SIANG|SORE|MALAM)$/.test(String(x.keterangan||'')));
   let waktu=waktuRow?String(waktuRow.keterangan).replace('WAKTU ',''):'';
   waktu=waktu?waktu[0]+waktu.slice(1).toLowerCase():'';
   let disebut=[...new Set(p.semua.filter(x=>sama(x.tujuan,'kerja')).map(x=>x.keterangan))];
   let kondisi=[...new Set(p.semua.filter(x=>sama(x.tujuan,'sifat')).map(x=>x.keterangan))];
+  let cuaca=p.semuaMentah.some(x=>sama(x.keterangan,'CUACA'))?'panas':'';
   let psikis=p.semuaMentah.some(x=>sama(x.keterangan,'PEMICU_PSIKIS'));
-  let gejalaRingan=p.semuaMentah.filter(x=>sama(x.keterangan,'GEJALA_RINGAN')).map(x=>x.kata);
-  let maks=parseInt(kontrol('maks_kegiatan')||2);
-  let keg=(disebut.length?disebut:kondisi).slice(0,maks);
+  let gejalaRingan=[...new Set(p.semuaMentah.filter(x=>sama(x.keterangan,'GEJALA_RINGAN')).map(x=>x.kata))];
+  let keg=(disebut.length?disebut:kondisi).slice(0,parseInt(kontrol('maks_kegiatan')||2));
   if(!keg.length)keg=[kontrol('kegiatan_umum')||'UMUM'];
+  let rek=rekomendasiUntuk(keg[0],waktu);
+  let utama=rek[0],kedua=rek[1];
 
-  let bagian=[],dipakai=new Set();
+  if(!utama){
+    return{bahaya:false,teks:(kontrol('teks_gagal')||'Hmm, coba ulangi lagi ya.')+laporan,
+      debug:`TUJUAN_UTAMA:${tujuan} KEGIATAN:${JSON.stringify(keg)} REKOMENDASI:KOSONG\n`+debug};
+  }
+  let sifat=String(utama.alasan||'').split(',').map(s=>s.trim()).filter(Boolean);
+  let s1=sifat[0]||'',s2=sifat[1]||'';
+  let latar=[waktu?waktu.toLowerCase():'',cuaca].filter(Boolean).join(' ');
+  let point=[utama.tempat,s1,waktu.toLowerCase(),cuaca,keg[0].toLowerCase()].filter(Boolean);
+
+  /* TAHAP 4: RAKIT BEBERAPA CALON dari bahan yang sama */
+  let calon=[];
   if(psikis&&gejalaRingan.length){
-    bagian.push(`Pantesan ${[...new Set(gejalaRingan)].join(' sama ')}, itu badanmu lagi bereaksi karena kepikiran, bukan karena kamu lemah.`);
-    bagian.push('Kalau pikiran lagi muter ke pekerjaan terus, perut sama kepala memang suka ikut protes duluan.');
+    calon.push(`Pantesan ${gejalaRingan.join(' sama ')}, badanmu lagi bereaksi karena kepikiran, bukan karena kamu lemah. Istirahat sebentar di ${utama.tempat} dulu, ${s1}. Bagian pekerjaan yang mana yang paling bikin kepikiran?`);
+    calon.push(`${gejalaRingan.join(' ')} kepikiran ${utama.tempat} ${s1}.`);
   }
-  keg.forEach(k=>{
-    rekomendasiUntuk(k,waktu).forEach(r=>{
-      if(dipakai.has(r.id)||bagian.length>=4)return;
-      dipakai.add(r.id);
-      let alasan=alasanBersih(r);
-      bagian.push(bagian.length===0||psikis
-        ? `${waktu?waktu+' begini, ':''}enaknya ${r.tempat}${alasan?', '+alasan:''}.`
-        : `Kalau mau ganti suasana, ${r.tempat} juga bisa${alasan?', '+alasan:''}.`);
-      debug+=`\nREKOMENDASI ${k}: ${JSON.stringify(r)}`;
-    });
-  });
-  if(!bagian.length)bagian.push(kontrol('teks_gagal')||'Coba ulangi lagi ya.');
-  if(psikis)bagian.push('Bagian pekerjaan yang mana yang paling bikin kepikiran?');
-  else{
-    let rek=rekomendasiUntuk(keg[0],waktu);
-    if(rek.length)bagian.push(`Kamu maunya ${pilih(rek).tempat} aja, atau mau yang lain?`);
-  }
-  debug+=`\nWAKTU:${waktu||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} PSIKIS:${psikis} KEGIATAN:${JSON.stringify(keg)}`;
-  return{bahaya:false,teks:bagian.map(kapital).join(' ')+laporan,debug};
+  calon.push(`Iya, ${latar} begini memang enaknya yang ${s1}. ${kapital(utama.tempat)} tuh, ${s1}${s2?' sama '+s2+'nya':''} dapet.${kedua?' Kamu mau itu aja atau '+kedua.tempat+'?':''}`);
+  calon.push(`${kapital(utama.tempat)} aja, ${sifat.join(', ')}. ${latar?kapital(latar)+' begini pas banget.':''} Mau ke situ atau cari yang lain dulu?`);
+  calon.push(`${kapital(latar||'Sekarang')} enaknya ${utama.tempat}, soalnya ${s1}${s2?' dan '+s2:''}. Kalau bosan, ${kedua?kedua.tempat:'yang lain'} juga bisa, tinggal pilih yang paling dekat.`);
+  calon.push(`${utama.tempat} ${latar} ${sifat.join(' ')} enak.`);
+  calon.push(`${kapital(utama.tempat)}, ${s1}.`);
+
+  /* TAHAP 5-6: NILAI, PILIH TERBAIK, kalau semua jelek pakai yang pendek */
+  let dinilai=calon.map(c=>({teks:c,...nilaiCalon(c,point)})).sort((a,b)=>b.skor-a.skor);
+  let terpilih=dinilai[0];
+  debug+=`\nTUJUAN_UTAMA:${tujuan} WAKTU:${waktu||'-'} CUACA:${cuaca||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} PSIKIS:${psikis} KEGIATAN:${JSON.stringify(keg)}`;
+  debug+=`\nPOINT:${JSON.stringify(point)} BAHAN:${JSON.stringify(utama)}`;
+  dinilai.forEach((c,i)=>debug+=`\nCALON ${i+1} skor=${c.skor} (${c.alasan}): ${c.teks}`);
+  return{bahaya:false,teks:terpilih.teks+laporan,debug};
 }
 
 const chat=document.getElementById('chat');
@@ -236,8 +247,7 @@ function add(t,c,mode,nomor){
   if(mode==='ribut'){let l=document.createElement('span');l.className='logo';l.textContent='⚠️🚨⚠️';d.appendChild(l);}
   d.appendChild(document.createTextNode(t));
   if(mode&&nomor){
-    let a=document.createElement('a');
-    a.className='callBtn';a.href='tel:'+nomor;
+    let a=document.createElement('a');a.className='callBtn';a.href='tel:'+nomor;
     a.textContent=mode==='ribut'?'📞 TELEPON '+nomor+' SEKARANG':'Telepon '+nomor;
     d.appendChild(a);
   }
@@ -256,7 +266,7 @@ function send(){
   },250);
 }
 function copySemua(){
-  navigator.clipboard?.writeText('=== BOT V7.16 DB V3 ===\n\n'+history.join('\n\n'))
+  navigator.clipboard?.writeText('=== BOT V7.17 DB V3 ===\n\n'+history.join('\n\n'))
     .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

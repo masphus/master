@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.18 - DB V3 Supabase</title>
+<title>BOT V7.19 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -23,7 +23,7 @@ body.bahaya #stopBahaya{display:block}
 .msg.senyap{max-width:92%;align-self:flex-start;background:#1e293b;color:#e2e8f0;font-size:15px}
 .msg.senyap .callBtn{padding:10px;font-size:15px;background:#334155;border:0}
 </style></head><body>
-<header><b>🤖 BOT V7.18</b><span id="status">● Menyambung ke DB...</span></header>
+<header><b>🤖 BOT V7.19</b><span id="status">● Menyambung ke DB...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
 <button id="stopBahaya" onclick="document.body.classList.remove('bahaya')">✋ SAYA BACA, BERHENTI BERKEDIP</button>
 <div id="chat"></div>
@@ -153,19 +153,18 @@ function tujuanUtama(p){
   if(/\b(banget|capek|pusing|haus|lapar|ngantuk|pegal)\b/.test(p.t))return'NGELUH';
   return'NYEBUT';
 }
-/* Hambatan: bagian sesudah tapi, ini yang dulu hilang */
 function hambatanDari(p){
   let t=p.t;
   if(/(gak|nggak|tidak|ga) ada (teman|yang bisa diajak)|sendirian|sendiri aja|teman.*(gak|nggak|tidak) ada/.test(t))
-    return{kode:'TANPA_TEMAN',kata:'teman',akui:'tapi gak ada teman yang bisa diajak ya',saran:'Sendiri dulu juga enak kok'};
+    return{kode:'TANPA_TEMAN',kata:'teman',akui:'pengen {kegiatan} tapi gak ada teman yang bisa diajak ya',saran:'Sendiri dulu juga enak kok'};
   if(/(gak|nggak|tidak) ada (duit|uang)|bokek|duit.*(habis|tipis)/.test(t))
-    return{kode:'TANPA_DUIT',kata:'duit',akui:'tapi duit lagi tipis ya',saran:'Yang gratisan aja dulu'};
+    return{kode:'TANPA_DUIT',kata:'duit',akui:'pengen {kegiatan} tapi duit lagi tipis ya',saran:'Yang gratisan aja dulu'};
   if(/hujan|gerimis|becek|banjir/.test(t))
-    return{kode:'HUJAN',kata:'hujan',akui:'tapi lagi hujan ya',saran:'Cari yang ada atapnya dulu'};
+    return{kode:'HUJAN',kata:'hujan',akui:'pengen {kegiatan} tapi lagi hujan ya',saran:'Cari yang ada atapnya dulu'};
   if(/capek|lelah|pegal|ngantuk/.test(t))
-    return{kode:'CAPEK',kata:'capek',akui:'tapi badan lagi capek ya',saran:'Yang santai aja, jangan dipaksa'};
+    return{kode:'CAPEK',kata:'capek',akui:'pengen {kegiatan} tapi badan lagi capek ya',saran:'Yang santai aja, jangan dipaksa'};
   if(/jauh|macet|gak ada (motor|mobil|kendaraan)/.test(t))
-    return{kode:'JARAK',kata:'jauh',akui:'tapi jauh ya',saran:'Yang paling dekat aja dulu'};
+    return{kode:'JARAK',kata:'jauh',akui:'pengen {kegiatan} tapi jauh ya',saran:'Yang paling dekat aja dulu'};
   if(/bosan|bosen|jenuh/.test(t))
     return{kode:'BOSAN',kata:'bosan',akui:'lagi bosan ya',saran:'Ganti suasana sebentar'};
   return null;
@@ -185,6 +184,8 @@ function nilaiCalon(teks,point){
   if(ulang.length){skor-=ulang.length*4;alasan.push('kata ulang '+ulang.map(x=>x[0]).join(','))}
   if(/\b(sama|dan|tapi|karena|biar|atau|soalnya)\b/.test(bersih.toLowerCase())){skor+=5;alasan.push('ada penghubung')}
   if(/[?.]$/.test(bersih))skor+=2;
+  if(/^tapi\b/i.test(bersih)){skor-=8;alasan.push('dibuka tapi')}
+  if(/^(iya|duh|gas|kalau)\b/i.test(bersih)){skor+=3;alasan.push('pembuka enak')}
   if(/begini memang|tu h|dapet\./.test(bersih.toLowerCase())){skor-=6;alasan.push('kaku')}
   return{skor,alasan:alasan.join(', ')};
 }
@@ -237,14 +238,15 @@ function jawab(teksUser){
   let alasan=s2?`${s1} dan ${s2}`:s1;
   let latar=[waktu?waktu.toLowerCase():'',cuaca].filter(Boolean).join(' ');
   let point=[utama.tempat,s1,hambatan?.kata,waktu.toLowerCase(),cuaca].filter(Boolean);
+  let akui=hambatan?hambatan.akui.replace('{kegiatan}',keg[0].toLowerCase()):'';
 
   let calon=[];
   if(psikis&&gejalaRingan.length){
     calon.push(`Pantesan ${gejalaRingan.join(' sama ')}, badanmu lagi bereaksi karena kepikiran, bukan karena kamu lemah. Istirahat sebentar di ${utama.tempat} dulu, ${s1}. Bagian mana yang paling bikin kepikiran?`);
   }
   if(hambatan){
-    calon.push(`${kapital(hambatan.akui)}. ${hambatan.saran}, ke ${utama.tempat} aja, ${alasan}. Mau coba itu dulu atau cari yang lain?`);
-    calon.push(`Iya, ${hambatan.akui}. ${kapital(utama.tempat)} bisa jadi pilihan, soalnya ${alasan}${latar?', pas buat '+latar+' begini':''}. Gimana, gas sendiri dulu?`);
+    calon.push(`Iya, ${akui}. ${hambatan.saran}, ke ${utama.tempat} aja, ${alasan}. Mau coba itu dulu atau cari yang lain?`);
+    calon.push(`Iya, ${akui}. ${kapital(utama.tempat)} bisa jadi pilihan, soalnya ${alasan}${latar?', pas buat '+latar+' begini':''}. Gimana, gas sendiri dulu?`);
     calon.push(`${hambatan.saran}. ${kapital(utama.tempat)} aja, ${alasan}. Kalau bosan, ${kedua?kedua.tempat:'yang lain'} juga bisa.`);
   }
   if(tujuan==='NANYA'){
@@ -293,7 +295,7 @@ function send(){
   },250);
 }
 function copySemua(){
-  navigator.clipboard?.writeText('=== BOT V7.18 DB V3 ===\n\n'+history.join('\n\n'))
+  navigator.clipboard?.writeText('=== BOT V7.19 DB V3 ===\n\n'+history.join('\n\n'))
     .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

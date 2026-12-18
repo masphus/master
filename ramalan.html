@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kompas Kelahiran</title>
+<style>
+*{box-sizing:border-box;font-family:Georgia,serif}
+body{margin:0;background:linear-gradient(180deg,#fff3d6,#f7d98b 45%,#fff8e7);color:#201600;padding:16px}
+h1{text-align:center;color:#8a5a00;margin:8px 0 2px;font-size:32px}
+.sub{text-align:center;color:#6b4e00;margin-bottom:16px}
+.kartu{background:rgba(255,255,255,.82);border:2px solid #c99700;border-radius:18px;padding:16px;margin:14px 0;box-shadow:0 6px 18px rgba(120,80,0,.25)}
+label{font-weight:bold}
+input{width:100%;padding:13px;margin:6px 0 12px;border:1px solid #c99700;border-radius:12px;font-size:17px;background:#fffdf4}
+button{width:100%;padding:15px;border:0;border-radius:14px;background:#111;color:#ffd75e;font-size:19px;font-weight:bold}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiang{background:#fff8df;border:1px solid #c99700;border-radius:14px;padding:12px;text-align:center}
+.tiang b{color:#8a5a00}
+.ikon{font-size:30px}
+.hitam{background:#111;color:#ffd75e;text-align:center}
+.bar{height:14px;background:#ead9a8;border-radius:8px;overflow:hidden;margin:4px 0 10px}
+.isi{height:100%;background:linear-gradient(90deg,#b97f00,#ffd75e)}
+.menu{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px;text-align:center;font-size:13px}
+.menu div{background:#111;color:#ffd75e;border-radius:14px;padding:12px 4px}
+.menu span{display:block;font-size:25px}
+</style>
+</head>
+<body>
+<h1>🧭 Kompas Kelahiran</h1>
+<div class="sub">Dua kamus, satu bacaan</div>
+
+<div class="kartu">
+<label>Tanggal Lahir</label>
+<input type="date" id="tgl">
+<label>Jam Lahir</label>
+<input type="time" id="jam" value="08:00">
+<button onclick="hitung()">Lihat Hasil</button>
+</div>
+
+<div id="hasil"></div>
+
+<div class="kartu menu">
+<div><span>🎭</span>Watak Manusia</div>
+<div><span>🌿</span>Sifat Manusia</div>
+<div><span>🤝</span>Teman Jiwa</div>
+<div><span>👣</span>Rekam Jejak</div>
+<div><span>✨</span>Aura Sekarang</div>
+<div><span>🪞</span>Pemahaman Diri</div>
+</div>
+
+<script>
+const batang=[
+["Kayu Besar","Kayu","🌳"],["Kayu Kecil","Kayu","🌱"],
+["Api Besar","Api","☀️"],["Api Kecil","Api","🕯️"],
+["Tanah Besar","Tanah","⛰️"],["Tanah Kecil","Tanah","🌾"],
+["Logam Besar","Logam","⚔️"],["Logam Kecil","Logam","💎"],
+["Air Besar","Air","🌊"],["Air Kecil","Air","💧"]];
+const cabang=[
+["Tikus","Air","🐭"],["Kerbau","Tanah","🐂"],["Harimau","Kayu","🐯"],
+["Kelinci","Kayu","🐰"],["Naga","Tanah","🐲"],["Ular","Api","🐍"],
+["Kuda","Api","🐴"],["Kambing","Tanah","🐐"],["Monyet","Logam","🐵"],
+["Ayam","Logam","🐓"],["Anjing","Tanah","🐶"],["Babi","Air","🐷"]];
+const watak={Kayu:"tumbuh, lurus, tidak suka dikekang",Api:"terang, hangat, cepat menyala",Tanah:"tenang, setia, jadi tempat bersandar",Logam:"tegas, rapi, berprinsip",Air:"lentur, dalam, pandai membaca keadaan"};
+const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
+const neptuH=[5,4,3,7,8,6,9], neptuP=[5,9,7,4,8];
+
+function tiang(judul,ikon,b,c){
+ return `<div class="tiang"><div class="ikon">${ikon}</div><b>${judul}</b><br>${batang[b][0]}<br>${cabang[c][2]} ${cabang[c][0]}</div>`;
+}
+function hitung(){
+ const v=document.getElementById('tgl').value;
+ if(!v){alert('Isi tanggal lahir dulu');return;}
+ const [y,m,d]=v.split('-').map(Number);
+ const jam=Number(document.getElementById('jam').value.split(':')[0]||0);
+ let yy=y; if(m<2||(m==2&&d<4)) yy--;
+ const bTahun=((yy-4)%10+10)%10, cTahun=((yy-4)%12+12)%12;
+ const batas=[6,4,6,5,6,6,7,8,8,8,7,7];
+ let idxBulan=(m+10)%12; if(d<batas[m-1]) idxBulan=(idxBulan+11)%12;
+ const cBulan=(idxBulan+2)%12;
+ const bBulan=((bTahun%5)*2+2+idxBulan)%10;
+ const hariKe=Math.floor(Date.UTC(y,m-1,d)/86400000);
+ const bHari=((hariKe+9)%10+10)%10, cHari=((hariKe+1)%12+12)%12;
+ const cJam=Math.floor(((jam+1)%24)/2);
+ const bJam=((bHari%5)*2+cJam)%10;
+ const unsur={Kayu:0,Api:0,Tanah:0,Logam:0,Air:0};
+ [bTahun,bBulan,bHari,bJam].forEach(b=>unsur[batang[b][1]]++);
+ [cTahun,cBulan,cHari,cJam].forEach(c=>unsur[cabang[c][1]]++);
+ const ikonU={Kayu:"🌿",Api:"🔥",Tanah:"⛰️",Logam:"💎",Air:"💧"};
+ let bar="";
+ for(const u in unsur) bar+=`${ikonU[u]} ${u} (${unsur[u]})<div class="bar"><div class="isi" style="width:${unsur[u]*14}%"></div></div>`;
+ const ref=Math.floor(Date.UTC(1945,7,17)/86400000);
+ const selisih=hariKe-ref;
+ const h=new Date(Date.UTC(y,m-1,d)).getUTCDay();
+ const p=((selisih%5)+5)%5;
+ const jati=batang[bHari];
+ document.getElementById('hasil').innerHTML=`
+ <div class="kartu"><h3>📜 Hasil Perhitungan</h3><div class="grid">
+ ${tiang('Tahun','📅',bTahun,cTahun)}${tiang('Bulan','🌙',bBulan,cBulan)}
+ ${tiang('Hari','☀️',bHari,cHari)}${tiang('Jam','🕐',bJam,cJam)}
+ </div></div>
+ <div class="kartu hitam"><div class="ikon">${jati[2]}</div><h3>Jati Diri: ${jati[0]}</h3>
+ <p>Sifat dasarnya ${watak[jati[1]]}.</p></div>
+ <div class="kartu"><h3>🌌 Diagram Bima Sakti</h3>${bar}</div>
+ <div class="kartu"><h3>🗓️ Weton</h3><p><b>${hari[h]} ${pasaran[p]}</b>, neptu ${neptuH[h]+neptuP[p]}.</p>
+ <p>Kamus pertama bilang Jati Dirimu ${jati[1]}, kamus kedua bilang wetonmu ${hari[h]} ${pasaran[p]}. Dua-duanya dibaca bersama, bukan dipilih salah satu.</p></div>`;
+}
+</script>
+</body>
+</html>

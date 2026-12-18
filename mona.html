@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.7 - DB V3 Supabase</title>
+<title>BOT V7.8 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -9,11 +9,10 @@ header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;
 #chat{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
 .msg{max-width:90%;padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.6;white-space:pre-wrap}
 .me{align-self:flex-end;background:#22c55e;color:#000}.bot{align-self:flex-start;background:#1e293b}
-.debug{font-size:11px;color:#94a3b8;background:#020617;border:1px dashed #334155;padding:8px;border-radius:10px;white-space:pre-wrap;max-width:90%}
 .input{display:flex;gap:8px;padding:12px;background:#020617}input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff}
 button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-weight:800;cursor:pointer}
 </style></head><body>
-<header><b>🤖 BOT V7.7</b><span id="status">● Memuat DB V3 dari Supabase...</span></header>
+<header><b>🤖 BOT V7.8</b><span id="status">● Memuat DB V3...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
 <div id="chat"></div>
 <div class="input"><input id="inp" placeholder="Ketik..." onkeydown="if(event.key==='Enter')send()"><button onclick="send()">Kirim</button></div>
@@ -21,24 +20,20 @@ button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-we
 const SUPABASE_URL='https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/';
 const SUPABASE_KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 const TABEL=['frasa_lexicon','kata_lexicon','lexicon_darurat','lexicon_serius','lexicon_butuh','modifiers','rekomendasi','pola_rakit','pola_umpan_balik','pola_penutup','aturan_kontrol','aturan_sifat','nomor_darurat','alergi','obat','interaksi_obat'];
-let DB={},history=[];
+let DB={},history=[]; // debug hanya masuk history, tidak ditampilkan
 
-async function ambilTabel(nama){
-  const r=await fetch(SUPABASE_URL+nama+'?select=*&limit=2000',{
-    headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}
-  });
-  if(!r.ok)throw new Error(nama+' '+r.status+' '+await r.text());
+async function ambilTabel(n){
+  const r=await fetch(SUPABASE_URL+n+'?select=*&limit=2000',
+    {headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}});
+  if(!r.ok)throw new Error(n+' '+r.status);
   return r.json();
 }
 async function loadDB(){
   let gagal=[];
-  for(const t of TABEL){
-    try{DB[t]=await ambilTabel(t)}catch(e){DB[t]=[];gagal.push(e.message)}
-  }
-  document.getElementById('status').textContent=
-    '● DB V3: '+TABEL.map(t=>t+'='+(DB[t]?.length||0)).join(' | ')+(gagal.length?' GAGAL: '+gagal.join('; '):'');
-  add(document.getElementById('status').textContent,'debug');
-  history.push('DEBUG LOAD: '+document.getElementById('status').textContent);
+  for(const t of TABEL){try{DB[t]=await ambilTabel(t)}catch(e){DB[t]=[];gagal.push(e.message)}}
+  let info='DB V3: '+TABEL.map(t=>t+'='+(DB[t]?.length||0)).join(' | ')+(gagal.length?' GAGAL:'+gagal:'');
+  document.getElementById('status').textContent='● '+info;
+  history.push('DEBUG LOAD: '+info);
 }
 loadDB();
 
@@ -53,23 +48,31 @@ function pecah(teks){
     .sort((a,b)=>b.frasa.length-a.frasa.length)
     .filter(f=>sisa.includes(' '+String(f.frasa).toLowerCase()+' '));
   frasa.forEach(f=>sisa=sisa.replaceAll(' '+String(f.frasa).toLowerCase()+' ',' '));
-  let kata=(DB.kata_lexicon||[]).filter(k=>k.kata&&sisa.includes(' '+String(k.kata).toLowerCase()+' '));
+  let kataMentah=(DB.kata_lexicon||[]).filter(k=>k.kata&&sisa.includes(' '+String(k.kata).toLowerCase()+' '));
+  // kata sama tujuan beda: simpan semua di debug, tapi untuk logika ambil score tertinggi per kata
+  let perKata={};
+  kataMentah.forEach(k=>{
+    let key=String(k.kata).toLowerCase();
+    if(!perKata[key]||(k.score||0)>(perKata[key].score||0))perKata[key]=k;
+  });
+  let kata=Object.values(perKata);
   let darurat=(DB.lexicon_darurat||[]).filter(k=>k.kata&&t.includes(String(k.kata).toLowerCase()));
   let efek=(DB.modifiers||[]).filter(m=>m.kata&&t.includes(String(m.kata).toLowerCase()));
-  return{t,frasa,kata,darurat,efek,semua:[...frasa,...kata]};
+  return{t,frasa,kata,kataMentah,darurat,efek,semua:[...frasa,...kata],
+         semuaMentah:[...frasa,...kataMentah]};
 }
 
 function cekTriase(p){
-  let semua=[...p.semua,...p.darurat];
-  let racun=semua.find(x=>sama(x.keterangan,'RACUN'));
-  if(racun)return'RACUN';
-  let api=semua.find(x=>sama(x.keterangan,'API')); if(api)return'API';
-  let rampok=semua.find(x=>sama(x.keterangan,'RAMPOK')); if(rampok)return'RAMPOK';
-  let emosi=p.semua.some(x=>String(x.keterangan||'').includes('EMOSI'));
-  if(!emosi&&p.t.includes('nyeri dada')&&p.t.includes('sesak'))return'MEDIS';
-  if(!emosi&&p.darurat.some(x=>['sesak','pingsan','kejang'].includes(String(x.kata).toLowerCase())))return'MEDIS';
-  let gejala=p.semua.some(x=>String(x.keterangan||'').includes('BADAN'));
-  if(p.darurat.some(x=>sama(x.kata,'tolong'))||(gejala&&p.t.includes('habis makan')))return'AMBULANS';
+  let semua=[...p.semuaMentah,...p.darurat];
+  if(semua.some(x=>sama(x.keterangan,'RACUN')))return'RACUN';
+  if(semua.some(x=>sama(x.keterangan,'API')))return'API';
+  if(semua.some(x=>sama(x.keterangan,'RAMPOK')))return'RAMPOK';
+  let emosi=p.semuaMentah.some(x=>String(x.keterangan||'').includes('EMOSI'));
+  let psikis=p.semuaMentah.some(x=>['PEMICU_PSIKIS','KIASAN'].includes(String(x.keterangan||'')));
+  if(!emosi&&!psikis&&p.t.includes('nyeri dada')&&p.t.includes('sesak'))return'MEDIS';
+  if(!emosi&&!psikis&&p.darurat.some(x=>['sesak','pingsan','kejang'].includes(String(x.kata).toLowerCase())))return'MEDIS';
+  let gejala=p.semuaMentah.some(x=>String(x.keterangan||'').includes('BADAN'));
+  if(p.darurat.some(x=>sama(x.kata,'tolong'))||(gejala&&!psikis&&p.t.includes('habis makan')))return'AMBULANS';
   return null;
 }
 
@@ -82,66 +85,56 @@ function rekomendasiUntuk(kegiatan,waktu){
 }
 
 function jawab(teksUser){
-  if(!DB.frasa_lexicon?.length)return{teks:kontrol('teks_kosong')||'DB belum ke-load.',debug:'DB KOSONG'};
   let p=pecah(teksUser);
-  let debug=
-`FRASA: ${JSON.stringify(p.frasa)}
-KATA: ${JSON.stringify(p.kata)}
-DARURAT: ${JSON.stringify(p.darurat)}
-EFEK: ${JSON.stringify(p.efek)}`;
+  let debug=`FRASA: ${JSON.stringify(p.frasa)}\nKATA_MENTAH: ${JSON.stringify(p.kataMentah)}\nKATA_DIPAKAI: ${JSON.stringify(p.kata)}\nDARURAT: ${JSON.stringify(p.darurat)}\nEFEK: ${JSON.stringify(p.efek)}`;
 
   let kode=cekTriase(p);
   if(kode){
     let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,kode))||{};
-    let teks=`Ini perlu ditangani sekarang ya, jangan ditunggu. ${d.jenis||kode}, nomornya ${d.nomor||'119'}. ${d.tanya_verifikasi||''} ${d.keterangan||''}`;
-    return{teks,debug:'TRIASE: '+kode+'\n'+debug};
+    return{teks:`Ini perlu ditangani sekarang ya, jangan ditunggu. ${d.jenis||kode}, nomornya ${d.nomor||'119'}. ${d.tanya_verifikasi||''}`,
+           debug:'TRIASE: '+kode+'\n'+debug};
   }
 
-  let waktuRow=p.semua.find(x=>sama(x.tujuan,'waktu'));
-  let waktu=waktuRow?String(waktuRow.keterangan||'').replace('WAKTU ',''):'';
-  waktu=waktu.charAt(0)+waktu.slice(1).toLowerCase();
+  // waktu hanya sah kalau keterangannya memang nama waktu, bukan sekadar WAKTU / WAKTU LAMPAU
+  let waktuRow=p.semuaMentah.find(x=>/^WAKTU (PAGI|SIANG|SORE|MALAM)$/.test(String(x.keterangan||'')));
+  let waktu=waktuRow?String(waktuRow.keterangan).replace('WAKTU ',''):'';
+  waktu=waktu?waktu[0]+waktu.slice(1).toLowerCase():'';
 
-  // saran hanya dari kegiatan yang disebut user, kalau tidak ada baru dari kondisi
   let disebut=[...new Set(p.semua.filter(x=>sama(x.tujuan,'kerja')).map(x=>x.keterangan))];
   let kondisi=[...new Set(p.semua.filter(x=>sama(x.tujuan,'sifat')).map(x=>x.keterangan))];
+  let psikis=p.semuaMentah.some(x=>sama(x.keterangan,'PEMICU_PSIKIS'));
+  let gejalaRingan=p.semuaMentah.filter(x=>sama(x.keterangan,'GEJALA_RINGAN')).map(x=>x.kata);
   let maks=parseInt(kontrol('maks_kegiatan')||2);
   let keg=(disebut.length?disebut:kondisi).slice(0,maks);
   if(!keg.length)keg=[kontrol('kegiatan_umum')||'UMUM'];
 
-  let bagian=[];
-  // pengembangan dari rekomendasi DB: tempat + alasan + alternatif tempat lain
-  keg.forEach(k=>{
-    let rek=rekomendasiUntuk(k,waktu);
-    if(rek.length){
-      let r=pilih(rek);
-      bagian.push(`${waktu?waktu+' begini, ':''}enaknya ${r.tempat}, ${r.alasan}.`);
-      let lain=rek.filter(x=>x!==r);
-      if(lain.length){let a=pilih(lain);bagian.push(`Kalau bosan di situ, ${a.tempat} juga bisa, ${a.alasan}.`);}
-      debug+=`\nREKOMENDASI ${k}: ${JSON.stringify(r)}`;
-    }
-  });
-
-  // pengembangan dari kondisi user yang ketemu di lexicon
-  kondisi.forEach(k=>{
-    let rek=rekomendasiUntuk(k,waktu);
-    if(rek.length&&!keg.includes(k)){
-      let r=pilih(rek);bagian.push(`Soalnya badanmu lagi ngasih tanda, ${r.tempat} dulu aja, ${r.alasan}.`);
-    }
-  });
-
-  // pagar anti-ELIZA: kalau masih lebih pendek dari user, tambah dari rekomendasi kegiatan utama
-  let cadangan=rekomendasiUntuk(keg[0],waktu);
-  let i=0;
-  while(bagian.join(' ').length<=teksUser.length&&i<cadangan.length){
-    let r=cadangan[i++];bagian.push(`${r.tempat} itu ${r.alasan}, jadi nggak usah jauh-jauh mikirnya.`);
+  let bagian=[],dipakai=new Set();
+  if(psikis&&gejalaRingan.length){
+    bagian.push(`Pantesan ${[...new Set(gejalaRingan)].join(' sama ')}, itu badanmu lagi bereaksi karena kepikiran, bukan karena kamu lemah.`);
+    bagian.push('Kalau pikiran lagi muter ke pekerjaan terus, perut sama kepala memang suka ikut protes duluan.');
   }
+
+  keg.forEach(k=>{
+    rekomendasiUntuk(k,waktu).forEach(r=>{
+      if(dipakai.has(r.id))return;
+      // ambil maksimal 2 rekomendasi berbeda per kegiatan, jangan diulang
+      if(bagian.length>=4)return;
+      dipakai.add(r.id);
+      bagian.push(bagian.length===0||psikis
+        ? `${waktu?waktu+' begini, ':''}enaknya ${r.tempat}, ${r.alasan}.`
+        : `Kalau mau ganti suasana, ${r.tempat} juga bisa, ${r.alasan}.`);
+      debug+=`\nREKOMENDASI ${k}: ${JSON.stringify(r)}`;
+    });
+  });
+
   if(!bagian.length)bagian.push(kontrol('teks_gagal')||'Coba ulangi lagi ya.');
+  if(psikis)bagian.push('Bagian pekerjaan yang mana yang paling bikin kepikiran?');
+  else{
+    let rek=rekomendasiUntuk(keg[0],waktu);
+    if(rek.length)bagian.push(`Kamu maunya ${pilih(rek).tempat} aja, atau mau yang lain?`);
+  }
 
-  // satu umpan balik di ujung, dirakit dari tempat rekomendasi, bukan kalimat contoh
-  let rekUtama=rekomendasiUntuk(keg[0],waktu);
-  if(rekUtama.length)bagian.push(`Kamu maunya ${pilih(rekUtama).tempat} aja, atau mau yang lain?`);
-
-  debug+=`\nWAKTU:${waktu||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} KEGIATAN:${JSON.stringify(keg)}`;
+  debug+=`\nWAKTU:${waktu||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} PSIKIS:${psikis} GEJALA_RINGAN:${JSON.stringify(gejalaRingan)} KEGIATAN:${JSON.stringify(keg)}`;
   return{teks:bagian.join(' '),debug};
 }
 
@@ -151,11 +144,11 @@ function send(){
   let inp=document.getElementById('inp'),v=inp.value.trim();if(!v)return;
   add(v,'msg me');history.push('USER: '+v);inp.value='';
   let r=jawab(v);
-  setTimeout(()=>{add(r.teks,'msg bot');add(r.debug,'debug');
+  setTimeout(()=>{add(r.teks,'msg bot'); // debug tidak ditampilkan
     history.push('BOT: '+r.teks);history.push('DEBUG: '+r.debug);},250);
 }
 function copySemua(){
-  let teks='=== BOT V7.7 DB V3 ===\n\n'+history.join('\n\n');
-  navigator.clipboard?.writeText(teks).then(()=>alert('Tersalin, debug ikut ✅'));
+  navigator.clipboard?.writeText('=== BOT V7.8 DB V3 ===\n\n'+history.join('\n\n'))
+    .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

@@ -150,9 +150,6 @@ background:linear-gradient(180deg,#fffdf6,#f3e3b3);color:#6b4e00}
 .arahGrid button.baik{background:linear-gradient(180deg,#1fa855,#128c4a);color:#fff}
 .arahGrid button.buruk{background:linear-gradient(180deg,#c0392b,#922b21);color:#fff}
 .arahGrid .tengah{display:grid;place-items:center;font-size:20px}
-.kompasHP{text-align:center;background:#000;color:#ffd75e;border:1.5px solid #c99700;
-border-radius:14px;padding:12px;margin-top:10px}
-.kompasHP .derajat{font-size:30px}
 .tipeGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}
 .tipeGrid button{margin:0;padding:10px 2px;font-size:12px;letter-spacing:0;
 background:linear-gradient(180deg,#fffdf6,#f3e3b3);color:#6b4e00}
@@ -172,9 +169,9 @@ text-align:center;font-size:11px;padding:4px;background:#fffaf0;cursor:pointer}
 .kompasDenah{position:absolute;left:50%;top:50%;width:74px;height:74px;
 transform:translate(-50%,-50%);border-radius:50%;background:rgba(0,0,0,.85);
 border:2px solid #c99700;color:#ffd75e;display:grid;place-items:center;
-font-size:10px;pointer-events:none}
+font-size:10px;cursor:pointer;z-index:2}
 .jarumDenah{position:absolute;left:50%;top:50%;width:8px;height:58px;
-transform:translate(-50%,-50%) rotate(0deg);transition:transform 1s ease;
+transform:translate(-50%,-50%) rotate(0deg);transition:transform .15s linear;
 clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
 background:linear-gradient(180deg,#d42a1e 0 50%,#ffd75e 50% 100%)}
 .kompasDenah span{position:absolute;top:3px;font-weight:bold}
@@ -516,7 +513,6 @@ const posisiDenah=[
 {x:-1,y:-1.5,gaya:'grid-column:1/3;grid-row:4'},
 {x:0.5,y:-1.5,gaya:'grid-column:3;grid-row:4'},
 {x:1.5,y:-1.5,gaya:'grid-column:4;grid-row:4'}];
-// Babaranjang: tengah terbuka, kamar beradu sudut celah 80 cm
 const posisiBabaranjang=[
 {x:-1,y:1.5,gaya:'grid-column:1/3;grid-row:1'},
 {x:1,y:1.5,gaya:'grid-column:3/5;grid-row:1'},
@@ -605,8 +601,8 @@ function gambarDenah(){
    <div class="bingkaiDenah"><div class="denah">`+
    ruang.map((r,i)=>
      `<div class="ruang ${r.includes('Pintu Utama')?'pintu':''} ${r.includes('Taman')?'taman':''} ${i===ruangDipilih?'dipilih':''}" style="${posisi[i].gaya}" onclick="klikRuang(${i})">${r}</div>`).join('')+
-   `</div><div class="kompasDenah"><span>U</span>
-   <div class="jarumDenah" style="transform:translate(-50%,-50%) rotate(${putar}deg)"></div>
+   `</div><div class="kompasDenah" onclick="mulaiKompas()"><span>U</span>
+   <div class="jarumDenah" id="jarumDenah" style="transform:translate(-50%,-50%) rotate(${putar}deg)"></div>
    </div></div>
    <button class="reset" onclick="resetDenah()">↺ Kembalikan Denah Contoh</button>
    <p id="hasilDenah"></p>`;
@@ -628,7 +624,7 @@ function nilaiDenah(){
   const el=document.getElementById('hasilDenah');
   if(!el)return;
   if(!arahRumahTerakhir){
-    el.innerHTML='Pilih dulu arah hadap rumah di tombol hijau merah atau kompas HP di atas, nanti denah ini dinilai.';
+    el.innerHTML='Pilih dulu arah hadap rumah di tombol hijau merah atau klik kompas di tengah denah, nanti denah ini dinilai.';
     return;
   }
   const ruang=ruangAktif();
@@ -665,13 +661,7 @@ function panelFengShui(){
   <p><b>Arah baikmu:</b><br>${arahBaik[kua].map(a=>a[0]+" : "+a[1]).join('<br>')}</p>
   <p><b>Arah yang dihindari:</b><br>${arahBuruk[kua].map(a=>a[0]+" : "+a[1]).join('<br>')}</p>
   <p><b>Rumahmu menghadap ke mana?</b><br>
-  <small>Berdiri di pintu depan, hadap keluar, itu arahnya. Hijau baik buatmu, merah hindari. Atau pakai kompas HP biar pasti:</small></p>
-  <button onclick="mulaiKompas()">🧭 Pakai Kompas HP</button>
-  <div class="kompasHP" id="kotakKompas" style="display:none">
-  <div class="derajat" id="derajatKompas">--°</div>
-  <div id="arahKompas">Memutar HP pelan-pelan...</div>
-  <button class="wa" onclick="pakaiArahKompas()">Pakai Arah Ini</button>
-  </div>
+  <small>Berdiri di pintu depan, hadap keluar, itu arahnya. Hijau baik buatmu, merah hindari. Atau klik kompas di tengah denah di bawah biar pasti:</small></p>
   <div class="arahGrid">${urutan.map(a=>{
     if(!a)return `<span class="tengah">🧭</span>`;
     const baik=arahBaik[kua].some(x=>x[0]===a);
@@ -716,22 +706,19 @@ function tanganiOrientasi(e){
   if(derajat===null)return;
   const arah=namaArah[Math.round(derajat/45)%8];
   arahKompasTerakhir=arah;
-  const dEl=document.getElementById('derajatKompas');
-  const aEl=document.getElementById('arahKompas');
-  if(dEl)dEl.textContent=Math.round(derajat)+'°';
-  if(aEl)aEl.textContent='Menghadap '+arah;
+  if(arah!==arahRumahTerakhir)nilaiRumah(arah);
+  const jarum=document.getElementById('jarumDenah');
+  if(jarum)jarum.style.transform=
+    'translate(-50%,-50%) rotate('+(-derajat)+'deg)';
 }
 async function mulaiKompas(){
-  const kotak=document.getElementById('kotakKompas');
-  kotak.style.display='block';
   if(kompasJalan)return;
   try{
     if(typeof DeviceOrientationEvent!=='undefined'
       &&typeof DeviceOrientationEvent.requestPermission==='function'){
       const izin=await DeviceOrientationEvent.requestPermission();
       if(izin!=='granted'){
-        document.getElementById('arahKompas').textContent=
-          'Izin kompas ditolak, pakai tombol arah di bawah saja.';
+        alert('Izin kompas ditolak, pakai tombol arah hijau merah saja.');
         return;
       }
     }
@@ -739,17 +726,8 @@ async function mulaiKompas(){
     addEventListener('deviceorientation',tanganiOrientasi);
     kompasJalan=true;
   }catch(err){
-    document.getElementById('arahKompas').textContent=
-      'Kompas HP tidak bisa dipakai di browser ini, pakai tombol arah di bawah saja.';
+    alert('Kompas HP tidak bisa dipakai di browser ini, pakai tombol arah hijau merah saja.');
   }
-}
-function pakaiArahKompas(){
-  if(!arahKompasTerakhir){
-    alert('Kompasnya belum membaca arah, putar HP pelan-pelan dulu');
-    return;
-  }
-  nilaiRumah(arahKompasTerakhir);
-  document.getElementById('hasilRumah').scrollIntoView({behavior:'smooth'});
 }
 async function resetForm(){
   const nama=localStorage.getItem('namaKompas');

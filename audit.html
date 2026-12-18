@@ -71,7 +71,9 @@ td.ro{color:var(--mut);white-space:nowrap;padding:10px 8px}
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const H={'apikey':KEY,'Authorization':'Bearer '+KEY,'Content-Type':'application/json'};
+/* Kunci sb_publishable_ BUKAN JWT, jangan pakai Authorization Bearer */
+const H={'apikey':KEY,'Content-Type':'application/json'};
+const TABEL_MANUAL=['frasa_lexicon','kata_lexicon','lexicon_darurat','lexicon_serius','lexicon_butuh','modifiers','rekomendasi','pola_rakit','pola_umpan_balik','pola_penutup','aturan_kontrol','aturan_sifat','nomor_darurat','alergi','obat','interaksi_obat','langkah','kode_langkah'];
 let SPEC=null, STRUKTUR={}, RPC={}, TABELS=[], AKTIF=null, ROWS=[], HALAMAN=0;
 const PER_HALAMAN=100;
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
@@ -82,15 +84,19 @@ async function runSekali(){
   main.innerHTML='<p>⏳ Baca peta database...</p>';
   document.getElementById('btn').disabled=true;
   try{
-    SPEC=await (await fetch(URL+'/rest/v1/',{headers:H})).json();
+    let r=await fetch(URL+'/rest/v1/',{headers:H});
+    if(!r.ok)throw new Error('HTTP '+r.status+' '+(await r.text()).slice(0,300));
+    SPEC=await r.json();
   }catch(e){
-    main.innerHTML='<p class="err">Gagal: '+esc(e.message)+'</p>';
-    document.getElementById('btn').disabled=false;return;
+    /* Peta gagal dibaca pun tabel tetap ditampilkan dari daftar manual */
+    SPEC={};
+    main.innerHTML='<p class="warn">⚠️ Peta gagal dibaca ('+esc(e.message)+'), pakai daftar tabel manual.</p>';
   }
-  /* struktur: tabel, kolom, tipe, wajib, kunci -- semua dari peta */
   STRUKTUR={};
-  Object.entries(SPEC.definitions||{}).forEach(([nama,def])=>{
-    STRUKTUR[nama]=Object.entries(def.properties||{}).map(([kolom,info])=>({
+  let defs=SPEC.definitions||SPEC.components?.schemas||{};
+  Object.entries(defs).forEach(([nama,def])=>{
+    if(!def.properties)return;
+    STRUKTUR[nama]=Object.entries(def.properties).map(([kolom,info])=>({
       kolom,
       tipe:info.format||info.type||'',
       wajib:(def.required||[]).includes(kolom),
@@ -99,15 +105,14 @@ async function runSekali(){
     }));
   });
   TABELS=Object.keys(STRUKTUR).sort();
-  /* RPC: daftar fungsi + parameternya, dari peta juga */
+  if(!TABELS.length)TABELS=[...TABEL_MANUAL];
   RPC={};
   Object.entries(SPEC.paths||{}).forEach(([jalur,isi])=>{
     if(!jalur.startsWith('/rpc/'))return;
     let nama=jalur.replace('/rpc/','');
     let post=isi.post||{};
     let skema=(post.parameters||[]).find(p=>p.in==='body')?.schema||{};
-    let props=skema.properties||(skema.$ref?{}:{});
-    RPC[nama]=Object.keys(props);
+    RPC[nama]=Object.keys(skema.properties||{});
   });
   renderSidebar();renderMenu();
   main.innerHTML='<p class="ok">✅ '+TABELS.length+' tabel ketemu. Klik nama tabelnya di kiri.</p>';
@@ -149,8 +154,10 @@ async function pilihTabel(t){
   ROWS=[];let offset=0;
   while(true){
     let r=await fetch(URL+'/rest/v1/'+encodeURIComponent(t)+'?select=*&limit=1000&offset='+offset,{headers:H});
-    let data=await r.json();
-    if(!Array.isArray(data)){main.innerHTML='<p class="err">'+esc(JSON.stringify(data).slice(0,400))+'</p>';return;}
+    let data=await r.json().catch(()=>null);
+    if(!r.ok||!Array.isArray(data)){
+      main.innerHTML='<p class="err">Gagal ambil '+esc(t)+' HTTP '+r.status+': '+esc(JSON.stringify(data).slice(0,400))+'</p>';return;
+    }
     if(!data.length)break;
     ROWS=ROWS.concat(data);
     if(data.length<1000)break;
@@ -161,6 +168,7 @@ async function pilihTabel(t){
 window.pilihTabel=pilihTabel;
 
 const kolomWaktu=k=>/timestamp|date/.test(k.tipe);
+const kunciDari=koloms=>(koloms.find(k=>k.kunci)||{}).kolom||'id';
 function audit(koloms,rows){
   let h='<div class="audit">';
   if(!rows.length)return h+'<p class="warn">⚠️ Tabel kosong, strukturnya tetap kebaca</p></div>';
@@ -197,8 +205,8 @@ function renderMain(){
   let main=document.getElementById('main'),t=AKTIF,rows=ROWS;
   let koloms=STRUKTUR[t]||[];
   if(!koloms.length&&rows.length)
-    koloms=Object.keys(rows[0]).map(k=>({kolom:k,tipe:typeof rows[0][k],kunci:false}));
-  let kunci=(koloms.find(k=>k.kunci)||{}).kolom;
+    koloms=Object.keys(rows[0]).map(k=>({kolom:k,tipe:typeof rows[0][k],kunci:k==='id'}));
+  let kunci=kunciDari(koloms);
   let totalHal=Math.max(1,Math.ceil(rows.length/PER_HALAMAN));
   let tampil=rows.slice(HALAMAN*PER_HALAMAN,(HALAMAN+1)*PER_HALAMAN);
 
@@ -240,21 +248,24 @@ function renderMain(){
         {method:'PATCH',headers:{...H,'Prefer':'return=minimal'},body:JSON.stringify({[kolom]:e.target.value})});
       e.target.style.borderColor=r.ok?'#4ade80':'#f87171';
       if(r.ok){let row=ROWS.find(x=>String(x[kunci])===id);if(row)row[kolom]=e.target.value;}
-      else alert('Gagal save '+kolom);
+      else alert('Gagal save '+kolom+': '+(await r.text()).slice(0,300));
     });
   });
 }
 window.renderMain=renderMain;
 
 async function hapusRow(id){
-  let koloms=STRUKTUR[AKTIF]||[],kunci=(koloms.find(k=>k.kunci)||{}).kolom;
+  let kunci=kunciDari(STRUKTUR[AKTIF]||[]);
   if(!confirm('Hapus row '+kunci+'='+id+' di '+AKTIF+'?'))return;
-  await fetch(URL+'/rest/v1/'+encodeURIComponent(AKTIF)+'?'+kunci+'=eq.'+encodeURIComponent(id),{method:'DELETE',headers:H});
+  let r=await fetch(URL+'/rest/v1/'+encodeURIComponent(AKTIF)+'?'+kunci+'=eq.'+encodeURIComponent(id),{method:'DELETE',headers:H});
+  if(!r.ok)alert('Gagal hapus: '+(await r.text()).slice(0,300));
   pilihTabel(AKTIF);
 }
 window.hapusRow=hapusRow;
 async function tambahRow(){
   let koloms=(STRUKTUR[AKTIF]||[]).filter(k=>!k.kunci&&!kolomWaktu(k));
+  if(!koloms.length&&ROWS.length)
+    koloms=Object.keys(ROWS[0]).filter(k=>k!=='id').map(k=>({kolom:k,tipe:typeof ROWS[0][k]}));
   let obj={};
   for(let k of koloms){let v=prompt('Isi '+k.kolom+' ('+k.tipe+'):');if(v)obj[k.kolom]=v;}
   let r=await fetch(URL+'/rest/v1/'+encodeURIComponent(AKTIF),
@@ -267,7 +278,6 @@ document.getElementById('btn').onclick=runSekali;
 document.getElementById('btnMenu').onclick=e=>{e.stopPropagation();document.getElementById('menuBox').classList.toggle('open');};
 document.addEventListener('click',e=>{if(!e.target.closest('.menu-wrap'))document.getElementById('menuBox').classList.remove('open');});
 
-/* CARI di tabel yang lagi dibuka, semua kolom */
 document.getElementById('cari').addEventListener('input',e=>{
   let q=e.target.value.toLowerCase().trim();
   let lama=document.getElementById('hasilCari');if(lama)lama.remove();

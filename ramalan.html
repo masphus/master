@@ -63,6 +63,24 @@ background-image:url('menu.jpg');background-size:432px 108px}
 <div class="kartu menu" id="menu"></div>
 
 <script>
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const KUNCI_PUBLIK = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+
+async function ambilKamus(bagian, kunci){
+  const alamat = SUPABASE_URL + "/rest/v1/kamus_ramalam"
+    + "?bagian=eq." + encodeURIComponent(bagian)
+    + "&kunci=eq." + encodeURIComponent(kunci)
+    + "&select=isi";
+  const jawab = await fetch(alamat, {
+    headers: {
+      "apikey": KUNCI_PUBLIK,
+      "Authorization": "Bearer " + KUNCI_PUBLIK
+    }
+  });
+  const data = await jawab.json();
+  return data.length ? data[0].isi : "Belum ada isinya di kamus.";
+}
+
 const menuNama=["Watak Manusia","Sifat Manusia","Teman Jiwa","Rekam Jejak","Aura Sekarang","Pemahaman Diri"];
 document.getElementById('menu').innerHTML=menuNama.map((n,i)=>
 `<div><div class="ikonM" style="background-position:${-i*72}px -18px"></div>${n}</div>`).join('');
@@ -73,10 +91,12 @@ const watak={Kayu:"tumbuh, lurus, tidak suka dikekang",Api:"terang, hangat, cepa
 const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
 const neptuH=[5,4,3,7,8,6,9],neptuP=[5,9,7,4,8];
+
 function tiang(j,i,b,c){
  return `<div class="tiang"><div class="ikonT" style="background-position:${-i*72}px 0"></div>
  <b>${j}</b><br>${batang[b][0]}<br>${cabang[c][2]} ${cabang[c][0]}</div>`;
 }
+
 function hitung(){
  const v=document.getElementById('tgl').value;
  if(!v){alert('Isi tanggal lahir dulu');return;}
@@ -109,11 +129,17 @@ function hitung(){
  ${tiang('Hari',2,bH,cH)}${tiang('Jam',3,bJ,cJ)}</div></div>
  <div class="kartu hitam"><img class="jati" src="jatidiri.jpg">
  <h3>Jati Diri: ${jati[0]}</h3><p>Sifat dasarnya ${watak[jati[1]]}.</p></div>
+ <div class="kartu"><h3>Watak Manusia</h3>
+ <p><b>${jati[0]}</b></p><p id="isiWatak">Mengambil dari kamus...</p></div>
  <div class="kartu"><h3 style="text-align:center">Diagram Bima Sakti</h3>
  <img class="bima" src="bimasakti.jpg">${bar}</div>
  <div class="kartu"><h3>Weton</h3>
  <p><b>${hari[h]} ${pasaran[p]}</b>, neptu ${neptuH[h]+neptuP[p]}.</p>
  <p>Kamus pertama bilang Jati Dirimu ${jati[1]}, kamus kedua bilang wetonmu ${hari[h]} ${pasaran[p]}. Dua-duanya dibaca bersama.</p></div>`;
+
+ ambilKamus("watak", jati[0]).then(isi => {
+   document.getElementById("isiWatak").textContent = isi;
+ });
 }
 </script>
 </body>

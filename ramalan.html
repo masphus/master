@@ -130,9 +130,7 @@ overflow:hidden;border:1.5px solid #d9b45c;perspective:300px}
 animation:putarBalik 7s linear infinite}
 .bingkaiIkon img.cermin{object-position:50% 32%;
 animation:putarBalikCermin 7s linear infinite}
-@keyframes putarBalik{
-from{transform:rotateY(0)}
-to{transform:rotateY(360deg)}}
+@keyframes putarBalik{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
 @keyframes putarBalikCermin{
 from{transform:scale(1.45) rotateY(0)}
 to{transform:scale(1.45) rotateY(360deg)}}
@@ -142,14 +140,8 @@ background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);
 transform:rotate(25deg)}
 .bingkaiIkon.kilauNaik::after{animation:kilauNaik .9s ease}
 .bingkaiIkon.kilauTurun::after{animation:kilauTurun .9s ease}
-@keyframes kilauNaik{
-0%{opacity:0;left:-80%;top:40%}
-25%{opacity:1}
-100%{opacity:0;left:130%;top:-60%}}
-@keyframes kilauTurun{
-0%{opacity:0;left:-80%;top:-60%}
-25%{opacity:1}
-100%{opacity:0;left:130%;top:40%}}
+@keyframes kilauNaik{0%{opacity:0;left:-80%;top:40%}25%{opacity:1}100%{opacity:0;left:130%;top:-60%}}
+@keyframes kilauTurun{0%{opacity:0;left:-80%;top:-60%}25%{opacity:1}100%{opacity:0;left:130%;top:40%}}
 .menu b{font-size:12px;display:block;line-height:1.25;word-break:break-word}
 .menu small{font-size:10.5px;color:#8a6a20;line-height:1.3;display:block;margin-top:2px}
 .arahGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
@@ -165,12 +157,17 @@ border-radius:14px;padding:12px;margin-top:10px}
 .tipeGrid button{margin:0;padding:10px 2px;font-size:12px;letter-spacing:0;
 background:linear-gradient(180deg,#fffdf6,#f3e3b3);color:#6b4e00}
 .tipeGrid button.aktif{background:#000;color:#ffd75e}
+.modelGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+.modelGrid button{margin:0;padding:10px 2px;font-size:11px;letter-spacing:0;
+background:linear-gradient(180deg,#fffdf6,#f3e3b3);color:#6b4e00}
+.modelGrid button.aktif{background:#000;color:#ffd75e}
 .bingkaiDenah{position:relative;border:2.5px solid #6b4e00;border-radius:10px;
 overflow:hidden;background:#fffdf6}
-.denah{display:grid;grid-template-columns:repeat(3,1fr)}
-.ruang{min-height:64px;border:1px solid #d9b45c;display:grid;place-items:center;
+.denah{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:54px}
+.ruang{border:1px solid #d9b45c;display:grid;place-items:center;
 text-align:center;font-size:11px;padding:4px;background:#fffaf0;cursor:pointer}
 .ruang.pintu{background:#ffe9a8;font-weight:bold}
+.ruang.taman{background:#e4f2d8}
 .ruang.dipilih{background:#000;color:#ffd75e;outline:3px solid #c99700;outline-offset:-3px}
 .kompasDenah{position:absolute;left:50%;top:50%;width:74px;height:74px;
 transform:translate(-50%,-50%);border-radius:50%;background:rgba(0,0,0,.85);
@@ -278,20 +275,16 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 </div>
 
 <script>
-// Paksa ambil versi terbaru, buang cache lama
 if(!sessionStorage.getItem('segar')){
   sessionStorage.setItem('segar','1');
   const u=new URL(location.href);
   u.searchParams.set('v',Date.now());
   location.replace(u.toString());
 }
-
-// Jarum kompas mencari arah: acak pelan, kadang kembali ke utara
 let sudutJarum=0;
 function gerakJarum(){
   if(Math.random()<0.3){
-    sudutJarum=Math.round(sudutJarum/360)*360
-      +(Math.random()*24-12);
+    sudutJarum=Math.round(sudutJarum/360)*360+(Math.random()*24-12);
   }else{
     sudutJarum+=Math.random()*130-65;
   }
@@ -300,20 +293,14 @@ function gerakJarum(){
   setTimeout(gerakJarum,3000+Math.random()*2500);
 }
 setTimeout(gerakJarum,900);
-
-// Menu Jelajahi Takdirmu: sembunyi dulu, ketuk judulnya untuk membuka
 function toggleMenu(paksaBuka){
   const menu=document.getElementById('menu');
-  const buka = paksaBuka===true ? true
-    : menu.style.display!=='grid';
+  const buka=paksaBuka===true?true:menu.style.display!=='grid';
   menu.style.display=buka?'grid':'none';
   document.getElementById('panahMenu').textContent=buka?'▴':'▾';
   document.getElementById('petunjukMenu').textContent=buka
-    ?'Ketuk lagi untuk menutup'
-    :'Ketuk untuk membuka menu ramalan';
+    ?'Ketuk lagi untuk menutup':'Ketuk untuk membuka menu ramalan';
 }
-
-// Kilau acak di ikon menu: arah dan giliran tidak ketebak
 function kilauAcak(){
   const daftar=document.querySelectorAll('.bingkaiIkon');
   if(daftar.length){
@@ -327,12 +314,10 @@ function kilauAcak(){
   setTimeout(kilauAcak,700+Math.random()*2200);
 }
 setTimeout(kilauAcak,800);
-
-// Slider petuah: otomatis pelan, bisa digeser
 const relPetuah=document.getElementById('relPetuah');
 const jumlahPetuah=relPetuah.children.length;
 const titikPetuah=document.getElementById('titikPetuah');
-let petuahKe=0, timerPetuah=null;
+let petuahKe=0,timerPetuah=null;
 for(let i=0;i<jumlahPetuah;i++){
   const s=document.createElement('span');
   s.onclick=()=>{tampilPetuah(i);aturTimerPetuah();};
@@ -341,130 +326,91 @@ for(let i=0;i<jumlahPetuah;i++){
 function tampilPetuah(i){
   petuahKe=(i+jumlahPetuah)%jumlahPetuah;
   relPetuah.style.transform='translateX(-'+(petuahKe*100)+'%)';
-  [...titikPetuah.children].forEach((s,j)=>
-    s.classList.toggle('aktif',j===petuahKe));
+  [...titikPetuah.children].forEach((s,j)=>s.classList.toggle('aktif',j===petuahKe));
 }
 function aturTimerPetuah(){
   clearInterval(timerPetuah);
   timerPetuah=setInterval(()=>tampilPetuah(petuahKe+1),9000);
 }
-tampilPetuah(0); aturTimerPetuah();
+tampilPetuah(0);aturTimerPetuah();
 let sentuhX=null;
 const layarPetuah=document.getElementById('layarPetuah');
-layarPetuah.addEventListener('pointerdown',e=>{
-  sentuhX=e.clientX; clearInterval(timerPetuah);
-});
+layarPetuah.addEventListener('pointerdown',e=>{sentuhX=e.clientX;clearInterval(timerPetuah);});
 layarPetuah.addEventListener('pointerup',e=>{
-  if(sentuhX===null) return;
+  if(sentuhX===null)return;
   const geser=e.clientX-sentuhX;
-  if(geser<-40) tampilPetuah(petuahKe+1);
-  if(geser>40) tampilPetuah(petuahKe-1);
-  sentuhX=null; aturTimerPetuah();
+  if(geser<-40)tampilPetuah(petuahKe+1);
+  if(geser>40)tampilPetuah(petuahKe-1);
+  sentuhX=null;aturTimerPetuah();
 });
-layarPetuah.addEventListener('pointercancel',()=>{
-  sentuhX=null; aturTimerPetuah();
-});
-
-// Suara ombak: 1x menghantam, 2-3x biasa, dan burung
-let suaraMulai=false, ctxSuara=null, suaraDimatikan=false;
-function remSuara(){
-  if(ctxSuara && ctxSuara.state==='running') ctxSuara.suspend();
-}
-function lepasRem(){
-  if(ctxSuara && !suaraDimatikan && !document.hidden) ctxSuara.resume();
-}
-document.addEventListener('visibilitychange',()=>{
-  if(document.hidden) remSuara(); else lepasRem();
-});
+layarPetuah.addEventListener('pointercancel',()=>{sentuhX=null;aturTimerPetuah();});
+let suaraMulai=false,ctxSuara=null,suaraDimatikan=false;
+function remSuara(){if(ctxSuara&&ctxSuara.state==='running')ctxSuara.suspend();}
+function lepasRem(){if(ctxSuara&&!suaraDimatikan&&!document.hidden)ctxSuara.resume();}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)remSuara();else lepasRem();});
 addEventListener('pagehide',remSuara);
 addEventListener('blur',remSuara);
 addEventListener('focus',lepasRem);
 document.addEventListener('freeze',remSuara);
 function toggleSuara(){
   suaraDimatikan=!suaraDimatikan;
-  document.getElementById('tombolSuara').textContent=
-    suaraDimatikan?'🔇':'🔊';
-  if(suaraDimatikan) remSuara(); else lepasRem();
+  document.getElementById('tombolSuara').textContent=suaraDimatikan?'🔇':'🔊';
+  if(suaraDimatikan)remSuara();else lepasRem();
 }
 addEventListener('pointerdown',()=>{
-  if(suaraMulai) return; suaraMulai=true;
+  if(suaraMulai)return;suaraMulai=true;
   try{
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
   ctxSuara=ctx;
-  const pengaman=ctx.createDynamicsCompressor();
-  pengaman.connect(ctx.destination);
-  const master=ctx.createGain();
-  master.gain.value=0;
-  master.connect(pengaman);
+  const pengaman=ctx.createDynamicsCompressor();pengaman.connect(ctx.destination);
+  const master=ctx.createGain();master.gain.value=0;master.connect(pengaman);
   master.gain.linearRampToValueAtTime(1.6,ctx.currentTime+2);
   const len=ctx.sampleRate*4;
   const buf=ctx.createBuffer(1,len,ctx.sampleRate);
-  const d=buf.getChannelData(0);
-  let last=0;
-  for(let i=0;i<len;i++){
-    const white=Math.random()*2-1;
-    last=(last+0.02*white)/1.02;
-    d[i]=last*3.5;
-  }
+  const d=buf.getChannelData(0);let last=0;
+  for(let i=0;i<len;i++){const w=Math.random()*2-1;last=(last+0.02*w)/1.02;d[i]=last*3.5;}
   const bufPutih=ctx.createBuffer(1,len,ctx.sampleRate);
   const dp=bufPutih.getChannelData(0);
-  for(let i=0;i<len;i++) dp[i]=Math.random()*2-1;
-  const dasar=ctx.createBufferSource();
-  dasar.buffer=buf; dasar.loop=true;
-  const saringDasar=ctx.createBiquadFilter();
-  saringDasar.type='lowpass'; saringDasar.frequency.value=280;
-  const volDasar=ctx.createGain(); volDasar.gain.value=0.35;
-  dasar.connect(saringDasar).connect(volDasar).connect(master);
-  dasar.start();
-  let berikutnyaHantam=true, sisaBiasa=0;
+  for(let i=0;i<len;i++)dp[i]=Math.random()*2-1;
+  const dasar=ctx.createBufferSource();dasar.buffer=buf;dasar.loop=true;
+  const saringDasar=ctx.createBiquadFilter();saringDasar.type='lowpass';saringDasar.frequency.value=280;
+  const volDasar=ctx.createGain();volDasar.gain.value=0.35;
+  dasar.connect(saringDasar).connect(volDasar).connect(master);dasar.start();
+  let berikutnyaHantam=true,sisaBiasa=0;
   function debur(){
     if(ctx.state==='running'){
       const t=ctx.currentTime;
       if(berikutnyaHantam){
-        berikutnyaHantam=false;
-        sisaBiasa=2+Math.floor(Math.random()*2);
+        berikutnyaHantam=false;sisaBiasa=2+Math.floor(Math.random()*2);
         const kuat=0.8+Math.random()*0.5;
-        const g=ctx.createBufferSource();
-        g.buffer=buf; g.loop=true;
-        const sg=ctx.createBiquadFilter();
-        sg.type='lowpass';
+        const g=ctx.createBufferSource();g.buffer=buf;g.loop=true;
+        const sg=ctx.createBiquadFilter();sg.type='lowpass';
         sg.frequency.setValueAtTime(200,t);
         sg.frequency.linearRampToValueAtTime(900,t+1.6);
         sg.frequency.exponentialRampToValueAtTime(180,t+4.5);
-        const vg=ctx.createGain();
-        vg.gain.setValueAtTime(0.02,t);
+        const vg=ctx.createGain();vg.gain.setValueAtTime(0.02,t);
         vg.gain.exponentialRampToValueAtTime(kuat,t+1.6);
         vg.gain.exponentialRampToValueAtTime(0.02,t+4.5);
-        g.connect(sg).connect(vg).connect(master);
-        g.start(t); g.stop(t+4.7);
-        const b=ctx.createBufferSource();
-        b.buffer=bufPutih; b.loop=true;
-        const sb=ctx.createBiquadFilter();
-        sb.type='bandpass'; sb.Q.value=0.6;
+        g.connect(sg).connect(vg).connect(master);g.start(t);g.stop(t+4.7);
+        const b=ctx.createBufferSource();b.buffer=bufPutih;b.loop=true;
+        const sb=ctx.createBiquadFilter();sb.type='bandpass';sb.Q.value=0.6;
         sb.frequency.setValueAtTime(2500,t+1.2);
         sb.frequency.exponentialRampToValueAtTime(700,t+4.2);
-        const vb=ctx.createGain();
-        vb.gain.setValueAtTime(0.001,t+1.1);
+        const vb=ctx.createGain();vb.gain.setValueAtTime(0.001,t+1.1);
         vb.gain.exponentialRampToValueAtTime(0.22*kuat,t+1.8);
         vb.gain.exponentialRampToValueAtTime(0.001,t+4.4);
-        b.connect(sb).connect(vb).connect(master);
-        b.start(t+1.1); b.stop(t+4.6);
+        b.connect(sb).connect(vb).connect(master);b.start(t+1.1);b.stop(t+4.6);
       }else{
-        sisaBiasa--;
-        if(sisaBiasa<=0) berikutnyaHantam=true;
-        const g=ctx.createBufferSource();
-        g.buffer=buf; g.loop=true;
-        const sg=ctx.createBiquadFilter();
-        sg.type='lowpass';
+        sisaBiasa--;if(sisaBiasa<=0)berikutnyaHantam=true;
+        const g=ctx.createBufferSource();g.buffer=buf;g.loop=true;
+        const sg=ctx.createBiquadFilter();sg.type='lowpass';
         sg.frequency.setValueAtTime(350,t);
         sg.frequency.linearRampToValueAtTime(650,t+3);
         sg.frequency.linearRampToValueAtTime(300,t+6.5);
-        const vg=ctx.createGain();
-        vg.gain.setValueAtTime(0.02,t);
+        const vg=ctx.createGain();vg.gain.setValueAtTime(0.02,t);
         vg.gain.linearRampToValueAtTime(0.55,t+3);
         vg.gain.linearRampToValueAtTime(0.02,t+6.5);
-        g.connect(sg).connect(vg).connect(master);
-        g.start(t); g.stop(t+6.7);
+        g.connect(sg).connect(vg).connect(master);g.start(t);g.stop(t+6.7);
       }
     }
     setTimeout(debur,6000+Math.random()*3000);
@@ -472,21 +418,18 @@ addEventListener('pointerdown',()=>{
   setTimeout(debur,600);
   function kicau(){
     if(ctx.state==='running'){
-      const t=ctx.currentTime;
-      const nada=2800+Math.random()*1800;
+      const t=ctx.currentTime,nada=2800+Math.random()*1800;
       const jumlah=2+Math.floor(Math.random()*3);
       for(let i=0;i<jumlah;i++){
-        const o=ctx.createOscillator(); o.type='sine';
-        const gn=ctx.createGain(); gn.gain.value=0;
-        const mulaiNada=t+i*0.16;
-        o.frequency.setValueAtTime(nada,mulaiNada);
-        o.frequency.exponentialRampToValueAtTime(
-          nada*(1.2+Math.random()*0.4),mulaiNada+0.07);
-        o.frequency.exponentialRampToValueAtTime(nada,mulaiNada+0.12);
-        gn.gain.linearRampToValueAtTime(0.12,mulaiNada+0.03);
-        gn.gain.linearRampToValueAtTime(0,mulaiNada+0.13);
-        o.connect(gn).connect(master);
-        o.start(mulaiNada); o.stop(mulaiNada+0.15);
+        const o=ctx.createOscillator();o.type='sine';
+        const gn=ctx.createGain();gn.gain.value=0;
+        const mulai=t+i*0.16;
+        o.frequency.setValueAtTime(nada,mulai);
+        o.frequency.exponentialRampToValueAtTime(nada*(1.2+Math.random()*0.4),mulai+0.07);
+        o.frequency.exponentialRampToValueAtTime(nada,mulai+0.12);
+        gn.gain.linearRampToValueAtTime(0.12,mulai+0.03);
+        gn.gain.linearRampToValueAtTime(0,mulai+0.13);
+        o.connect(gn).connect(master);o.start(mulai);o.stop(mulai+0.15);
       }
     }
     setTimeout(kicau,2500+Math.random()*6000);
@@ -494,27 +437,23 @@ addEventListener('pointerdown',()=>{
   setTimeout(kicau,1500);
   }catch(e){}
 });
-
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const KUNCI_PUBLIK = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-
-async function ambilKamus(bagian, kunci){
-  const alamat = SUPABASE_URL + "/rest/v1/kamus_ramalam"
-    + "?bagian=eq." + encodeURIComponent(bagian)
-    + "&kunci=eq." + encodeURIComponent(kunci) + "&select=isi";
-  const jawab = await fetch(alamat,{cache:'no-store',headers:{
+const SUPABASE_URL="https://msfzsebownnsrpyjusoc.supabase.co";
+const KUNCI_PUBLIK="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+async function ambilKamus(bagian,kunci){
+  const alamat=SUPABASE_URL+"/rest/v1/kamus_ramalam"
+    +"?bagian=eq."+encodeURIComponent(bagian)
+    +"&kunci=eq."+encodeURIComponent(kunci)+"&select=isi";
+  const jawab=await fetch(alamat,{cache:'no-store',headers:{
     "apikey":KUNCI_PUBLIK,"Authorization":"Bearer "+KUNCI_PUBLIK}});
-  const data = await jawab.json();
-  return data.length ? data[0].isi : "Belum ada isinya di kamus.";
+  const data=await jawab.json();
+  return data.length?data[0].isi:"Belum ada isinya di kamus.";
 }
-
 const batang=[["Kayu Besar","Kayu"],["Kayu Kecil","Kayu"],["Api Besar","Api"],["Api Kecil","Api"],["Tanah Besar","Tanah"],["Tanah Kecil","Tanah"],["Logam Besar","Logam"],["Logam Kecil","Logam"],["Air Besar","Air"],["Air Kecil","Air"]];
 const cabang=[["Tikus","Air"],["Kerbau","Tanah"],["Harimau","Kayu"],["Kelinci","Kayu"],["Naga","Tanah"],["Ular","Api"],["Kuda","Api"],["Kambing","Tanah"],["Monyet","Logam"],["Ayam","Logam"],["Anjing","Tanah"],["Babi","Air"]];
 const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
 const lahirkan={Kayu:"Api",Api:"Tanah",Tanah:"Logam",Logam:"Air",Air:"Kayu"};
 const kalahkan={Kayu:"Tanah",Tanah:"Air",Air:"Api",Api:"Logam",Logam:"Kayu"};
-
 const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu","watak"],
 ["sifat.jpg","Sifat Manusia","Kelebihan & tantangan","sifat"],
 ["teman.jpg","Teman Jiwa","Pasangan yang serasi","teman"],
@@ -529,11 +468,8 @@ const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu","watak"],
 ["kompas.jpg","Feng Shui","Diri & rumahmu","fengshui"]];
 document.getElementById('menu').innerHTML=menuNama.map((n,i)=>
 `<div onclick="bukaMenu(${i})"><span class="bingkaiIkon"><img class="ikon ${n[0]==='paham.jpg'?'cermin':''}" style="animation-delay:-${(i*0.7).toFixed(2)}s" src="${n[0]}"></span><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
-
-let jatiTerakhir=null, unsurJati=null, wetonTerakhir=null, ringkasan="";
+let jatiTerakhir=null,unsurJati=null,wetonTerakhir=null,ringkasan="";
 let lahir=null;
-
-// Feng shui: angka Kua dan arah baik buruknya
 const arahBaik={
 1:[["Tenggara","Rezeki & kemakmuran"],["Timur","Kesehatan"],["Selatan","Cinta & hubungan"],["Utara","Ketenangan & arah diri"]],
 2:[["Timur Laut","Rezeki & kemakmuran"],["Barat","Kesehatan"],["Barat Laut","Cinta & hubungan"],["Barat Daya","Ketenangan & arah diri"]],
@@ -559,89 +495,116 @@ const maknaArah={
 "Barat":"Anak & kreativitas","Barat Laut":"Penolong & perjalanan"};
 function hitungKua(tahun,jenis){
   let s=String(tahun).split('').reduce((a,c)=>a+Number(c),0);
-  while(s>9) s=String(s).split('').reduce((a,c)=>a+Number(c),0);
+  while(s>9)s=String(s).split('').reduce((a,c)=>a+Number(c),0);
   let kua;
-  if(tahun<2000) kua = jenis==='L' ? 10-s : 5+s;
-  else kua = jenis==='L' ? 9-s : 6+s;
-  while(kua>9) kua=String(kua).split('').reduce((a,c)=>a+Number(c),0);
-  if(kua===5) kua = jenis==='L' ? 2 : 8;
+  if(tahun<2000)kua=jenis==='L'?10-s:5+s;
+  else kua=jenis==='L'?9-s:6+s;
+  while(kua>9)kua=String(kua).split('').reduce((a,c)=>a+Number(c),0);
+  if(kua===5)kua=jenis==='L'?2:8;
   return kua;
 }
-let kuaTerakhir=null, arahRumahTerakhir=null, tipeTerakhir='36';
+let kuaTerakhir=null,arahRumahTerakhir=null,tipeTerakhir='36';
+let modelTerakhir='Standar',dindingTerakhir='Bebas';
 let ruangDipilih=null;
-// Contoh denah umum tiap tipe, baris atas belakang, baris bawah depan
+const posisiDenah=[
+{x:-1.5,y:1.5,gaya:'grid-column:1;grid-row:1'},
+{x:0,y:1.5,gaya:'grid-column:2/4;grid-row:1'},
+{x:1.5,y:1.5,gaya:'grid-column:4;grid-row:1'},
+{x:-1.5,y:0,gaya:'grid-column:1;grid-row:2/4'},
+{x:0,y:0,gaya:'grid-column:2/4;grid-row:2/4'},
+{x:1.5,y:0,gaya:'grid-column:4;grid-row:2/4'},
+{x:-1,y:-1.5,gaya:'grid-column:1/3;grid-row:4'},
+{x:0.5,y:-1.5,gaya:'grid-column:3;grid-row:4'},
+{x:1.5,y:-1.5,gaya:'grid-column:4;grid-row:4'}];
+// Babaranjang: tengah terbuka, kamar beradu sudut celah 80 cm
+const posisiBabaranjang=[
+{x:-1,y:1.5,gaya:'grid-column:1/3;grid-row:1'},
+{x:1,y:1.5,gaya:'grid-column:3/5;grid-row:1'},
+{x:-1.5,y:0.5,gaya:'grid-column:1;grid-row:2'},
+{x:0.8,y:0.5,gaya:'grid-column:2/5;grid-row:2'},
+{x:-0.8,y:-0.5,gaya:'grid-column:1/4;grid-row:3'},
+{x:1.5,y:-0.5,gaya:'grid-column:4;grid-row:3'},
+{x:0,y:-1.5,gaya:'grid-column:1/5;grid-row:4'}];
+const ruangBabaranjang=['Dapur Terbuka','WC','Kamar Belakang',
+'Ruang Keluarga','Ruang Tamu','Kamar Depan','Pintu Utama / Teras'];
 const denahTipe={
-'36':{ket:'2 kamar tidur, 1 kamar mandi, ruang tamu gabung keluarga',
-ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Ruang Makan','Teras','Pintu Utama','Ruang Tamu']},
-'42':{ket:'2 kamar tidur, 1 kamar mandi, ruangan lebih lega dari 36',
-ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Ruang Makan','Teras','Pintu Utama','Ruang Tamu']},
+'36':{ket:'2 kamar tidur, 1 kamar mandi',
+ruang:['Kamar Mandi','Dapur','Taman Belakang','Kamar Utama','Ruang Keluarga','Kamar 2','Taman Depan','Pintu Utama','Ruang Tamu']},
+'42':{ket:'2 kamar tidur, 1 kamar mandi, lebih lega dari 36',
+ruang:['Kamar Mandi','Dapur','Taman Belakang','Kamar Utama','Ruang Keluarga','Kamar 2','Taman Depan','Pintu Utama','Ruang Tamu']},
 '45':{ket:'2 kamar tidur, 1 kamar mandi, dapur terpisah',
-ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Ruang Makan','Teras','Pintu Utama','Ruang Tamu']},
+ruang:['Kamar Mandi','Dapur','Ruang Makan','Kamar Utama','Ruang Keluarga','Kamar 2','Taman Depan','Pintu Utama','Ruang Tamu']},
 '60':{ket:'3 kamar tidur, 2 kamar mandi',
-ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Teras','Pintu Utama','Ruang Tamu']},
+ruang:['Kamar Mandi','Dapur','Kamar Mandi 2','Kamar Utama','Ruang Keluarga','Kamar 2','Kamar 3','Pintu Utama','Ruang Tamu']},
 '70':{ket:'3 kamar tidur, 2 kamar mandi, ruang keluarga sendiri',
-ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Teras','Pintu Utama','Ruang Tamu']},
+ruang:['Kamar Mandi','Dapur','Kamar Mandi 2','Kamar Utama','Ruang Keluarga','Kamar 2','Kamar 3','Pintu Utama','Ruang Tamu']},
 '90':{ket:'3 kamar tidur, 2 kamar mandi, ada ruang makan',
-ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Ruang Makan','Pintu Utama','Ruang Tamu']},
+ruang:['Kamar Mandi','Dapur','Ruang Makan','Kamar Utama','Ruang Keluarga','Kamar 2','Kamar 3','Pintu Utama','Ruang Tamu']},
 '120':{ket:'Besar, umumnya 2 lantai, ini lantai bawahnya',
-ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Ruang Makan','Pintu Utama','Ruang Tamu']}};
+ruang:['Kamar Mandi','Dapur','Ruang Makan','Kamar Utama','Ruang Keluarga','Kamar 2','Kamar 3','Pintu Utama','Ruang Tamu']}};
 const derajatArah={"Utara":0,"Timur Laut":45,"Timur":90,"Tenggara":135,
 "Selatan":180,"Barat Daya":225,"Barat":270,"Barat Laut":315};
+function posisiAktif(){
+  return modelTerakhir==='Babaranjang'?posisiBabaranjang:posisiDenah;
+}
+function ruangModel(){
+  if(modelTerakhir==='Babaranjang')return ruangBabaranjang.slice();
+  const r=denahTipe[tipeTerakhir].ruang.slice();
+  if(modelTerakhir==='Cermin'){
+    return [r[2],r[1],r[0],r[5],r[4],r[3],r[8],r[7],r[6]];
+  }
+  if(modelTerakhir==='Kamar Depan'){
+    const t=r[3];r[3]=r[8];r[8]=t;return r;
+  }
+  if(modelTerakhir==='Dapur Belakang'){
+    const t=r[1];r[1]=r[4];r[4]=t;return r;
+  }
+  return r;
+}
+function kunciDenah(){return 'denah'+tipeTerakhir+modelTerakhir;}
 function ruangAktif(){
+  const dasar=ruangModel();
   try{
-    const simpan=JSON.parse(
-      localStorage.getItem('denah'+tipeTerakhir)||'null');
-    if(Array.isArray(simpan)&&simpan.length===9) return simpan;
+    const simpan=JSON.parse(localStorage.getItem(kunciDenah())||'null');
+    if(Array.isArray(simpan)&&simpan.length===dasar.length)return simpan;
   }catch(e){}
-  return denahTipe[tipeTerakhir].ruang.slice();
+  return dasar;
 }
 function klikRuang(i){
-  if(ruangDipilih===null){
-    ruangDipilih=i;
-    gambarDenah();
-    return;
-  }
-  if(ruangDipilih===i){
-    ruangDipilih=null;
-    gambarDenah();
-    return;
-  }
+  if(ruangDipilih===null){ruangDipilih=i;gambarDenah();return;}
+  if(ruangDipilih===i){ruangDipilih=null;gambarDenah();return;}
   const ruang=ruangAktif();
   const tukar=ruang[ruangDipilih];
-  ruang[ruangDipilih]=ruang[i];
-  ruang[i]=tukar;
-  localStorage.setItem('denah'+tipeTerakhir,JSON.stringify(ruang));
-  ruangDipilih=null;
-  gambarDenah();
+  ruang[ruangDipilih]=ruang[i];ruang[i]=tukar;
+  localStorage.setItem(kunciDenah(),JSON.stringify(ruang));
+  ruangDipilih=null;gambarDenah();
 }
 function resetDenah(){
-  localStorage.removeItem('denah'+tipeTerakhir);
-  ruangDipilih=null;
-  gambarDenah();
+  localStorage.removeItem(kunciDenah());
+  ruangDipilih=null;gambarDenah();
 }
 function sektorRuang(i,arahHadap){
-  const kanan=(i%3)-1, belakang=1-Math.floor(i/3);
-  if(kanan===0&&belakang===0) return null;
-  const depan=-belakang;
-  let sudut=derajatArah[arahHadap]
-    +Math.atan2(kanan,depan)*180/Math.PI;
+  const p=posisiAktif()[i];
+  if(p.x===0&&p.y===0)return null;
+  let sudut=derajatArah[arahHadap]+Math.atan2(p.x,-p.y)*180/Math.PI;
   sudut=((sudut%360)+360)%360;
   return namaArah[Math.round(sudut/45)%8];
 }
 function gambarDenah(){
   const wadah=document.getElementById('wadahDenah');
-  if(!wadah) return;
+  if(!wadah)return;
   const tipe=denahTipe[tipeTerakhir];
   const ruang=ruangAktif();
+  const posisi=posisiAktif();
   const putar=arahRumahTerakhir?-derajatArah[arahRumahTerakhir]:0;
   wadah.innerHTML=
-   `<p><b>Type ${tipeTerakhir}</b>, ${tipe.ket}.<br>
-   <small>Denah contoh umum, bawah ini sisi depan rumah.
+   `<p><b>Type ${tipeTerakhir}</b>, ${tipe.ket}. Model <b>${modelTerakhir}</b>, dinding <b>${dindingTerakhir}</b>.<br>
+   <small>Denah contoh, bawah ini sisi depan rumah.
    Letaknya beda dengan rumahmu? Ketuk ruangan yang mau dipindah,
    lalu ketuk ruangan tujuannya, keduanya bertukar tempat.</small></p>
    <div class="bingkaiDenah"><div class="denah">`+
    ruang.map((r,i)=>
-     `<div class="ruang ${r==='Pintu Utama'?'pintu':''} ${i===ruangDipilih?'dipilih':''}" onclick="klikRuang(${i})">${r}</div>`).join('')+
+     `<div class="ruang ${r.includes('Pintu Utama')?'pintu':''} ${r.includes('Taman')?'taman':''} ${i===ruangDipilih?'dipilih':''}" style="${posisi[i].gaya}" onclick="klikRuang(${i})">${r}</div>`).join('')+
    `</div><div class="kompasDenah"><span>U</span>
    <div class="jarumDenah" style="transform:translate(-50%,-50%) rotate(${putar}deg)"></div>
    </div></div>
@@ -649,31 +612,46 @@ function gambarDenah(){
    <p id="hasilDenah"></p>`;
   document.querySelectorAll('.tipeGrid button').forEach(b=>
     b.classList.toggle('aktif',b.textContent==='Type '+tipeTerakhir));
+  document.querySelectorAll('.modelGrid button').forEach(b=>
+    b.classList.toggle('aktif',
+      b.textContent===modelTerakhir||b.textContent===dindingTerakhir));
   nilaiDenah();
 }
-function pilihTipe(t){
-  tipeTerakhir=t;
-  ruangDipilih=null;
+function pilihTipe(t){tipeTerakhir=t;ruangDipilih=null;gambarDenah();}
+function pilihModel(m){
+  modelTerakhir=m;ruangDipilih=null;
+  if(m==='Babaranjang')dindingTerakhir='Dempet Dua Sisi';
   gambarDenah();
 }
+function pilihDinding(d){dindingTerakhir=d;gambarDenah();}
 function nilaiDenah(){
   const el=document.getElementById('hasilDenah');
-  if(!el) return;
+  if(!el)return;
   if(!arahRumahTerakhir){
     el.innerHTML='Pilih dulu arah hadap rumah di tombol hijau merah atau kompas HP di atas, nanti denah ini dinilai.';
     return;
   }
   const ruang=ruangAktif();
-  const penting=['Pintu Utama','Kamar Utama','Dapur'];
-  el.innerHTML='<b>Penilaian denah</b> menghadap '+arahRumahTerakhir+':<br>'+
-   penting.map(nama=>{
-     const i=ruang.indexOf(nama);
-     const sektor=sektorRuang(i,arahRumahTerakhir);
-     if(!sektor) return nama+' di tengah rumah: netral';
+  const cari=kata=>ruang.findIndex(r=>r.includes(kata));
+  const penting=[['Pintu Utama',cari('Pintu Utama')],
+    ['Kamar utama',Math.max(cari('Kamar Utama'),cari('Kamar Belakang'))],
+    ['Dapur',cari('Dapur')]];
+  let teks='<b>Penilaian denah</b> menghadap '+arahRumahTerakhir+':<br>'+
+   penting.filter(p=>p[1]>=0).map(p=>{
+     const sektor=sektorRuang(p[1],arahRumahTerakhir);
+     if(!sektor)return p[0]+' di tengah rumah: netral';
      const baik=arahBaik[kuaTerakhir].some(x=>x[0]===sektor);
-     return nama+' di sektor '+sektor+' ('+maknaArah[sektor]+'): '+
+     return p[0]+' di sektor '+sektor+' ('+maknaArah[sektor]+'): '+
        (baik?'<b>baik</b> buatmu':'<b>kurang baik</b> buatmu');
    }).join('<br>');
+  if(dindingTerakhir!=='Bebas'){
+    teks+='<br>Dinding '+dindingTerakhir.toLowerCase()+
+      ': sisi itu tidak ada jendela, cahaya dan angin cuma dari depan dan belakang. Sektor di sisi dempet jadi lebih gelap, bantu dengan lampu terang dan cermin.';
+  }
+  if(modelTerakhir==='Babaranjang'){
+    teks+='<br>Babaranjang: tengahnya terbuka, ruang tamu melihat langsung ke ruang keluarga, celah antar kamar sekitar 80 cm. Energi mengalir lurus dari pintu ke belakang, beri sekat ringan atau tanaman di tengah biar tidak langsung tembus.';
+  }
+  el.innerHTML=teks;
 }
 function panelFengShui(){
   const kua=hitungKua(lahir.yy,lahir.jenis);
@@ -695,7 +673,7 @@ function panelFengShui(){
   <button class="wa" onclick="pakaiArahKompas()">Pakai Arah Ini</button>
   </div>
   <div class="arahGrid">${urutan.map(a=>{
-    if(!a) return `<span class="tengah">🧭</span>`;
+    if(!a)return `<span class="tengah">🧭</span>`;
     const baik=arahBaik[kua].some(x=>x[0]===a);
     return `<button class="${baik?'baik':'buruk'}" onclick="nilaiRumah('${a}')">${a}</button>`;
   }).join('')}</div>
@@ -703,6 +681,12 @@ function panelFengShui(){
   <p><b>Tipe rumahmu yang mana?</b></p>
   <div class="tipeGrid">${Object.keys(denahTipe).map(t=>
     `<button onclick="pilihTipe('${t}')">Type ${t}</button>`).join('')}</div>
+  <p><b>Bentuk denahnya yang mana?</b></p>
+  <div class="modelGrid">${['Standar','Cermin','Kamar Depan','Dapur Belakang','Babaranjang'].map(m=>
+    `<button onclick="pilihModel('${m}')">${m}</button>`).join('')}</div>
+  <p><b>Dindingnya berbagi?</b></p>
+  <div class="modelGrid">${['Bebas','Dempet Kiri','Dempet Kanan','Dempet Dua Sisi'].map(d=>
+    `<button onclick="pilihDinding('${d}')">${d}</button>`).join('')}</div>
   <div id="wadahDenah"></div>
   </div>`;
   ambilKamus("fengshui",String(kua)).then(isi=>{
@@ -719,35 +703,31 @@ function nilaiRumah(arah){
   document.getElementById('hasilRumah').innerHTML=
     "Rumah menghadap <b>"+arah+"</b>, sektor "+maknaArah[arah]+".<br>"+
     (baik
-      ? "Buat Kua "+kua+" ini arah <b>baik</b>: "+baik[1]+". Pintu dan kamar utama bagus menghadap sini, meja kerja dan tempat tidur arahkan kepala ke sini."
-      : "Buat Kua "+kua+" ini arah <b>kurang baik</b>: "+buruk[1]+". Tidak usah pindah rumah, cukup kamar utama dan meja kerja jangan menghadap sini, arahkan ke salah satu arah baikmu.");
+      ?"Buat Kua "+kua+" ini arah <b>baik</b>: "+baik[1]+". Pintu dan kamar utama bagus menghadap sini, meja kerja dan tempat tidur arahkan kepala ke sini."
+      :"Buat Kua "+kua+" ini arah <b>kurang baik</b>: "+buruk[1]+". Tidak usah pindah rumah, cukup kamar utama dan meja kerja jangan menghadap sini, arahkan ke salah satu arah baikmu.");
   gambarDenah();
 }
-// Kompas HP: sensor arah, perlu izin di iPhone
-let arahKompasTerakhir=null, kompasJalan=false;
+let arahKompasTerakhir=null,kompasJalan=false;
 const namaArah=["Utara","Timur Laut","Timur","Tenggara","Selatan","Barat Daya","Barat","Barat Laut"];
 function tanganiOrientasi(e){
   let derajat=null;
-  if(typeof e.webkitCompassHeading==='number'){
-    derajat=e.webkitCompassHeading;
-  }else if(e.alpha!==null){
-    derajat=(360-e.alpha)%360;
-  }
-  if(derajat===null) return;
+  if(typeof e.webkitCompassHeading==='number')derajat=e.webkitCompassHeading;
+  else if(e.alpha!==null)derajat=(360-e.alpha)%360;
+  if(derajat===null)return;
   const arah=namaArah[Math.round(derajat/45)%8];
   arahKompasTerakhir=arah;
   const dEl=document.getElementById('derajatKompas');
   const aEl=document.getElementById('arahKompas');
-  if(dEl) dEl.textContent=Math.round(derajat)+'°';
-  if(aEl) aEl.textContent='Menghadap '+arah;
+  if(dEl)dEl.textContent=Math.round(derajat)+'°';
+  if(aEl)aEl.textContent='Menghadap '+arah;
 }
 async function mulaiKompas(){
   const kotak=document.getElementById('kotakKompas');
   kotak.style.display='block';
-  if(kompasJalan) return;
+  if(kompasJalan)return;
   try{
     if(typeof DeviceOrientationEvent!=='undefined'
-      && typeof DeviceOrientationEvent.requestPermission==='function'){
+      &&typeof DeviceOrientationEvent.requestPermission==='function'){
       const izin=await DeviceOrientationEvent.requestPermission();
       if(izin!=='granted'){
         document.getElementById('arahKompas').textContent=
@@ -769,14 +749,12 @@ function pakaiArahKompas(){
     return;
   }
   nilaiRumah(arahKompasTerakhir);
-  document.getElementById('hasilRumah')
-    .scrollIntoView({behavior:'smooth'});
+  document.getElementById('hasilRumah').scrollIntoView({behavior:'smooth'});
 }
-
 async function resetForm(){
   const nama=localStorage.getItem('namaKompas');
   localStorage.clear();
-  if(nama) localStorage.setItem('namaKompas',nama);
+  if(nama)localStorage.setItem('namaKompas',nama);
   localStorage.setItem('mundurSampai',String(Date.now()+10000));
   sessionStorage.clear();
   if(window.caches){
@@ -787,26 +765,19 @@ async function resetForm(){
   u.searchParams.set('v',Date.now());
   location.replace(u.toString());
 }
-const segmenAngka={
-  '0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc',
-  '5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg'
-};
+const segmenAngka={'0':'abcdef','1':'bc','2':'abged','3':'abgcd','4':'fgbc',
+'5':'afgcd','6':'afgedc','7':'abc','8':'abcdefg','9':'abcdfg'};
 function gambarDigital(n){
   const teks=String(n).padStart(2,'0');
   document.getElementById('digital').innerHTML=
-    teks.split('').map(ch=>
-      `<div class="digit">`+
+    teks.split('').map(ch=>`<div class="digit">`+
       'abcdefg'.split('').map(s=>
         `<div class="seg ${s} ${segmenAngka[ch].includes(s)?'on':''}"></div>`
-      ).join('')+`</div>`
-    ).join('');
+      ).join('')+`</div>`).join('');
 }
 function cekMundur(){
   const sampai=Number(localStorage.getItem('mundurSampai')||0);
-  if(!sampai||Date.now()>=sampai){
-    localStorage.removeItem('mundurSampai');
-    return;
-  }
+  if(!sampai||Date.now()>=sampai){localStorage.removeItem('mundurSampai');return;}
   document.getElementById('tombol2').style.display='none';
   document.getElementById('mundur').style.display='block';
   gambarDigital(Math.ceil((sampai-Date.now())/1000));
@@ -817,17 +788,15 @@ function cekMundur(){
       localStorage.removeItem('mundurSampai');
       document.getElementById('mundur').style.display='none';
       document.getElementById('tombol2').style.display='grid';
-    }else{
-      gambarDigital(sisa);
-    }
+    }else gambarDigital(sisa);
   },200);
 }
-function tampilPanel(judul, isi){
+function tampilPanel(judul,isi){
   const panel=document.getElementById('panel');
   panel.innerHTML=`<div class="kartu"><h3>${judul}</h3><p>${isi}</p></div>`;
   panel.scrollIntoView({behavior:'smooth'});
 }
-async function panelBanyak(judul, daftar){
+async function panelBanyak(judul,daftar){
   const panel=document.getElementById('panel');
   panel.innerHTML=`<div class="kartu"><h3>${judul}</h3>`+
     daftar.map((d,i)=>`<p><b>${d[2]}</b></p><p id="isi${i}">Mengambil dari kamus...</p>`).join('')+
@@ -836,7 +805,7 @@ async function panelBanyak(judul, daftar){
   for(let i=0;i<daftar.length;i++){
     const isi=await ambilKamus(daftar[i][0],daftar[i][1]);
     const el=document.getElementById("isi"+i);
-    if(el) el.textContent=isi;
+    if(el)el.textContent=isi;
   }
 }
 function unsurHariIni(){
@@ -845,9 +814,8 @@ function unsurHariIni(){
   return batang[((hk+9)%10+10)%10];
 }
 function shioTahunIni(){
-  const kini=new Date();
-  let y=kini.getFullYear();
-  if(kini.getMonth()<1||(kini.getMonth()==1&&kini.getDate()<4)) y--;
+  const kini=new Date();let y=kini.getFullYear();
+  if(kini.getMonth()<1||(kini.getMonth()==1&&kini.getDate()<4))y--;
   return cabang[((y-4)%12+12)%12][0];
 }
 function keBeranda(){window.scrollTo({top:0,behavior:'smooth'});}
@@ -857,29 +825,24 @@ function keRamalan(){
 }
 function keForm(){document.getElementById('formKartu').scrollIntoView({behavior:'smooth'});}
 function keLonceng(){
-  const jatiHari=unsurHariIni();
-  const shio=shioTahunIni();
+  const jatiHari=unsurHariIni(),shio=shioTahunIni();
   panelBanyak("Hari Ini & Tahun Ini",[
     ["hariini",jatiHari[1],"Hari ini unsur "+jatiHari[1]+
-      (unsurJati ? ". "+hubungan(jatiHari[1],unsurJati) : "")],
-    ["tahun",shio,"Tahun "+shio]
-  ]);
+      (unsurJati?". "+hubungan(jatiHari[1],unsurJati):"")],
+    ["tahun",shio,"Tahun "+shio]]);
 }
 function hubungan(a,b){
-  if(a===b) return "Sama dengan unsurmu, hari ini terasa sejalan.";
-  if(lahirkan[a]===b) return "Unsur hari ini melahirkan unsurmu, hari yang mendukungmu.";
-  if(lahirkan[b]===a) return "Unsurmu melahirkan unsur hari ini, hari untuk memberi dan berkarya.";
-  if(kalahkan[a]===b) return "Unsur hari ini menekan unsurmu, pelan-pelan saja hari ini.";
+  if(a===b)return "Sama dengan unsurmu, hari ini terasa sejalan.";
+  if(lahirkan[a]===b)return "Unsur hari ini melahirkan unsurmu, hari yang mendukungmu.";
+  if(lahirkan[b]===a)return "Unsurmu melahirkan unsur hari ini, hari untuk memberi dan berkarya.";
+  if(kalahkan[a]===b)return "Unsur hari ini menekan unsurmu, pelan-pelan saja hari ini.";
   return "Unsurmu mengendalikan unsur hari ini, kamu yang pegang kendali.";
 }
 function keWeton(){
   if(!wetonTerakhir){tampilPanel("Weton","Isi tanggal lahir dulu, tekan Tampilkan.");return;}
   const [h,p]=wetonTerakhir.split(' ');
-  panelBanyak("Weton",[
-    ["weton",wetonTerakhir,wetonTerakhir],
-    ["hari",h,"Hari "+h],
-    ["pasaran",p,"Pasaran "+p]
-  ]);
+  panelBanyak("Weton",[["weton",wetonTerakhir,wetonTerakhir],
+    ["hari",h,"Hari "+h],["pasaran",p,"Pasaran "+p]]);
 }
 function keProfil(){
   const nama=localStorage.getItem('namaKompas')||'';
@@ -888,8 +851,8 @@ function keProfil(){
   <label>Namamu</label>
   <input type="text" id="namaProfil" value="${nama}" placeholder="Tulis namamu">
   <button onclick="simpanNama()">Simpan Nama</button>
-  <p>${wetonTerakhir ? "Weton: <b>"+wetonTerakhir+"</b><br>Jati Diri: <b>"+jatiTerakhir+"</b>"
-                      : "Belum ada data kelahiran, isi tanggal lahir dulu ya."}</p></div>`;
+  <p>${wetonTerakhir?"Weton: <b>"+wetonTerakhir+"</b><br>Jati Diri: <b>"+jatiTerakhir+"</b>"
+    :"Belum ada data kelahiran, isi tanggal lahir dulu ya."}</p></div>`;
   panel.scrollIntoView({behavior:'smooth'});
 }
 function simpanNama(){
@@ -901,20 +864,14 @@ function bagikanWA(){
   const teks=encodeURIComponent(ringkasan+"\n\nDibaca di Kompas Kelahiran: "+location.origin+location.pathname);
   window.open("https://wa.me/?text="+teks,"_blank");
 }
-function klikUnsur(nama){
-  panelBanyak("Unsur "+nama,[["unsur",nama,"Unsur "+nama]]);
-}
+function klikUnsur(nama){panelBanyak("Unsur "+nama,[["unsur",nama,"Unsur "+nama]]);}
 function klikPilar(jenis){
-  if(!lahir) return;
-  if(jenis==='tahun')
-    panelBanyak("Pilar Tahun",[["shio",lahir.shio,"Shio "+lahir.shio]]);
-  if(jenis==='bulan')
-    panelBanyak("Pilar Bulan",[["bulan",String(lahir.m),"Bulan kelahiran"]]);
-  if(jenis==='hari') keWeton();
-  if(jenis==='jam')
-    panelBanyak("Pilar Jam",[["jam",lahir.shioJam,"Jam "+lahir.shioJam]]);
+  if(!lahir)return;
+  if(jenis==='tahun')panelBanyak("Pilar Tahun",[["shio",lahir.shio,"Shio "+lahir.shio]]);
+  if(jenis==='bulan')panelBanyak("Pilar Bulan",[["bulan",String(lahir.m),"Bulan kelahiran"]]);
+  if(jenis==='hari')keWeton();
+  if(jenis==='jam')panelBanyak("Pilar Jam",[["jam",lahir.shioJam,"Jam "+lahir.shioJam]]);
 }
-
 function bukaMenu(i){
   if(!jatiTerakhir){
     tampilPanel(menuNama[i][1],"Isi tanggal lahir dulu, tekan Tampilkan, baru bisa dibaca.");
@@ -936,28 +893,22 @@ function bukaMenu(i){
     return;
   }
   if(i===3){
-    const kini=new Date();
-    let umur=kini.getFullYear()-lahir.y;
-    if(kini.getMonth()+1<lahir.m||
-      (kini.getMonth()+1===lahir.m&&kini.getDate()<lahir.d)) umur--;
+    const kini=new Date();let umur=kini.getFullYear()-lahir.y;
+    if(kini.getMonth()+1<lahir.m||(kini.getMonth()+1===lahir.m&&kini.getDate()<lahir.d))umur--;
     const dekade=String(Math.min(Math.floor(umur/10)*10,80));
-    panelBanyak("Rekam Jejak",[
-      ["rekam",jatiTerakhir,jatiTerakhir],
-      ["dekade",dekade,"Umurmu sekarang "+umur+" tahun"]
-    ]);
+    panelBanyak("Rekam Jejak",[["rekam",jatiTerakhir,jatiTerakhir],
+      ["dekade",dekade,"Umurmu sekarang "+umur+" tahun"]]);
     return;
   }
   if(i===4){
     const jatiHari=unsurHariIni();
     panelBanyak("Aura Sekarang",[
       ["hariini",jatiHari[1],"Hari ini unsur "+jatiHari[1]+". "+hubungan(jatiHari[1],unsurJati)],
-      ["aura",jatiTerakhir,jatiTerakhir]
-    ]);
+      ["aura",jatiTerakhir,jatiTerakhir]]);
     return;
   }
   panelBanyak(menuNama[i][1],[[menuNama[i][3],jatiTerakhir,jatiTerakhir]]);
 }
-
 function hitungPasangan(){
   const v=document.getElementById('tglPasangan').value;
   if(!v){alert('Isi tanggal lahir pasangan dulu');return;}
@@ -968,14 +919,13 @@ function hitungPasangan(){
   const h=new Date(Date.UTC(y,m-1,d)).getUTCDay();
   const p=(((hk-ref)%5)+5)%5;
   let nilai;
-  if(jatiP[1]===unsurJati) nilai="Seunsur, mudah saling mengerti, hati-hati bosan karena terlalu mirip.";
+  if(jatiP[1]===unsurJati)nilai="Seunsur, mudah saling mengerti, hati-hati bosan karena terlalu mirip.";
   else if(lahirkan[unsurJati]===jatiP[1]||lahirkan[jatiP[1]]===unsurJati)
     nilai="Saling melahirkan, hubungan yang menumbuhkan dua-duanya. Ini yang paling serasi.";
   else nilai="Saling mengendalikan, ada tarik-menariknya. Serasi kalau dua-duanya mau mengalah bergantian.";
   document.getElementById('hasilPasangan').innerHTML=
     "Pasanganmu <b>"+hari[h]+" "+pasaran[p]+"</b>, Jati Diri <b>"+jatiP[0]+"</b>.<br>"+nilai;
 }
-
 function tiang(j,ikon,i,b,c,jenis){
  return `<div class="tiang" onclick="klikPilar('${jenis}')">
  <div class="gambarT" style="background-position:${i*33.333}% 0">
@@ -983,7 +933,6 @@ function tiang(j,ikon,i,b,c,jenis){
  <div class="besar">${cabang[c][0]} ${batang[b][1]}</div>
  <small>${batang[b][0]}</small></div>`;
 }
-
 function hitung(){
  const v=document.getElementById('tgl').value;
  if(!v){alert('Isi tanggal lahir dulu');return;}
@@ -1019,7 +968,7 @@ function hitung(){
  const p=(((hk-ref)%5)+5)%5;
  const weton=hari[h]+" "+pasaran[p];
  const jati=batang[bH];
- jatiTerakhir=jati[0]; unsurJati=jati[1]; wetonTerakhir=weton;
+ jatiTerakhir=jati[0];unsurJati=jati[1];wetonTerakhir=weton;
  lahir={y:y,m:m,d:d,yy:yy,jenis:jenis,shio:cabang[cT][0],shioJam:cabang[cJ][0]};
  const nama=localStorage.getItem('namaKompas');
  ringkasan="✦ Kompas Kelahiran ✦\n"+(nama?nama+"\n":"")+
@@ -1064,15 +1013,14 @@ function hitung(){
    document.getElementById("pilBerkah").textContent=isi;
  });
 }
-
 cekMundur();
 const tglSimpan=localStorage.getItem('tglKompas');
 const jamSimpan=localStorage.getItem('jamKompas');
 const jenisSimpan=localStorage.getItem('jenisKompas');
-if(jenisSimpan) document.getElementById('jenis').value=jenisSimpan;
+if(jenisSimpan)document.getElementById('jenis').value=jenisSimpan;
 if(tglSimpan){
   document.getElementById('tgl').value=tglSimpan;
-  if(jamSimpan) document.getElementById('jam').value=jamSimpan;
+  if(jamSimpan)document.getElementById('jam').value=jamSimpan;
   hitung();
 }
 </script>

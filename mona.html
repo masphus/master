@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.17 - DB V3 Supabase</title>
+<title>BOT V7.18 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -23,7 +23,7 @@ body.bahaya #stopBahaya{display:block}
 .msg.senyap{max-width:92%;align-self:flex-start;background:#1e293b;color:#e2e8f0;font-size:15px}
 .msg.senyap .callBtn{padding:10px;font-size:15px;background:#334155;border:0}
 </style></head><body>
-<header><b>🤖 BOT V7.17</b><span id="status">● Menyambung ke DB...</span></header>
+<header><b>🤖 BOT V7.18</b><span id="status">● Menyambung ke DB...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
 <button id="stopBahaya" onclick="document.body.classList.remove('bahaya')">✋ SAYA BACA, BERHENTI BERKEDIP</button>
 <div id="chat"></div>
@@ -36,7 +36,7 @@ let DB={},history=[];
 
 async function ambilTabel(n){
   const r=await fetch(SUPABASE_URL+n+'?select=*&limit=2000',
-    {headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+SUPABASE_KEY}});
+    {headers:{apikey:SUPABASE_KEY}});
   if(!r.ok)throw new Error(n+' '+r.status);
   return r.json();
 }
@@ -54,6 +54,7 @@ const pilih=a=>a[Math.floor(Math.random()*a.length)];
 const sama=(a,b)=>String(a||'').toLowerCase()===String(b||'').toLowerCase();
 const kontrol=k=>(DB.aturan_kontrol||[]).find(x=>x.kunci===k)?.nilai;
 const kapital=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+const rapi=s=>String(s||'').replace(/\s+/g,' ').replace(/\s+([,.?])/g,'$1').trim();
 
 function rakitLangkah(kode){
   let peta=(DB.kode_langkah||[]).filter(x=>sama(x.kode,kode)).sort((a,b)=>(a.urutan||0)-(b.urutan||0));
@@ -144,30 +145,47 @@ function rekomendasiUntuk(kegiatan,waktu){
   let cocok=semua.filter(r=>sama(r.waktu,waktu));
   if(!cocok.length)cocok=semua.filter(r=>!r.waktu);
   if(!cocok.length)cocok=semua;
-  return cocok;
+  return [...cocok].sort(()=>Math.random()-.5);
 }
-
-/* ===== TAHAP 1: TUJUAN UTAMA dari keseluruhan kalimat ===== */
 function tujuanUtama(p){
   if(/\b(apa|mana|gimana|bagaimana|enaknya|dimana|di mana)\b/.test(p.t))return'NANYA';
   if(/\b(pengen|pengin|mau|ingin|rasanya enak|sepertinya|kayaknya)\b/.test(p.t))return'PENGEN';
   if(/\b(banget|capek|pusing|haus|lapar|ngantuk|pegal)\b/.test(p.t))return'NGELUH';
   return'NYEBUT';
 }
-/* ===== TAHAP 5: NILAI LUNAK, bukan aturan ===== */
+/* Hambatan: bagian sesudah tapi, ini yang dulu hilang */
+function hambatanDari(p){
+  let t=p.t;
+  if(/(gak|nggak|tidak|ga) ada (teman|yang bisa diajak)|sendirian|sendiri aja|teman.*(gak|nggak|tidak) ada/.test(t))
+    return{kode:'TANPA_TEMAN',kata:'teman',akui:'tapi gak ada teman yang bisa diajak ya',saran:'Sendiri dulu juga enak kok'};
+  if(/(gak|nggak|tidak) ada (duit|uang)|bokek|duit.*(habis|tipis)/.test(t))
+    return{kode:'TANPA_DUIT',kata:'duit',akui:'tapi duit lagi tipis ya',saran:'Yang gratisan aja dulu'};
+  if(/hujan|gerimis|becek|banjir/.test(t))
+    return{kode:'HUJAN',kata:'hujan',akui:'tapi lagi hujan ya',saran:'Cari yang ada atapnya dulu'};
+  if(/capek|lelah|pegal|ngantuk/.test(t))
+    return{kode:'CAPEK',kata:'capek',akui:'tapi badan lagi capek ya',saran:'Yang santai aja, jangan dipaksa'};
+  if(/jauh|macet|gak ada (motor|mobil|kendaraan)/.test(t))
+    return{kode:'JARAK',kata:'jauh',akui:'tapi jauh ya',saran:'Yang paling dekat aja dulu'};
+  if(/bosan|bosen|jenuh/.test(t))
+    return{kode:'BOSAN',kata:'bosan',akui:'lagi bosan ya',saran:'Ganti suasana sebentar'};
+  return null;
+}
 function nilaiCalon(teks,point){
-  let kata=teks.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);
+  let bersih=rapi(teks);
+  let kata=bersih.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean);
   let skor=0,alasan=[];
-  let kena=point.filter(pt=>pt && teks.toLowerCase().includes(String(pt).toLowerCase())).length;
+  let kena=point.filter(pt=>pt && bersih.toLowerCase().includes(String(pt).toLowerCase())).length;
   skor+=kena*10;alasan.push('point '+kena+'/'+point.length);
-  if(kata.length>=18&&kata.length<=38){skor+=15;alasan.push('panjang pas '+kata.length)}
-  else if(kata.length<10){skor-=10;alasan.push('kependekan '+kata.length)}
-  else if(kata.length>45){skor-=(kata.length-45);alasan.push('kepanjangan '+kata.length)}
+  if(kata.length>=14&&kata.length<=34){skor+=15;alasan.push('panjang pas '+kata.length)}
+  else if(kata.length<9){skor-=10;alasan.push('kependekan '+kata.length)}
+  else if(kata.length>42){skor-=(kata.length-42);alasan.push('kepanjangan '+kata.length)}
   else{skor+=5;alasan.push('panjang lumayan '+kata.length)}
-  let ulang=kata.length-new Set(kata).size;
-  if(ulang>2){skor-=(ulang-2)*3;alasan.push('kata ulang '+ulang)}
-  if(/\b(sama|dan|tapi|karena|biar|atau)\b/.test(teks.toLowerCase())){skor+=5;alasan.push('ada penghubung')}
-  if(/[?.]$/.test(teks.trim()))skor+=2;
+  let hitung={};kata.forEach(w=>hitung[w]=(hitung[w]||0)+1);
+  let ulang=Object.entries(hitung).filter(([w,n])=>n>1&&!['yang','di','ke','aja','ya','dulu'].includes(w));
+  if(ulang.length){skor-=ulang.length*4;alasan.push('kata ulang '+ulang.map(x=>x[0]).join(','))}
+  if(/\b(sama|dan|tapi|karena|biar|atau|soalnya)\b/.test(bersih.toLowerCase())){skor+=5;alasan.push('ada penghubung')}
+  if(/[?.]$/.test(bersih))skor+=2;
+  if(/begini memang|tu h|dapet\./.test(bersih.toLowerCase())){skor-=6;alasan.push('kaku')}
   return{skor,alasan:alasan.join(', ')};
 }
 
@@ -195,8 +213,8 @@ function jawab(teksUser){
       debug:'TRIASE: '+kode+(senyap?' SENYAP':' RIBUT')+' LANGKAH:'+(langkah?'rakitan':'paragraf lama')+'\n'+debug};
   }
 
-  /* TAHAP 1-3 */
   let tujuan=tujuanUtama(p);
+  let hambatan=hambatanDari(p);
   let waktuRow=p.semuaMentah.find(x=>/^WAKTU (PAGI|SIANG|SORE|MALAM)$/.test(String(x.keterangan||'')));
   let waktu=waktuRow?String(waktuRow.keterangan).replace('WAKTU ',''):'';
   waktu=waktu?waktu[0]+waktu.slice(1).toLowerCase():'';
@@ -212,29 +230,38 @@ function jawab(teksUser){
 
   if(!utama){
     return{bahaya:false,teks:(kontrol('teks_gagal')||'Hmm, coba ulangi lagi ya.')+laporan,
-      debug:`TUJUAN_UTAMA:${tujuan} KEGIATAN:${JSON.stringify(keg)} REKOMENDASI:KOSONG\n`+debug};
+      debug:`TUJUAN_UTAMA:${tujuan} HAMBATAN:${hambatan?.kode||'-'} KEGIATAN:${JSON.stringify(keg)} REKOMENDASI:KOSONG\n`+debug};
   }
   let sifat=String(utama.alasan||'').split(',').map(s=>s.trim()).filter(Boolean);
-  let s1=sifat[0]||'',s2=sifat[1]||'';
+  let s1=sifat[0]||'enak',s2=sifat[1]||'';
+  let alasan=s2?`${s1} dan ${s2}`:s1;
   let latar=[waktu?waktu.toLowerCase():'',cuaca].filter(Boolean).join(' ');
-  let point=[utama.tempat,s1,waktu.toLowerCase(),cuaca,keg[0].toLowerCase()].filter(Boolean);
+  let point=[utama.tempat,s1,hambatan?.kata,waktu.toLowerCase(),cuaca].filter(Boolean);
 
-  /* TAHAP 4: RAKIT BEBERAPA CALON dari bahan yang sama */
   let calon=[];
   if(psikis&&gejalaRingan.length){
-    calon.push(`Pantesan ${gejalaRingan.join(' sama ')}, badanmu lagi bereaksi karena kepikiran, bukan karena kamu lemah. Istirahat sebentar di ${utama.tempat} dulu, ${s1}. Bagian pekerjaan yang mana yang paling bikin kepikiran?`);
-    calon.push(`${gejalaRingan.join(' ')} kepikiran ${utama.tempat} ${s1}.`);
+    calon.push(`Pantesan ${gejalaRingan.join(' sama ')}, badanmu lagi bereaksi karena kepikiran, bukan karena kamu lemah. Istirahat sebentar di ${utama.tempat} dulu, ${s1}. Bagian mana yang paling bikin kepikiran?`);
   }
-  calon.push(`Iya, ${latar} begini memang enaknya yang ${s1}. ${kapital(utama.tempat)} tuh, ${s1}${s2?' sama '+s2+'nya':''} dapet.${kedua?' Kamu mau itu aja atau '+kedua.tempat+'?':''}`);
-  calon.push(`${kapital(utama.tempat)} aja, ${sifat.join(', ')}. ${latar?kapital(latar)+' begini pas banget.':''} Mau ke situ atau cari yang lain dulu?`);
-  calon.push(`${kapital(latar||'Sekarang')} enaknya ${utama.tempat}, soalnya ${s1}${s2?' dan '+s2:''}. Kalau bosan, ${kedua?kedua.tempat:'yang lain'} juga bisa, tinggal pilih yang paling dekat.`);
-  calon.push(`${utama.tempat} ${latar} ${sifat.join(' ')} enak.`);
+  if(hambatan){
+    calon.push(`${kapital(hambatan.akui)}. ${hambatan.saran}, ke ${utama.tempat} aja, ${alasan}. Mau coba itu dulu atau cari yang lain?`);
+    calon.push(`Iya, ${hambatan.akui}. ${kapital(utama.tempat)} bisa jadi pilihan, soalnya ${alasan}${latar?', pas buat '+latar+' begini':''}. Gimana, gas sendiri dulu?`);
+    calon.push(`${hambatan.saran}. ${kapital(utama.tempat)} aja, ${alasan}. Kalau bosan, ${kedua?kedua.tempat:'yang lain'} juga bisa.`);
+  }
+  if(tujuan==='NANYA'){
+    calon.push(`Kalau aku sih ${utama.tempat}, soalnya ${alasan}${latar?' buat '+latar+' begini':''}. ${kedua?'Alternatifnya '+kedua.tempat+'. ':''}Kamu condong ke mana?`);
+  }else if(tujuan==='NGELUH'){
+    calon.push(`Duh, pantesan. Istirahat dulu di ${utama.tempat} aja, ${alasan}. Jangan langsung dipaksa lanjut ya.`);
+  }else if(tujuan==='PENGEN'){
+    calon.push(`Gas, ${utama.tempat} aja. Di sana ${alasan}${latar?', cocok buat '+latar+' begini':''}. Mau ke situ atau ${kedua?kedua.tempat:'cari yang lain'}?`);
+  }
+  calon.push(`${kapital(latar||'Sekarang')} enaknya ${utama.tempat}, soalnya ${alasan}. Kalau bosan, ${kedua?kedua.tempat:'yang lain'} juga bisa, tinggal pilih yang paling dekat.`);
+  calon.push(`${kapital(utama.tempat)} aja, ${sifat.join(', ')}. Mau ke situ atau cari yang lain dulu?`);
   calon.push(`${kapital(utama.tempat)}, ${s1}.`);
+  calon=[...new Set(calon.map(rapi))];
 
-  /* TAHAP 5-6: NILAI, PILIH TERBAIK, kalau semua jelek pakai yang pendek */
   let dinilai=calon.map(c=>({teks:c,...nilaiCalon(c,point)})).sort((a,b)=>b.skor-a.skor);
   let terpilih=dinilai[0];
-  debug+=`\nTUJUAN_UTAMA:${tujuan} WAKTU:${waktu||'-'} CUACA:${cuaca||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} PSIKIS:${psikis} KEGIATAN:${JSON.stringify(keg)}`;
+  debug+=`\nTUJUAN_UTAMA:${tujuan} HAMBATAN:${hambatan?.kode||'-'} WAKTU:${waktu||'-'} CUACA:${cuaca||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} PSIKIS:${psikis} KEGIATAN:${JSON.stringify(keg)}`;
   debug+=`\nPOINT:${JSON.stringify(point)} BAHAN:${JSON.stringify(utama)}`;
   dinilai.forEach((c,i)=>debug+=`\nCALON ${i+1} skor=${c.skor} (${c.alasan}): ${c.teks}`);
   return{bahaya:false,teks:terpilih.teks+laporan,debug};
@@ -266,7 +293,7 @@ function send(){
   },250);
 }
 function copySemua(){
-  navigator.clipboard?.writeText('=== BOT V7.17 DB V3 ===\n\n'+history.join('\n\n'))
+  navigator.clipboard?.writeText('=== BOT V7.18 DB V3 ===\n\n'+history.join('\n\n'))
     .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

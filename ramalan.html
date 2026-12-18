@@ -13,7 +13,7 @@ background:linear-gradient(180deg,#fff3d6,#fffaf0 40%,#fdf3dd)}
 .atas h1{font-size:18px;margin:0;color:#1c1200;white-space:nowrap}
 .atas small{letter-spacing:1.5px;color:#8a6a20;font-size:7px;white-space:nowrap}
 .lonceng{margin-left:auto;width:32px;height:32px;flex:none;border:1px solid #c99700;
-border-radius:50%;display:grid;place-items:center;background:#fffaf0;font-size:14px}
+border-radius:50%;display:grid;place-items:center;background:#fffaf0;font-size:14px;cursor:pointer}
 .hero{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;margin:4px 0 14px}
 .hero .salam{font-style:italic;color:#a87600;font-size:14px}
 .hero h2{font-size:25px;line-height:1.08;margin:3px 0;color:#1c1200}
@@ -47,7 +47,7 @@ background-size:400% 100%}
 padding:3px 9px 3px 5px;border-radius:0 0 12px 0;font-size:11px;
 display:flex;align-items:center;gap:4px}
 .gambarT span img{width:16px;height:16px;border-radius:50%;object-fit:cover}
-.tiang .besar{font-size:17px;color:#8a5a00;margin-top:6px;white-space:nowrap}
+.tiang .besar{font-size:15px;color:#8a5a00;margin-top:6px;line-height:1.25}
 .tiang small{color:#6b4e00;font-size:9px}
 .grid2{display:grid;grid-template-columns:1fr 1.25fr;gap:9px}
 .hitam{background:#050505;color:#ffd75e;text-align:center;border:2px solid #c99700;
@@ -108,7 +108,7 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 <img src="kompas.jpg">
 <div><h1>Kompas Kelahiran</h1>
 <small>RAMALAN KELAHIRAN BERDASARKAN WETON &amp; ELEMEN</small></div>
-<div class="lonceng">🔔</div>
+<div class="lonceng" onclick="keLonceng()">🔔</div>
 </div>
 
 <div class="hero">
@@ -163,6 +163,14 @@ async function ambilKamus(bagian, kunci){
   return data.length ? data[0].isi : "Belum ada isinya di kamus.";
 }
 
+const batang=[["Kayu Besar","Kayu"],["Kayu Kecil","Kayu"],["Api Besar","Api"],["Api Kecil","Api"],["Tanah Besar","Tanah"],["Tanah Kecil","Tanah"],["Logam Besar","Logam"],["Logam Kecil","Logam"],["Air Besar","Air"],["Air Kecil","Air"]];
+const cabang=[["Tikus","Air"],["Kerbau","Tanah"],["Harimau","Kayu"],["Kelinci","Kayu"],["Naga","Tanah"],["Ular","Api"],["Kuda","Api"],["Kambing","Tanah"],["Monyet","Logam"],["Ayam","Logam"],["Anjing","Tanah"],["Babi","Air"]];
+const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
+const bulanNama=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const lahirkan={Kayu:"Api",Api:"Tanah",Tanah:"Logam",Logam:"Air",Air:"Kayu"};
+const kalahkan={Kayu:"Tanah",Tanah:"Air",Air:"Api",Api:"Logam",Logam:"Kayu"};
+
 const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu","watak"],
 ["sifat.jpg","Sifat Manusia","Kelebihan & tantangan","sifat"],
 ["teman.jpg","Teman Jiwa","Pasangan yang serasi","teman"],
@@ -172,25 +180,57 @@ const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu","watak"],
 document.getElementById('menu').innerHTML=menuNama.map((n,i)=>
 `<div onclick="bukaMenu(${i})"><img class="ikon" src="${n[0]}"><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
 
-let jatiTerakhir = null;
-let wetonTerakhir = null;
+let jatiTerakhir=null, unsurJati=null, wetonTerakhir=null;
 
 function tampilPanel(judul, isi){
-  const panel = document.getElementById('panel');
-  panel.innerHTML = `<div class="kartu"><h3>${judul}</h3><p>${isi}</p></div>`;
+  const panel=document.getElementById('panel');
+  panel.innerHTML=`<div class="kartu"><h3>${judul}</h3><p>${isi}</p></div>`;
   panel.scrollIntoView({behavior:'smooth'});
 }
-
-function keBeranda(){ window.scrollTo({top:0,behavior:'smooth'}); }
-function keRamalan(){ document.getElementById('jelajahi').scrollIntoView({behavior:'smooth'}); }
-function keForm(){ document.getElementById('formKartu').scrollIntoView({behavior:'smooth'}); }
+function panelKamus(judul,bagian,kunci,atas){
+  const panel=document.getElementById('panel');
+  panel.innerHTML=`<div class="kartu"><h3>${judul}</h3>
+  <p><b>${atas}</b></p><p id="isiPanel">Mengambil dari kamus...</p></div>`;
+  panel.scrollIntoView({behavior:'smooth'});
+  ambilKamus(bagian,kunci).then(isi=>{
+    document.getElementById("isiPanel").textContent=isi;
+  });
+}
+function keBeranda(){window.scrollTo({top:0,behavior:'smooth'});}
+function keRamalan(){document.getElementById('jelajahi').scrollIntoView({behavior:'smooth'});}
+function keForm(){document.getElementById('formKartu').scrollIntoView({behavior:'smooth'});}
+function keLonceng(){
+  const kini=new Date();
+  const hk=Math.floor(Date.UTC(kini.getFullYear(),kini.getMonth(),kini.getDate())/86400000);
+  const unsurHari=batang[((hk+9)%10+10)%10][1];
+  tampilPanel("Hari Ini","Unsur hari ini <b>"+unsurHari+"</b>. "+
+    (unsurJati ? hubungan(unsurHari,unsurJati) : "Isi tanggal lahirmu biar tahu hubungannya denganmu."));
+}
+function hubungan(a,b){
+  if(a===b) return "Sama dengan unsurmu, hari ini terasa sejalan.";
+  if(lahirkan[a]===b) return "Unsur hari ini melahirkan unsurmu, hari yang mendukungmu.";
+  if(lahirkan[b]===a) return "Unsurmu melahirkan unsur hari ini, hari untuk memberi dan berkarya.";
+  if(kalahkan[a]===b) return "Unsur hari ini menekan unsurmu, pelan-pelan saja hari ini.";
+  return "Unsurmu mengendalikan unsur hari ini, kamu yang pegang kendali.";
+}
 function keWeton(){
-  if(!wetonTerakhir){ tampilPanel("Weton","Isi tanggal lahir dulu, tekan Lihat Hasil, wetonmu muncul di sini."); return; }
-  tampilPanel("Weton", "Weton lahirmu <b>" + wetonTerakhir + "</b>.");
+  if(!wetonTerakhir){tampilPanel("Weton","Isi tanggal lahir dulu, tekan Lihat Hasil.");return;}
+  panelKamus("Weton","weton",wetonTerakhir,wetonTerakhir);
 }
 function keProfil(){
-  if(!wetonTerakhir){ tampilPanel("Profil","Belum ada data. Isi tanggal lahir dulu ya."); return; }
-  tampilPanel("Profil", "Weton: <b>" + wetonTerakhir + "</b><br>Jati Diri: <b>" + jatiTerakhir + "</b>");
+  const nama=localStorage.getItem('namaKompas')||'';
+  const panel=document.getElementById('panel');
+  panel.innerHTML=`<div class="kartu"><h3>Profil</h3>
+  <label>Namamu</label>
+  <input type="text" id="namaProfil" value="${nama}" placeholder="Tulis namamu">
+  <button onclick="simpanNama()">Simpan Nama</button>
+  <p>${wetonTerakhir ? "Weton: <b>"+wetonTerakhir+"</b><br>Jati Diri: <b>"+jatiTerakhir+"</b>"
+                      : "Belum ada data kelahiran, isi tanggal lahir dulu ya."}</p></div>`;
+  panel.scrollIntoView({behavior:'smooth'});
+}
+function simpanNama(){
+  localStorage.setItem('namaKompas',document.getElementById('namaProfil').value);
+  tampilPanel("Profil","Nama tersimpan. Halo, <b>"+document.getElementById('namaProfil').value+"</b>.");
 }
 
 function bukaMenu(i){
@@ -198,33 +238,67 @@ function bukaMenu(i){
     tampilPanel(menuNama[i][1],"Isi tanggal lahir dulu, tekan Lihat Hasil, baru bisa dibaca.");
     return;
   }
-  const panel = document.getElementById('panel');
-  panel.innerHTML = `<div class="kartu"><h3>${menuNama[i][1]}</h3>
-  <p><b>${jatiTerakhir}</b></p><p id="isiPanel">Mengambil dari kamus...</p></div>`;
-  panel.scrollIntoView({behavior:'smooth'});
-  ambilKamus(menuNama[i][3], jatiTerakhir).then(isi => {
-    document.getElementById("isiPanel").textContent = isi;
-  });
+  if(i===2){
+    const panel=document.getElementById('panel');
+    panel.innerHTML=`<div class="kartu"><h3>Teman Jiwa</h3>
+    <p><b>${jatiTerakhir}</b></p><p id="isiPanel">Mengambil dari kamus...</p>
+    <label>Tanggal Lahir Pasangan</label>
+    <input type="date" id="tglPasangan">
+    <button onclick="hitungPasangan()">Hitung Keserasian</button>
+    <p id="hasilPasangan"></p></div>`;
+    panel.scrollIntoView({behavior:'smooth'});
+    ambilKamus("teman",jatiTerakhir).then(isi=>{
+      document.getElementById("isiPanel").textContent=isi;
+    });
+    return;
+  }
+  if(i===4){
+    const kini=new Date();
+    const hk=Math.floor(Date.UTC(kini.getFullYear(),kini.getMonth(),kini.getDate())/86400000);
+    const jatiHari=batang[((hk+9)%10+10)%10];
+    const panel=document.getElementById('panel');
+    panel.innerHTML=`<div class="kartu"><h3>Aura Sekarang</h3>
+    <p>Hari ini unsur <b>${jatiHari[1]}</b>. ${hubungan(jatiHari[1],unsurJati)}</p>
+    <p><b>${jatiTerakhir}</b></p><p id="isiPanel">Mengambil dari kamus...</p></div>`;
+    panel.scrollIntoView({behavior:'smooth'});
+    ambilKamus("aura",jatiTerakhir).then(isi=>{
+      document.getElementById("isiPanel").textContent=isi;
+    });
+    return;
+  }
+  panelKamus(menuNama[i][1],menuNama[i][3],jatiTerakhir,jatiTerakhir);
 }
 
-const batang=[["Kayu Besar","Kayu"],["Kayu Kecil","Kayu"],["Api Besar","Api"],["Api Kecil","Api"],["Tanah Besar","Tanah"],["Tanah Kecil","Tanah"],["Logam Besar","Logam"],["Logam Kecil","Logam"],["Air Besar","Air"],["Air Kecil","Air"]];
-const cabangUnsur=["Air","Tanah","Kayu","Kayu","Tanah","Api","Api","Tanah","Logam","Logam","Tanah","Air"];
-const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
-const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
-const bulanNama=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+function hitungPasangan(){
+  const v=document.getElementById('tglPasangan').value;
+  if(!v){alert('Isi tanggal lahir pasangan dulu');return;}
+  const [y,m,d]=v.split('-').map(Number);
+  const hk=Math.floor(Date.UTC(y,m-1,d)/86400000);
+  const jatiP=batang[((hk+9)%10+10)%10];
+  const ref=Math.floor(Date.UTC(1945,7,17)/86400000);
+  const h=new Date(Date.UTC(y,m-1,d)).getUTCDay();
+  const p=(((hk-ref)%5)+5)%5;
+  let nilai;
+  if(jatiP[1]===unsurJati) nilai="Seunsur, mudah saling mengerti, hati-hati bosan karena terlalu mirip.";
+  else if(lahirkan[unsurJati]===jatiP[1]||lahirkan[jatiP[1]]===unsurJati)
+    nilai="Saling melahirkan, hubungan yang menumbuhkan dua-duanya. Ini yang paling serasi.";
+  else nilai="Saling mengendalikan, ada tarik-menariknya. Serasi kalau dua-duanya mau mengalah bergantian.";
+  document.getElementById('hasilPasangan').innerHTML=
+    "Pasanganmu <b>"+hari[h]+" "+pasaran[p]+"</b>, Jati Diri <b>"+jatiP[0]+"</b>.<br>"+nilai;
+}
 
-function tiang(j,ikon,i,besar,kecil){
+function tiang(j,ikon,i,b,c){
  return `<div class="tiang">
  <div class="gambarT" style="background-position:${i*33.333}% 0">
  <span><img src="${ikon}">${j}</span></div>
- <div class="besar">${besar}</div><small>${kecil}</small></div>`;
+ <div class="besar">${batang[b][0]}<br>${cabang[c][0]}</div>
+ <small>${batang[b][1]} · ${cabang[c][1]}</small></div>`;
 }
 
 function hitung(){
  const v=document.getElementById('tgl').value;
  if(!v){alert('Isi tanggal lahir dulu');return;}
  const [y,m,d]=v.split('-').map(Number);
- const jamTxt=(document.getElementById('jam').value||"21:30").replace(':','.');
  const jam=Number((document.getElementById('jam').value||"21:30").split(':')[0]);
  let yy=y;if(m<2||(m==2&&d<4))yy--;
  const bT=((yy-4)%10+10)%10,cT=((yy-4)%12+12)%12;
@@ -236,7 +310,7 @@ function hitung(){
  const cJ=Math.floor(((jam+1)%24)/2),bJ=((bH%5)*2+cJ)%10;
  const unsur={Kayu:0,Api:0,Tanah:0,Logam:0,Air:0};
  [bT,bB,bH,bJ].forEach(b=>unsur[batang[b][1]]++);
- [cT,cB,cH,cJ].forEach(c=>unsur[cabangUnsur[c]]++);
+ [cT,cB,cH,cJ].forEach(c=>unsur[cabang[c][1]]++);
  const urut=["Kayu","Api","Tanah","Logam","Air"];
  const terkuat=urut.reduce((a,b)=>unsur[b]>unsur[a]?b:a);
  const terlemah=urut.reduce((a,b)=>unsur[b]<unsur[a]?b:a);
@@ -249,23 +323,22 @@ function hitung(){
  const p=(((hk-ref)%5)+5)%5;
  const weton=hari[h]+" "+pasaran[p];
  const jati=batang[bH];
- jatiTerakhir = jati[0];
- wetonTerakhir = weton;
+ jatiTerakhir=jati[0]; unsurJati=jati[1]; wetonTerakhir=weton;
  document.getElementById('hasil').innerHTML=`
  <div class="judul"><h3>Hasil <span>Perhitungan</span></h3>
  <small>Empat Pilar Kelahiranmu</small></div>
  <div class="grid4">
- ${tiang('Tahun','tahun.jpg',0,y,'Tahun Kelahiran')}
- ${tiang('Bulan','bulan.jpg',1,bulanNama[m-1],'Bulan Kelahiran')}
- ${tiang('Hari','hari.jpg',2,hari[h],'Hari Kelahiran')}
- ${tiang('Jam','jam.jpg',3,jamTxt,'Jam Kelahiran')}
+ ${tiang('Tahun','tahun.jpg',0,bT,cT)}
+ ${tiang('Bulan','bulan.jpg',1,bB,cB)}
+ ${tiang('Hari','hari.jpg',2,bH,cH)}
+ ${tiang('Jam','jam.jpg',3,bJ,cJ)}
  </div>
  <div class="grid2" style="margin-top:10px">
  <div class="hitam">★ Jati Diri<br>
  <img src="jatidiri.jpg">
  <div class="wetonBesar">${weton}</div>
- <div>Weton Lahir</div>
- <span class="pil">Penuh Berkah &amp; Berwibawa</span></div>
+ <div>${jati[0]}</div>
+ <span class="pil" id="pilBerkah">...</span></div>
  <div class="diagram"><h3>Diagram Bima Sakti</h3>
  <small>Lima Unsur Kehidupan</small>
  <div class="lingkaran">
@@ -283,6 +356,9 @@ function hitung(){
  <div class="banner"><span class="ikon">📅</span>
  <span><small>Weton</small><div class="nama">${weton}</div></span>
  <span class="kanan">Hari baik untuk<br>keberkahan &amp; kesuksesan ✦</span></div>`;
+ ambilKamus("berkah",weton).then(isi=>{
+   document.getElementById("pilBerkah").textContent=isi;
+ });
 }
 </script>
 </body>

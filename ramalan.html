@@ -17,6 +17,7 @@ background:linear-gradient(180deg,#fff3d6,#fffaf0 40%,#fdf3dd)}
 .atas small{letter-spacing:1.5px;color:#8a6a20;font-size:7px;white-space:nowrap}
 .lonceng{margin-left:auto;width:32px;height:32px;flex:none;border:1px solid #c99700;
 border-radius:50%;display:grid;place-items:center;background:#fffaf0;font-size:14px;cursor:pointer}
+.lonceng+.lonceng{margin-left:0}
 .hero{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;margin:4px 0 14px}
 .hero .salam{font-style:italic;color:#a87600;font-size:14px}
 .hero h2{font-size:25px;line-height:1.08;margin:3px 0;color:#1c1200}
@@ -133,6 +134,7 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 <img src="kompas.jpg">
 <div><h1>Kompas Kelahiran</h1>
 <small>RAMALAN KELAHIRAN BERDASARKAN WETON &amp; ELEMEN</small></div>
+<div class="lonceng" id="tombolSuara" onclick="toggleSuara()">🔊</div>
 <div class="lonceng" onclick="keLonceng()">🔔</div>
 </div>
 
@@ -190,27 +192,41 @@ if(!sessionStorage.getItem('segar')){
   location.replace(u.toString());
 }
 
-// Suara ombak dan burung, mulai di sentuhan pertama,
-// berhenti kalau halaman disembunyikan atau ditutup
-let suaraMulai=false, ctxSuara=null;
+// Suara deburan ombak dan burung
+let suaraMulai=false, ctxSuara=null, suaraDimatikan=false;
+function remSuara(){
+  if(ctxSuara && ctxSuara.state==='running') ctxSuara.suspend();
+}
+function lepasRem(){
+  if(ctxSuara && !suaraDimatikan && !document.hidden) ctxSuara.resume();
+}
 document.addEventListener('visibilitychange',()=>{
-  if(!ctxSuara) return;
-  if(document.hidden) ctxSuara.suspend();
-  else ctxSuara.resume();
+  if(document.hidden) remSuara(); else lepasRem();
 });
-addEventListener('pagehide',()=>{
-  if(ctxSuara) ctxSuara.suspend();
-});
+addEventListener('pagehide',remSuara);
+addEventListener('blur',remSuara);
+addEventListener('focus',lepasRem);
+document.addEventListener('freeze',remSuara);
+function toggleSuara(){
+  suaraDimatikan=!suaraDimatikan;
+  document.getElementById('tombolSuara').textContent=
+    suaraDimatikan?'🔇':'🔊';
+  if(suaraDimatikan) remSuara(); else lepasRem();
+}
 addEventListener('pointerdown',()=>{
   if(suaraMulai) return; suaraMulai=true;
   try{
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
   ctxSuara=ctx;
+  const pengaman=ctx.createDynamicsCompressor();
+  pengaman.connect(ctx.destination);
   const master=ctx.createGain();
   master.gain.value=0;
-  master.connect(ctx.destination);
-  master.gain.linearRampToValueAtTime(1,ctx.currentTime+3);
-  const len=ctx.sampleRate*2;
+  master.connect(pengaman);
+  master.gain.linearRampToValueAtTime(1.6,ctx.currentTime+2);
+
+  // Bahan desis
+  const len=ctx.sampleRate*4;
   const buf=ctx.createBuffer(1,len,ctx.sampleRate);
   const d=buf.getChannelData(0);
   let last=0;
@@ -219,41 +235,79 @@ addEventListener('pointerdown',()=>{
     last=(last+0.02*white)/1.02;
     d[i]=last*3.5;
   }
-  const ombak=ctx.createBufferSource();
-  ombak.buffer=buf; ombak.loop=true;
-  const saring=ctx.createBiquadFilter();
-  saring.type='lowpass'; saring.frequency.value=500;
-  const volOmbak=ctx.createGain(); volOmbak.gain.value=0.6;
-  ombak.connect(saring).connect(volOmbak).connect(master);
-  ombak.start();
-  const lfo=ctx.createOscillator(); lfo.frequency.value=0.08;
-  const lfoVol=ctx.createGain(); lfoVol.gain.value=0.3;
-  lfo.connect(lfoVol).connect(volOmbak.gain);
-  lfo.start();
-  const lfo2=ctx.createOscillator(); lfo2.frequency.value=0.05;
-  const lfo2Vol=ctx.createGain(); lfo2Vol.gain.value=250;
-  lfo2.connect(lfo2Vol).connect(saring.frequency);
-  lfo2.start();
+  const bufPutih=ctx.createBuffer(1,len,ctx.sampleRate);
+  const dp=bufPutih.getChannelData(0);
+  for(let i=0;i<len;i++) dp[i]=Math.random()*2-1;
+
+  // Gemuruh dasar laut, pelan saja
+  const dasar=ctx.createBufferSource();
+  dasar.buffer=buf; dasar.loop=true;
+  const saringDasar=ctx.createBiquadFilter();
+  saringDasar.type='lowpass'; saringDasar.frequency.value=280;
+  const volDasar=ctx.createGain(); volDasar.gain.value=0.35;
+  dasar.connect(saringDasar).connect(volDasar).connect(master);
+  dasar.start();
+
+  // Deburan: datang, menghantam, busa menyembur, surut, jeda
+  function debur(){
+    if(ctx.state==='running'){
+      const t=ctx.currentTime;
+      const kuat=0.8+Math.random()*0.5;
+      // Badan gelombang, gemuruh rendah membesar lalu pecah
+      const g=ctx.createBufferSource();
+      g.buffer=buf; g.loop=true;
+      const sg=ctx.createBiquadFilter();
+      sg.type='lowpass';
+      sg.frequency.setValueAtTime(200,t);
+      sg.frequency.linearRampToValueAtTime(900,t+1.6);
+      sg.frequency.exponentialRampToValueAtTime(180,t+4.5);
+      const vg=ctx.createGain();
+      vg.gain.setValueAtTime(0.02,t);
+      vg.gain.exponentialRampToValueAtTime(kuat,t+1.6);
+      vg.gain.exponentialRampToValueAtTime(0.02,t+4.5);
+      g.connect(sg).connect(vg).connect(master);
+      g.start(t); g.stop(t+4.7);
+      // Busa putih menyembur saat pecah
+      const b=ctx.createBufferSource();
+      b.buffer=bufPutih; b.loop=true;
+      const sb=ctx.createBiquadFilter();
+      sb.type='bandpass'; sb.Q.value=0.6;
+      sb.frequency.setValueAtTime(2500,t+1.2);
+      sb.frequency.exponentialRampToValueAtTime(700,t+4.2);
+      const vb=ctx.createGain();
+      vb.gain.setValueAtTime(0.001,t+1.1);
+      vb.gain.exponentialRampToValueAtTime(0.22*kuat,t+1.8);
+      vb.gain.exponentialRampToValueAtTime(0.001,t+4.4);
+      b.connect(sb).connect(vb).connect(master);
+      b.start(t+1.1); b.stop(t+4.6);
+    }
+    setTimeout(debur,5500+Math.random()*4000);
+  }
+  setTimeout(debur,600);
+
+  // Burung
   function kicau(){
-    const t=ctx.currentTime;
-    const nada=2800+Math.random()*1800;
-    const jumlah=2+Math.floor(Math.random()*3);
-    for(let i=0;i<jumlah;i++){
-      const o=ctx.createOscillator(); o.type='sine';
-      const g=ctx.createGain(); g.gain.value=0;
-      const mulaiNada=t+i*0.16;
-      o.frequency.setValueAtTime(nada,mulaiNada);
-      o.frequency.exponentialRampToValueAtTime(
-        nada*(1.2+Math.random()*0.4),mulaiNada+0.07);
-      o.frequency.exponentialRampToValueAtTime(nada,mulaiNada+0.12);
-      g.gain.linearRampToValueAtTime(0.09,mulaiNada+0.03);
-      g.gain.linearRampToValueAtTime(0,mulaiNada+0.13);
-      o.connect(g).connect(master);
-      o.start(mulaiNada); o.stop(mulaiNada+0.15);
+    if(ctx.state==='running'){
+      const t=ctx.currentTime;
+      const nada=2800+Math.random()*1800;
+      const jumlah=2+Math.floor(Math.random()*3);
+      for(let i=0;i<jumlah;i++){
+        const o=ctx.createOscillator(); o.type='sine';
+        const gn=ctx.createGain(); gn.gain.value=0;
+        const mulaiNada=t+i*0.16;
+        o.frequency.setValueAtTime(nada,mulaiNada);
+        o.frequency.exponentialRampToValueAtTime(
+          nada*(1.2+Math.random()*0.4),mulaiNada+0.07);
+        o.frequency.exponentialRampToValueAtTime(nada,mulaiNada+0.12);
+        gn.gain.linearRampToValueAtTime(0.12,mulaiNada+0.03);
+        gn.gain.linearRampToValueAtTime(0,mulaiNada+0.13);
+        o.connect(gn).connect(master);
+        o.start(mulaiNada); o.stop(mulaiNada+0.15);
+      }
     }
     setTimeout(kicau,2500+Math.random()*6000);
   }
-  setTimeout(kicau,1200);
+  setTimeout(kicau,1500);
   }catch(e){}
 });
 

@@ -190,12 +190,22 @@ if(!sessionStorage.getItem('segar')){
   location.replace(u.toString());
 }
 
-// Suara ombak dan burung, mulai di sentuhan pertama
-let suaraMulai=false;
+// Suara ombak dan burung, mulai di sentuhan pertama,
+// berhenti kalau halaman disembunyikan atau ditutup
+let suaraMulai=false, ctxSuara=null;
+document.addEventListener('visibilitychange',()=>{
+  if(!ctxSuara) return;
+  if(document.hidden) ctxSuara.suspend();
+  else ctxSuara.resume();
+});
+addEventListener('pagehide',()=>{
+  if(ctxSuara) ctxSuara.suspend();
+});
 addEventListener('pointerdown',()=>{
   if(suaraMulai) return; suaraMulai=true;
   try{
   const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  ctxSuara=ctx;
   const master=ctx.createGain();
   master.gain.value=0;
   master.connect(ctx.destination);

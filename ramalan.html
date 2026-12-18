@@ -6,87 +6,87 @@
 <title>Kompas Kelahiran</title>
 <style>
 *{box-sizing:border-box;font-family:Georgia,serif}
-body{margin:0;padding:0 14px 96px;color:#2a1c00;min-height:100vh;
+body{margin:0 auto;padding:0 12px 84px;color:#2a1c00;min-height:100vh;max-width:480px;
 background:linear-gradient(180deg,#fff3d6,#fffaf0 40%,#fdf3dd)}
-.atas{display:flex;align-items:center;gap:10px;padding:14px 2px 8px}
-.atas img{width:44px;height:44px;border-radius:50%;object-fit:cover}
-.atas h1{font-size:27px;margin:0;color:#1c1200}
-.atas small{letter-spacing:2px;color:#8a6a20;font-size:9px}
-.lonceng{margin-left:auto;width:42px;height:42px;border:1px solid #c99700;
-border-radius:50%;display:grid;place-items:center;background:#fffaf0}
-.hero{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;margin:8px 0 18px}
-.hero .salam{font-style:italic;color:#a87600;font-size:19px}
-.hero h2{font-size:38px;line-height:1.05;margin:4px 0;color:#1c1200}
+.atas{display:flex;align-items:center;gap:8px;padding:12px 2px 6px}
+.atas img{width:36px;height:36px;border-radius:50%;object-fit:cover}
+.atas h1{font-size:20px;margin:0;color:#1c1200;white-space:nowrap}
+.atas small{letter-spacing:1.5px;color:#8a6a20;font-size:7px;white-space:nowrap}
+.lonceng{margin-left:auto;width:34px;height:34px;flex:none;border:1px solid #c99700;
+border-radius:50%;display:grid;place-items:center;background:#fffaf0;font-size:15px}
+.hero{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;margin:6px 0 16px}
+.hero .salam{font-style:italic;color:#a87600;font-size:15px}
+.hero h2{font-size:29px;line-height:1.08;margin:3px 0;color:#1c1200}
 .hero h2 i{color:#b97f00}
-.hero p{font-size:14px;line-height:1.5}
+.hero p{font-size:12px;line-height:1.45;margin:6px 0 0}
 .hero img{width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;
-border:3px solid #c99700;box-shadow:0 10px 26px rgba(150,100,0,.45)}
+border:3px solid #c99700;box-shadow:0 8px 20px rgba(150,100,0,.45)}
 .kartu{position:relative;background:rgba(255,252,244,.96);border:1.5px solid #d9b45c;
-border-radius:20px;padding:22px 14px 14px;margin:20px 0;
-box-shadow:0 8px 22px rgba(150,100,0,.18)}
-.labelForm{position:absolute;top:-15px;left:50%;transform:translateX(-50%);
-background:#000;color:#ffd75e;padding:7px 20px;border-radius:20px;
-font-size:14px;white-space:nowrap;border:1px solid #c99700}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-label{font-size:14px;color:#3d2700}
-input{width:100%;padding:13px;margin-top:7px;border:1px solid #d9b45c;
-border-radius:13px;font-size:15px;background:#fff}
-button{width:100%;padding:16px;margin-top:14px;border:1.5px solid #c99700;border-radius:15px;
+border-radius:18px;padding:20px 12px 12px;margin:18px 0;
+box-shadow:0 6px 18px rgba(150,100,0,.18)}
+.labelForm{position:absolute;top:-13px;left:50%;transform:translateX(-50%);
+background:#000;color:#ffd75e;padding:6px 16px;border-radius:20px;
+font-size:12px;white-space:nowrap;border:1px solid #c99700}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:12px;color:#3d2700}
+input{width:100%;padding:11px;margin-top:6px;border:1px solid #d9b45c;
+border-radius:12px;font-size:14px;background:#fff}
+button{width:100%;padding:14px;margin-top:12px;border:1.5px solid #c99700;border-radius:14px;
 background:linear-gradient(180deg,#2b2b2b,#000);color:#ffd75e;
-font-size:19px;letter-spacing:1px}
-.judul{text-align:center;margin:24px 0 4px}
-.judul h3{font-size:27px;margin:0}
+font-size:16px;letter-spacing:1px}
+.judul{text-align:center;margin:20px 0 4px}
+.judul h3{font-size:21px;margin:0}
 .judul h3 span{color:#b97f00}
-.judul small{color:#8a6a20}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
-.tiang{background:#fffdf6;border:1.5px solid #d9b45c;border-radius:16px;
-overflow:hidden;text-align:center;padding-bottom:10px}
-.gambarT{position:relative;height:78px;background-image:url('kartu.jpg');
+.judul small{color:#8a6a20;font-size:11px}
+.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
+.tiang{background:#fffdf6;border:1.5px solid #d9b45c;border-radius:14px;
+overflow:hidden;text-align:center;padding-bottom:8px}
+.gambarT{position:relative;height:62px;background-image:url('kartu.jpg');
 background-size:400% 100%}
 .gambarT span{position:absolute;top:0;left:0;background:#000;color:#fff;
-padding:4px 12px;border-radius:0 0 14px 0;font-size:13px}
-.tiang .besar{font-size:24px;color:#8a5a00;margin-top:8px}
-.tiang small{color:#6b4e00;font-size:11px}
-.grid2{display:grid;grid-template-columns:1fr 1.25fr;gap:10px}
+padding:3px 9px 3px 5px;border-radius:0 0 12px 0;font-size:11px;
+display:flex;align-items:center;gap:4px}
+.gambarT span img{width:16px;height:16px;border-radius:50%;object-fit:cover}
+.tiang .besar{font-size:17px;color:#8a5a00;margin-top:6px;white-space:nowrap}
+.tiang small{color:#6b4e00;font-size:9px}
+.grid2{display:grid;grid-template-columns:1fr 1.25fr;gap:9px}
 .hitam{background:#050505;color:#ffd75e;text-align:center;border:2px solid #c99700;
-border-radius:20px;padding:16px 10px}
-.hitam img{width:105px;height:105px;border-radius:50%;object-fit:cover;margin:8px 0}
-.hitam .wetonBesar{font-size:27px;line-height:1.15}
+border-radius:18px;padding:14px 8px;font-size:13px}
+.hitam img{width:86px;height:86px;border-radius:50%;object-fit:cover;margin:7px 0}
+.hitam .wetonBesar{font-size:21px;line-height:1.15}
 .hitam .pil{display:inline-block;border:1px solid #c99700;border-radius:20px;
-padding:5px 12px;font-size:12px;margin-top:8px}
-.diagram{background:#fffdf6;border:1.5px solid #d9b45c;border-radius:20px;
-padding:14px 8px;text-align:center}
-.diagram h3{margin:0;font-size:20px}
-.diagram small{color:#8a6a20}
-.lingkaran{position:relative;width:190px;height:190px;margin:14px auto 4px}
-.lingkaran .galaksi{position:absolute;inset:28px;border-radius:50%;object-fit:cover;
-width:134px;height:134px;border:2px solid #c99700}
-.unsur{position:absolute;width:52px;text-align:center;font-size:12px}
-.unsur div{width:46px;height:46px;border-radius:50%;margin:0 auto;
-display:grid;place-items:center;font-size:23px;border:1.5px solid #d9b45c}
-.uKayu{top:0;left:2px}.uKayu div{background:#dff2c8}
-.uApi{top:0;right:2px}.uApi div{background:#ffe0c2}
-.uAir{bottom:0;left:2px}.uAir div{background:#d6ecff}
-.uTanah{bottom:0;right:2px}.uTanah div{background:#f3e2bd}
-.uLogam{bottom:-8px;left:50%;transform:translateX(-50%)}.uLogam div{background:#eee}
-.banner{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,#fff6da,#fffdf6,#fff6da);
-border:1.5px solid #d9b45c;border-radius:22px;padding:14px 18px;margin:16px 0}
-.banner .ikon{font-size:34px}
-.banner .nama{font-size:29px}
-.banner small{color:#8a6a20}
-.banner .kanan{margin-left:auto;text-align:right;font-size:13px;color:#6b4e00}
-.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.menu div{display:flex;gap:8px;align-items:center;background:#fffdf6;
-border:1.5px solid #e3c87e;border-radius:16px;padding:10px 8px}
-.menu .ikon{width:40px;height:40px;flex:none;border-radius:50%;background:#fff3d6;
-border:1px solid #d9b45c;display:grid;place-items:center;font-size:19px}
-.menu b{font-size:13px;display:block}
-.menu small{font-size:11px;color:#8a6a20}
+padding:4px 10px;font-size:10px;margin-top:7px}
+.diagram{background:#fffdf6;border:1.5px solid #d9b45c;border-radius:18px;
+padding:12px 6px;text-align:center}
+.diagram h3{margin:0;font-size:16px}
+.diagram small{color:#8a6a20;font-size:10px}
+.lingkaran{position:relative;width:160px;height:160px;margin:12px auto 2px}
+.lingkaran .galaksi{position:absolute;inset:24px;border-radius:50%;object-fit:cover;
+width:112px;height:112px;border:2px solid #c99700}
+.unsur{position:absolute;width:44px;text-align:center;font-size:10px}
+.unsur img{width:40px;height:40px;border-radius:50%;object-fit:cover;
+border:1.5px solid #d9b45c;display:block;margin:0 auto}
+.uKayu{top:0;left:0}.uApi{top:0;right:0}
+.uAir{bottom:0;left:0}.uTanah{bottom:0;right:0}
+.uLogam{bottom:-6px;left:50%;transform:translateX(-50%)}
+.banner{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#fff6da,#fffdf6,#fff6da);
+border:1.5px solid #d9b45c;border-radius:20px;padding:12px 16px;margin:14px 0}
+.banner .ikon{font-size:27px}
+.banner .nama{font-size:22px}
+.banner small{color:#8a6a20;font-size:11px}
+.banner .kanan{margin-left:auto;text-align:right;font-size:11px;color:#6b4e00}
+.menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.menu div{display:flex;gap:6px;align-items:center;background:#fffdf6;
+border:1.5px solid #e3c87e;border-radius:14px;padding:8px 6px;min-width:0}
+.menu img.ikon{width:34px;height:34px;flex:none;border-radius:50%;object-fit:cover;
+border:1px solid #d9b45c}
+.menu b{font-size:11px;display:block;line-height:1.2}
+.menu small{font-size:9px;color:#8a6a20;line-height:1.2;display:block}
 .bawah{position:fixed;left:0;right:0;bottom:0;background:#000;color:#ffd75e;
 display:grid;grid-template-columns:repeat(5,1fr);align-items:end;text-align:center;
-padding:10px 0 14px;font-size:13px;border-top:2px solid #c99700;z-index:9}
-.bawah img{width:58px;height:58px;border-radius:50%;object-fit:cover;
-border:2px solid #c99700;margin:-30px auto 0;background:#000}
+padding:9px 0 12px;font-size:11px;border-top:2px solid #c99700;z-index:9}
+.bawah img{width:50px;height:50px;border-radius:50%;object-fit:cover;
+border:2px solid #c99700;margin:-26px auto 0;background:#000}
 </style>
 </head>
 <body>
@@ -141,24 +141,24 @@ async function ambilKamus(bagian, kunci){
   return data.length ? data[0].isi : "Belum ada isinya di kamus.";
 }
 
-const menuNama=[["🪷","Watak Manusia","Kenali karaktermu"],
-["💛","Sifat Manusia","Kelebihan & tantangan"],
-["👥","Teman Jiwa","Pasangan yang serasi"],
-["📜","Rekam Jejak","Perjalanan hidupmu"],
-["☀️","Aura Sekarang","Energi hari ini"],
-["🧠","Pemahaman Diri","Tumbuh & berkembang"]];
+const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu"],
+["sifat.jpg","Sifat Manusia","Kelebihan & tantangan"],
+["teman.jpg","Teman Jiwa","Pasangan yang serasi"],
+["rekam.jpg","Rekam Jejak","Perjalanan hidupmu"],
+["aura.jpg","Aura Sekarang","Energi hari ini"],
+["paham.jpg","Pemahaman Diri","Tumbuh & berkembang"]];
 document.getElementById('menu').innerHTML=menuNama.map(n=>
-`<div><span class="ikon">${n[0]}</span><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
+`<div><img class="ikon" src="${n[0]}"><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
 
 const batang=[["Kayu Besar","Kayu"],["Kayu Kecil","Kayu"],["Api Besar","Api"],["Api Kecil","Api"],["Tanah Besar","Tanah"],["Tanah Kecil","Tanah"],["Logam Besar","Logam"],["Logam Kecil","Logam"],["Air Besar","Air"],["Air Kecil","Air"]];
 const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
-const neptuH=[5,4,3,7,8,6,9],neptuP=[5,9,7,4,8];
 const bulanNama=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
-function tiang(j,i,besar,kecil){
+function tiang(j,ikon,i,besar,kecil){
  return `<div class="tiang">
- <div class="gambarT" style="background-position:${i*33.333}% 0"><span>${j}</span></div>
+ <div class="gambarT" style="background-position:${i*33.333}% 0">
+ <span><img src="${ikon}">${j}</span></div>
  <div class="besar">${besar}</div><small>${kecil}</small></div>`;
 }
 
@@ -178,12 +178,12 @@ function hitung(){
  <div class="judul"><h3>Hasil <span>Perhitungan</span></h3>
  <small>Empat Pilar Kelahiranmu</small></div>
  <div class="grid4">
- ${tiang('☀ Tahun',0,y,'Tahun Kelahiran')}
- ${tiang('🌙 Bulan',1,bulanNama[m-1],'Bulan Kelahiran')}
- ${tiang('☀ Hari',2,hari[h],'Hari Kelahiran')}
- ${tiang('🕐 Jam',3,jamTxt,'Jam Kelahiran')}
+ ${tiang('Tahun','tahun.jpg',0,y,'Tahun Kelahiran')}
+ ${tiang('Bulan','bulan.jpg',1,bulanNama[m-1],'Bulan Kelahiran')}
+ ${tiang('Hari','hari.jpg',2,hari[h],'Hari Kelahiran')}
+ ${tiang('Jam','jam.jpg',3,jamTxt,'Jam Kelahiran')}
  </div>
- <div class="grid2" style="margin-top:12px">
+ <div class="grid2" style="margin-top:10px">
  <div class="hitam">★ Jati Diri<br>
  <img src="jatidiri.jpg">
  <div class="wetonBesar">${weton}</div>
@@ -193,11 +193,11 @@ function hitung(){
  <small>Lima Unsur Kehidupan</small>
  <div class="lingkaran">
  <img class="galaksi" src="bimasakti.jpg">
- <div class="unsur uKayu"><div>🌿</div>Kayu</div>
- <div class="unsur uApi"><div>🔥</div>Api</div>
- <div class="unsur uAir"><div>💧</div>Air</div>
- <div class="unsur uTanah"><div>⛰️</div>Tanah</div>
- <div class="unsur uLogam"><div>⚪</div>Logam</div>
+ <div class="unsur uKayu"><img src="kayu.jpg">Kayu</div>
+ <div class="unsur uApi"><img src="api.jpg">Api</div>
+ <div class="unsur uAir"><img src="air.jpg">Air</div>
+ <div class="unsur uTanah"><img src="tanah.jpg">Tanah</div>
+ <div class="unsur uLogam"><img src="logam.jpg">Logam</div>
  </div></div>
  </div>
  <div class="banner"><span class="ikon">📅</span>

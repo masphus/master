@@ -65,6 +65,8 @@ box-shadow:0 0 10px rgba(255,200,0,.95),0 0 26px rgba(255,170,0,.55)}
 .judul h3{font-size:20px;margin:0}
 .judul h3 span{color:#b97f00}
 .judul small{color:#8a6a20;font-size:11px}
+#jelajahi{cursor:pointer;background:#fffdf6;border:1.5px solid #d9b45c;
+border-radius:16px;padding:12px 8px;box-shadow:0 5px 14px rgba(150,100,0,.15)}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:12px}
 .tiang{background:#fffdf6;border:1.5px solid #d9b45c;border-radius:14px;
 overflow:hidden;text-align:center;padding-bottom:8px;cursor:pointer}
@@ -107,7 +109,7 @@ border:1.5px solid #d9b45c;border-radius:20px;padding:12px 16px;margin:14px 0;cu
 .banner .nama{font-size:22px}
 .banner small{color:#8a6a20;font-size:11px}
 .banner .kanan{margin-left:auto;text-align:right;font-size:11px;color:#6b4e00}
-.menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.menu{display:none;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
 .menu div{display:flex;flex-direction:column;gap:7px;align-items:center;text-align:center;
 background:#fffdf6;border:1.5px solid #e3c87e;border-radius:16px;
 padding:14px 6px 12px;min-width:0;box-shadow:0 5px 14px rgba(150,100,0,.15);cursor:pointer}
@@ -117,10 +119,17 @@ border:1.5px solid #d9b45c}
 .menu small{font-size:10.5px;color:#8a6a20;line-height:1.3;display:block;margin-top:2px}
 .petuah{text-align:center;background:linear-gradient(180deg,#111,#000);
 color:#ffd75e;border:1.5px solid #c99700;border-radius:18px;
-padding:14px 16px;margin:16px 0 6px}
+padding:14px 0 10px;margin:16px 0 6px;overflow:hidden}
 .petuah .bintang{font-size:15px}
-.petuah p{font-style:italic;font-size:14px;line-height:1.55;margin:6px 0}
-.petuah small{color:#c9a94e;letter-spacing:2px;font-size:9px}
+.layarPetuah{overflow:hidden;touch-action:pan-y}
+.relPetuah{display:flex;transition:transform .6s ease}
+.slidePetuah{min-width:100%;padding:0 22px}
+.slidePetuah p{font-style:italic;font-size:14px;line-height:1.55;margin:6px 0;min-height:66px}
+.slidePetuah small{color:#c9a94e;letter-spacing:2px;font-size:9px}
+.titikPetuah{margin-top:9px}
+.titikPetuah span{display:inline-block;width:7px;height:7px;border-radius:50%;
+background:#5c4700;margin:0 3px;cursor:pointer}
+.titikPetuah span.aktif{background:#ffd75e}
 .bawah{position:fixed;left:0;right:0;bottom:0;background:#000;color:#ffd75e;
 display:grid;grid-template-columns:repeat(5,1fr);align-items:end;text-align:center;
 padding:9px 0 12px;font-size:11px;border-top:2px solid #c99700;z-index:9}
@@ -166,14 +175,25 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 
 <div id="hasil"></div>
 
-<div class="judul" id="jelajahi"><h3>Jelajahi <span>Takdirmu</span></h3></div>
+<div class="judul" id="jelajahi" onclick="toggleMenu()">
+<h3>Jelajahi <span>Takdirmu</span> <span id="panahMenu">▾</span></h3>
+<small id="petunjukMenu">Ketuk untuk membuka menu ramalan</small>
+</div>
 <div class="menu" id="menu"></div>
 <div id="panel"></div>
 
 <div class="petuah">
 <div class="bintang">✦</div>
-<p>"Yang tahu dirinya,<br>akan menghargai orang lain."</p>
-<small>KOMPAS KELAHIRAN</small>
+<div class="layarPetuah" id="layarPetuah">
+<div class="relPetuah" id="relPetuah">
+<div class="slidePetuah"><p>"Primbon dan ramalan sebatas penunjuk arah,<br>Langkah dan Niat serta Tekadmu<br>yang membuat jalanmu ter-arah."</p><small>by Mas Phus</small></div>
+<div class="slidePetuah"><p>"Rezeki dan jodoh wajib dicari,<br>bukan sebatas dinanti,<br>karena tiada yang pasti."</p><small>by Mas Phus</small></div>
+<div class="slidePetuah"><p>"Berkacalah pada diri sendiri,<br>sehingga dirimu bisa<br>menghargai dan dihargai."</p><small>by Mas Phus</small></div>
+<div class="slidePetuah"><p>"Jadikan dirimu bagai matahari,<br>tepat waktu walau tak dinanti,<br>berguna walau selalu sendiri."</p><small>by Mas Phus</small></div>
+<div class="slidePetuah"><p>"Merasa sendiri di tengah keramaian,<br>bukan karena tiada teman,<br>namun sebatas introspeksi diri."</p><small>by Mas Phus</small></div>
+</div>
+</div>
+<div class="titikPetuah" id="titikPetuah"></div>
 </div>
 
 <div class="bawah">
@@ -192,6 +212,55 @@ if(!sessionStorage.getItem('segar')){
   u.searchParams.set('v',Date.now());
   location.replace(u.toString());
 }
+
+// Menu Jelajahi Takdirmu: sembunyi dulu, ketuk judulnya untuk membuka
+function toggleMenu(paksaBuka){
+  const menu=document.getElementById('menu');
+  const buka = paksaBuka===true ? true
+    : menu.style.display!=='grid';
+  menu.style.display=buka?'grid':'none';
+  document.getElementById('panahMenu').textContent=buka?'▴':'▾';
+  document.getElementById('petunjukMenu').textContent=buka
+    ?'Ketuk lagi untuk menutup'
+    :'Ketuk untuk membuka menu ramalan';
+}
+
+// Slider petuah: otomatis, bisa digeser
+const relPetuah=document.getElementById('relPetuah');
+const jumlahPetuah=relPetuah.children.length;
+const titikPetuah=document.getElementById('titikPetuah');
+let petuahKe=0, timerPetuah=null;
+for(let i=0;i<jumlahPetuah;i++){
+  const s=document.createElement('span');
+  s.onclick=()=>{tampilPetuah(i);aturTimerPetuah();};
+  titikPetuah.appendChild(s);
+}
+function tampilPetuah(i){
+  petuahKe=(i+jumlahPetuah)%jumlahPetuah;
+  relPetuah.style.transform='translateX(-'+(petuahKe*100)+'%)';
+  [...titikPetuah.children].forEach((s,j)=>
+    s.classList.toggle('aktif',j===petuahKe));
+}
+function aturTimerPetuah(){
+  clearInterval(timerPetuah);
+  timerPetuah=setInterval(()=>tampilPetuah(petuahKe+1),5000);
+}
+tampilPetuah(0); aturTimerPetuah();
+let sentuhX=null;
+const layarPetuah=document.getElementById('layarPetuah');
+layarPetuah.addEventListener('pointerdown',e=>{
+  sentuhX=e.clientX; clearInterval(timerPetuah);
+});
+layarPetuah.addEventListener('pointerup',e=>{
+  if(sentuhX===null) return;
+  const geser=e.clientX-sentuhX;
+  if(geser<-40) tampilPetuah(petuahKe+1);
+  if(geser>40) tampilPetuah(petuahKe-1);
+  sentuhX=null; aturTimerPetuah();
+});
+layarPetuah.addEventListener('pointercancel',()=>{
+  sentuhX=null; aturTimerPetuah();
+});
 
 // Suara ombak: 1x menghantam, 2-3x biasa, dan burung
 let suaraMulai=false, ctxSuara=null, suaraDimatikan=false;
@@ -438,7 +507,10 @@ function shioTahunIni(){
   return cabang[((y-4)%12+12)%12][0];
 }
 function keBeranda(){window.scrollTo({top:0,behavior:'smooth'});}
-function keRamalan(){document.getElementById('jelajahi').scrollIntoView({behavior:'smooth'});}
+function keRamalan(){
+  toggleMenu(true);
+  document.getElementById('jelajahi').scrollIntoView({behavior:'smooth'});
+}
 function keForm(){document.getElementById('formKartu').scrollIntoView({behavior:'smooth'});}
 function keLonceng(){
   const jatiHari=unsurHariIni();
@@ -607,7 +679,7 @@ function hitung(){
    "Weton: "+weton+"\nJati Diri: "+jati[0]+
    "\nUnsur terkuat: "+terkuat+" ("+maks+")"+
    "\nUnsur terlemah: "+terlemah+" ("+mins+")"+
-   "\n\"Yang tahu dirinya, akan menghargai orang lain.\"";
+   "\n\"Primbon dan ramalan sebatas penunjuk arah, Langkah dan Niat serta Tekadmu yang membuat jalanmu ter-arah.\" by Mas Phus";
  document.getElementById('hasil').innerHTML=`
  <div class="judul"><h3>Hasil <span>Perhitungan</span></h3>
  <small>Empat Pilar Kelahiranmu, klik kartunya</small></div>

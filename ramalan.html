@@ -63,12 +63,17 @@ padding:12px 6px;text-align:center}
 .lingkaran{position:relative;width:160px;height:160px;margin:12px auto 2px}
 .lingkaran .galaksi{position:absolute;inset:24px;border-radius:50%;object-fit:cover;
 width:112px;height:112px;border:2px solid #c99700}
-.unsur{position:absolute;width:44px;text-align:center;font-size:10px}
+.unsur{position:absolute;width:48px;text-align:center;font-size:10px}
 .unsur img{width:40px;height:40px;border-radius:50%;object-fit:cover;
 border:1.5px solid #d9b45c;display:block;margin:0 auto}
+.unsur.kuat img{border:3px solid #b97f00;box-shadow:0 0 14px rgba(201,151,0,.8)}
+.unsur .angka{position:absolute;top:-4px;right:2px;background:#000;color:#ffd75e;
+width:19px;height:19px;border-radius:50%;font-size:11px;line-height:19px;
+border:1px solid #c99700}
 .uKayu{top:0;left:0}.uApi{top:0;right:0}
 .uAir{bottom:0;left:0}.uTanah{bottom:0;right:0}
 .uLogam{bottom:-6px;left:50%;transform:translateX(-50%)}
+.ketUnsur{font-size:11.5px;color:#5c3d00;margin-top:12px;line-height:1.5}
 .banner{display:flex;align-items:center;gap:12px;background:linear-gradient(90deg,#fff6da,#fffdf6,#fff6da);
 border:1.5px solid #d9b45c;border-radius:20px;padding:12px 16px;margin:14px 0}
 .banner .ikon{font-size:27px}
@@ -158,12 +163,12 @@ async function ambilKamus(bagian, kunci){
   return data.length ? data[0].isi : "Belum ada isinya di kamus.";
 }
 
-const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu"],
-["sifat.jpg","Sifat Manusia","Kelebihan & tantangan"],
-["teman.jpg","Teman Jiwa","Pasangan yang serasi"],
-["rekam.jpg","Rekam Jejak","Perjalanan hidupmu"],
-["aura.jpg","Aura Sekarang","Energi hari ini"],
-["paham.jpg","Pemahaman Diri","Tumbuh & berkembang"]];
+const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu","watak"],
+["sifat.jpg","Sifat Manusia","Kelebihan & tantangan","sifat"],
+["teman.jpg","Teman Jiwa","Pasangan yang serasi","teman"],
+["rekam.jpg","Rekam Jejak","Perjalanan hidupmu","rekam"],
+["aura.jpg","Aura Sekarang","Energi hari ini","aura"],
+["paham.jpg","Pemahaman Diri","Tumbuh & berkembang","paham"]];
 document.getElementById('menu').innerHTML=menuNama.map((n,i)=>
 `<div onclick="bukaMenu(${i})"><img class="ikon" src="${n[0]}"><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
 
@@ -189,24 +194,21 @@ function keProfil(){
 }
 
 function bukaMenu(i){
-  if(i !== 0){
-    tampilPanel(menuNama[i][1], "Bagian ini belum dibuka, kamusnya belum diisi.");
-    return;
-  }
   if(!jatiTerakhir){
-    tampilPanel("Watak Manusia","Isi tanggal lahir dulu, tekan Lihat Hasil, baru watakmu bisa dibaca.");
+    tampilPanel(menuNama[i][1],"Isi tanggal lahir dulu, tekan Lihat Hasil, baru bisa dibaca.");
     return;
   }
   const panel = document.getElementById('panel');
-  panel.innerHTML = `<div class="kartu"><h3>Watak Manusia</h3>
+  panel.innerHTML = `<div class="kartu"><h3>${menuNama[i][1]}</h3>
   <p><b>${jatiTerakhir}</b></p><p id="isiPanel">Mengambil dari kamus...</p></div>`;
   panel.scrollIntoView({behavior:'smooth'});
-  ambilKamus("watak", jatiTerakhir).then(isi => {
+  ambilKamus(menuNama[i][3], jatiTerakhir).then(isi => {
     document.getElementById("isiPanel").textContent = isi;
   });
 }
 
 const batang=[["Kayu Besar","Kayu"],["Kayu Kecil","Kayu"],["Api Besar","Api"],["Api Kecil","Api"],["Tanah Besar","Tanah"],["Tanah Kecil","Tanah"],["Logam Besar","Logam"],["Logam Kecil","Logam"],["Air Besar","Air"],["Air Kecil","Air"]];
+const cabangUnsur=["Air","Tanah","Kayu","Kayu","Tanah","Api","Api","Tanah","Logam","Logam","Tanah","Air"];
 const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
 const bulanNama=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -223,8 +225,25 @@ function hitung(){
  if(!v){alert('Isi tanggal lahir dulu');return;}
  const [y,m,d]=v.split('-').map(Number);
  const jamTxt=(document.getElementById('jam').value||"21:30").replace(':','.');
+ const jam=Number((document.getElementById('jam').value||"21:30").split(':')[0]);
+ let yy=y;if(m<2||(m==2&&d<4))yy--;
+ const bT=((yy-4)%10+10)%10,cT=((yy-4)%12+12)%12;
+ const batas=[6,4,6,5,6,6,7,8,8,8,7,7];
+ let ib=(m+10)%12;if(d<batas[m-1])ib=(ib+11)%12;
+ const cB=(ib+2)%12,bB=((bT%5)*2+2+ib)%10;
  const hk=Math.floor(Date.UTC(y,m-1,d)/86400000);
- const bH=((hk+9)%10+10)%10;
+ const bH=((hk+9)%10+10)%10,cH=((hk+1)%12+12)%12;
+ const cJ=Math.floor(((jam+1)%24)/2),bJ=((bH%5)*2+cJ)%10;
+ const unsur={Kayu:0,Api:0,Tanah:0,Logam:0,Air:0};
+ [bT,bB,bH,bJ].forEach(b=>unsur[batang[b][1]]++);
+ [cT,cB,cH,cJ].forEach(c=>unsur[cabangUnsur[c]]++);
+ const urut=["Kayu","Api","Tanah","Logam","Air"];
+ const terkuat=urut.reduce((a,b)=>unsur[b]>unsur[a]?b:a);
+ const terlemah=urut.reduce((a,b)=>unsur[b]<unsur[a]?b:a);
+ function ikonUnsur(nama,kelas,gambar){
+   return `<div class="unsur ${kelas} ${nama===terkuat?'kuat':''}">
+   <img src="${gambar}"><span class="angka">${unsur[nama]}</span>${nama}</div>`;
+ }
  const ref=Math.floor(Date.UTC(1945,7,17)/86400000);
  const h=new Date(Date.UTC(y,m-1,d)).getUTCDay();
  const p=(((hk-ref)%5)+5)%5;
@@ -251,22 +270,19 @@ function hitung(){
  <small>Lima Unsur Kehidupan</small>
  <div class="lingkaran">
  <img class="galaksi" src="bimasakti.jpg">
- <div class="unsur uKayu"><img src="kayu.jpg">Kayu</div>
- <div class="unsur uApi"><img src="api.jpg">Api</div>
- <div class="unsur uAir"><img src="air.jpg">Air</div>
- <div class="unsur uTanah"><img src="tanah.jpg">Tanah</div>
- <div class="unsur uLogam"><img src="logam.jpg">Logam</div>
- </div></div>
+ ${ikonUnsur('Kayu','uKayu','kayu.jpg')}
+ ${ikonUnsur('Api','uApi','api.jpg')}
+ ${ikonUnsur('Air','uAir','air.jpg')}
+ ${ikonUnsur('Tanah','uTanah','tanah.jpg')}
+ ${ikonUnsur('Logam','uLogam','logam.jpg')}
+ </div>
+ <div class="ketUnsur">Terkuat: <b>${terkuat}</b> (${unsur[terkuat]})<br>
+ Terlemah: <b>${terlemah}</b> (${unsur[terlemah]})</div>
+ </div>
  </div>
  <div class="banner"><span class="ikon">📅</span>
  <span><small>Weton</small><div class="nama">${weton}</div></span>
- <span class="kanan">Hari baik untuk<br>keberkahan &amp; kesuksesan ✦</span></div>
- <div class="kartu"><h3>Watak Manusia</h3>
- <p><b>${jati[0]}</b></p><p id="isiWatak">Mengambil dari kamus...</p></div>`;
-
- ambilKamus("watak", jati[0]).then(isi => {
-   document.getElementById("isiWatak").textContent = isi;
- });
+ <span class="kanan">Hari baik untuk<br>keberkahan &amp; kesuksesan ✦</span></div>`;
 }
 </script>
 </body>

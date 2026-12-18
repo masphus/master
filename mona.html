@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.10 - DB V3 Supabase</title>
+<title>BOT V7.11 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -12,7 +12,7 @@ header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;
 .input{display:flex;gap:8px;padding:12px;background:#020617}input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff}
 button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-weight:800;cursor:pointer}
 </style></head><body>
-<header><b>🤖 BOT V7.10</b><span id="status">● Menyambung ke DB...</span></header>
+<header><b>🤖 BOT V7.11</b><span id="status">● Menyambung ke DB...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
 <div id="chat"></div>
 <div class="input"><input id="inp" placeholder="Ketik..." onkeydown="if(event.key==='Enter')send()"><button onclick="send()">Kirim</button></div>
@@ -41,6 +41,14 @@ const norm=s=>' '+String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace
 const pilih=a=>a[Math.floor(Math.random()*a.length)];
 const sama=(a,b)=>String(a||'').toLowerCase()===String(b||'').toLowerCase();
 const kontrol=k=>(DB.aturan_kontrol||[]).find(x=>x.kunci===k)?.nilai;
+const kapital=s=>s?s.charAt(0).toUpperCase()+s.slice(1):s;
+
+function alasanBersih(r){
+  let a=String(r.alasan||'');
+  if(a.toLowerCase().includes(String(r.tempat).toLowerCase()))
+    a=a.replace(new RegExp(',?\\s*'+r.tempat+'( aja)?','i'),'').trim();
+  return a.replace(/,$/,'');
+}
 
 function kataDikenal(){
   let s=new Set();
@@ -53,23 +61,17 @@ function kataDikenal(){
   return s;
 }
 
-// lepas imbuhan menurut modifiers, kembalikan calon kata dasar
 function calonDasar(kata){
-  let awal=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_awal').map(m=>m.kata)
-    .sort((a,b)=>b.length-a.length);
-  let akhir=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_akhir').map(m=>m.kata)
-    .sort((a,b)=>b.length-a.length);
-  let hasil=new Set();
-  let lapis=[kata];
-  // lepas akhir dulu, lalu awal, lalu akhir lagi (kepala-ku, ter-ingat, me-mikir-kan)
-  for(let putaran=0;putaran<3;putaran++){
+  let awal=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_awal').map(m=>m.kata).sort((a,b)=>b.length-a.length);
+  let akhir=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_akhir').map(m=>m.kata).sort((a,b)=>b.length-a.length);
+  let hasil=new Set(),lapis=[kata];
+  for(let i=0;i<3;i++){
     let baru=[];
     lapis.forEach(w=>{
       akhir.forEach(a=>{if(w.length>a.length+2&&w.endsWith(a))baru.push(w.slice(0,-a.length))});
       awal.forEach(a=>{if(w.length>a.length+2&&w.startsWith(a))baru.push(w.slice(a.length))});
     });
-    baru.forEach(w=>hasil.add(w));
-    lapis=baru;
+    baru.forEach(w=>hasil.add(w));lapis=baru;
     if(!lapis.length)break;
   }
   return [...hasil];
@@ -84,7 +86,6 @@ function pecah(teks){
   let kataMentah=(DB.kata_lexicon||[]).filter(k=>k.kata&&sisa.includes(' '+String(k.kata).toLowerCase()+' '));
   let darurat=(DB.lexicon_darurat||[]).filter(k=>k.kata&&t.includes(String(k.kata).toLowerCase()));
   let efek=(DB.modifiers||[]).filter(m=>m.kata&&!String(m.efek||'').startsWith('imbuhan')&&t.includes(String(m.kata).toLowerCase()));
-
   let dikenal=kataDikenal();
   let token=t.trim().split(' ').filter(Boolean);
   let belumAda=[],imbuhan=[];
@@ -92,21 +93,16 @@ function pecah(teks){
     let dasar=calonDasar(w).find(d=>dikenal.has(d));
     if(dasar){
       imbuhan.push({kata:w,dasar});
-      // kata dasarnya ikut dipakai logika
       (DB.kata_lexicon||[]).filter(k=>sama(k.kata,dasar)).forEach(k=>kataMentah.push(k));
-    }else{
-      belumAda.push(w);
-    }
+    }else belumAda.push(w);
   });
-
   let perKata={};
   kataMentah.forEach(k=>{
     let key=String(k.kata).toLowerCase();
     if(!perKata[key]||(k.score||0)>(perKata[key].score||0))perKata[key]=k;
   });
   let kata=Object.values(perKata);
-  return{t,frasa,kata,kataMentah,darurat,efek,belumAda,imbuhan,
-         semua:[...frasa,...kata],semuaMentah:[...frasa,...kataMentah]};
+  return{t,frasa,kata,kataMentah,darurat,efek,belumAda,imbuhan,semua:[...frasa,...kata],semuaMentah:[...frasa,...kataMentah]};
 }
 
 function cekTriase(p){
@@ -137,18 +133,15 @@ function jawab(teksUser){
   let laporan=p.belumAda.length
     ? `\n\n⚠️ Kata/frasa ini belum ada di databaseku: ${p.belumAda.join(', ')}. Tolong ditambal ya, biar aku ngerti.`
     : '';
-
   let kode=cekTriase(p);
   if(kode){
     let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,kode))||{};
     return{teks:`Ini perlu ditangani sekarang ya, jangan ditunggu. ${d.jenis||kode}, nomornya ${d.nomor||'119'}. ${d.tanya_verifikasi||''}`+laporan,
            debug:'TRIASE: '+kode+'\n'+debug};
   }
-
   let waktuRow=p.semuaMentah.find(x=>/^WAKTU (PAGI|SIANG|SORE|MALAM)$/.test(String(x.keterangan||'')));
   let waktu=waktuRow?String(waktuRow.keterangan).replace('WAKTU ',''):'';
   waktu=waktu?waktu[0]+waktu.slice(1).toLowerCase():'';
-
   let disebut=[...new Set(p.semua.filter(x=>sama(x.tujuan,'kerja')).map(x=>x.keterangan))];
   let kondisi=[...new Set(p.semua.filter(x=>sama(x.tujuan,'sifat')).map(x=>x.keterangan))];
   let psikis=p.semuaMentah.some(x=>sama(x.keterangan,'PEMICU_PSIKIS'));
@@ -166,9 +159,10 @@ function jawab(teksUser){
     rekomendasiUntuk(k,waktu).forEach(r=>{
       if(dipakai.has(r.id)||bagian.length>=4)return;
       dipakai.add(r.id);
+      let alasan=alasanBersih(r);
       bagian.push(bagian.length===0||psikis
-        ? `${waktu?waktu+' begini, ':''}enaknya ${r.tempat}, ${r.alasan}.`
-        : `Kalau mau ganti suasana, ${r.tempat} juga bisa, ${r.alasan}.`);
+        ? `${waktu?waktu+' begini, ':''}enaknya ${r.tempat}${alasan?', '+alasan:''}.`
+        : `Kalau mau ganti suasana, ${r.tempat} juga bisa${alasan?', '+alasan:''}.`);
       debug+=`\nREKOMENDASI ${k}: ${JSON.stringify(r)}`;
     });
   });
@@ -178,9 +172,8 @@ function jawab(teksUser){
     let rek=rekomendasiUntuk(keg[0],waktu);
     if(rek.length)bagian.push(`Kamu maunya ${pilih(rek).tempat} aja, atau mau yang lain?`);
   }
-
   debug+=`\nWAKTU:${waktu||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} PSIKIS:${psikis} KEGIATAN:${JSON.stringify(keg)}`;
-  return{teks:bagian.join(' ')+laporan,debug};
+  return{teks:bagian.map(kapital).join(' ')+laporan,debug};
 }
 
 const chat=document.getElementById('chat');
@@ -193,7 +186,7 @@ function send(){
     history.push('BOT: '+r.teks);history.push('DEBUG: '+r.debug);},250);
 }
 function copySemua(){
-  navigator.clipboard?.writeText('=== BOT V7.10 DB V3 ===\n\n'+history.join('\n\n'))
+  navigator.clipboard?.writeText('=== BOT V7.11 DB V3 ===\n\n'+history.join('\n\n'))
     .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

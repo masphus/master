@@ -43,22 +43,22 @@ button.wa{background:linear-gradient(180deg,#1fa855,#128c4a);color:#fff;border-c
 button.reset{background:linear-gradient(180deg,#fffdf6,#f3e3b3);color:#8a5a00}
 .mundur{display:none;background:radial-gradient(ellipse at center,#1a1200,#000 75%);
 border:1.5px solid #c99700;border-radius:14px;
-margin-top:12px;padding:14px 0 10px;text-align:center;
+margin-top:12px;padding:12px 0 9px;text-align:center;
 box-shadow:inset 0 0 30px rgba(0,0,0,.9)}
 .mundur small{color:#c9a94e;letter-spacing:3px;font-size:9px}
-.digital{display:flex;justify-content:center;gap:14px;margin-bottom:6px;
+.digital{display:flex;justify-content:center;gap:11px;margin-bottom:5px;
 transform:skewX(-4deg)}
-.digit{position:relative;width:52px;height:92px}
+.digit{position:relative;width:42px;height:74px}
 .seg{position:absolute;background:#2a1e00;border-radius:3px}
 .seg.on{background:linear-gradient(180deg,#ffe98a,#ffb800);
 box-shadow:0 0 10px rgba(255,200,0,.95),0 0 26px rgba(255,170,0,.55)}
-.seg.a{top:0;left:7px;width:38px;height:9px;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%)}
-.seg.g{top:41px;left:7px;width:38px;height:9px;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%)}
-.seg.d{bottom:0;left:7px;width:38px;height:9px;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%)}
-.seg.f{top:6px;left:0;width:9px;height:36px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
-.seg.b{top:6px;right:0;width:9px;height:36px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
-.seg.e{bottom:6px;left:0;width:9px;height:36px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
-.seg.c{bottom:6px;right:0;width:9px;height:36px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
+.seg.a{top:0;left:6px;width:30px;height:7px;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%)}
+.seg.g{top:33px;left:6px;width:30px;height:7px;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%)}
+.seg.d{bottom:0;left:6px;width:30px;height:7px;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%)}
+.seg.f{top:5px;left:0;width:7px;height:29px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
+.seg.b{top:5px;right:0;width:7px;height:29px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
+.seg.e{bottom:5px;left:0;width:7px;height:29px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
+.seg.c{bottom:5px;right:0;width:7px;height:29px;clip-path:polygon(50% 0,100% 12%,100% 88%,50% 100%,0 88%,0 12%)}
 .judul{text-align:center;margin:18px 0 4px}
 .judul h3{font-size:20px;margin:0}
 .judul h3 span{color:#b97f00}
@@ -189,6 +189,63 @@ if(!sessionStorage.getItem('segar')){
   u.searchParams.set('v',Date.now());
   location.replace(u.toString());
 }
+
+// Suara ombak dan burung, mulai di sentuhan pertama
+let suaraMulai=false;
+addEventListener('pointerdown',()=>{
+  if(suaraMulai) return; suaraMulai=true;
+  try{
+  const ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const master=ctx.createGain();
+  master.gain.value=0;
+  master.connect(ctx.destination);
+  master.gain.linearRampToValueAtTime(0.5,ctx.currentTime+3);
+  const len=ctx.sampleRate*2;
+  const buf=ctx.createBuffer(1,len,ctx.sampleRate);
+  const d=buf.getChannelData(0);
+  let last=0;
+  for(let i=0;i<len;i++){
+    const white=Math.random()*2-1;
+    last=(last+0.02*white)/1.02;
+    d[i]=last*3.5;
+  }
+  const ombak=ctx.createBufferSource();
+  ombak.buffer=buf; ombak.loop=true;
+  const saring=ctx.createBiquadFilter();
+  saring.type='lowpass'; saring.frequency.value=500;
+  const volOmbak=ctx.createGain(); volOmbak.gain.value=0.25;
+  ombak.connect(saring).connect(volOmbak).connect(master);
+  ombak.start();
+  const lfo=ctx.createOscillator(); lfo.frequency.value=0.08;
+  const lfoVol=ctx.createGain(); lfoVol.gain.value=0.15;
+  lfo.connect(lfoVol).connect(volOmbak.gain);
+  lfo.start();
+  const lfo2=ctx.createOscillator(); lfo2.frequency.value=0.05;
+  const lfo2Vol=ctx.createGain(); lfo2Vol.gain.value=250;
+  lfo2.connect(lfo2Vol).connect(saring.frequency);
+  lfo2.start();
+  function kicau(){
+    const t=ctx.currentTime;
+    const nada=2800+Math.random()*1800;
+    const jumlah=2+Math.floor(Math.random()*3);
+    for(let i=0;i<jumlah;i++){
+      const o=ctx.createOscillator(); o.type='sine';
+      const g=ctx.createGain(); g.gain.value=0;
+      const mulaiNada=t+i*0.16;
+      o.frequency.setValueAtTime(nada,mulaiNada);
+      o.frequency.exponentialRampToValueAtTime(
+        nada*(1.2+Math.random()*0.4),mulaiNada+0.07);
+      o.frequency.exponentialRampToValueAtTime(nada,mulaiNada+0.12);
+      g.gain.linearRampToValueAtTime(0.035,mulaiNada+0.03);
+      g.gain.linearRampToValueAtTime(0,mulaiNada+0.13);
+      o.connect(g).connect(master);
+      o.start(mulaiNada); o.stop(mulaiNada+0.15);
+    }
+    setTimeout(kicau,2500+Math.random()*6000);
+  }
+  setTimeout(kicau,1200);
+  }catch(e){}
+});
 
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const KUNCI_PUBLIK = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";

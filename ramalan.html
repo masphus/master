@@ -6,82 +6,125 @@
 <title>Kompas Kelahiran</title>
 <style>
 *{box-sizing:border-box;font-family:Georgia,serif}
-body{margin:0;padding:14px 14px 90px;color:#201600;min-height:100vh;
-background:url('latar.jpg') top center/cover fixed}
-.kepala{text-align:center}
-.kompas{width:100px;height:100px;border-radius:50%;object-fit:cover;
-border:3px solid #c99700;box-shadow:0 6px 18px rgba(0,0,0,.45)}
-h1{color:#5c3d00;margin:6px 0 2px;font-size:32px;text-shadow:0 1px 0 #fff6d8}
-.sub{color:#6b4e00;font-style:italic}
-.hero{text-align:center;margin:18px 0}
-.hero h2{font-size:34px;color:#3d2700;margin:0;text-shadow:0 1px 0 #fff6d8}
-.hero p{color:#5c3d00}
-.kartu{background:rgba(255,248,225,.92);border:2px solid #b97f00;
-outline:1px solid #e9c766;outline-offset:3px;border-radius:18px;
-padding:14px;margin:14px 0;box-shadow:0 8px 20px rgba(90,60,0,.35)}
-.form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-label{font-weight:bold;color:#5c3d00;font-size:14px}
-input{width:100%;padding:12px;margin-top:6px;border:1px solid #b97f00;
-border-radius:12px;font-size:16px;background:#fffef8}
-button{width:100%;padding:15px;margin-top:12px;border:2px solid #c99700;border-radius:14px;
+body{margin:0;padding:0 14px 96px;color:#2a1c00;min-height:100vh;
+background:linear-gradient(180deg,#fff3d6,#fffaf0 40%,#fdf3dd)}
+.atas{display:flex;align-items:center;gap:10px;padding:14px 2px 8px}
+.atas img{width:44px;height:44px;border-radius:50%;object-fit:cover}
+.atas h1{font-size:27px;margin:0;color:#1c1200}
+.atas small{letter-spacing:2px;color:#8a6a20;font-size:9px}
+.lonceng{margin-left:auto;width:42px;height:42px;border:1px solid #c99700;
+border-radius:50%;display:grid;place-items:center;background:#fffaf0}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;margin:8px 0 18px}
+.hero .salam{font-style:italic;color:#a87600;font-size:19px}
+.hero h2{font-size:38px;line-height:1.05;margin:4px 0;color:#1c1200}
+.hero h2 i{color:#b97f00}
+.hero p{font-size:14px;line-height:1.5}
+.hero img{width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;
+border:3px solid #c99700;box-shadow:0 10px 26px rgba(150,100,0,.45)}
+.kartu{position:relative;background:rgba(255,252,244,.96);border:1.5px solid #d9b45c;
+border-radius:20px;padding:22px 14px 14px;margin:20px 0;
+box-shadow:0 8px 22px rgba(150,100,0,.18)}
+.labelForm{position:absolute;top:-15px;left:50%;transform:translateX(-50%);
+background:#000;color:#ffd75e;padding:7px 20px;border-radius:20px;
+font-size:14px;white-space:nowrap;border:1px solid #c99700}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+label{font-size:14px;color:#3d2700}
+input{width:100%;padding:13px;margin-top:7px;border:1px solid #d9b45c;
+border-radius:13px;font-size:15px;background:#fff}
+button{width:100%;padding:16px;margin-top:14px;border:1.5px solid #c99700;border-radius:15px;
 background:linear-gradient(180deg,#2b2b2b,#000);color:#ffd75e;
-font-size:19px;font-weight:bold;letter-spacing:1px}
-.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-.tiang{background:rgba(255,243,208,.95);border:1px solid #b97f00;
-border-radius:14px;padding:7px 3px;text-align:center;font-size:12px}
-.tiang b{color:#8a5a00;font-size:14px}
-.gambarT{height:64px;border-radius:10px;margin-bottom:6px;
-background-image:url('kartu.jpg');background-size:400% 100%}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.hitam{background:#000;color:#ffd75e;text-align:center}
-.jati{width:100%;max-width:150px;aspect-ratio:1;border-radius:50%;object-fit:cover;border:3px solid #c99700}
-.bima{width:100%;max-width:140px;aspect-ratio:1;border-radius:50%;object-fit:cover;
-border:3px solid #c99700;display:block;margin:0 auto 8px}
-.ikonU{width:34px;height:34px;border-radius:50%;display:inline-block;vertical-align:middle;
-background-image:url('unsur.jpg');background-size:170px 42px;margin-right:5px}
-.bar{height:10px;background:#ead9a8;border-radius:8px;overflow:hidden;margin:3px 0 9px}
-.isi{height:100%;background:linear-gradient(90deg,#8a5a00,#ffd75e)}
-.banner{background:linear-gradient(90deg,#000,#3a2a00,#000);color:#ffd75e;
-text-align:center;border:2px solid #c99700}
-.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;text-align:center}
-.menu div{background:rgba(255,248,225,.95);border:1px solid #b97f00;color:#5c3d00;
-border-radius:16px;padding:10px 4px;font-size:13px}
-.menu small{color:#8a6a20}
-.ikonM{width:64px;height:64px;border-radius:50%;margin:0 auto 6px;
-background-image:url('menu.jpg');background-size:384px 96px}
+font-size:19px;letter-spacing:1px}
+.judul{text-align:center;margin:24px 0 4px}
+.judul h3{font-size:27px;margin:0}
+.judul h3 span{color:#b97f00}
+.judul small{color:#8a6a20}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.tiang{background:#fffdf6;border:1.5px solid #d9b45c;border-radius:16px;
+overflow:hidden;text-align:center;padding-bottom:10px}
+.gambarT{position:relative;height:78px;background-image:url('kartu.jpg');
+background-size:400% 100%}
+.gambarT span{position:absolute;top:0;left:0;background:#000;color:#fff;
+padding:4px 12px;border-radius:0 0 14px 0;font-size:13px}
+.tiang .besar{font-size:24px;color:#8a5a00;margin-top:8px}
+.tiang small{color:#6b4e00;font-size:11px}
+.grid2{display:grid;grid-template-columns:1fr 1.25fr;gap:10px}
+.hitam{background:#050505;color:#ffd75e;text-align:center;border:2px solid #c99700;
+border-radius:20px;padding:16px 10px}
+.hitam img{width:105px;height:105px;border-radius:50%;object-fit:cover;margin:8px 0}
+.hitam .wetonBesar{font-size:27px;line-height:1.15}
+.hitam .pil{display:inline-block;border:1px solid #c99700;border-radius:20px;
+padding:5px 12px;font-size:12px;margin-top:8px}
+.diagram{background:#fffdf6;border:1.5px solid #d9b45c;border-radius:20px;
+padding:14px 8px;text-align:center}
+.diagram h3{margin:0;font-size:20px}
+.diagram small{color:#8a6a20}
+.lingkaran{position:relative;width:190px;height:190px;margin:14px auto 4px}
+.lingkaran .galaksi{position:absolute;inset:28px;border-radius:50%;object-fit:cover;
+width:134px;height:134px;border:2px solid #c99700}
+.unsur{position:absolute;width:52px;text-align:center;font-size:12px}
+.unsur div{width:46px;height:46px;border-radius:50%;margin:0 auto;
+display:grid;place-items:center;font-size:23px;border:1.5px solid #d9b45c}
+.uKayu{top:0;left:2px}.uKayu div{background:#dff2c8}
+.uApi{top:0;right:2px}.uApi div{background:#ffe0c2}
+.uAir{bottom:0;left:2px}.uAir div{background:#d6ecff}
+.uTanah{bottom:0;right:2px}.uTanah div{background:#f3e2bd}
+.uLogam{bottom:-8px;left:50%;transform:translateX(-50%)}.uLogam div{background:#eee}
+.banner{display:flex;align-items:center;gap:14px;background:linear-gradient(90deg,#fff6da,#fffdf6,#fff6da);
+border:1.5px solid #d9b45c;border-radius:22px;padding:14px 18px;margin:16px 0}
+.banner .ikon{font-size:34px}
+.banner .nama{font-size:29px}
+.banner small{color:#8a6a20}
+.banner .kanan{margin-left:auto;text-align:right;font-size:13px;color:#6b4e00}
+.menu{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.menu div{display:flex;gap:8px;align-items:center;background:#fffdf6;
+border:1.5px solid #e3c87e;border-radius:16px;padding:10px 8px}
+.menu .ikon{width:40px;height:40px;flex:none;border-radius:50%;background:#fff3d6;
+border:1px solid #d9b45c;display:grid;place-items:center;font-size:19px}
+.menu b{font-size:13px;display:block}
+.menu small{font-size:11px;color:#8a6a20}
 .bawah{position:fixed;left:0;right:0;bottom:0;background:#000;color:#ffd75e;
-display:grid;grid-template-columns:repeat(4,1fr);text-align:center;
+display:grid;grid-template-columns:repeat(5,1fr);align-items:end;text-align:center;
 padding:10px 0 14px;font-size:13px;border-top:2px solid #c99700;z-index:9}
+.bawah img{width:58px;height:58px;border-radius:50%;object-fit:cover;
+border:2px solid #c99700;margin:-30px auto 0;background:#000}
 </style>
 </head>
 <body>
-<div class="kepala">
-<img class="kompas" src="kompas.jpg">
-<h1>Kompas Kelahiran</h1>
-<div class="sub">Dua kamus, satu bacaan</div>
+
+<div class="atas">
+<img src="kompas.jpg">
+<div><h1>Kompas Kelahiran</h1>
+<small>RAMALAN KELAHIRAN BERDASARKAN WETON &amp; ELEMEN</small></div>
+<div class="lonceng">🔔</div>
 </div>
 
 <div class="hero">
-<h2>Ungkap Rahasia Takdirmu</h2>
-<p>Perpaduan dua kamus kuno dalam satu bacaan</p>
+<div>
+<div class="salam">Selamat Datang di</div>
+<h2>Ungkap Rahasia<br><i>Takdirmu</i></h2>
+<p>Isi data kelahiranmu, temukan jati diri, watak, dan arah hidupmu.</p>
+</div>
+<img src="kompas.jpg">
 </div>
 
 <div class="kartu">
+<div class="labelForm">📅 Form Data Kelahiran</div>
 <div class="form">
-<div><label>Tanggal Lahir</label><input type="date" id="tgl"></div>
-<div><label>Jam Lahir</label><input type="time" id="jam" value="08:00"></div>
+<div><label>📅 Tanggal Lahir</label><input type="date" id="tgl"></div>
+<div><label>🕐 Jam Lahir</label><input type="time" id="jam" value="21:30"></div>
 </div>
-<button onclick="hitung()">✦ Lihat Hasil ✦</button>
+<button onclick="hitung()">✦ Lihat Hasil › ✦</button>
 </div>
 
 <div id="hasil"></div>
 
-<h3 style="text-align:center;color:#5c3d00">Jelajahi Takdirmu</h3>
+<div class="judul"><h3>Jelajahi <span>Takdirmu</span></h3></div>
 <div class="menu" id="menu"></div>
 
 <div class="bawah">
-<div>🏠<br>Beranda</div><div>✦<br>Ramalan</div>
-<div>🌙<br>Weton</div><div>👤<br>Profil</div>
+<div>🏠<br>Beranda</div><div>📖<br>Ramalan</div>
+<div><img src="kompas.jpg"></div>
+<div>📅<br>Weton</div><div>👤<br>Profil</div>
 </div>
 
 <script>
@@ -98,70 +141,68 @@ async function ambilKamus(bagian, kunci){
   return data.length ? data[0].isi : "Belum ada isinya di kamus.";
 }
 
-const menuNama=[["Watak Manusia","Kenali karaktermu"],["Sifat Manusia","Pahami sifatmu"],
-["Teman Jiwa","Temukan pasanganmu"],["Rekam Jejak","Lihat perjalananmu"],
-["Aura Sekarang","Energi hari ini"],["Pemahaman Diri","Kenali dirimu"]];
-document.getElementById('menu').innerHTML=menuNama.map((n,i)=>
-`<div><div class="ikonM" style="background-position:${-i*64}px -16px"></div>
-<b>${n[0]}</b><br><small>${n[1]}</small></div>`).join('');
+const menuNama=[["🪷","Watak Manusia","Kenali karaktermu"],
+["💛","Sifat Manusia","Kelebihan & tantangan"],
+["👥","Teman Jiwa","Pasangan yang serasi"],
+["📜","Rekam Jejak","Perjalanan hidupmu"],
+["☀️","Aura Sekarang","Energi hari ini"],
+["🧠","Pemahaman Diri","Tumbuh & berkembang"]];
+document.getElementById('menu').innerHTML=menuNama.map(n=>
+`<div><span class="ikon">${n[0]}</span><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
 
 const batang=[["Kayu Besar","Kayu"],["Kayu Kecil","Kayu"],["Api Besar","Api"],["Api Kecil","Api"],["Tanah Besar","Tanah"],["Tanah Kecil","Tanah"],["Logam Besar","Logam"],["Logam Kecil","Logam"],["Air Besar","Air"],["Air Kecil","Air"]];
-const cabang=[["Tikus","Air","🐭"],["Kerbau","Tanah","🐂"],["Harimau","Kayu","🐯"],["Kelinci","Kayu","🐰"],["Naga","Tanah","🐲"],["Ular","Api","🐍"],["Kuda","Api","🐴"],["Kambing","Tanah","🐐"],["Monyet","Logam","🐵"],["Ayam","Logam","🐓"],["Anjing","Tanah","🐶"],["Babi","Air","🐷"]];
-const watak={Kayu:"tumbuh, lurus, tidak suka dikekang",Api:"terang, hangat, cepat menyala",Tanah:"tenang, setia, jadi tempat bersandar",Logam:"tegas, rapi, berprinsip",Air:"lentur, dalam, pandai membaca keadaan"};
 const hari=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 const pasaran=["Legi","Pahing","Pon","Wage","Kliwon"];
 const neptuH=[5,4,3,7,8,6,9],neptuP=[5,9,7,4,8];
 const bulanNama=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
-function tiang(j,i,atas,bawah){
+function tiang(j,i,besar,kecil){
  return `<div class="tiang">
- <div class="gambarT" style="background-position:${i*33.333}% 0"></div>
- <b>${j}</b><br>${atas}<br>${bawah}</div>`;
+ <div class="gambarT" style="background-position:${i*33.333}% 0"><span>${j}</span></div>
+ <div class="besar">${besar}</div><small>${kecil}</small></div>`;
 }
 
 function hitung(){
  const v=document.getElementById('tgl').value;
  if(!v){alert('Isi tanggal lahir dulu');return;}
  const [y,m,d]=v.split('-').map(Number);
- const jamTxt=document.getElementById('jam').value||"08:00";
- const jam=Number(jamTxt.split(':')[0]);
- let yy=y;if(m<2||(m==2&&d<4))yy--;
- const bT=((yy-4)%10+10)%10,cT=((yy-4)%12+12)%12;
- const batas=[6,4,6,5,6,6,7,8,8,8,7,7];
- let ib=(m+10)%12;if(d<batas[m-1])ib=(ib+11)%12;
- const cB=(ib+2)%12,bB=((bT%5)*2+2+ib)%10;
+ const jamTxt=(document.getElementById('jam').value||"21:30").replace(':','.');
  const hk=Math.floor(Date.UTC(y,m-1,d)/86400000);
- const bH=((hk+9)%10+10)%10,cH=((hk+1)%12+12)%12;
- const cJ=Math.floor(((jam+1)%24)/2),bJ=((bH%5)*2+cJ)%10;
- const unsur={Kayu:0,Api:0,Tanah:0,Logam:0,Air:0};
- [bT,bB,bH,bJ].forEach(b=>unsur[batang[b][1]]++);
- [cT,cB,cH,cJ].forEach(c=>unsur[cabang[c][1]]++);
- const urut=["Kayu","Api","Tanah","Logam","Air"];
- let bar="";
- urut.forEach((u,i)=>{
-  bar+=`<span class="ikonU" style="background-position:${-i*34}px -4px"></span><b>${u}</b> (${unsur[u]})
-  <div class="bar"><div class="isi" style="width:${unsur[u]*14}%"></div></div>`;
- });
+ const bH=((hk+9)%10+10)%10;
  const ref=Math.floor(Date.UTC(1945,7,17)/86400000);
  const h=new Date(Date.UTC(y,m-1,d)).getUTCDay();
  const p=(((hk-ref)%5)+5)%5;
+ const weton=hari[h]+" "+pasaran[p];
  const jati=batang[bH];
  document.getElementById('hasil').innerHTML=`
- <div class="kartu"><h3 style="text-align:center">Hasil Perhitungan</h3>
+ <div class="judul"><h3>Hasil <span>Perhitungan</span></h3>
+ <small>Empat Pilar Kelahiranmu</small></div>
  <div class="grid4">
- ${tiang('Tahun',0,y,cabang[cT][2]+' '+cabang[cT][0])}
- ${tiang('Bulan',1,bulanNama[m-1],cabang[cB][2]+' '+cabang[cB][0])}
- ${tiang('Hari',2,d+' '+bulanNama[m-1],cabang[cH][2]+' '+cabang[cH][0])}
- ${tiang('Jam',3,jamTxt,cabang[cJ][2]+' '+cabang[cJ][0])}
- </div></div>
- <div class="grid2">
- <div class="kartu hitam"><img class="jati" src="jatidiri.jpg">
- <h3>Jati Diri<br>${jati[0]}</h3><p>Sifat dasarnya ${watak[jati[1]]}.</p></div>
- <div class="kartu"><h3 style="text-align:center">Diagram Bima Sakti</h3>
- <img class="bima" src="bimasakti.jpg">${bar}</div>
+ ${tiang('☀ Tahun',0,y,'Tahun Kelahiran')}
+ ${tiang('🌙 Bulan',1,bulanNama[m-1],'Bulan Kelahiran')}
+ ${tiang('☀ Hari',2,hari[h],'Hari Kelahiran')}
+ ${tiang('🕐 Jam',3,jamTxt,'Jam Kelahiran')}
  </div>
- <div class="kartu banner"><h3>Weton: ${hari[h]} ${pasaran[p]}</h3>
- <p>Neptu ${neptuH[h]+neptuP[p]}</p></div>
+ <div class="grid2" style="margin-top:12px">
+ <div class="hitam">★ Jati Diri<br>
+ <img src="jatidiri.jpg">
+ <div class="wetonBesar">${weton}</div>
+ <div>Weton Lahir</div>
+ <span class="pil">Penuh Berkah &amp; Berwibawa</span></div>
+ <div class="diagram"><h3>Diagram Bima Sakti</h3>
+ <small>Lima Unsur Kehidupan</small>
+ <div class="lingkaran">
+ <img class="galaksi" src="bimasakti.jpg">
+ <div class="unsur uKayu"><div>🌿</div>Kayu</div>
+ <div class="unsur uApi"><div>🔥</div>Api</div>
+ <div class="unsur uAir"><div>💧</div>Air</div>
+ <div class="unsur uTanah"><div>⛰️</div>Tanah</div>
+ <div class="unsur uLogam"><div>⚪</div>Logam</div>
+ </div></div>
+ </div>
+ <div class="banner"><span class="ikon">📅</span>
+ <span><small>Weton</small><div class="nama">${weton}</div></span>
+ <span class="kanan">Hari baik untuk<br>keberkahan &amp; kesuksesan ✦</span></div>
  <div class="kartu"><h3>Watak Manusia</h3>
  <p><b>${jati[0]}</b></p><p id="isiWatak">Mengambil dari kamus...</p></div>`;
 

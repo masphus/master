@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.12 - DB V3 Supabase</title>
+<title>BOT V7.14 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -11,9 +11,17 @@ header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;
 .me{align-self:flex-end;background:#22c55e;color:#000}.bot{align-self:flex-start;background:#1e293b}
 .input{display:flex;gap:8px;padding:12px;background:#020617}input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff}
 button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-weight:800;cursor:pointer}
+@keyframes kedipMerah{0%,100%{background:#450a0a}50%{background:#dc2626}}
+body.bahaya{animation:kedipMerah .7s infinite}
+body.bahaya header,body.bahaya .topbar,body.bahaya .input{background:#7f1d1d}
+.msg.bahaya{max-width:100%;align-self:stretch;background:#fff;color:#7f1d1d;font-size:23px;font-weight:800;line-height:1.45;border:5px solid #dc2626;border-radius:18px;padding:18px}
+.msg.bahaya .logo{display:block;font-size:52px;text-align:center;line-height:1.1}
+#stopBahaya{display:none;width:100%;padding:16px;font-size:18px;background:#fff;color:#dc2626}
+body.bahaya #stopBahaya{display:block}
 </style></head><body>
-<header><b>🤖 BOT V7.12</b><span id="status">● Menyambung ke DB...</span></header>
+<header><b>🤖 BOT V7.14</b><span id="status">● Menyambung ke DB...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
+<button id="stopBahaya" onclick="document.body.classList.remove('bahaya')">✋ SAYA BACA, BERHENTI BERKEDIP</button>
 <div id="chat"></div>
 <div class="input"><input id="inp" placeholder="Ketik..." onkeydown="if(event.key==='Enter')send()"><button onclick="send()">Kirim</button></div>
 <script>
@@ -69,9 +77,7 @@ function calonDasar(kata){
       akhir.forEach(a=>{if(w.length>a.length+2&&w.endsWith(a))baru.push(w.slice(0,-a.length))});
       awal.forEach(a=>{
         if(w.length>a.length+2&&w.startsWith(a)){
-          let sisa=w.slice(a.length);
-          baru.push(sisa);
-          // huruf awal yang melebur: ter+rasa=terasa, me+pikir=memikir, me+tulis=menulis
+          let sisa=w.slice(a.length);baru.push(sisa);
           ['r','k','p','t','s'].forEach(h=>baru.push(h+sisa));
         }
       });
@@ -109,21 +115,26 @@ function pecah(teks){
   return{t,frasa,kata,kataMentah,darurat,efek,belumAda,imbuhan,semua:[...frasa,...kata],semuaMentah:[...frasa,...kataMentah]};
 }
 
+// TRIASE UMUM: kode apa pun yang ada di nomor_darurat = bahaya
 function cekTriase(p){
   let semua=[...p.semuaMentah,...p.darurat];
-  if(semua.some(x=>sama(x.keterangan,'RACUN'))){
-    // bedakan sudah kejadian vs masih kepikiran / bertanya
-    let sudah=/habis|sudah|udah|barusan|tadi/.test(p.t)&&/minum|makan|telan/.test(p.t);
-    let kepikiran=/kalau|mungkin|enaknya|pengen|mau|apa/.test(p.t);
-    if(kepikiran&&!sudah)return'RACUN_KEPIKIRAN';
-    return'RACUN';
-  }
-  if(semua.some(x=>sama(x.keterangan,'API')))return'API';
-  if(semua.some(x=>sama(x.keterangan,'RAMPOK')))return'RAMPOK';
   let emosi=p.semuaMentah.some(x=>String(x.keterangan||'').includes('EMOSI'));
   let psikis=p.semuaMentah.some(x=>['PEMICU_PSIKIS','KIASAN'].includes(String(x.keterangan||'')));
+
+  if(semua.some(x=>sama(x.keterangan,'RACUN'))){
+    let sudah=/habis|sudah|udah|barusan/.test(p.t)&&/minum|makan|telan|ketelan/.test(p.t);
+    return sudah?'RACUN':'RACUN_KEPIKIRAN';
+  }
+  // cari keterangan yang cocok dengan kode di nomor_darurat, score tertinggi menang
+  let kodeAda=(DB.nomor_darurat||[]).map(d=>String(d.kode).toUpperCase());
+  let ketemu=semua.filter(x=>kodeAda.includes(String(x.keterangan||'').toUpperCase()))
+    .sort((a,b)=>(b.score||0)-(a.score||0))[0];
+  if(ketemu){
+    // gejala badan karena psikis/emosi jangan langsung divonis medis
+    if(sama(ketemu.keterangan,'MEDIS')&&(emosi||psikis))return null;
+    return String(ketemu.keterangan).toUpperCase();
+  }
   if(!emosi&&!psikis&&p.t.includes('nyeri dada')&&p.t.includes('sesak'))return'MEDIS';
-  if(!emosi&&!psikis&&p.darurat.some(x=>['sesak','pingsan','kejang'].includes(String(x.kata).toLowerCase())))return'MEDIS';
   let gejala=p.semuaMentah.some(x=>String(x.keterangan||'').includes('BADAN'));
   if(p.darurat.some(x=>sama(x.kata,'tolong'))||(gejala&&!psikis&&p.t.includes('habis makan')))return'AMBULANS';
   return null;
@@ -146,13 +157,15 @@ function jawab(teksUser){
   let kode=cekTriase(p);
   if(kode==='RACUN_KEPIKIRAN'){
     let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,'RACUN'))||{};
-    return{teks:`Eh, jangan ya. Aku dengerin dulu, kamu lagi kepikiran itu karena apa? Kamu belum minum apa-apa kan, dan sekarang kamu aman? Jauhin dulu baygonnya dari dekatmu, jangan sendirian, temenin ngobrol sama aku di sini. Kalau rasanya makin kuat dan kamu takut nggak bisa nahan, langsung hubungi orang terdekat atau ${d.nomor||'119'} ya, jangan ditahan sendiri.`+laporan,
-           debug:'TRIASE: RACUN_KEPIKIRAN\n'+debug};
+    return{bahaya:true,
+      teks:`JANGAN. Dua-duanya jangan.\n\nAku dengerin dulu, kamu lagi kepikiran itu karena apa? Kamu belum minum apa-apa kan, dan sekarang kamu aman?\n\nJauhin dulu dari dekatmu, jangan sendirian, temenin ngobrol sama aku di sini. Kalau rasanya makin kuat, langsung hubungi orang terdekat atau ${d.nomor||'119'} ya.`+laporan,
+      debug:'TRIASE: RACUN_KEPIKIRAN\n'+debug};
   }
   if(kode){
     let d=(DB.nomor_darurat||[]).find(x=>sama(x.kode,kode))||{};
-    return{teks:`Ini perlu ditangani sekarang ya, jangan ditunggu. ${d.jenis||kode}, nomornya ${d.nomor||'119'}. ${d.tanya_verifikasi||''}`+laporan,
-           debug:'TRIASE: '+kode+'\n'+debug};
+    return{bahaya:true,
+      teks:`${String(d.jenis||kode).toUpperCase()}\nTELEPON ${d.nomor||'119'}\n\nPERTOLONGAN PERTAMA:\n${d.keterangan||''}\n\n${d.tanya_verifikasi||''}`+laporan,
+      debug:'TRIASE: '+kode+'\n'+debug};
   }
   let waktuRow=p.semuaMentah.find(x=>/^WAKTU (PAGI|SIANG|SORE|MALAM)$/.test(String(x.keterangan||'')));
   let waktu=waktuRow?String(waktuRow.keterangan).replace('WAKTU ',''):'';
@@ -188,20 +201,29 @@ function jawab(teksUser){
     if(rek.length)bagian.push(`Kamu maunya ${pilih(rek).tempat} aja, atau mau yang lain?`);
   }
   debug+=`\nWAKTU:${waktu||'-'} DISEBUT:${JSON.stringify(disebut)} KONDISI:${JSON.stringify(kondisi)} PSIKIS:${psikis} KEGIATAN:${JSON.stringify(keg)}`;
-  return{teks:bagian.map(kapital).join(' ')+laporan,debug};
+  return{bahaya:false,teks:bagian.map(kapital).join(' ')+laporan,debug};
 }
 
 const chat=document.getElementById('chat');
-function add(t,c){let d=document.createElement('div');d.className=c;d.textContent=t;chat.appendChild(d);chat.scrollTop=chat.scrollHeight}
+function add(t,c,bahaya){
+  let d=document.createElement('div');d.className=c+(bahaya?' bahaya':'');
+  if(bahaya){let l=document.createElement('span');l.className='logo';l.textContent='⚠️🚨⚠️';d.appendChild(l);}
+  d.appendChild(document.createTextNode(t));
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
+}
 function send(){
   let inp=document.getElementById('inp'),v=inp.value.trim();if(!v)return;
   add(v,'msg me');history.push('USER: '+v);inp.value='';
   let r=jawab(v);
-  setTimeout(()=>{add(r.teks,'msg bot');
-    history.push('BOT: '+r.teks);history.push('DEBUG: '+r.debug);},250);
+  setTimeout(()=>{
+    if(r.bahaya)document.body.classList.add('bahaya');
+    else document.body.classList.remove('bahaya');
+    add(r.teks,'msg bot',r.bahaya);
+    history.push('BOT: '+r.teks);history.push('DEBUG: '+r.debug);
+  },250);
 }
 function copySemua(){
-  navigator.clipboard?.writeText('=== BOT V7.12 DB V3 ===\n\n'+history.join('\n\n'))
+  navigator.clipboard?.writeText('=== BOT V7.14 DB V3 ===\n\n'+history.join('\n\n'))
     .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

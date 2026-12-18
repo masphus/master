@@ -92,13 +92,14 @@ padding:14px 16px;margin:16px 0 6px}
 .bawah{position:fixed;left:0;right:0;bottom:0;background:#000;color:#ffd75e;
 display:grid;grid-template-columns:repeat(5,1fr);align-items:end;text-align:center;
 padding:9px 0 12px;font-size:11px;border-top:2px solid #c99700;z-index:9}
+.bawah div{cursor:pointer}
 .bawah img{width:50px;height:50px;border-radius:50%;object-fit:cover;
 border:2px solid #c99700;margin:-26px auto 0;background:#000}
 </style>
 </head>
 <body>
 
-<div class="atas">
+<div class="atas" id="atas">
 <img src="kompas.jpg">
 <div><h1>Kompas Kelahiran</h1>
 <small>RAMALAN KELAHIRAN BERDASARKAN WETON &amp; ELEMEN</small></div>
@@ -114,7 +115,7 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 <img src="kompas.jpg">
 </div>
 
-<div class="kartu">
+<div class="kartu" id="formKartu">
 <div class="labelForm">📅 Form Data Kelahiran</div>
 <div class="form">
 <div><label>📅 Tanggal Lahir</label><input type="date" id="tgl"></div>
@@ -125,7 +126,7 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 
 <div id="hasil"></div>
 
-<div class="judul"><h3>Jelajahi <span>Takdirmu</span></h3></div>
+<div class="judul" id="jelajahi"><h3>Jelajahi <span>Takdirmu</span></h3></div>
 <div class="menu" id="menu"></div>
 <div id="panel"></div>
 
@@ -136,9 +137,11 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 </div>
 
 <div class="bawah">
-<div>🏠<br>Beranda</div><div>📖<br>Ramalan</div>
-<div><img src="kompas.jpg"></div>
-<div>📅<br>Weton</div><div>👤<br>Profil</div>
+<div onclick="keBeranda()">🏠<br>Beranda</div>
+<div onclick="keRamalan()">📖<br>Ramalan</div>
+<div onclick="keForm()"><img src="kompas.jpg"></div>
+<div onclick="keWeton()">📅<br>Weton</div>
+<div onclick="keProfil()">👤<br>Profil</div>
 </div>
 
 <script>
@@ -165,21 +168,36 @@ document.getElementById('menu').innerHTML=menuNama.map((n,i)=>
 `<div onclick="bukaMenu(${i})"><img class="ikon" src="${n[0]}"><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
 
 let jatiTerakhir = null;
+let wetonTerakhir = null;
+
+function tampilPanel(judul, isi){
+  const panel = document.getElementById('panel');
+  panel.innerHTML = `<div class="kartu"><h3>${judul}</h3><p>${isi}</p></div>`;
+  panel.scrollIntoView({behavior:'smooth'});
+}
+
+function keBeranda(){ window.scrollTo({top:0,behavior:'smooth'}); }
+function keRamalan(){ document.getElementById('jelajahi').scrollIntoView({behavior:'smooth'}); }
+function keForm(){ document.getElementById('formKartu').scrollIntoView({behavior:'smooth'}); }
+function keWeton(){
+  if(!wetonTerakhir){ tampilPanel("Weton","Isi tanggal lahir dulu, tekan Lihat Hasil, wetonmu muncul di sini."); return; }
+  tampilPanel("Weton", "Weton lahirmu <b>" + wetonTerakhir + "</b>.");
+}
+function keProfil(){
+  if(!wetonTerakhir){ tampilPanel("Profil","Belum ada data. Isi tanggal lahir dulu ya."); return; }
+  tampilPanel("Profil", "Weton: <b>" + wetonTerakhir + "</b><br>Jati Diri: <b>" + jatiTerakhir + "</b>");
+}
 
 function bukaMenu(i){
-  const panel = document.getElementById('panel');
   if(i !== 0){
-    panel.innerHTML = `<div class="kartu"><h3>${menuNama[i][1]}</h3>
-    <p>Bagian ini belum dibuka, kamusnya belum diisi.</p></div>`;
-    panel.scrollIntoView({behavior:'smooth'});
+    tampilPanel(menuNama[i][1], "Bagian ini belum dibuka, kamusnya belum diisi.");
     return;
   }
   if(!jatiTerakhir){
-    panel.innerHTML = `<div class="kartu"><h3>Watak Manusia</h3>
-    <p>Isi tanggal lahir dulu, tekan Lihat Hasil, baru watakmu bisa dibaca.</p></div>`;
-    panel.scrollIntoView({behavior:'smooth'});
+    tampilPanel("Watak Manusia","Isi tanggal lahir dulu, tekan Lihat Hasil, baru watakmu bisa dibaca.");
     return;
   }
+  const panel = document.getElementById('panel');
   panel.innerHTML = `<div class="kartu"><h3>Watak Manusia</h3>
   <p><b>${jatiTerakhir}</b></p><p id="isiPanel">Mengambil dari kamus...</p></div>`;
   panel.scrollIntoView({behavior:'smooth'});
@@ -213,6 +231,7 @@ function hitung(){
  const weton=hari[h]+" "+pasaran[p];
  const jati=batang[bH];
  jatiTerakhir = jati[0];
+ wetonTerakhir = weton;
  document.getElementById('hasil').innerHTML=`
  <div class="judul"><h3>Hasil <span>Perhitungan</span></h3>
  <small>Empat Pilar Kelahiranmu</small></div>

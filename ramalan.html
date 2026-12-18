@@ -11,12 +11,13 @@
 *{box-sizing:border-box;font-family:Georgia,serif}
 body{margin:0 auto;padding:0 12px 84px;color:#2a1c00;min-height:100vh;max-width:480px;
 background:linear-gradient(180deg,#fff3d6,#fffaf0 40%,#fdf3dd)}
-.atas{display:flex;align-items:center;gap:8px;padding:12px 2px 6px}
-.atas img{width:34px;height:34px;border-radius:50%;object-fit:cover}
-.atas h1{font-size:18px;margin:0;color:#1c1200;white-space:nowrap}
-.atas small{letter-spacing:1.5px;color:#8a6a20;font-size:7px;white-space:nowrap}
-.lonceng{margin-left:auto;width:32px;height:32px;flex:none;border:1px solid #c99700;
-border-radius:50%;display:grid;place-items:center;background:#fffaf0;font-size:14px;cursor:pointer}
+.atas{display:flex;align-items:center;gap:7px;padding:12px 2px 6px}
+.atas img{width:32px;height:32px;flex:none;border-radius:50%;object-fit:cover}
+.atas>div{min-width:0}
+.atas h1{font-size:16px;margin:0;color:#1c1200;white-space:nowrap}
+.atas small{letter-spacing:.8px;color:#8a6a20;font-size:6px;white-space:nowrap;display:block}
+.lonceng{margin-left:auto;width:30px;height:30px;flex:none;border:1px solid #c99700;
+border-radius:50%;display:grid;place-items:center;background:#fffaf0;font-size:13px;cursor:pointer}
 .lonceng+.lonceng{margin-left:0}
 .hero{display:grid;grid-template-columns:1.3fr 1fr;align-items:center;margin:4px 0 14px}
 .hero .salam{font-style:italic;color:#a87600;font-size:14px}
@@ -192,7 +193,7 @@ if(!sessionStorage.getItem('segar')){
   location.replace(u.toString());
 }
 
-// Suara deburan ombak dan burung
+// Suara ombak: 1x menghantam, 2-3x biasa, dan burung
 let suaraMulai=false, ctxSuara=null, suaraDimatikan=false;
 function remSuara(){
   if(ctxSuara && ctxSuara.state==='running') ctxSuara.suspend();
@@ -224,8 +225,6 @@ addEventListener('pointerdown',()=>{
   master.gain.value=0;
   master.connect(pengaman);
   master.gain.linearRampToValueAtTime(1.6,ctx.currentTime+2);
-
-  // Bahan desis
   const len=ctx.sampleRate*4;
   const buf=ctx.createBuffer(1,len,ctx.sampleRate);
   const d=buf.getChannelData(0);
@@ -238,8 +237,6 @@ addEventListener('pointerdown',()=>{
   const bufPutih=ctx.createBuffer(1,len,ctx.sampleRate);
   const dp=bufPutih.getChannelData(0);
   for(let i=0;i<len;i++) dp[i]=Math.random()*2-1;
-
-  // Gemuruh dasar laut, pelan saja
   const dasar=ctx.createBufferSource();
   dasar.buffer=buf; dasar.loop=true;
   const saringDasar=ctx.createBiquadFilter();
@@ -247,45 +244,60 @@ addEventListener('pointerdown',()=>{
   const volDasar=ctx.createGain(); volDasar.gain.value=0.35;
   dasar.connect(saringDasar).connect(volDasar).connect(master);
   dasar.start();
-
-  // Deburan: datang, menghantam, busa menyembur, surut, jeda
+  let berikutnyaHantam=true, sisaBiasa=0;
   function debur(){
     if(ctx.state==='running'){
       const t=ctx.currentTime;
-      const kuat=0.8+Math.random()*0.5;
-      // Badan gelombang, gemuruh rendah membesar lalu pecah
-      const g=ctx.createBufferSource();
-      g.buffer=buf; g.loop=true;
-      const sg=ctx.createBiquadFilter();
-      sg.type='lowpass';
-      sg.frequency.setValueAtTime(200,t);
-      sg.frequency.linearRampToValueAtTime(900,t+1.6);
-      sg.frequency.exponentialRampToValueAtTime(180,t+4.5);
-      const vg=ctx.createGain();
-      vg.gain.setValueAtTime(0.02,t);
-      vg.gain.exponentialRampToValueAtTime(kuat,t+1.6);
-      vg.gain.exponentialRampToValueAtTime(0.02,t+4.5);
-      g.connect(sg).connect(vg).connect(master);
-      g.start(t); g.stop(t+4.7);
-      // Busa putih menyembur saat pecah
-      const b=ctx.createBufferSource();
-      b.buffer=bufPutih; b.loop=true;
-      const sb=ctx.createBiquadFilter();
-      sb.type='bandpass'; sb.Q.value=0.6;
-      sb.frequency.setValueAtTime(2500,t+1.2);
-      sb.frequency.exponentialRampToValueAtTime(700,t+4.2);
-      const vb=ctx.createGain();
-      vb.gain.setValueAtTime(0.001,t+1.1);
-      vb.gain.exponentialRampToValueAtTime(0.22*kuat,t+1.8);
-      vb.gain.exponentialRampToValueAtTime(0.001,t+4.4);
-      b.connect(sb).connect(vb).connect(master);
-      b.start(t+1.1); b.stop(t+4.6);
+      if(berikutnyaHantam){
+        berikutnyaHantam=false;
+        sisaBiasa=2+Math.floor(Math.random()*2);
+        const kuat=0.8+Math.random()*0.5;
+        const g=ctx.createBufferSource();
+        g.buffer=buf; g.loop=true;
+        const sg=ctx.createBiquadFilter();
+        sg.type='lowpass';
+        sg.frequency.setValueAtTime(200,t);
+        sg.frequency.linearRampToValueAtTime(900,t+1.6);
+        sg.frequency.exponentialRampToValueAtTime(180,t+4.5);
+        const vg=ctx.createGain();
+        vg.gain.setValueAtTime(0.02,t);
+        vg.gain.exponentialRampToValueAtTime(kuat,t+1.6);
+        vg.gain.exponentialRampToValueAtTime(0.02,t+4.5);
+        g.connect(sg).connect(vg).connect(master);
+        g.start(t); g.stop(t+4.7);
+        const b=ctx.createBufferSource();
+        b.buffer=bufPutih; b.loop=true;
+        const sb=ctx.createBiquadFilter();
+        sb.type='bandpass'; sb.Q.value=0.6;
+        sb.frequency.setValueAtTime(2500,t+1.2);
+        sb.frequency.exponentialRampToValueAtTime(700,t+4.2);
+        const vb=ctx.createGain();
+        vb.gain.setValueAtTime(0.001,t+1.1);
+        vb.gain.exponentialRampToValueAtTime(0.22*kuat,t+1.8);
+        vb.gain.exponentialRampToValueAtTime(0.001,t+4.4);
+        b.connect(sb).connect(vb).connect(master);
+        b.start(t+1.1); b.stop(t+4.6);
+      }else{
+        sisaBiasa--;
+        if(sisaBiasa<=0) berikutnyaHantam=true;
+        const g=ctx.createBufferSource();
+        g.buffer=buf; g.loop=true;
+        const sg=ctx.createBiquadFilter();
+        sg.type='lowpass';
+        sg.frequency.setValueAtTime(350,t);
+        sg.frequency.linearRampToValueAtTime(650,t+3);
+        sg.frequency.linearRampToValueAtTime(300,t+6.5);
+        const vg=ctx.createGain();
+        vg.gain.setValueAtTime(0.02,t);
+        vg.gain.linearRampToValueAtTime(0.55,t+3);
+        vg.gain.linearRampToValueAtTime(0.02,t+6.5);
+        g.connect(sg).connect(vg).connect(master);
+        g.start(t); g.stop(t+6.7);
+      }
     }
-    setTimeout(debur,5500+Math.random()*4000);
+    setTimeout(debur,6000+Math.random()*3000);
   }
   setTimeout(debur,600);
-
-  // Burung
   function kicau(){
     if(ctx.state==='running'){
       const t=ctx.currentTime;

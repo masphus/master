@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BOT V7.9 - DB V3 Supabase</title>
+<title>BOT V7.10 - DB V3 Supabase</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0;display:flex;flex-direction:column;height:100dvh}
 header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;display:block}
@@ -12,7 +12,7 @@ header{padding:12px;background:#020617}header span{font-size:11px;color:#22c55e;
 .input{display:flex;gap:8px;padding:12px;background:#020617}input{flex:1;padding:12px;border-radius:999px;border:1px solid #334155;background:#0f172a;color:#fff}
 button{padding:12px 18px;border:0;border-radius:999px;background:#22c55e;font-weight:800;cursor:pointer}
 </style></head><body>
-<header><b>🤖 BOT V7.9</b><span id="status">● Menyambung ke DB...</span></header>
+<header><b>🤖 BOT V7.10</b><span id="status">● Menyambung ke DB...</span></header>
 <div class="topbar"><button onclick="copySemua()">📋 COPY SEMUA CHAT + DEBUG</button></div>
 <div id="chat"></div>
 <div class="input"><input id="inp" placeholder="Ketik..." onkeydown="if(event.key==='Enter')send()"><button onclick="send()">Kirim</button></div>
@@ -44,11 +44,35 @@ const kontrol=k=>(DB.aturan_kontrol||[]).find(x=>x.kunci===k)?.nilai;
 
 function kataDikenal(){
   let s=new Set();
-  ['kata_lexicon','lexicon_darurat','lexicon_serius','lexicon_butuh','modifiers'].forEach(t=>{
+  ['kata_lexicon','lexicon_darurat','lexicon_serius','lexicon_butuh'].forEach(t=>{
     (DB[t]||[]).forEach(r=>{if(r.kata)String(r.kata).toLowerCase().split(' ').forEach(w=>s.add(w))});
   });
   (DB.frasa_lexicon||[]).forEach(r=>{if(r.frasa)String(r.frasa).toLowerCase().split(' ').forEach(w=>s.add(w))});
+  (DB.modifiers||[]).filter(m=>!String(m.efek||'').startsWith('imbuhan'))
+    .forEach(r=>{if(r.kata)String(r.kata).toLowerCase().split(' ').forEach(w=>s.add(w))});
   return s;
+}
+
+// lepas imbuhan menurut modifiers, kembalikan calon kata dasar
+function calonDasar(kata){
+  let awal=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_awal').map(m=>m.kata)
+    .sort((a,b)=>b.length-a.length);
+  let akhir=(DB.modifiers||[]).filter(m=>m.efek==='imbuhan_akhir').map(m=>m.kata)
+    .sort((a,b)=>b.length-a.length);
+  let hasil=new Set();
+  let lapis=[kata];
+  // lepas akhir dulu, lalu awal, lalu akhir lagi (kepala-ku, ter-ingat, me-mikir-kan)
+  for(let putaran=0;putaran<3;putaran++){
+    let baru=[];
+    lapis.forEach(w=>{
+      akhir.forEach(a=>{if(w.length>a.length+2&&w.endsWith(a))baru.push(w.slice(0,-a.length))});
+      awal.forEach(a=>{if(w.length>a.length+2&&w.startsWith(a))baru.push(w.slice(a.length))});
+    });
+    baru.forEach(w=>hasil.add(w));
+    lapis=baru;
+    if(!lapis.length)break;
+  }
+  return [...hasil];
 }
 
 function pecah(teks){
@@ -58,21 +82,30 @@ function pecah(teks){
     .filter(f=>sisa.includes(' '+String(f.frasa).toLowerCase()+' '));
   frasa.forEach(f=>sisa=sisa.replaceAll(' '+String(f.frasa).toLowerCase()+' ',' '));
   let kataMentah=(DB.kata_lexicon||[]).filter(k=>k.kata&&sisa.includes(' '+String(k.kata).toLowerCase()+' '));
+  let darurat=(DB.lexicon_darurat||[]).filter(k=>k.kata&&t.includes(String(k.kata).toLowerCase()));
+  let efek=(DB.modifiers||[]).filter(m=>m.kata&&!String(m.efek||'').startsWith('imbuhan')&&t.includes(String(m.kata).toLowerCase()));
+
+  let dikenal=kataDikenal();
+  let token=t.trim().split(' ').filter(Boolean);
+  let belumAda=[],imbuhan=[];
+  [...new Set(token.filter(w=>!dikenal.has(w)))].forEach(w=>{
+    let dasar=calonDasar(w).find(d=>dikenal.has(d));
+    if(dasar){
+      imbuhan.push({kata:w,dasar});
+      // kata dasarnya ikut dipakai logika
+      (DB.kata_lexicon||[]).filter(k=>sama(k.kata,dasar)).forEach(k=>kataMentah.push(k));
+    }else{
+      belumAda.push(w);
+    }
+  });
+
   let perKata={};
   kataMentah.forEach(k=>{
     let key=String(k.kata).toLowerCase();
     if(!perKata[key]||(k.score||0)>(perKata[key].score||0))perKata[key]=k;
   });
   let kata=Object.values(perKata);
-  let darurat=(DB.lexicon_darurat||[]).filter(k=>k.kata&&t.includes(String(k.kata).toLowerCase()));
-  let efek=(DB.modifiers||[]).filter(m=>m.kata&&t.includes(String(m.kata).toLowerCase()));
-
-  // kata yang tidak ditemukan di tabel lexicon mana pun
-  let dikenal=kataDikenal();
-  let token=t.trim().split(' ').filter(Boolean);
-  let belumAda=[...new Set(token.filter(w=>!dikenal.has(w)))];
-
-  return{t,frasa,kata,kataMentah,darurat,efek,belumAda,
+  return{t,frasa,kata,kataMentah,darurat,efek,belumAda,imbuhan,
          semua:[...frasa,...kata],semuaMentah:[...frasa,...kataMentah]};
 }
 
@@ -100,7 +133,7 @@ function rekomendasiUntuk(kegiatan,waktu){
 
 function jawab(teksUser){
   let p=pecah(teksUser);
-  let debug=`FRASA: ${JSON.stringify(p.frasa)}\nKATA_MENTAH: ${JSON.stringify(p.kataMentah)}\nKATA_DIPAKAI: ${JSON.stringify(p.kata)}\nDARURAT: ${JSON.stringify(p.darurat)}\nEFEK: ${JSON.stringify(p.efek)}\nBELUM_ADA: ${JSON.stringify(p.belumAda)}`;
+  let debug=`FRASA: ${JSON.stringify(p.frasa)}\nKATA_MENTAH: ${JSON.stringify(p.kataMentah)}\nKATA_DIPAKAI: ${JSON.stringify(p.kata)}\nDARURAT: ${JSON.stringify(p.darurat)}\nEFEK: ${JSON.stringify(p.efek)}\nIMBUHAN: ${JSON.stringify(p.imbuhan)}\nBELUM_ADA: ${JSON.stringify(p.belumAda)}`;
   let laporan=p.belumAda.length
     ? `\n\n⚠️ Kata/frasa ini belum ada di databaseku: ${p.belumAda.join(', ')}. Tolong ditambal ya, biar aku ngerti.`
     : '';
@@ -160,7 +193,7 @@ function send(){
     history.push('BOT: '+r.teks);history.push('DEBUG: '+r.debug);},250);
 }
 function copySemua(){
-  navigator.clipboard?.writeText('=== BOT V7.9 DB V3 ===\n\n'+history.join('\n\n'))
+  navigator.clipboard?.writeText('=== BOT V7.10 DB V3 ===\n\n'+history.join('\n\n'))
     .then(()=>alert('Tersalin, debug ikut ✅'));
 }
 </script></body></html>

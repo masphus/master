@@ -46,7 +46,7 @@ background:#000;color:#ffd75e;padding:6px 16px;border-radius:20px;
 font-size:12px;white-space:nowrap;border:1px solid #c99700}
 .form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 label{font-size:12px;color:#3d2700}
-input{width:100%;padding:11px;margin-top:6px;border:1px solid #d9b45c;
+input,select{width:100%;padding:11px;margin-top:6px;border:1px solid #d9b45c;
 border-radius:12px;font-size:14px;background:#fff}
 button{width:100%;padding:14px;margin-top:12px;border:1.5px solid #c99700;border-radius:14px;
 background:linear-gradient(180deg,#2b2b2b,#000);color:#ffd75e;
@@ -152,6 +152,35 @@ transform:rotate(25deg)}
 100%{opacity:0;left:130%;top:40%}}
 .menu b{font-size:12px;display:block;line-height:1.25;word-break:break-word}
 .menu small{font-size:10.5px;color:#8a6a20;line-height:1.3;display:block;margin-top:2px}
+.arahGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:10px 0}
+.arahGrid button{margin:0;padding:11px 2px;font-size:12px;letter-spacing:0;
+background:linear-gradient(180deg,#fffdf6,#f3e3b3);color:#6b4e00}
+.arahGrid button.baik{background:linear-gradient(180deg,#1fa855,#128c4a);color:#fff}
+.arahGrid button.buruk{background:linear-gradient(180deg,#c0392b,#922b21);color:#fff}
+.arahGrid .tengah{display:grid;place-items:center;font-size:20px}
+.kompasHP{text-align:center;background:#000;color:#ffd75e;border:1.5px solid #c99700;
+border-radius:14px;padding:12px;margin-top:10px}
+.kompasHP .derajat{font-size:30px}
+.tipeGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:10px 0}
+.tipeGrid button{margin:0;padding:10px 2px;font-size:12px;letter-spacing:0;
+background:linear-gradient(180deg,#fffdf6,#f3e3b3);color:#6b4e00}
+.tipeGrid button.aktif{background:#000;color:#ffd75e}
+.bingkaiDenah{position:relative;border:2.5px solid #6b4e00;border-radius:10px;
+overflow:hidden;background:#fffdf6}
+.denah{display:grid;grid-template-columns:repeat(3,1fr)}
+.ruang{min-height:64px;border:1px solid #d9b45c;display:grid;place-items:center;
+text-align:center;font-size:11px;padding:4px;background:#fffaf0;cursor:pointer}
+.ruang.pintu{background:#ffe9a8;font-weight:bold}
+.ruang.dipilih{background:#000;color:#ffd75e;outline:3px solid #c99700;outline-offset:-3px}
+.kompasDenah{position:absolute;left:50%;top:50%;width:74px;height:74px;
+transform:translate(-50%,-50%);border-radius:50%;background:rgba(0,0,0,.85);
+border:2px solid #c99700;color:#ffd75e;display:grid;place-items:center;
+font-size:10px;pointer-events:none}
+.jarumDenah{position:absolute;left:50%;top:50%;width:8px;height:58px;
+transform:translate(-50%,-50%) rotate(0deg);transition:transform 1s ease;
+clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);
+background:linear-gradient(180deg,#d42a1e 0 50%,#ffd75e 50% 100%)}
+.kompasDenah span{position:absolute;top:3px;font-weight:bold}
 .petuah{text-align:center;background:linear-gradient(180deg,#111,#000);
 color:#ffd75e;border:1.5px solid #c99700;border-radius:18px;
 padding:14px 0 10px;margin:16px 0 6px;overflow:hidden}
@@ -202,6 +231,11 @@ border:2px solid #c99700;margin:-26px auto 0;background:#000}
 <div><label>📅 Tanggal Lahir</label><input type="date" id="tgl"></div>
 <div><label>🕐 Jam Lahir</label><input type="time" id="jam" value="21:30"></div>
 </div>
+<div style="margin-top:10px"><label>👤 Jenis Kelamin</label>
+<select id="jenis">
+<option value="L">Laki-laki</option>
+<option value="P">Perempuan</option>
+</select></div>
 <div class="tombol2" id="tombol2">
 <button class="reset" onclick="resetForm()">↺ Reset</button>
 <button onclick="hitung()">✦ Tampilkan ›</button>
@@ -491,12 +525,253 @@ const menuNama=[["watak.jpg","Watak Manusia","Kenali karaktermu","watak"],
 ["watak.jpg","Karier","Pekerjaan yang cocok","karier"],
 ["teman.jpg","Cinta","Caramu mencintai","cinta"],
 ["aura.jpg","Kesehatan","Yang perlu dijaga","sehat"],
-["paham.jpg","Keberuntungan","Warna, angka, arah","untung"]];
+["paham.jpg","Keberuntungan","Warna, angka, arah","untung"],
+["kompas.jpg","Feng Shui","Diri & rumahmu","fengshui"]];
 document.getElementById('menu').innerHTML=menuNama.map((n,i)=>
 `<div onclick="bukaMenu(${i})"><span class="bingkaiIkon"><img class="ikon ${n[0]==='paham.jpg'?'cermin':''}" style="animation-delay:-${(i*0.7).toFixed(2)}s" src="${n[0]}"></span><span><b>${n[1]}</b><small>${n[2]}</small></span></div>`).join('');
 
 let jatiTerakhir=null, unsurJati=null, wetonTerakhir=null, ringkasan="";
 let lahir=null;
+
+// Feng shui: angka Kua dan arah baik buruknya
+const arahBaik={
+1:[["Tenggara","Rezeki & kemakmuran"],["Timur","Kesehatan"],["Selatan","Cinta & hubungan"],["Utara","Ketenangan & arah diri"]],
+2:[["Timur Laut","Rezeki & kemakmuran"],["Barat","Kesehatan"],["Barat Laut","Cinta & hubungan"],["Barat Daya","Ketenangan & arah diri"]],
+3:[["Selatan","Rezeki & kemakmuran"],["Utara","Kesehatan"],["Tenggara","Cinta & hubungan"],["Timur","Ketenangan & arah diri"]],
+4:[["Utara","Rezeki & kemakmuran"],["Selatan","Kesehatan"],["Timur","Cinta & hubungan"],["Tenggara","Ketenangan & arah diri"]],
+6:[["Barat","Rezeki & kemakmuran"],["Timur Laut","Kesehatan"],["Barat Daya","Cinta & hubungan"],["Barat Laut","Ketenangan & arah diri"]],
+7:[["Barat Laut","Rezeki & kemakmuran"],["Barat Daya","Kesehatan"],["Timur Laut","Cinta & hubungan"],["Barat","Ketenangan & arah diri"]],
+8:[["Barat Daya","Rezeki & kemakmuran"],["Barat Laut","Kesehatan"],["Barat","Cinta & hubungan"],["Timur Laut","Ketenangan & arah diri"]],
+9:[["Timur","Rezeki & kemakmuran"],["Tenggara","Kesehatan"],["Utara","Cinta & hubungan"],["Selatan","Ketenangan & arah diri"]]};
+const arahBuruk={
+1:[["Timur Laut","Gangguan kecil"],["Barat Daya","Masalah & gosip"],["Barat Laut","Kehilangan"],["Barat","Paling dihindari"]],
+2:[["Timur","Gangguan kecil"],["Tenggara","Masalah & gosip"],["Selatan","Kehilangan"],["Utara","Paling dihindari"]],
+3:[["Barat Daya","Gangguan kecil"],["Timur Laut","Masalah & gosip"],["Barat","Kehilangan"],["Barat Laut","Paling dihindari"]],
+4:[["Barat Laut","Gangguan kecil"],["Barat","Masalah & gosip"],["Timur Laut","Kehilangan"],["Barat Daya","Paling dihindari"]],
+6:[["Tenggara","Gangguan kecil"],["Timur","Masalah & gosip"],["Utara","Kehilangan"],["Selatan","Paling dihindari"]],
+7:[["Utara","Gangguan kecil"],["Selatan","Masalah & gosip"],["Tenggara","Kehilangan"],["Timur","Paling dihindari"]],
+8:[["Selatan","Gangguan kecil"],["Utara","Masalah & gosip"],["Timur","Kehilangan"],["Tenggara","Paling dihindari"]],
+9:[["Barat","Gangguan kecil"],["Barat Laut","Masalah & gosip"],["Barat Daya","Kehilangan"],["Timur Laut","Paling dihindari"]]};
+const maknaArah={
+"Utara":"Karier & jalan hidup","Timur Laut":"Ilmu & kebijaksanaan",
+"Timur":"Keluarga & kesehatan","Tenggara":"Rezeki & kemakmuran",
+"Selatan":"Nama baik & pengakuan","Barat Daya":"Cinta & pernikahan",
+"Barat":"Anak & kreativitas","Barat Laut":"Penolong & perjalanan"};
+function hitungKua(tahun,jenis){
+  let s=String(tahun).split('').reduce((a,c)=>a+Number(c),0);
+  while(s>9) s=String(s).split('').reduce((a,c)=>a+Number(c),0);
+  let kua;
+  if(tahun<2000) kua = jenis==='L' ? 10-s : 5+s;
+  else kua = jenis==='L' ? 9-s : 6+s;
+  while(kua>9) kua=String(kua).split('').reduce((a,c)=>a+Number(c),0);
+  if(kua===5) kua = jenis==='L' ? 2 : 8;
+  return kua;
+}
+let kuaTerakhir=null, arahRumahTerakhir=null, tipeTerakhir='36';
+let ruangDipilih=null;
+// Contoh denah umum tiap tipe, baris atas belakang, baris bawah depan
+const denahTipe={
+'36':{ket:'2 kamar tidur, 1 kamar mandi, ruang tamu gabung keluarga',
+ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Ruang Makan','Teras','Pintu Utama','Ruang Tamu']},
+'42':{ket:'2 kamar tidur, 1 kamar mandi, ruangan lebih lega dari 36',
+ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Ruang Makan','Teras','Pintu Utama','Ruang Tamu']},
+'45':{ket:'2 kamar tidur, 1 kamar mandi, dapur terpisah',
+ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Ruang Makan','Teras','Pintu Utama','Ruang Tamu']},
+'60':{ket:'3 kamar tidur, 2 kamar mandi',
+ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Teras','Pintu Utama','Ruang Tamu']},
+'70':{ket:'3 kamar tidur, 2 kamar mandi, ruang keluarga sendiri',
+ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Teras','Pintu Utama','Ruang Tamu']},
+'90':{ket:'3 kamar tidur, 2 kamar mandi, ada ruang makan',
+ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Ruang Makan','Pintu Utama','Ruang Tamu']},
+'120':{ket:'Besar, umumnya 2 lantai, ini lantai bawahnya',
+ruang:['Kamar Utama','Kamar Mandi','Dapur','Kamar 2','Ruang Keluarga','Kamar 3','Ruang Makan','Pintu Utama','Ruang Tamu']}};
+const derajatArah={"Utara":0,"Timur Laut":45,"Timur":90,"Tenggara":135,
+"Selatan":180,"Barat Daya":225,"Barat":270,"Barat Laut":315};
+function ruangAktif(){
+  try{
+    const simpan=JSON.parse(
+      localStorage.getItem('denah'+tipeTerakhir)||'null');
+    if(Array.isArray(simpan)&&simpan.length===9) return simpan;
+  }catch(e){}
+  return denahTipe[tipeTerakhir].ruang.slice();
+}
+function klikRuang(i){
+  if(ruangDipilih===null){
+    ruangDipilih=i;
+    gambarDenah();
+    return;
+  }
+  if(ruangDipilih===i){
+    ruangDipilih=null;
+    gambarDenah();
+    return;
+  }
+  const ruang=ruangAktif();
+  const tukar=ruang[ruangDipilih];
+  ruang[ruangDipilih]=ruang[i];
+  ruang[i]=tukar;
+  localStorage.setItem('denah'+tipeTerakhir,JSON.stringify(ruang));
+  ruangDipilih=null;
+  gambarDenah();
+}
+function resetDenah(){
+  localStorage.removeItem('denah'+tipeTerakhir);
+  ruangDipilih=null;
+  gambarDenah();
+}
+function sektorRuang(i,arahHadap){
+  const kanan=(i%3)-1, belakang=1-Math.floor(i/3);
+  if(kanan===0&&belakang===0) return null;
+  const depan=-belakang;
+  let sudut=derajatArah[arahHadap]
+    +Math.atan2(kanan,depan)*180/Math.PI;
+  sudut=((sudut%360)+360)%360;
+  return namaArah[Math.round(sudut/45)%8];
+}
+function gambarDenah(){
+  const wadah=document.getElementById('wadahDenah');
+  if(!wadah) return;
+  const tipe=denahTipe[tipeTerakhir];
+  const ruang=ruangAktif();
+  const putar=arahRumahTerakhir?-derajatArah[arahRumahTerakhir]:0;
+  wadah.innerHTML=
+   `<p><b>Type ${tipeTerakhir}</b>, ${tipe.ket}.<br>
+   <small>Denah contoh umum, bawah ini sisi depan rumah.
+   Letaknya beda dengan rumahmu? Ketuk ruangan yang mau dipindah,
+   lalu ketuk ruangan tujuannya, keduanya bertukar tempat.</small></p>
+   <div class="bingkaiDenah"><div class="denah">`+
+   ruang.map((r,i)=>
+     `<div class="ruang ${r==='Pintu Utama'?'pintu':''} ${i===ruangDipilih?'dipilih':''}" onclick="klikRuang(${i})">${r}</div>`).join('')+
+   `</div><div class="kompasDenah"><span>U</span>
+   <div class="jarumDenah" style="transform:translate(-50%,-50%) rotate(${putar}deg)"></div>
+   </div></div>
+   <button class="reset" onclick="resetDenah()">↺ Kembalikan Denah Contoh</button>
+   <p id="hasilDenah"></p>`;
+  document.querySelectorAll('.tipeGrid button').forEach(b=>
+    b.classList.toggle('aktif',b.textContent==='Type '+tipeTerakhir));
+  nilaiDenah();
+}
+function pilihTipe(t){
+  tipeTerakhir=t;
+  ruangDipilih=null;
+  gambarDenah();
+}
+function nilaiDenah(){
+  const el=document.getElementById('hasilDenah');
+  if(!el) return;
+  if(!arahRumahTerakhir){
+    el.innerHTML='Pilih dulu arah hadap rumah di tombol hijau merah atau kompas HP di atas, nanti denah ini dinilai.';
+    return;
+  }
+  const ruang=ruangAktif();
+  const penting=['Pintu Utama','Kamar Utama','Dapur'];
+  el.innerHTML='<b>Penilaian denah</b> menghadap '+arahRumahTerakhir+':<br>'+
+   penting.map(nama=>{
+     const i=ruang.indexOf(nama);
+     const sektor=sektorRuang(i,arahRumahTerakhir);
+     if(!sektor) return nama+' di tengah rumah: netral';
+     const baik=arahBaik[kuaTerakhir].some(x=>x[0]===sektor);
+     return nama+' di sektor '+sektor+' ('+maknaArah[sektor]+'): '+
+       (baik?'<b>baik</b> buatmu':'<b>kurang baik</b> buatmu');
+   }).join('<br>');
+}
+function panelFengShui(){
+  const kua=hitungKua(lahir.yy,lahir.jenis);
+  kuaTerakhir=kua;
+  const kelompok=[1,3,4,9].includes(kua)?"Timur":"Barat";
+  const urutan=["Barat Laut","Utara","Timur Laut","Barat",null,"Timur","Barat Daya","Selatan","Tenggara"];
+  const panel=document.getElementById('panel');
+  panel.innerHTML=`<div class="kartu"><h3>Feng Shui</h3>
+  <p>Angka Kua-mu <b>${kua}</b>, kelompok <b>${kelompok}</b>.</p>
+  <p id="isiKua">Mengambil keterangan...</p>
+  <p><b>Arah baikmu:</b><br>${arahBaik[kua].map(a=>a[0]+" : "+a[1]).join('<br>')}</p>
+  <p><b>Arah yang dihindari:</b><br>${arahBuruk[kua].map(a=>a[0]+" : "+a[1]).join('<br>')}</p>
+  <p><b>Rumahmu menghadap ke mana?</b><br>
+  <small>Berdiri di pintu depan, hadap keluar, itu arahnya. Hijau baik buatmu, merah hindari. Atau pakai kompas HP biar pasti:</small></p>
+  <button onclick="mulaiKompas()">🧭 Pakai Kompas HP</button>
+  <div class="kompasHP" id="kotakKompas" style="display:none">
+  <div class="derajat" id="derajatKompas">--°</div>
+  <div id="arahKompas">Memutar HP pelan-pelan...</div>
+  <button class="wa" onclick="pakaiArahKompas()">Pakai Arah Ini</button>
+  </div>
+  <div class="arahGrid">${urutan.map(a=>{
+    if(!a) return `<span class="tengah">🧭</span>`;
+    const baik=arahBaik[kua].some(x=>x[0]===a);
+    return `<button class="${baik?'baik':'buruk'}" onclick="nilaiRumah('${a}')">${a}</button>`;
+  }).join('')}</div>
+  <p id="hasilRumah"></p>
+  <p><b>Tipe rumahmu yang mana?</b></p>
+  <div class="tipeGrid">${Object.keys(denahTipe).map(t=>
+    `<button onclick="pilihTipe('${t}')">Type ${t}</button>`).join('')}</div>
+  <div id="wadahDenah"></div>
+  </div>`;
+  ambilKamus("fengshui",String(kua)).then(isi=>{
+    document.getElementById("isiKua").textContent=isi;
+  });
+  gambarDenah();
+  panel.scrollIntoView({behavior:'smooth'});
+}
+function nilaiRumah(arah){
+  arahRumahTerakhir=arah;
+  const kua=kuaTerakhir;
+  const baik=arahBaik[kua].find(x=>x[0]===arah);
+  const buruk=arahBuruk[kua].find(x=>x[0]===arah);
+  document.getElementById('hasilRumah').innerHTML=
+    "Rumah menghadap <b>"+arah+"</b>, sektor "+maknaArah[arah]+".<br>"+
+    (baik
+      ? "Buat Kua "+kua+" ini arah <b>baik</b>: "+baik[1]+". Pintu dan kamar utama bagus menghadap sini, meja kerja dan tempat tidur arahkan kepala ke sini."
+      : "Buat Kua "+kua+" ini arah <b>kurang baik</b>: "+buruk[1]+". Tidak usah pindah rumah, cukup kamar utama dan meja kerja jangan menghadap sini, arahkan ke salah satu arah baikmu.");
+  gambarDenah();
+}
+// Kompas HP: sensor arah, perlu izin di iPhone
+let arahKompasTerakhir=null, kompasJalan=false;
+const namaArah=["Utara","Timur Laut","Timur","Tenggara","Selatan","Barat Daya","Barat","Barat Laut"];
+function tanganiOrientasi(e){
+  let derajat=null;
+  if(typeof e.webkitCompassHeading==='number'){
+    derajat=e.webkitCompassHeading;
+  }else if(e.alpha!==null){
+    derajat=(360-e.alpha)%360;
+  }
+  if(derajat===null) return;
+  const arah=namaArah[Math.round(derajat/45)%8];
+  arahKompasTerakhir=arah;
+  const dEl=document.getElementById('derajatKompas');
+  const aEl=document.getElementById('arahKompas');
+  if(dEl) dEl.textContent=Math.round(derajat)+'°';
+  if(aEl) aEl.textContent='Menghadap '+arah;
+}
+async function mulaiKompas(){
+  const kotak=document.getElementById('kotakKompas');
+  kotak.style.display='block';
+  if(kompasJalan) return;
+  try{
+    if(typeof DeviceOrientationEvent!=='undefined'
+      && typeof DeviceOrientationEvent.requestPermission==='function'){
+      const izin=await DeviceOrientationEvent.requestPermission();
+      if(izin!=='granted'){
+        document.getElementById('arahKompas').textContent=
+          'Izin kompas ditolak, pakai tombol arah di bawah saja.';
+        return;
+      }
+    }
+    addEventListener('deviceorientationabsolute',tanganiOrientasi);
+    addEventListener('deviceorientation',tanganiOrientasi);
+    kompasJalan=true;
+  }catch(err){
+    document.getElementById('arahKompas').textContent=
+      'Kompas HP tidak bisa dipakai di browser ini, pakai tombol arah di bawah saja.';
+  }
+}
+function pakaiArahKompas(){
+  if(!arahKompasTerakhir){
+    alert('Kompasnya belum membaca arah, putar HP pelan-pelan dulu');
+    return;
+  }
+  nilaiRumah(arahKompasTerakhir);
+  document.getElementById('hasilRumah')
+    .scrollIntoView({behavior:'smooth'});
+}
 
 async function resetForm(){
   const nama=localStorage.getItem('namaKompas');
@@ -645,6 +920,7 @@ function bukaMenu(i){
     tampilPanel(menuNama[i][1],"Isi tanggal lahir dulu, tekan Tampilkan, baru bisa dibaca.");
     return;
   }
+  if(i===11){panelFengShui();return;}
   if(i===2){
     const panel=document.getElementById('panel');
     panel.innerHTML=`<div class="kartu"><h3>Teman Jiwa</h3>
@@ -712,8 +988,10 @@ function hitung(){
  const v=document.getElementById('tgl').value;
  if(!v){alert('Isi tanggal lahir dulu');return;}
  const jamTxt=document.getElementById('jam').value||"21:30";
+ const jenis=document.getElementById('jenis').value;
  localStorage.setItem('tglKompas',v);
  localStorage.setItem('jamKompas',jamTxt);
+ localStorage.setItem('jenisKompas',jenis);
  const [y,m,d]=v.split('-').map(Number);
  const jam=Number(jamTxt.split(':')[0]);
  let yy=y;if(m<2||(m==2&&d<4))yy--;
@@ -742,7 +1020,7 @@ function hitung(){
  const weton=hari[h]+" "+pasaran[p];
  const jati=batang[bH];
  jatiTerakhir=jati[0]; unsurJati=jati[1]; wetonTerakhir=weton;
- lahir={y:y,m:m,d:d,shio:cabang[cT][0],shioJam:cabang[cJ][0]};
+ lahir={y:y,m:m,d:d,yy:yy,jenis:jenis,shio:cabang[cT][0],shioJam:cabang[cJ][0]};
  const nama=localStorage.getItem('namaKompas');
  ringkasan="✦ Kompas Kelahiran ✦\n"+(nama?nama+"\n":"")+
    "Weton: "+weton+"\nJati Diri: "+jati[0]+
@@ -790,6 +1068,8 @@ function hitung(){
 cekMundur();
 const tglSimpan=localStorage.getItem('tglKompas');
 const jamSimpan=localStorage.getItem('jamKompas');
+const jenisSimpan=localStorage.getItem('jenisKompas');
+if(jenisSimpan) document.getElementById('jenis').value=jenisSimpan;
 if(tglSimpan){
   document.getElementById('tgl').value=tglSimpan;
   if(jamSimpan) document.getElementById('jam').value=jamSimpan;

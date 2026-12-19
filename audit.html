@@ -62,23 +62,20 @@ td.ro{color:var(--mut);white-space:nowrap;padding:10px 8px}
 </div>
 <div class="layout">
 <div id="sidebar"></div>
-<div id="main"><p style="color:#94a3b8">Tekan RUN, nanti SEMUA tabel keluar otomatis dari information_schema. Klik salah satu buat lihat struktur dan isinya.</p></div>
+<div id="main"><p style="color:#94a3b8">Tekan RUN, nanti SEMUA tabel keluar otomatis. Klik salah satu buat lihat struktur dan isinya.</p></div>
 </div>
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 const H={'apikey':KEY,'Content-Type':'application/json'};
-let SPEC=null, STRUKTUR={}, RPC={}, TABELS=[], AKTIF=null, ROWS=[], HALAMAN=0, TOTAL_ROW=0;
+let SPEC=null, STRUKTUR={}, RPC={}, TABELS=[], AKTIF=null, ROWS=[], HALAMAN=0;
 const PER_HALAMAN=100;
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-
-// === FIX UTAMA: RUN baca information_schema via RPC, bukan PostgREST ===
 async function runSekali(){
   let main=document.getElementById('main');
   main.innerHTML='<p>⏳ Baca peta database dari information_schema...</p>';
   document.getElementById('btn').disabled=true;
   try{
-    // 1. Coba jalur baru: tembus RLS
     let r=await fetch(URL+'/rest/v1/rpc/admin_list_all',{method:'POST',headers:H,body:'{}'});
     let data=await r.json();
     if(!r.ok) throw new Error(JSON.stringify(data).slice(0,300));
@@ -91,8 +88,7 @@ async function runSekali(){
     TABELS.sort();
     main.innerHTML='<p class="ok">✅ '+TABELS.length+' tabel ketemu via information_schema (tembus RLS). Klik nama tabelnya di kiri.</p>';
   }catch(e){
-    // 2. Fallback ke cara lama kalau fungsi belum dipasang
-    main.innerHTML='<p class="warn">⚠️ Jalur baru gagal ('+esc(e.message)+'), fallback ke cara lama. Pasang 3 fungsi SQL di atas dulu ya.</p>';
+    main.innerHTML='<p class="warn">⚠️ Jalur baru gagal ('+esc(e.message)+'), fallback ke cara lama. Pasang 3 fungsi SQL dulu ya.</p>';
     try{
       let r=await fetch(URL+'/rest/v1/',{headers:H});
       SPEC=await r.json();
@@ -103,10 +99,9 @@ async function runSekali(){
         STRUKTUR[nama]=Object.entries(def.properties).map(([kolom,info])=>({kolom,tipe:info.format||info.type||'',wajib:(def.required||[]).includes(kolom),kunci:String(info.description||'').includes('<pk/>'),keterangan:''}));
       });
       TABELS=Object.keys(STRUKTUR).sort();
-      main.innerHTML+='<p class="ok">✅ '+TABELS.length+' tabel ketemu via cara lama (bisa ke-filter RLS).</p>';
+      main.innerHTML+='<p class="ok">✅ '+TABELS.length+' tabel ketemu via cara lama.</p>';
     }catch(e2){ main.innerHTML+='<p class="err">Gagal total: '+esc(e2.message)+'</p>'; }
   }
-  // List RPC buat menu
   try{
     let r=await fetch(URL+'/rest/v1/',{headers:H}); let s=await r.json();
     RPC={};
@@ -172,24 +167,15 @@ async function jalankanRpc(nama){
   alert((await r.text()).slice(0,500)); runSekali();
 }
 window.jalankanRpc=jalankanRpc;
-
-// === FIX: Ambil isi via admin_fetch_table, tembus RLS ===
 async function pilihTabel(t){
   AKTIF=t; HALAMAN=0; renderSidebar(); renderMenu();
   let main=document.getElementById('main');
   main.innerHTML='<p>⏳ Ambil isi '+esc(t)+'...</p>';
-  ROWS=[]; TOTAL_ROW=0;
-  try{
-    let rc=await fetch(URL+'/rest/v1/rpc/admin_count_table',{method:'POST',headers:H,body:JSON.stringify({p_table:t})});
-    TOTAL_ROW=await rc.json();
-    if(typeof TOTAL_ROW!=='number') TOTAL_ROW=0;
-  }catch(e){}
-  let offset=0;
+  ROWS=[]; let offset=0;
   while(true){
     let r=await fetch(URL+'/rest/v1/rpc/admin_fetch_table',{method:'POST',headers:H,body:JSON.stringify({p_table:t,p_limit:1000,p_offset:offset})});
     let data=await r.json().catch(()=>null);
     if(!r.ok || !Array.isArray(data)){
-      // fallback ke cara lama
       let r2=await fetch(URL+'/rest/v1/'+encodeURIComponent(t)+'?select=*&limit=1000&offset='+offset,{headers:H});
       let d2=await r2.json().catch(()=>null);
       if(!r2.ok || !Array.isArray(d2)){ main.innerHTML='<p class="err">Gagal ambil '+esc(t)+'</p>'; return; }
@@ -200,7 +186,6 @@ async function pilihTabel(t){
     if(data.length<1000) break;
     offset+=1000; if(offset>20000) break;
   }
-  if(TOTAL_ROW && ROWS.length!==TOTAL_ROW) TOTAL_ROW=ROWS.length;
   renderMain();
 }
 window.pilihTabel=pilihTabel;
@@ -265,7 +250,6 @@ function renderMain(){
   <div class="card"><h3>📦 ${esc(t)} <span class="ok">- ${rows.length} row · ${koloms.length} kolom</span></h3>${audit(koloms,rows)}</div>
   <div class="card"><h3>🧱 Struktur</h3>${struktur}</div>
   <div class="card"><h3>📄 Isi</h3>
-    <button class="btn-copy" onclick="copyTabel(this)">📋 COPY TABEL INI: ${esc(t)} (struktur + ${rows.length} row)</button>
     <div style="margin-bottom:10px">
       <button class="mini" ${HALAMAN===0?'disabled':''} onclick="HALAMAN--;renderMain()">◀</button>
       <span style="font-size:13px">Halaman ${HALAMAN+1} / ${totalHal}</span>
@@ -312,7 +296,7 @@ document.getElementById('cari').addEventListener('input',e=>{
   let hasil=[];
   ROWS.forEach(row=>{ let kena=Object.entries(row).filter(([,v])=>String(v??'').toLowerCase().includes(q)); if(kena.length) hasil.push(kena.map(([k,v])=>k+'='+v).join(' · ')); });
   let div=document.createElement('div'); div.id='hasilCari'; div.className='card'; div.style.border='2px solid #2563eb';
-  div.innerHTML=`<h3>🔍 "${esc(q)}" di ${esc(AKTIF)} - ${hasil.length} ketemu</h3><pre>${esc(hasil.slice(0,100).join('\n'))}</pre>`;
+  div.innerHTML=`<h3>🔍 "${esc(q)}" di ${esc(AKITF)} - ${hasil.length} ketemu</h3><pre>${esc(hasil.slice(0,100).join('\n'))}</pre>`;
   document.getElementById('main').prepend(div);
 });
 </script>

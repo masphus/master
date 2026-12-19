@@ -33,12 +33,7 @@ textarea{flex:1;padding:12px;border-radius:12px;border:1px solid #334155;backgro
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = {'apikey': SUPABASE_ANON_KEY, 'Content-Type':'application/json'};
-// Tetap load 18, tapi yang dipakai buat JAWAB cuma 2: kata_lexicon + frasa_lexicon
-let DB = {
-  frasa_lexicon:[], kata_lexicon:[], lexicon_darurat:[], lexicon_serius:[], lexicon_butuh:[], modifiers:[],
-  rekomendasi:[], pola_rakit:[], pola_umpan_balik:[], pola_penutup:[], aturan_kontrol:[], aturan_sifat:[],
-  nomor_darurat:[], alergi:[], obat:[], interaksi_obat:[], langkah:[], kode_langkah:[]
-};
+let DB = { frasa_lexicon:[], kata_lexicon:[], lexicon_darurat:[], lexicon_serius:[], lexicon_butuh:[], modifiers:[], rekomendasi:[], pola_rakit:[], pola_umpan_balik:[], pola_penutup:[], aturan_kontrol:[], aturan_sifat:[], nomor_darurat:[], alergi:[], obat:[], interaksi_obat:[], langkah:[], kode_langkah:[] };
 let history=[], debugLog=[], dbLoaded=false;
 const chatEl=document.getElementById('chat'), debugEl=document.getElementById('debug'), inp=document.getElementById('inp'), statusEl=document.getElementById('status');
 function addMsg(t,w){ const d=document.createElement('div'); d.className='msg '+w; d.textContent=t; chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight; history.push((w==='me'?'KAMU: ':'BOT: ')+t); }
@@ -49,114 +44,82 @@ function rowText(r){ return Object.values(r||{}).map(v=>String(v||'')).join(' ')
 function setStatus(teks, ok){ statusEl.textContent=teks; statusEl.className = ok===true ? 'ok' : ok===false ? 'err' : ''; statusEl.id='status'; }
 function autoGrow(){ inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight, 110)+'px'; }
 inp.addEventListener('input', autoGrow);
-function isAturan(row){
-  let t = norm(rowText(row));
-  if(t.includes('hardcore')) return true;
-  if(t.includes('jangan diacak')) return true;
-  if(t.includes('aturan rakit')) return true;
-  if(t.includes('aturan kontrol')) return true;
-  return false;
-}
-function scoreDB(row){
-  let v = row.score ?? row.skor ?? row.bobot ?? row.prioritas ?? row.nilai ?? row.weight ?? 50;
-  let n = Number(String(v).replace(/[^0-9.-]/g,''));
-  if(isNaN(n)) return 50;
-  return n;
-}
-function sapaanWaktu(){
-  let jam=new Date().getHours();
-  if(jam>=5 && jam<11) return 'selamat pagi';
-  if(jam>=11 && jam<15) return 'selamat siang';
-  if(jam>=15 && jam<18) return 'selamat sore';
-  return 'selamat malam';
-}
-// AMBIL LEXICON: cuma kata + frasa
-function ambilLexicon(namaTabel){
-  return (DB[namaTabel]||[]).map(r=>{
-    let kata = norm(r.kata || r.frasa || r.lexicon || r.istilah || '');
-    let arti = String(r.arti || r.makna || r.keterangan || r.deskripsi || r.jawaban || r.teks || '').trim();
-    return { kata, raw: r, score: scoreDB(r), arti, kategori: norm(r.kategori||r.jenis||'') };
+function isAturan(row){ let t=norm(rowText(row)); return t.includes('hardcore')||t.includes('jangan diacak')||t.includes('aturan rakit'); }
+function scoreDB(row){ let v=row.score??row.skor??row.bobot??row.prioritas??row.nilai??row.weight??50; let n=Number(String(v).replace(/[^0-9.-]/g,'')); return isNaN(n)?50:n; }
+function sapaanWaktu(){ let j=new Date().getHours(); if(j>=5&&j<11) return 'selamat pagi'; if(j>=11&&j<15) return 'selamat siang'; if(j>=15&&j<18) return 'selamat sore'; return 'selamat malam'; }
+function ambilLexicon(nama){
+  return (DB[nama]||[]).map(r=>{
+    let kata=norm(r.kata||r.frasa||r.lexicon||r.istilah||'');
+    let arti=String(r.arti||r.makna||r.keterangan||r.deskripsi||'').trim();
+    return {kata, raw:r, score:scoreDB(r), arti};
   }).filter(x=>x.kata && !isAturan(x.raw));
 }
-// Cari kata/frasa di 2 tabel lexicon doang
-function cariLexicon(n){
-  let hasil=[];
-  let kataList = ambilLexicon('kata_lexicon');
-  let frasaList = ambilLexicon('frasa_lexicon');
-  // 1. Frasa dulu (yang ada spasi), biar "perut lapar" ke-detect sebagai 1 frasa, bukan 2 kata pisah
-  frasaList.forEach(item=>{
-    if(item.kata.includes(' ') && n.includes(item.kata)) hasil.push({...item, asal:'frasa_lexicon', jenis:'frasa'});
-  });
-  // 2. Kata tunggal
-  let kataInput = tokens(n);
-  kataList.forEach(item=>{
-    if(!item.kata.includes(' ') && kataInput.includes(item.kata)){
-      // jangan duplikat kalau udah ke-cover frasa yang sama persis
-      if(!hasil.some(h=>h.kata===item.kata)) hasil.push({...item, asal:'kata_lexicon', jenis:'kata'});
-    }
-  });
-  hasil.sort((a,b)=>b.score-a.score);
-  return hasil;
-}
 async function loadDB(){
-  let logs=['LOAD: '+SUPABASE_URL+' | ATURAN BARU: jawab HANYA dari kata_lexicon + frasa_lexicon'];
-  let gagal=0, sukses=0;
+  let logs=['LOAD: '+SUPABASE_URL+' | ATURAN: jawab HANYA dari kata_lexicon + frasa_lexicon, pakai KATA bukan ARTI'];
+  let gagal=0,sukses=0;
   for(let t of Object.keys(DB)){
-    try{
-      const res=await fetch(SUPABASE_URL+'/rest/v1/'+t+'?select=*', {headers:H});
-      if(!res.ok) throw new Error('HTTP '+res.status);
-      DB[t]=await res.json(); logs.push('OK '+t+' = '+DB[t].length); sukses++;
-    }catch(e){ logs.push('GAGAL '+t+' : '+e.message); DB[t]=[]; gagal++; }
+    try{ const res=await fetch(SUPABASE_URL+'/rest/v1/'+t+'?select=*',{headers:H}); if(!res.ok) throw new Error('HTTP '+res.status); DB[t]=await res.json(); logs.push('OK '+t+' = '+DB[t].length); sukses++; }
+    catch(e){ logs.push('GAGAL '+t+' : '+e.message); DB[t]=[]; gagal++; }
   }
-  logs.push('LEXICON YANG DIPAKAI BUAT JAWAB: kata='+DB.kata_lexicon.length+' frasa='+DB.frasa_lexicon.length+' | Tabel lain TIDAK dipakai buat ngerakit kata');
   dbLoaded=true; setDebug(logs);
-  if(sukses===0){ setStatus('DB: GAGAL', false); addMsg('Hallo, '+sapaanWaktu()+'. Database belum tersambung.','bot'); }
-  else if(gagal>0){ setStatus('DB: SEBAGIAN GAGAL ('+sukses+'/'+(sukses+gagal)+')', false); addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot'); }
-  else { setStatus('DB: TERHUBUNG 18 TABEL', true); addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot'); }
+  if(gagal>0) setStatus('DB: SEBAGIAN GAGAL ('+sukses+'/'+(sukses+gagal)+')', false);
+  else setStatus('DB: TERHUBUNG 18 TABEL', true);
+  addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot');
 }
 function jawab(teks){
   const n=norm(teks);
-  const ketemu = cariLexicon(n);
-  let kataInput = tokens(n);
-  // Kata yang gak ketemu di lexicon
-  let kataKetemu = new Set();
-  ketemu.forEach(k=>{
-    if(k.jenis==='frasa') tokens(k.kata).forEach(w=>kataKetemu.add(w));
-    else kataKetemu.add(k.kata);
+  const kataList=ambilLexicon('kata_lexicon');
+  const frasaList=ambilLexicon('frasa_lexicon');
+  // 1. Cari frasa terpanjang dulu, biar gak tumpang tindih
+  let frasaKetemu=[];
+  let frasaUrut=[...frasaList].sort((a,b)=>b.kata.split(' ').length - a.kata.split(' ').length);
+  let sisa=n;
+  frasaUrut.forEach(f=>{
+    if(f.kata.includes(' ') && sisa.includes(f.kata)){
+      frasaKetemu.push(f);
+      sisa=sisa.replace(f.kata,' ').replace(/\s+/g,' ').trim();
+    }
   });
-  let kataTidakKetemu = kataInput.filter(w=>!kataKetemu.has(w) && !['pengen','tapi','yang','dan','saja','aja','mau','ingin','kok','sih','di','ke','dari'].includes(w));
+  // 2. Sisa-nya cari kata tunggal
+  let kataSisa=tokens(sisa);
+  let kataKetemu=[];
+  kataList.forEach(k=>{
+    if(!k.kata.includes(' ') && kataSisa.includes(k.kata)) kataKetemu.push(k);
+  });
+  // 3. Gabung, urutin sesuai posisi di input asli
+  let semua=[...frasaKetemu.map(f=>({...f, asal:'frasa_lexicon'})), ...kataKetemu.map(k=>({...k, asal:'kata_lexicon'}))];
+  semua.sort((a,b)=>n.indexOf(a.kata)-n.indexOf(b.kata));
+  // 4. BUANGAN dibuang, jangan tampil
+  let buangan=semua.filter(x=>norm(x.arti).includes('buangan'));
+  let dipakai=semua.filter(x=>!norm(x.arti).includes('buangan'));
+  let kataTidakKetemu=kataSisa.filter(w=>!kataKetemu.some(k=>k.kata===w));
   let dbg=[
     'INPUT: '+teks,
     'NORMALIZED: '+n,
-    'ATURAN: jawab HANYA dari kata_lexicon + frasa_lexicon',
-    'KETEMU DI LEXICON: '+(ketemu.map(k=>k.kata+' ['+k.asal+' score='+k.score+' arti='+(k.arti||'-')+']').join(' | ')||'tidak ada'),
-    'TIDAK KETEMU: '+(kataTidakKetemu.join(', ')||'tidak ada')
+    'ATURAN: pakai KATA buat kalimat, ARTI cuma buat label + filter BUANGAN',
+    'FRASA KEPAKE (terpanjang, gak tumpang tindih): '+(frasaKetemu.map(f=>f.kata+' arti='+f.arti).join(' | ')||'tidak ada'),
+    'KATA KEPAKE: '+(kataKetemu.map(k=>k.kata+' arti='+k.arti).join(' | ')||'tidak ada'),
+    'BUANGAN (dibuang): '+(buangan.map(b=>b.kata).join(', ')||'tidak ada'),
+    'TIDAK KETEMU DI LEXICON: '+(kataTidakKetemu.join(', ')||'tidak ada')
   ];
   setDebug(dbg);
-  if(n.includes('halo')||n.includes('hai')||n.includes('hei')){
-    // Halo juga harus dari lexicon kalau ada, kalau gak ada ya sapaan standar aja
-    if(ketemu.length===0) return 'Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?';
+  if(dipakai.length===0){
+    return 'Maaf, kata / frasa "'+teks.trim()+'" belum ada di lexicon.\n\nYang belum ketemu: '+tokens(n).join(', ')+'\nTambahin dulu ke kata_lexicon / frasa_lexicon.';
   }
-  // KALAU GAK KETEMU SAMA SEKALI -> BOT HARUS NGAKU, GAK BOLEH NGARANG DARI TABEL LAIN
-  if(ketemu.length===0){
-    return 'Maaf, kata / frasa "'+teks.trim()+'" belum ada di lexicon.\n\nYang belum ketemu: '+kataInput.join(', ')+'\nCoba pakai kata lain yang udah ada di kata_lexicon / frasa_lexicon, atau tambahin dulu kata itu ke lexicon.';
-  }
-  // KALAU KETEMU SEBAGIAN -> rakit dari yang ketemu, terus kasih tau yang belum ada
-  let potongan = ketemu.map(k=>{
-    if(k.arti) return k.arti;
-    return k.kata;
-  });
-  // Buang duplikat persis
-  potongan = [...new Set(potongan)];
-  let jawaban = potongan.join('\n');
-  if(kataTidakKetemu.length>0){
-    jawaban += '\n\n[ Yang belum ada di lexicon: '+kataTidakKetemu.join(', ')+' ]';
-  }
+  // RAKIT: pakai KATA-nya, dalam urutan input, bukan ARTI-nya
+  let kalimat = dipakai.map(x=>x.kata).join(' ');
+  // Kapital awal
+  kalimat = kalimat.charAt(0).toUpperCase()+kalimat.slice(1);
+  let jawaban = kalimat;
+  // Kasih tau struktur-nya biar lu bisa cek, tapi kalimatnya tetep kata
+  let struktur = dipakai.map(x=>x.kata+'='+x.arti).join(' | ');
+  jawaban += '\n\n[ '+struktur+' ]';
+  if(kataTidakKetemu.length>0) jawaban += '\n[ Yang belum ada di lexicon: '+kataTidakKetemu.join(', ')+' ]';
   return jawaban;
 }
-function kirim(){ const t=inp.value.trim(); if(!t) return; if(!dbLoaded){ return; } addMsg(t,'me'); inp.value=''; inp.style.height='46px'; addMsg(jawab(t),'bot'); }
+function kirim(){ const t=inp.value.trim(); if(!t) return; if(!dbLoaded) return; addMsg(t,'me'); inp.value=''; inp.style.height='46px'; addMsg(jawab(t),'bot'); }
 document.getElementById('sendBtn').onclick=kirim;
-inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); kirim(); } });
+inp.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); kirim(); } });
 document.getElementById('clearBtn').onclick=()=>{ chatEl.innerHTML=''; history=[]; setDebug(['DEBUG direset']); addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot'); };
 document.getElementById('copyBtn').onclick=async()=>{
   const teks='=== CHAT ===\n'+history.join('\n')+'\n\n=== DEBUG ===\n'+debugLog.join('\n')+'\n\nWAKTU COPY: '+new Date().toLocaleString('id-ID');

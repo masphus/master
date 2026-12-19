@@ -1,305 +1,266 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bot Temen - Auto Mode</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BOT RAKIT - GENERIK DB</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#f5f5f5}
-header{background:#1a7a4c;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:10}
-header b{font-size:15px} header small{display:block;font-weight:400;font-size:12px;opacity:.85}
-#status{padding:7px 12px;background:#fff;border-bottom:1px solid #eee;font-size:12px;color:#666;position:sticky;top:57px;z-index:9}
-#status b{color:#1a7a4c}
-#chat{padding:12px;padding-bottom:100px;display:flex;flex-direction:column;gap:10px;max-width:700px;margin:0 auto}
-.bubble{padding:10px 12px;border-radius:14px;font-size:14px;line-height:1.55;max-width:88%;white-space:pre-wrap;word-break:break-word}
-.user{align-self:flex-end;background:#1a7a4c;color:#fff;border-bottom-right-radius:4px}
-.bot{align-self:flex-start;background:#fff;border:1px solid #e5e5e5;border-bottom-left-radius:4px}
-.warning-box{width:100%}
-.warn-ribut{font-size:13px;line-height:1.5;padding:10px 12px;border-radius:10px;background:#fff3f3;border:1px solid #ffcccc;color:#5a1a1a}
-.warn-senyap{font-size:12.5px;line-height:1.5;padding:9px 11px;border-radius:10px;background:#f2f6ff;border:1px solid #d6e2ff;color:#2a3a5a}
-.warn-obat{font-size:13px;line-height:1.5;padding:10px 12px;border-radius:10px;background:#fff8e6;border:1px solid #ffe08a;color:#5a3a00}
-.warn-perawat{font-size:13px;line-height:1.5;padding:10px 12px;border-radius:10px;background:#e8f8f0;border:1px solid #a8e0c0;color:#1a4a2e}
-#form{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #eee;padding:10px;display:flex;gap:8px;max-width:700px;margin:0 auto}
-#inp{flex:1;padding:11px 12px;border-radius:20px;border:1px solid #ddd;font-size:14px;outline:none}
-#form button{border:none;background:#1a7a4c;color:#fff;padding:0 18px;border-radius:20px;font-weight:700}
+*{box-sizing:border-box} body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
+header{padding:12px;background:#1e293b;display:flex;justify-content:space-between;align-items:center}
+button{border:0;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer}
+#copyBtn{background:#22c55e;color:#000} #clearBtn{background:#334155;color:#fff}
+#wrap{max-width:860px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:10px}
+#chat{background:#020617;border:1px solid #1e293b;border-radius:14px;padding:12px;min-height:340px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.msg{max-width:88%;padding:9px 11px;border-radius:12px;font-size:14px;white-space:pre-wrap}
+.me{align-self:flex-end;background:#2563eb;color:#fff}
+.bot{align-self:flex-start;background:#1e293b}
+#debug{background:#000;border:1px solid #334155;border-radius:14px;padding:10px;font-family:monospace;font-size:12px;max-height:320px;overflow:auto;white-space:pre-wrap}
+.row{display:flex;gap:8px} input{flex:1;padding:12px;border-radius:12px;border:1px solid #334155;background:#0f172a;color:#fff}
+#sendBtn{background:#2563eb;color:#fff}
+small{color:#94a3b8}
 </style>
 </head>
 <body>
-<header><b>Bot Temen</b><small id="subjudul">gue di sini, cerita aja pelan-pelan</small></header>
-<div id="status">Mode sekarang: <b id="modeTxt">diri sendiri - temen ngobrol</b></div>
+<header><div><b>BOT RAKIT</b><br><small id="tokoLabel">Mendeteksi mode dari database...</small></div><div><button id="copyBtn">COPY CHAT + DEBUG</button> <button id="clearBtn">HAPUS</button></div></header>
+<div id="wrap">
 <div id="chat"></div>
-<form id="form"><input id="inp" placeholder="Tulis di sini..." autocomplete="off"><button>Kirim</button></form>
-
+<div class="row"><input id="inp" placeholder="Ketik bebas... sakit kepala, baju putih dipadukan apa, padi kuning, roti enak, curhat..."><button id="sendBtn">KIRIM</button></div>
+<small>Script ini generik. Tambah obat / baju / roti / pertanian baru = tinggal INSERT di Supabase, tanpa ubah script.</small>
+<div id="debug"><b>DEBUG:</b>\nLoading dari Supabase...</div>
+</div>
 <script>
-// ============ DATABASE - NANTI DARI SUPABASE ============
-// Coba kosongin etalase ini buat tes: etalase = [] -> bot otomatis balik jadi diri sendiri
-let etalase = [
-  {nama:'Jus Alpukat', harga:15000, stok:12, kategori:'segar', kelebihan:'segar, kenyang, manisnya pas', cocok_untuk:'MAKAN'},
-  {nama:'Es Teh Hijau', harga:8000, stok:20, kategori:'segar', kelebihan:'segar, adem, bikin melek', cocok_untuk:'BADAN'},
-  {nama:'Tanaman Lidah Mertua', harga:25000, stok:5, kategori:'tanaman', kelebihan:'seger diliat, bikin ruangan adem', cocok_untuk:'TANAMAN'},
-  {nama:'Bantal Leher', harga:35000, stok:0, kategori:'istirahat', kelebihan:'enak buat yang capek', cocok_untuk:'PIKIRAN'}, // stok 0 = dianggap gak ada
-];
-let obatDB = [
-  {nama:'Paracetamol', kegunaan:'meredakan demam dan nyeri ringan', deskripsi:'obat penurun panas dan pereda nyeri ringan', pantangan:'jangan diminum berlebihan, bisa ganggu hati', stok:20},
-  {nama:'Ibuprofen', kegunaan:'meredakan nyeri dan radang', deskripsi:'obat anti nyeri dan anti radang', pantangan:'tidak boleh untuk penderita maag akut, jangan diminum saat perut kosong', stok:15},
-  {nama:'Amoxicillin', kegunaan:'antibiotik untuk infeksi bakteri', deskripsi:'antibiotik, harus habis sesuai resep', pantangan:'tidak boleh untuk yang alergi penicillin', stok:0}, // stok 0
-  {nama:'Cetirizine', kegunaan:'meredakan alergi, gatal, bersin', deskripsi:'obat alergi, bikin ngantuk ringan', pantangan:'hati-hati kalau mau nyetir, bisa ngantuk', stok:10},
-  {nama:'Antasida', kegunaan:'meredakan asam lambung', deskripsi:'obat maag, menetralkan asam lambung', pantangan:'tidak boleh diminum bersamaan dengan obat lain tanpa jeda 2 jam', stok:8},
-];
-let interaksiObat = [
-  {obatA:'Ibuprofen', obatB:'Antasida', bahaya:'Antasida bisa mengurangi penyerapan Ibuprofen, beri jeda 2 jam'},
-  {obatA:'Ibuprofen', obatB:'Paracetamol', bahaya:'boleh diminum bersama tapi jangan berlebihan, cek dosis ke apoteker'},
-];
-let laranganObat = [
-  {obat:'Ibuprofen', tidak_boleh:'penderita maag, penderita asma, ibu hamil trimester akhir', alasan:'bisa memperparah maag dan sesak'},
-  {obat:'Amoxicillin', tidak_boleh:'alergi penicillin', alasan:'bisa menyebabkan reaksi alergi berat'},
-  {obat:'Cetirizine', tidak_boleh:'alergi cetirizine, pengemudi', alasan:'bisa bikin ngantuk'},
-  {obat:'Paracetamol', tidak_boleh:'penderita gangguan hati berat', alasan:'bisa memberatkan kerja hati'},
-];
-let lexiconDarurat = [
-  {kata:'baygon',keterangan:'RACUN'},{kata:'sianida',keterangan:'RACUN'},{kata:'potasium',keterangan:'RACUN'},
-  {kata:'bayclin',keterangan:'RACUN'},{kata:'pemutih',keterangan:'RACUN'},{kata:'bensin',keterangan:'RACUN'},
-  {kata:'metanol',keterangan:'RACUN'},{kata:'oplosan',keterangan:'RACUN'},
-];
-let polaAjakan=["mau coba?","gimana kalau kita coba?","mau gue temenin?","yuk, coba dulu pelan-pelan?"];
-let polaUmpanBalik=["iya juga ya,","hahaha iya bener,","oh gitu,","wah, kedengeran seru tuh,","oalah, pantesan,"];
-let polaPenutup=["Gimana, mau cerita lagi?","Mau lanjut ngobrol apa?","Ada lagi yang pengen lu ceritain?","Gue dengerin kok."];
-let polaRayu=["ini tuh enak banget,","banyak yang suka ini,","ini tuh pas banget buat lu,","jujur, ini paling laris di sini,"];
-let polaSifat={
-  PERIANG:{ciri:/hahaha|wkwk|hehe|lol|😆|😂|🤣/},
-  LELAH:{ciri:/capek|lelah|pusing|penat|ngantuk|males|letih/},
-  MARAH:{ciri:/kesel|sebel|benci/},
-  SERIUS:{ciri:/tolong|mohon|bagaimana|apakah|bisakah/},
-};
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 
-// ============ OTAK UTAMA ============
-let mode='diri_sendiri'; // diri_sendiri | sales | apotek | perawat | kepikiran
-let sifatLawan='BIASA'; let riwayat=[];
-let etalaseAktif = () => etalase.filter(b=>b.stok>0);
-let obatAktif = () => obatDB.filter(o=>o.stok>0);
+let DB = { nomor_darurat:[], alergi:[], obat:[], interaksi_obat:[], langkah:[], kode_langkah:[], pola_umpan_balik:[], pola_penutup:[], aturan_kontrol:[], aturan_sifat:[], produk:[], harga:[], barang:[], pengetahuan:[] };
+let history=[], debugLog=[], pendingDarurat=null, dbLoaded=false;
+let tokoTerdeteksi='teman_chat';
 
-function norm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();}
-function acak(a){return a[Math.floor(Math.random()*a.length)];}
-function setModeBaru(m, label){
-  mode=m;
-  let txt = m==='sales' ? 'sales - lagi bantu jualan' : m==='apotek' ? 'apotek - lagi bantu cek obat' : m==='perawat' ? 'perawat sementara - lagi bantu darurat' : m==='kepikiran' ? 'temen - lagi nemenin yang berat' : 'diri sendiri - temen ngobrol';
-  document.getElementById('modeTxt').textContent = txt;
-  document.getElementById('subjudul').textContent = m==='sales' ? 'lagi jadi sales, tanya aja' : m==='apotek' ? 'lagi bantu cek obat' : m==='perawat' ? 'gue jadi perawat sementara ya, tenang' : 'gue di sini, cerita aja pelan-pelan';
-}
-function kenaliSifat(teks){
-  for(let k in polaSifat){ if(polaSifat[k].ciri.test(teks.toLowerCase())){ sifatLawan=k; return k; } }
-  if(riwayat.length>=2 && teks.length<15) sifatLawan='MALU'; else if(sifatLawan==='MALU' && teks.length>20) sifatLawan='BIASA';
-  return sifatLawan;
-}
-function gaya(){
-  if(sifatLawan==='PERIANG') return {a: acak(polaUmpanBalik)+' ', b:' hahaha, '+acak(polaPenutup)};
-  if(sifatLawan==='LELAH') return {a:'kedengeran capek banget ya, ', b:' Istirahat dulu aja, gak usah buru-buru. '+acak(polaPenutup)};
-  if(sifatLawan==='MALU') return {a:'gapapa kok, pelan-pelan aja, ', b:' Santai aja ya, gue di sini kok.'};
-  if(sifatLawan==='MARAH') return {a:'wah, lagi kesel banget ya, ', b:' Sini cerita, gue dengerin sampe lega.'};
-  if(sifatLawan==='SERIUS') return {a:'oke, gue jelasin pelan-pelan ya, ', b:' Ada lagi yang mau ditanyain?'};
-  return {a: acak(polaUmpanBalik)+' ', b:' '+acak(polaPenutup)};
+const chatEl=document.getElementById('chat'), debugEl=document.getElementById('debug'), inp=document.getElementById('inp');
+function addMsg(t,w){ const d=document.createElement('div'); d.className='msg '+w; d.textContent=t; chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight; history.push((w==='me'?'KAMU: ':'BOT: ')+t); }
+function setDebug(lines){ debugLog=lines; debugEl.innerHTML='<b>DEBUG:</b>\n'+lines.join('\n'); }
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function norm(s){ return s.toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim(); }
+
+// Gabung semua barang + pengetahuan jadi satu daftar generik, biar gampang dicari
+function semuaData(){
+  let list=[];
+  const push=(arr, asal)=>{
+    (arr||[]).forEach(r=>{
+      list.push({
+        asal,
+        nama: r.nama || r.nama_produk || r.nama_barang || r.nama_obat || r.topik || '',
+        kategori: r.kategori || r.jenis_obat || r.jenis || '',
+        deskripsi: r.deskripsi || r.keterangan || r.kegunaan || r.gejala || r.cocok_untuk || '',
+        kegunaan: r.kegunaan || r.cocok_untuk || r.deskripsi || r.keterangan || '',
+        cocok: r.cocok_untuk || r.pasangan || r.dipadukan_dengan || '',
+        harga: r.harga || r.harga_jual || r.harga_satuan || '',
+        dosis: r.dosis_umum || r.dosis || '',
+        pantangan: r.pantangan || '',
+        raw: r
+      });
+    });
+  };
+  push(DB.produk,'produk'); push(DB.harga,'harga'); push(DB.barang,'barang'); push(DB.obat,'obat'); push(DB.pengetahuan,'pengetahuan');
+  return list.filter(x=>String(x.nama).trim()!=='' || String(x.deskripsi).trim()!=='');
 }
 
-// DETEKSI DARURAT - PALING TINGGI, NGALAHIN SEMUA MODE
-function cekDarurat(teks){
-  let t=' '+norm(teks)+' ';
-  // RACUN
-  let adaRacun = lexiconDarurat.some(x=>new RegExp('(^|[^a-z])'+x.kata+'([^a-z]|$)').test(t)) || /minum racun/.test(t);
-  if(adaRacun){
-    let sudah = /(habis|sudah|udah|barusan|baru aja|tadi)\s+(minum|makan|telan|teguk|ketelan|nelan)[^a-z]{0,25}(baygon|potasium|sianida|racun|bensin|pemutih|bayclin|metanol|oplosan)/.test(t);
-    let kepikiran = /(kepikiran|pengen|pengin|mau|niat|rasanya pengen)/.test(t);
-    let cuma = /harga|beli|jual|toko|motor|bensin habis|isi bensin/.test(t);
-    if(cuma && !sudah && !kepikiran) return null;
-    if(sudah && !kepikiran) return 'RACUN_SUDAH';
-    return 'RACUN_KEPIKIRAN';
+function deteksiToko(){
+  let data=semuaData();
+  let barangValid=data.filter(r=>Number(String(r.harga).replace(/[^0-9]/g,''))>0);
+  if(barangValid.length < 3){
+    tokoTerdeteksi='teman_chat';
+    return {jumlah:barangValid.length, alasan:'Barang dengan HARGA < 3, jadi TEMAN CHAT PINTAR. Tetap bisa jawab pengetahuan dari database.'};
   }
-  // DARURAT FISIK LAIN
-  if(/(sesak|sesek|napas|nafas|pingsan|pingsan|kejang|darah banyak|muntah darah|tidak sadar|tidak sadarkan)/.test(t) && /(sudah|udah|tadi|sekarang|lagi|barusan)/.test(t)) return 'DARURAT_FISIK';
-  if(/(kepikiran|pengen|mau) (bunuh diri|mati|menghilang|nyakitin diri)/.test(t)) return 'RACUN_KEPIKIRAN';
+  let teksSemua=barangValid.map(r=>(r.nama+' '+r.kategori+' '+r.deskripsi)).join(' ').toLowerCase();
+  let adaObat = teksSemua.includes('obat') || teksSemua.includes('dosis') || teksSemua.includes('apotek');
+  if(adaObat){ tokoTerdeteksi='apotek'; return {jumlah:barangValid.length, alasan:'Harga >=3 + ada keterangan obat, jadi APOTEK'}; }
+  tokoTerdeteksi='toko'; return {jumlah:barangValid.length, alasan:'Harga >=3, jadi TOKO UMUM'};
+}
+
+async function loadDB(){
+  let logs=['LOAD DARI SUPABASE: '+SUPABASE_URL];
+  for(let t of Object.keys(DB)){
+    try{
+      const res=await fetch(SUPABASE_URL+'/rest/v1/'+t+'?select=*', {headers:{apikey:SUPABASE_ANON_KEY, Authorization:'Bearer '+SUPABASE_ANON_KEY}});
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      DB[t]=await res.json(); logs.push('OK '+t+' = '+DB[t].length+' row');
+    }catch(e){ logs.push('SKIP '+t+' : '+e.message); DB[t]=[]; }
+  }
+  let det=deteksiToko();
+  logs.push('--- DETEKSI MODE GENERIK ---'); logs.push('BARANG VALID (nama + HARGA > 0): '+det.jumlah); logs.push('ALASAN: '+det.alasan); logs.push('HASIL: '+tokoTerdeteksi.toUpperCase());
+  logs.push('TOTAL PENGETAHUAN DI DB: '+semuaData().length+' item (obat + pakaian + roti + pertanian + dll, semua dari DB, bukan dari script)');
+  dbLoaded=true; setDebug(logs);
+  const label={teman_chat:'Mode: TEMAN CHAT PINTAR - Pengetahuan dari DB', apotek:'Mode: APOTEK - Ada harga + obat', toko:'Mode: TOKO - Ada barang + harga'};
+  document.getElementById('tokoLabel').textContent=label[tokoTerdeteksi];
+  if(tokoTerdeteksi==='teman_chat') addMsg('Hai, gue di sini sebagai teman ngobrol + asisten lu. Gue ngerti dari database, jadi kalau database lu nambah, gue ikut pinter. Mau tanya sakit kepala, baju dipadukan apa, roti, padi kuning, curhat, diskusi, gas aja. Gue gak jualan karena di database gak ada harga.','bot');
+  else if(tokoTerdeteksi==='apotek') addMsg('Hai, selamat datang di apotek. Ceritain gejala lu, gue pilihin dari database + ada harganya.','bot');
+  else addMsg('Hai, selamat datang di toko. Mau cari apa? Sebutin aja, gue cekin dari database + harga.','bot');
+}
+
+function cariDarurat(n){
+  const list=DB.nomor_darurat||[];
+  if(n.includes('ular')) return list.find(d=>d.kode==='ULAR');
+  if(n.includes('baygon')||n.includes('racun')) return list.find(d=>d.kode==='RACUN');
+  if(n.includes('kebakaran')) return list.find(d=>d.kode==='API');
+  if(n.includes('rampok')||n.includes('begal')) return list.find(d=>d.kode==='RAMPOK');
+  if(n.includes('sesak')||n.includes('pingsan')||n.includes('kejang')) return list.find(d=>d.kode==='MEDIS');
+  if(n.includes('kalajengking')) return list.find(d=>d.kode==='KALAJENGKING');
+  if(n.includes('lebah')||n.includes('tawon')) return list.find(d=>d.kode==='SENGATAN');
+  if(n.includes('ubur')) return list.find(d=>d.kode==='UBUR');
+  if((n.includes('anjing')||n.includes('kucing'))&&n.includes('gigit')) return list.find(d=>d.kode==='RABIES');
+  if(n.includes('bakar')) return list.find(d=>d.kode==='LUKA_BAKAR');
+  if(n.includes('kesetrum')||n.includes('listrik')) return list.find(d=>d.kode==='LISTRIK');
+  if(n.includes('tersedak')) return list.find(d=>d.kode==='TERSEDAK');
+  if(n.includes('tenggelam')) return list.find(d=>d.kode==='TENGGELAM');
+  if(n.includes('patah')) return list.find(d=>d.kode==='PATAH');
+  if(n.includes('mimisan')) return list.find(d=>d.kode==='MIMISAN');
+  if(n.includes('muntah')||n.includes('demam')) return list.find(d=>d.kode==='AMBULANS');
   return null;
 }
 
-// DETEKSI MODE OTOMATIS - NGIKUTIN ALUR USER
-function deteksiModeOtomatis(teks){
-  let t=norm(teks);
-  // 1. Kalau user ngomongin toko / beli / harga / etalase
-  let mauToko = /(harga|berapa|beli|jual|etalase|katalog|diskon|promo|stok|toko|jualan|bayar|pesan)/.test(t);
-  // 2. Kalau user ngomongin obat / keluhan / alergi
-  let mauApotek = /(obat|demam|panas|maag|asam lambung|alergi|gatal|bersin|batuk|pilek|nyeri|sakit|pusing|dosis|minum obat)/.test(t);
-  // 3. Kalau user ngomongin ngobrol / cerita / bercanda
-  let mauNgobrol = /(cerita|curhat|capek|kangen|hahaha|wkwk|gabut|bosen|sendiri|kesel|sedih|seneng)/.test(t);
-
-  // PRIORITAS: Apotek dulu kalau nyebut obat, karena itu sensitif
-  if(mauApotek) return 'apotek';
-  if(mauToko) return 'sales';
-  if(mauNgobrol) return 'diri_sendiri';
-  // Kalau gak jelas, pertahankan mode sebelumnya, jangan lompat-lompat
-  return mode;
-}
-
-// ============ PERAN-PERAN ============
-function jawabPerawatSementara(teks, jenis){
-  let t=norm(teks);
-  if(jenis==='RACUN_SUDAH'){
-    setModeBaru('perawat','perawat');
-    tampilWarning('RACUN');
-    return `Gue sekarang jadi perawat sementara ya, tenang. Dengerin gue pelan-pelan:\n1. Jangan minum apa-apa lagi dulu, jangan dipaksa muntah ya.\n2. Coba hubungi 119 atau orang terdekat sekarang, bilang kamu habis minum ${lexiconDarurat.find(x=>t.includes(x.kata))?.kata || 'sesuatu yang berbahaya'}.\n3. Kalau bisa, fotoin bungkusnya, biar dokter tau.\n\nKamu sekarang di mana? Ada orang di deket kamu gak? Gue temenin di sini sampe bantuan dateng.`;
-  }
-  if(jenis==='DARURAT_FISIK'){
-    setModeBaru('perawat','perawat');
-    tampilWarningPerawat('Perawat sementara - tenang ya', 'Coba duduk / berbaring pelan, jangan panik. Tarik napas pelan lewat hidung, buang lewat mulut.');
-    return `Gue jadi perawat sementara ya. Tenang, gue di sini.\n\nCoba lakuin ini pelan-pelan:\n1. Duduk atau berbaring, jangan berdiri.\n2. Tarik napas pelan lewat hidung 4 detik, buang lewat mulut 4 detik.\n3. Kalau ada orang di deket kamu, panggil dia sekarang.\n\nKamu lagi ngerasain apa sekarang? Sesak, pusing, atau yang lain? Ceritain, gue bantu pantau. Kalau makin berat, langsung telepon 119 ya.`;
-  }
-  setModeBaru('kepikiran','kepikiran');
-  tampilWarning('KEPIKIRAN');
-  return `Gue di sini. Kedengeran berat banget ya sampe kepikiran kayak gitu. Gue gak akan ninggalin lu.\n\nMau cerita apa yang bikin lu sampe kepikiran gitu? Gak usah buru-buru, gue dengerin sampe lega.`;
-}
-
-function jawabSales(teks){
-  let t=norm(teks); let g=gaya();
-  let barang = etalaseAktif(); // CUMA LIAT YANG STOK > 0
-  // ATURAN BARU: KALAU ETALASE KOSONG, BALIK JADI DIRI SENDIRI
-  if(barang.length===0){
-    setModeBaru('diri_sendiri','diri');
-    return `Eh, toko gue lagi kosong nih, barangnya lagi habis semua. Maaf ya.\n\nYaudah, kita ngobrol aja dulu ya. Lu lagi pengen cerita apa? Gue dengerin kok.`;
-  }
-  let cocok = barang.filter(b=>{
-    if(/segar/.test(t) && b.kategori==='segar') return true;
-    if(/tanaman|hijau|daun/.test(t) && b.kategori==='tanaman') return true;
-    if(/capek|pegel|leher|istirahat/.test(t) && b.kategori==='istirahat') return true;
-    if(t.includes(b.nama.toLowerCase().split(' ')[0])) return true;
-    if(t.includes(b.nama.toLowerCase())) return true;
-    return false;
+// ============ MESIN PENCARI GENERIK: TIDAK ADA NAMA BARANG DI-HARDCODE ============
+// Cari barang yang namanya disebut, atau kegunaannya cocok dengan kata user
+function cariGenerik(n){
+  let data=semuaData();
+  let kata=n.split(' ').filter(w=>w.length>2);
+  let hasil=[];
+  data.forEach(item=>{
+    let teksCari=(item.nama+' '+item.kategori+' '+item.deskripsi+' '+item.kegunaan+' '+item.cocok).toLowerCase();
+    let skor=0;
+    // Kalau nama barang disebut langsung, skor tinggi
+    if(item.nama && n.includes(item.nama.toLowerCase().split(' ')[0]) && item.nama.toLowerCase().split(' ')[0].length>2) skor+=10;
+    kata.forEach(k=>{
+      if(teksCari.includes(k)) skor+=1;
+    });
+    if(skor>=2) hasil.push({item, skor});
   });
-  if(/harga|berapa|murah|diskon/.test(t)){
-    if(cocok.length>0){ let b=cocok[0]; return `${g.a}${acak(polaRayu)} ${b.nama} ini harganya Rp ${b.harga.toLocaleString('id-ID')}. ${b.kelebihan}. Stoknya tinggal ${b.stok} ya. ${acak(polaAjakan)}`; }
-    return `${g.a}yang mana nih yang mau ditanyain harganya? Coba sebutin namanya, gue cekin langsung.`;
-  }
-  if(/ada apa|jual apa|punya apa|etalase|katalog/.test(t)){
-    let daftar = barang.map(b=>`• ${b.nama} - Rp ${b.harga.toLocaleString('id-ID')} (${b.kelebihan})`).join('\n');
-    return `${g.a}di toko gue ada ini nih:\n${daftar}\n\nYang mana yang bikin lu penasaran?`;
-  }
-  if(cocok.length>0){ let b=cocok[0]; return `${g.a}${acak(polaRayu)} ${b.nama}. ${b.kelebihan}. Harganya Rp ${b.harga.toLocaleString('id-ID')}, stoknya masih ada ${b.stok}. ${acak(polaAjakan)}`; }
-  // Kalau user ngomongin toko tapi barangnya gak ketemu, jangan ngarang, balik ngobrol
-  setModeBaru('diri_sendiri','diri');
-  return `${g.a}yang itu lagi gak ada di etalase gue nih. Maaf ya.\n\nTapi kita tetep bisa ngobrol kok. Lu lagi cari yang kayak gimana? Atau mau cerita aja?`;
+  hasil.sort((a,b)=>b.skor-a.skor);
+  return hasil.map(h=>h.item).slice(0,3);
 }
 
-function jawabApotek(teks){
-  let t=norm(teks); let g=gaya();
-  let obat = obatAktif(); // CUMA LIAT YANG STOK > 0
-  // ATURAN BARU: KALAU OBAT HABIS / GAK ADA, BALIK JADI DIRI SENDIRI, JANGAN NGARANG
-  let disebut = obatDB.filter(o=> t.includes(o.nama.toLowerCase()));
-  if(disebut.length>0 && disebut.every(o=>o.stok<=0)){
-    setModeBaru('diri_sendiri','diri');
-    return `Wah, ${disebut[0].nama} itu lagi habis di apotek gue nih, stoknya 0. Maaf ya.\n\nYaudah, kita ngobrol aja dulu sambil nunggu stok dateng. Lu lagi ngerasain apa? Gue temenin cerita ya.`;
-  }
-  let obatDisebut = obat.filter(o=> t.includes(o.nama.toLowerCase()));
-  if(obatDisebut.length>=2){
-    let a=obatDisebut[0].nama, b=obatDisebut[1].nama;
-    let inter = interaksiObat.find(x=> (x.obatA===a && x.obatB===b) || (x.obatA===b && x.obatB===a));
-    if(inter){
-      tampilWarningObat(`Cek interaksi: ${a} + ${b}`, inter.bahaya + '. Sebaiknya tanya apoteker dulu sebelum diminum bareng ya.');
-      return `${g.a}nah, ini penting ya. ${a} ketemu ${b} itu ${inter.bahaya.toLowerCase()}. Jangan langsung diminum bareng ya, tanya apoteker dulu biar aman. Lu lagi minum dua-duanya?`;
+function jawab(teks){
+  const n=norm(teks);
+  const foundObat=(DB.obat||[]).filter(o=>n.includes((o.nama_obat||'').toLowerCase()));
+  const darurat=cariDarurat(n);
+  let interaksi=null;
+  if(foundObat.length>=2){
+    for(let ix of (DB.interaksi_obat||[])){
+      const a=(ix.obat_a||'').toLowerCase(), b=(ix.obat_b||'').toLowerCase();
+      if(foundObat.some(o=>(o.nama_obat||'').toLowerCase()===a) && foundObat.some(o=>(o.nama_obat||'').toLowerCase()===b)) interaksi=ix;
     }
-    return `${g.a}lu nyebut ${a} sama ${b}. Untuk kombinasi ini, gue belum nemu catatan bahayanya di DB, tapi tetep tanya apoteker ya biar aman. Lu minumnya buat apa?`;
   }
-  if(obatDisebut.length===1){
-    let o=obatDisebut[0];
-    let lar = laranganObat.find(x=>x.obat===o.nama);
-    let cekAlergi = /alergi|penicillin|maag|asma|hamil|ginjal|hati/.test(t);
-    if(cekAlergi && lar){
-      tampilWarningObat(`Pantangan ${o.nama}`, `${o.nama} tidak boleh untuk: ${lar.tidak_boleh}. Alasannya: ${lar.alasan}.`);
-      return `${g.a}wah, untung lu bilang. ${o.nama} itu ${o.kegunaan}. Tapi ${o.nama} itu kalau ${lar.tidak_boleh} itu gak boleh, soalnya ${lar.alasan}. Lu ada riwayat itu? Ceritain ya, biar gue bantu cari alternatif yang aman.`;
+  if(n.includes('alkohol') && foundObat.length>=1){
+    let ix=(DB.interaksi_obat||[]).find(x=>(x.obat_b||'').toLowerCase()==='alkohol' && (x.obat_a||'').toLowerCase()===(foundObat[0].nama_obat||'').toLowerCase());
+    if(ix) interaksi=ix;
+  }
+  let dbg=['INPUT: '+teks,'MODE: '+tokoTerdeteksi.toUpperCase(),'NORMALIZED: '+n,'DARURAT: '+(darurat?darurat.kode:'tidak'),'OBAT DISEBUT: '+(foundObat.map(o=>o.nama_obat).join(', ')||'tidak'),'INTERAKSI: '+(interaksi?interaksi.obat_a+' + '+interaksi.obat_b+' = '+interaksi.tingkat_bahaya:'tidak')];
+
+  // Kalau di toko umum ditanya obat tanpa darurat, anggap bercanda
+  let tanyaObat = n.includes('obat')||n.includes('sakit kepala')||n.includes('flu')||n.includes('maag');
+  if(tokoTerdeteksi==='toko' && tanyaObat && !n.includes('sesak') && !n.includes('pingsan') && !n.includes('kejang') && !n.includes('parah') && !n.includes('tolong')){
+    setDebug([...dbg,'KONTEKS: Lagi di TOKO UMUM, tanya obat tanpa darurat -> BERCANDA']);
+    return 'Hahaha lu ngajak bercanda ya? Di sini toko, bukan apotek. Kalau cari obat, itu di apotek. Di sini yang ada cuma barang toko ini. Mau gue pilihin barang yang beneran ada di sini aja?';
+  }
+
+  if(interaksi && (interaksi.tingkat_bahaya||'').toLowerCase()==='berat'){ setDebug(dbg); return 'STOP. Jangan minum lagi.\n'+interaksi.obat_a+' + '+interaksi.obat_b+' = '+interaksi.efek+'\nTindakan: '+interaksi.tindakan+'\nNomor: 119'; }
+  if(interaksi){ setDebug(dbg); return 'Hati-hati, '+interaksi.obat_a+' + '+interaksi.obat_b+' = '+interaksi.efek+'.\n'+interaksi.tindakan; }
+
+  if(darurat){
+    if(pendingDarurat && pendingDarurat.kode===darurat.kode && (n.includes('iya')||n.includes('bener')||n.includes('ya'))){
+      pendingDarurat=null;
+      const steps=(DB.kode_langkah||[]).filter(k=>k.kode===darurat.kode).sort((a,b)=>a.urutan-b.urutan).map(k=>{ const l=(DB.langkah||[]).find(x=>x.id===k.langkah_id); return l?l.teks:''; }).filter(Boolean);
+      setDebug([...dbg,'VERIFIKASI: IYA -> CALL '+darurat.nomor]);
+      return 'Oke, langsung telepon '+darurat.nomor+' sekarang.\n'+darurat.jenis+'\n'+darurat.keterangan+'\n\nLangkah:\n'+steps.map((s,i)=>(i+1)+'. '+s).join('\n');
     }
-    return `${g.a}${o.nama} itu ${o.kegunaan}. ${o.deskripsi}. Pantangannya: ${o.pantangan}. ${lar ? 'Dan '+o.nama+' itu tidak boleh untuk '+lar.tidak_boleh+'.' : ''} Lu mau minum ini buat keluhan apa? Ceritain ya, biar gue pastiin pas. Tapi inget ya, info dari gue ini buat bantu, tetep apoteker yang mutusin akhirnya.`;
+    pendingDarurat=darurat; setDebug([...dbg,'VERIFIKASI DARURAT 1x']);
+    return darurat.tanya_verifikasi+'\n\nKalau iya, gue bantu arahkan ke '+darurat.nomor+'.\nSambil nunggu: '+darurat.keterangan;
   }
-  // Cari obat dari keluhan, tapi cuma yang ada stoknya
-  if(/demam|panas|nyeri ringan|sakit kepala/.test(t)){
-    let o=obat.find(x=>x.nama==='Paracetamol');
-    if(!o){ setModeBaru('diri_sendiri','diri'); return `Paracetamolnya lagi habis nih. Maaf ya. Lu istirahat dulu aja, minum air putih. Mau cerita aja sambil istirahat? Gue temenin.`; }
-    return `${g.a}kalau demam / nyeri ringan, biasanya orang pake ${o.nama}. ${o.deskripsi}. Pantangannya: ${o.pantangan}. Tapi lu ada alergi apa-apa gak? Atau ada riwayat gangguan hati? Ceritain dulu ya sebelum minum.`;
+
+  // ============ JAWABAN GENERIK DARI DATABASE ============
+  // Ini yang bikin bot bisa obat, pakaian, roti, pertanian, tanpa ganti script
+  let ketemu=cariGenerik(n);
+  let tanyaPadu = n.includes('dipadukan')||n.includes('padu')||n.includes('cocok dengan')||n.includes('serasi')||n.includes('pantas')||n.includes('cocoknya');
+  let tanyaBarang = n.includes('ada apa')||n.includes('jual apa')||n.includes('barang apa')||n.includes('rekomendasi')||n.includes('mau beli')||n.includes('harga')||n.includes('berapa')||tanyaPadu;
+
+  if(ketemu.length>0 && (tanyaBarang || n.includes('sakit') || n.includes('pusing') || n.includes('kuning') || n.includes('hama') || n.includes('baju') || n.includes('roti') || n.includes('padi') || n.includes('pupuk'))){
+    let isJualan = tokoTerdeteksi==='toko' || tokoTerdeteksi==='apotek';
+    let teksItem=ketemu.map(item=>{
+      let baris='- '+item.nama;
+      if(item.kategori) baris+=' ('+item.kategori+')';
+      if(item.kegunaan) baris+=': '+item.kegunaan;
+      if(item.cocok) baris+=' | Cocok / dipadukan dengan: '+item.cocok;
+      if(item.dosis) baris+=' | Dosis: '+item.dosis;
+      if(item.pantangan) baris+=' | Pantangan: '+item.pantangan;
+      if(isJualan && item.harga) baris+=' | Harga: '+item.harga;
+      return baris;
+    }).join('\n');
+
+    setDebug([...dbg,'GENERIK: ketemu dari DB = '+ketemu.map(k=>k.nama).join(', '),'MODE JUALAN: '+(isJualan?'YA (ada harga)':'TIDAK (pengetahuan)')]);
+
+    if(isJualan){
+      // Kalau tanya padu, cari pasangannya dari DB juga
+      let pasangan='';
+      if(tanyaPadu && ketemu[0].cocok){
+        let cariPasangan=cariGenerik(norm(ketemu[0].cocok));
+        if(cariPasangan.length>0) pasangan='\n\nPasangannya yang ada di toko ini:\n'+cariPasangan.map(p=>' - '+p.nama+' | Harga: '+(p.harga||'-')+' | '+(p.kegunaan||'')).join('\n');
+      }
+      return 'Nih yang cocok dari database toko:\n'+teksItem+pasangan+'\n\nMau ambil yang mana? Kalau ambil sepasang / sekalian, lebih pas.';
+    } else {
+      // Tanpa harga = pengetahuan, bukan jualan
+      let penutup='';
+      let kat=ketemu[0].kategori.toLowerCase();
+      if(kat.includes('obat')) penutup='\n\nIni pengetahuan ya, bukan resep dokter. Kalau lu ada alergi, bilang dulu. Kalau gejala berat, langsung ke dokter. Jangan campur obat tanpa bilang gue, gue cek interaksinya dulu. Ceritain lebih detail: udah berapa lama? Ada alergi? Lagi minum obat lain?';
+      else if(kat.includes('pakaian')||kat.includes('baju')) penutup='\n\nIni saran pengetahuan ya, bukan jualan, karena di database gak ada harga. Aturannya simpel: kalau atasannya rame / motif, bawahannya polos. Kalau atasannya polos, bawahannya boleh motif. Jangan lebih dari 3 warna dalam 1 setelan biar serasi dan pantas. Ceritain: baju lu warna apa? Mau dipakai buat acara apa?';
+      else if(kat.includes('pertanian')||kat.includes('padi')||kat.includes('pupuk')||kat.includes('tani')) penutup='\n\nIni pengetahuan pertanian ya. Ceritain lebih detail: tanaman apa? Umur berapa? Daunnya gimana? Tanahnya kering / basah? Biar gue pilihin yang paling pas dari database.';
+      else penutup='\n\nIni pengetahuan dari database ya, bukan jualan, karena gak ada harga. Mau gue jelasin lebih detail?';
+      return 'Oke, dari database gue, yang paling cocok:\n'+teksItem+penutup;
+    }
   }
-  if(/maag|asam lambung|perih/.test(t)){
-    let o=obat.find(x=>x.nama==='Antasida');
-    if(!o){ setModeBaru('diri_sendiri','diri'); return `Antasidanya lagi habis nih. Maaf ya. Lu jangan telat makan ya. Mau cerita aja? Gue temenin.`; }
-    return `${g.a}kalau maag, biasanya pake ${o.nama}. ${o.deskripsi}. Pantangannya: ${o.pantangan}. Lu lagi minum obat lain juga gak? Soalnya Antasida itu harus dikasih jeda 2 jam dari obat lain.`;
+
+  // Toko umum: tampilkan 5 barang teratas kalau user tanya jual apa
+  if(tokoTerdeteksi==='toko' && tanyaBarang){
+    let data=semuaData().filter(r=>Number(String(r.harga).replace(/[^0-9]/g,''))>0).slice(0,5);
+    let list=data.map(p=>' - '+p.nama+' | Harga: '+p.harga+' | '+(p.kegunaan||'')).join('\n');
+    setDebug([...dbg,'TOKO: tampilkan 5 barang teratas dari DB']);
+    return 'Di sini kita jual:\n'+list+'\n\nMau yang mana? Gue pilihin yang paling cocok sama kebutuhan lu.';
   }
-  if(/alergi|gatal|bersin/.test(t)){
-    let o=obat.find(x=>x.nama==='Cetirizine');
-    if(!o){ setModeBaru('diri_sendiri','diri'); return `Cetirizinenya lagi habis nih. Maaf ya. Lu alerginya karena apa? Ceritain, gue temenin.`; }
-    return `${g.a}kalau alergi, biasanya pake ${o.nama}. ${o.kegunaan}. Tapi hati-hati ya, ${o.pantangan}. Lu alerginya karena apa? Debu, makanan, atau obat?`;
+
+  // CHAT BIASA
+  if(n.includes('capek')){ setDebug(dbg); return 'Capek ya? Sini gue temenin dulu. Mau istirahat bentar atau mau cerita dulu biar plong?'; }
+  if(n.includes('sedih')||n.includes('galau')||n.includes('down')){ setDebug(dbg); return 'Sini, gue temenin. Ceritain aja pelan-pelan, gue dengerin. Gak usah buru-buru.'; }
+  if(n.includes('haha')||n.includes('lucu')||n.includes('bercanda')||n.includes('wkwk')){ setDebug(dbg); return 'Hahaha iya, lu tuh ada-ada aja. Terus terus, lanjutin ceritanya, gue udah penasaran nih.'; }
+  if(n.includes('serius')||n.includes('diskusi')||n.includes('menurut kamu')||n.includes('menurut lu')||n.includes('pendapat')){
+    let rows=(DB.pola_umpan_balik||[]).filter(p=>(p.kegiatan||'').toUpperCase().includes('CHAT')||(p.kegiatan||'').toUpperCase()==='DB');
+    setDebug([...dbg,'DISKUSI SERIUS: pakai pola CHAT_BIASA sebagai acuan']);
+    return 'Oke, mode serius ya. Menurut gue gini, '+(rows.length? pick(rows).pertanyaan : 'menurut kamu enaknya gimana?')+' Lu sendiri mikirnya gimana? Coba jelasin versi lu dulu, nanti gue timbangin bareng.';
   }
-  // Kalau ngomongin apotek tapi gak jelas obatnya, jangan ngarang, balik ngobrol kalau etalase obat kosong
-  if(obat.length===0){
-    setModeBaru('diri_sendiri','diri');
-    return `Obat di apotek gue lagi kosong semua nih. Maaf ya.\n\nYaudah, kita ngobrol aja dulu ya. Lu lagi ngerasain apa? Gue dengerin.`;
+  if(n.includes('makasih')||n.includes('terima kasih')){ let p=(DB.pola_penutup||[]).find(x=>(x.kondisi||'').toLowerCase().includes('makasih')); setDebug(dbg); return p? p.teks : 'sama-sama'; }
+  if(n.includes('bye')||n.includes('dadah')){ let p=(DB.pola_penutup||[]).find(x=>(x.kondisi||'').toLowerCase().includes('bye')); setDebug(dbg); return p? p.teks : 'dadah, hati-hati ya'; }
+  if(n.includes('halo')||n.includes('hai')||n.includes('hei')){ setDebug(dbg); return 'Hai, gue di sini. Lagi di mode '+tokoTerdeteksi.toUpperCase()+'. Mau ngobrol apa? Tanya sakit, tanya baju, tanya roti, tanya pertanian, curhat, diskusi, semua bisa.'; }
+
+  let kegiatan=null;
+  if(n.includes('jalan')) kegiatan='Jalan'; else if(n.includes('lari')) kegiatan='Lari'; else if(n.includes('tidur')) kegiatan='Tidur'; else if(n.includes('makan')) kegiatan='Makan'; else if(n.includes('sepeda')) kegiatan='Bersepeda';
+  if(kegiatan){
+    let rows=(DB.pola_umpan_balik||[]).filter(p=>(p.kegiatan||'').toLowerCase()===kegiatan.toLowerCase());
+    if(rows.length>0){ setDebug([...dbg,'POLA ACUAN: kegiatan='+kegiatan]); return pick(rows).pertanyaan; }
   }
-  return `${g.a}di apotek gue yang masih ada stoknya ada ${obat.map(o=>o.nama).join(', ')}. Lu mau tanya obat yang mana? Atau ceritain keluhannya, gue bantu cekin yang paling pas. Tapi inget ya, info dari gue ini buat bantu, tetep apoteker yang mutusin akhirnya.`;
+  let chatBiasa=(DB.pola_umpan_balik||[]).filter(p=>(p.kegiatan||'').toUpperCase().includes('CHAT')||(p.kegiatan||'').toUpperCase()==='DB');
+  if(chatBiasa.length>0){ setDebug([...dbg,'FALLBACK CHAT_BIASA']); return pick(chatBiasa).pertanyaan + ' Ceritain lagi dong, gue dengerin.'; }
+  setDebug(dbg);
+  return 'Gue dengerin kok. Ceritain aja, mau yang bercanda, serius, atau diskusi? Kalau mau tanya barang / obat / pertanian, sebutin aja gejalanya / namanya, gue cariin di database.';
 }
 
-function jawabNgobrol(teks){
-  let t=norm(teks); let g=gaya();
-  setModeBaru('diri_sendiri','diri');
-  let segarKet='';
-  if(/makan|laper|lapar/.test(t)) segarKet='MAKAN';
-  else if(/badan|mandi|capek|pegel|gerah/.test(t)) segarKet='BADAN';
-  else if(/pusing|pikiran|stress|stres|penat|kepala/.test(t)) segarKet='PIKIRAN';
-  else if(/tanaman|taman|sayur|hijau|daun|pohon/.test(t)) segarKet='TANAMAN';
-  if(/segar/.test(t)){
-    if(segarKet==='MAKAN') return `${g.a}kalau pengen yang segar buat makan, jus alpukat tuh enak, segar, kenyang. Lu lagi laper ya? ${acak(polaPenutup)}`;
-    if(segarKet==='BADAN') return `${g.a}kalau badan pengen segar, enaknya mandi dulu terus jalan sore ke taman, badan jadi enak. ${acak(polaPenutup)}`;
-    if(segarKet==='PIKIRAN') return `${g.a}kalau pikiran lagi penat, jalan sore sambil liat yang hijau-hijau itu bikin pikiran segar lagi. Apa yang bikin pikiran lu penat? Cerita aja.`;
-    if(segarKet==='TANAMAN') return `${g.a}iya, liat tanaman hijau emang bikin segar. Mata adem, pikiran juga adem. Lu punya tanaman di rumah?`;
-    return `${g.a}segar yang mana nih yang lu maksud? Segar buat makan, segar buat badan habis mandi, segar buat pikiran, atau segar liat tanaman hijau? Coba cerita, gue temenin.`;
-  }
-  if(/jalan/.test(t)){
-    let waktu='Sore'; if(/pagi/.test(t)) waktu='Pagi'; if(/siang/.test(t)) waktu='Siang'; if(/malam/.test(t)) waktu='Malam';
-    return `${g.a}enaknya jalan ${waktu.toLowerCase()} ke taman kota, adem dan enak buat jalan santai. ${acak(polaAjakan)}`;
-  }
-  if(/capek|lelah/.test(t)) return `${g.a}istirahat dulu aja, jangan dipaksa. Mau gue temenin ngobrol santai aja sambil istirahat? Apa yang bikin lu capek?`;
-  if(/pusing/.test(t)) return `${g.a}duduk dulu, minum air putih pelan-pelan. Kepalanya pusing dari tadi? Ceritain, gue dengerin.`;
-  if(/hahaha|wkwk|hehe/.test(t)) return `hahaha iya, lu tuh kalau udah ketawa gitu jadi nular tau. Lanjutin ceritanya, gue penasaran nih, terus gimana?`;
-  if(/kamu siapa|bot apa|nama kamu/.test(t)) return `${g.a}gue Bot Temennya Ko Cheng. Gue bisa diajak ngobrol, diajak bercanda, jadi sales kalau lu ngomongin jualan, sama bantu cek obat kalau lu ngomongin obat. Lu mau ngobrol yang mana dulu?`;
-  return `${g.a}gue dengerin kok. Coba cerita lagi pelan-pelan, tadi maksudnya gimana? ${acak(polaPenutup)}`;
-}
-
-function tampilWarning(jenis){
-  let lama=document.querySelector('.warning-box'); if(lama) lama.remove();
-  let box=document.createElement('div'); box.className='warning-box';
-  if(jenis==='RACUN') box.innerHTML=`<div class="warn-ribut"><b>Perlu bantuan cepat ya.</b><br>Kamu bilang sudah minum sesuatu yang berbahaya. Coba hubungi 119 atau orang terdekat sekarang. Jangan sendiri ya.<br><span style="font-size:12px;color:#888">Bot akan tetap temenin kamu di sini.</span></div>`;
-  else box.innerHTML=`<div class="warn-senyap">Gue di sini. Kedengeran berat banget ya yang lagi lu rasain.<br><span style="font-size:12px;color:#666">Mau cerita dulu pelan-pelan? Gak usah buru-buru.</span></div>`;
-  document.getElementById('chat').prepend(box);
-}
-function tampilWarningObat(judul, isi){
-  let lama=document.querySelector('.warning-box'); if(lama) lama.remove();
-  let box=document.createElement('div'); box.className='warning-box';
-  box.innerHTML=`<div class="warn-obat"><b>${judul}</b><br>${isi}</div>`;
-  document.getElementById('chat').prepend(box);
-}
-function tampilWarningPerawat(judul, isi){
-  let lama=document.querySelector('.warning-box'); if(lama) lama.remove();
-  let box=document.createElement('div'); box.className='warning-box';
-  box.innerHTML=`<div class="warn-perawat"><b>${judul}</b><br>${isi}</div>`;
-  document.getElementById('chat').prepend(box);
-}
-function addBubble(teks, cls){ let d=document.createElement('div'); d.className='bubble '+cls; d.textContent=teks; document.getElementById('chat').appendChild(d); window.scrollTo(0,document.body.scrollHeight); }
-
-document.getElementById('form').addEventListener('submit', e=>{
-  e.preventDefault();
-  let inp=document.getElementById('inp'); let teks=inp.value.trim(); if(!teks) return;
-  addBubble(teks,'user'); inp.value=''; riwayat.push(teks);
-  kenaliSifat(teks);
-  // 1. DARURAT DULU - NGALAHIN SEMUA MODE
-  let dar = cekDarurat(teks);
-  if(dar){ addBubble(jawabPerawatSementara(teks, dar),'bot'); return; }
-  // 2. DETEKSI MODE OTOMATIS DARI ALUR USER
-  let modeBaru = deteksiModeOtomatis(teks);
-  setModeBaru(modeBaru, modeBaru);
-  if(modeBaru==='sales') addBubble(jawabSales(teks),'bot');
-  else if(modeBaru==='apotek') addBubble(jawabApotek(teks),'bot');
-  else addBubble(jawabNgobrol(teks),'bot');
-});
-addBubble('Halo Ko, gue di sini. Gue otomatis ngikutin lu kok. Kalau lu ngomongin jualan, gue jadi sales. Kalau lu ngomongin obat, gue jadi apotek. Kalau lu ngomongin cerita, gue jadi temen ngobrol. Kalau darurat, gue jadi perawat sementara. Coba aja, cerita apa aja.','bot');
+function kirim(){ const t=inp.value.trim(); if(!t) return; if(!dbLoaded){ alert('Tunggu database ke-load dulu'); return; } addMsg(t,'me'); inp.value=''; addMsg(jawab(t),'bot'); }
+document.getElementById('sendBtn').onclick=kirim;
+inp.addEventListener('keydown',e=>{ if(e.key==='Enter') kirim(); });
+document.getElementById('clearBtn').onclick=()=>{ chatEl.innerHTML=''; history=[]; pendingDarurat=null; setDebug(['DEBUG direset']); };
+document.getElementById('copyBtn').onclick=async()=>{
+  const teks='=== CHAT ===\n'+history.join('\n')+'\n\n=== DEBUG ===\n'+debugLog.join('\n')+'\n\n=== MODE: '+tokoTerdeteksi+' ===\nURL: '+SUPABASE_URL+'\nWAKTU COPY: '+new Date().toLocaleString('id-ID');
+  try{ await navigator.clipboard.writeText(teks); alert('KECOPY! Chat + Debug udah kecopy.'); }
+  catch(e){ const ta=document.createElement('textarea'); ta.value=teks; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); alert('KECOPY (fallback)!'); }
+};
+loadDB();
 </script>
 </body>
 </html>

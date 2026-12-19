@@ -32,12 +32,12 @@ a.btn{display:inline-block;margin-top:8px;background:#ef4444;color:#fff;padding:
 </div>
 
 <script>
-// ============ ISI INI ============
-const SUPABASE_URL = "https://xxx.supabase.co";
-const SUPABASE_KEY = "anon key lo";
+// ============ UDAH DITEMPEL, JANGAN DIUBAH ============
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const USER_ID = "user-1"; // nanti ganti dari login / nomor WA
-// ================================
+const USER_ID = "user-1";
+// =====================================================
 
 let DB_INFO = { punyaHargaObat:false, punyaFungsiObat:false, punyaHargaToko:false, mode:'TEMAN' };
 let historyCache = [];
@@ -47,21 +47,16 @@ const chatEl = document.getElementById('chat');
 function addBubble(teks, cls='bot'){ const d=document.createElement('div'); d.className='b '+cls; d.innerHTML=teks; chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight; return d; }
 function setMode(m, warna){ DB_INFO.mode=m; const e=document.getElementById('mode'); e.textContent=m; e.style.background=warna; }
 
-// ============ 1. ALGORITMA UTAMA: LIHAT ISI DB BUAT GANTI MODE ============
 async function cekStrukturDB(){
   try{
-    // Cek obat: ambil 1 baris, lihat kolom apa yang ada & ada isinya gak
     const { data: obat } = await sb.from('obat').select('*').limit(5);
     if(obat && obat.length){
       const keys = Object.keys(obat[0]);
       const adaHarga = keys.includes('harga');
       const adaFungsi = keys.includes('fungsi') || keys.includes('keterangan');
-      const adaHargaIsi = adaHarga && obat.some(o=>o.harga!==null && o.harga!=='' && Number(o.harga)>0);
-      const adaFungsiIsi = adaFungsi && obat.some(o=> (o.fungsi||o.keterangan||'').length>3);
-      DB_INFO.punyaHargaObat = adaHargaIsi;
-      DB_INFO.punyaFungsiObat = adaFungsiIsi;
+      DB_INFO.punyaHargaObat = adaHarga && obat.some(o=>o.harga!==null && o.harga!=='' && Number(o.harga)>0);
+      DB_INFO.punyaFungsiObat = adaFungsi && obat.some(o=> (o.fungsi||o.keterangan||'').length>3);
     }
-    // Cek toko: tabel rekomendasi
     const { data: toko } = await sb.from('rekomendasi').select('*').limit(5);
     if(toko && toko.length){
       const k2 = Object.keys(toko[0]);
@@ -82,9 +77,7 @@ async function saveHistory(pesan, jawaban, topik, obatDisebut, kodeDarurat, penu
   await sb.from('history').insert({ user_id:USER_ID, pesan_user:pesan, jawaban_bot:jawaban, topik, obat_disebut:obatDisebut, kode_darurat:kodeDarurat, penutup_dipake:penutup });
 }
 
-// ============ 2. RAKIT KALIMAT: kata + frasa + pola + variasi, anti ngulang ============
 async function rakitKalimat(maksud, topik){
-  // Ambil variasi, pilih yang belum dipake di history
   const { data: vars } = await sb.from('pola_variasi').select('*').eq('maksud',maksud).maybeSingle();
   if(vars){
     const list = [vars.variasi_1,vars.variasi_2,vars.variasi_3,vars.variasi_4].filter(Boolean);
@@ -93,7 +86,6 @@ async function rakitKalimat(maksud, topik){
     penutupDipake.add(pilih);
     return { teks: pilih, penutup: pilih };
   }
-  // Fallback pola_penutup
   const { data: pen } = await sb.from('pola_penutup').select('*').limit(20);
   const pilih = pen?.find(p=>!penutupDipake.has(p.teks))?.teks || "Aku di sini aja ya kalau butuh.";
   penutupDipake.add(pilih);
@@ -102,18 +94,15 @@ async function rakitKalimat(maksud, topik){
 
 function bersihinHarga(v){ return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(v); }
 
-// ============ 3. OTAK BOT ============
 async function prosesPesan(pesanRaw){
   const pesan = pesanRaw.toLowerCase();
   await loadHistory();
   const last = historyCache[historyCache.length-1] || historyCache[0];
 
-  // --- A. DARURAT DULUAN, MODE LAIN KALAH ---
   const { data: dar } = await sb.from('lexicon_darurat').select('*');
   const kenaDarurat = dar?.find(d => pesan.includes((d.kata||'').toLowerCase()) || pesan.includes((d.frasa||'').toLowerCase()));
   if(kenaDarurat || pesan.includes('digigit') || pesan.includes('keracunan') || pesan.includes('baygon')){
     setMode('DARURAT','#ef4444');
-    // Cari kode: ULAR / RACUN / JANTUNG / KEBAKARAN dll dari kata
     let kode = 'MEDIS';
     if(pesan.includes('ular')) kode='ULAR';
     if(pesan.includes('baygon')||pesan.includes('racun')||pesan.includes('minum')) kode='RACUN';
@@ -128,14 +117,9 @@ async function prosesPesan(pesanRaw){
     return { html: jawab, cls:'danger' };
   }
 
-  // --- B. OBAT / APOTEK ---
-  // Cari nama obat di pesan
   const { data: semuaObat } = await sb.from('obat').select('*');
   const obatKetemu = semuaObat?.find(o=> pesan.includes(o.nama.toLowerCase()));
   if(obatKetemu){
-    // Cek alergi user dari history / sebut alergi
-    const { data: alergi } = await sb.from('alergi').select('*');
-    // Cek interaksi dengan obat yang terakhir disebut
     const obatLama = historyCache.find(h=>h.obat_disebut)?.obat_disebut;
     let peringatan = '';
     let cls = 'bot';
@@ -146,13 +130,9 @@ async function prosesPesan(pesanRaw){
         cls='warn';
       }
     }
-
-    // LOGIKA MODE OTOMATIS DARI ISI DB:
     const adaHarga = obatKetemu.harga!==null && obatKetemu.harga!==undefined && Number(obatKetemu.harga)>0;
     const adaFungsi = (obatKetemu.fungsi||obatKetemu.keterangan||'').length>3;
-
     if(adaHarga && adaFungsi){
-      // SALES + APOTEKER SEKALIGUS
       setMode('SALES + APOTEKER','#22c55e');
       const jawab = `<b>${obatKetemu.nama}</b> ada nih.<br>Harga: <b>${bersihinHarga(obatKetemu.harga)}</b><br>Fungsi: ${obatKetemu.fungsi}<br>Pantangan: ${obatKetemu.pantangan||'-'}${peringatan}<br><br>Mau aku siapin 1? Bilang aja mau berapa.`;
       await saveHistory(pesanRaw, jawab, 'obat-sales', obatKetemu.nama, '', '');
@@ -170,7 +150,6 @@ async function prosesPesan(pesanRaw){
       await saveHistory(pesanRaw, jawab, 'obat-apoteker', obatKetemu.nama, '', '');
       return { html: jawab, cls:cls };
     }
-    // Tanpa harga tanpa fungsi = TEMAN
     setMode('TEMAN','#22c55e');
     const r = await rakitKalimat('temenin','obat');
     const jawab = `Oh yang ${obatKetemu.nama} ya. Aku gak ada info harga / fungsinya di database, jadi aku temenin aja dulu ya. ${r.teks}`;
@@ -178,7 +157,6 @@ async function prosesPesan(pesanRaw){
     return { html: jawab, cls:'bot' };
   }
 
-  // --- C. SAKIT TAPI GAK NYEBUT OBAT -> APOTEKER CARIIN OBATNYA DARI FUNGSI ---
   if(pesan.includes('pusing')||pesan.includes('demam')||pesan.includes('sakit kepala')||pesan.includes('batuk')||pesan.includes('pilek')){
     const kataSakit = pesan.includes('pusing')?'nyeri':pesan.includes('batuk')?'batuk':'demam';
     const { data: cocok } = await sb.from('obat').select('*').ilike('fungsi',`%${kataSakit}%`).limit(1).maybeSingle();
@@ -191,7 +169,6 @@ async function prosesPesan(pesanRaw){
     }
   }
 
-  // --- D. TOKO / SALES UMUM ---
   const { data: produk } = await sb.from('rekomendasi').select('*');
   const prodKetemu = produk?.find(p=> pesan.includes((p.nama||'').toLowerCase()) || pesan.includes((p.kata||'').toLowerCase()));
   if(prodKetemu){
@@ -210,7 +187,6 @@ async function prosesPesan(pesanRaw){
     }
   }
 
-  // --- E. LANJUTAN / HISTORY: BIAR GAK AMNESIA ---
   if(pesan.includes('lanjut')||pesan.includes('terus')||pesan.includes('yang tadi')){
     const topikLama = last?.topik || 'yang tadi';
     const jawab = `Tadi kan kita lagi bahas ${topikLama}, lanjut ya... mau diapain lagi yang itu?`;
@@ -218,14 +194,12 @@ async function prosesPesan(pesanRaw){
     return { html: jawab, cls:'bot' };
   }
 
-  // --- F. CHAT BIASA + ASISTEN: RAKIT KALIMAT ---
   setMode('TEMAN + ASISTEN','#22c55e');
   let maksud = 'temenin';
   if(pesan.includes('capek')) maksud='capek';
   if(pesan.includes('semangat')) maksud='semangat';
   if(pesan.includes('ikut')) maksud='ikut';
   const r = await rakitKalimat(maksud,'ngobrol');
-  // Tambah point dari history biar nyambung
   const tambah = last?.topik ? ` Tadi soal ${last.topik} udah beres kan?` : '';
   const jawab = `${r.teks}${tambah}`;
   await saveHistory(pesanRaw, jawab, 'ngobrol', '', '', r.penutup);

@@ -15,10 +15,13 @@ button{border:0;border-radius:12px;color:#fff;font-weight:800;cursor:pointer}
 .btn-run{flex:1;padding:14px;background:var(--blue);font-size:16px}
 .btn-menu{padding:14px 18px;background:#334155;font-size:16px}
 .menu-wrap{position:relative}
-.menu-box{display:none;position:absolute;right:0;top:48px;width:300px;max-height:70dvh;overflow:auto;background:#1e293b;border:1px solid var(--line);border-radius:14px;padding:10px;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.menu-box{display:none;position:absolute;right:0;top:48px;width:320px;max-height:75dvh;overflow:auto;background:#1e293b;border:1px solid var(--line);border-radius:14px;padding:10px;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .menu-box.open{display:block}
-.menu-box h4{margin:4px;font-size:12px;color:var(--yellow)}
+.menu-box h4{margin:12px 4px 4px;font-size:12px;color:var(--yellow)}
+.menu-box h4:first-child{margin-top:4px}
 .menu-box button{width:100%;padding:11px;margin-top:6px;font-size:13px;background:#334155;text-align:left}
+.menu-box button.danger{background:#7f1d1d}
+.menu-box button.safe{background:#14532d}
 input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#020617;color:#fff;font-size:15px;margin-top:10px;outline:none}
 .layout{display:flex;align-items:flex-start}
 #sidebar{width:240px;flex:0 0 240px;position:sticky;top:132px;max-height:calc(100dvh - 132px);overflow:auto;padding:10px;border-right:1px solid var(--line)}
@@ -72,7 +75,6 @@ td.ro{color:var(--mut);white-space:nowrap;padding:10px 8px}
 <script>
 const URL='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-/* Kunci sb_publishable_ BUKAN JWT, jangan pakai Authorization Bearer */
 const H={'apikey':KEY,'Content-Type':'application/json'};
 const TABEL_MANUAL=['frasa_lexicon','kata_lexicon','lexicon_darurat','lexicon_serius','lexicon_butuh','modifiers','rekomendasi','pola_rakit','pola_umpan_balik','pola_penutup','aturan_kontrol','aturan_sifat','nomor_darurat','alergi','obat','interaksi_obat','langkah','kode_langkah'];
 let SPEC=null, STRUKTUR={}, RPC={}, TABELS=[], AKTIF=null, ROWS=[], HALAMAN=0;
@@ -122,13 +124,70 @@ function renderSidebar(){
     `<button class="${t===AKTIF?'aktif':''}" onclick="pilihTabel('${t.replace(/'/g,"\\'")}')">📦 ${esc(t)}</button>`
   ).join('');
 }
+
+// ===== MENU BARU: RLS + GRANT + ANON, ANTI BUNUH DIRI =====
 function renderMenu(){
   let nama=Object.keys(RPC).sort();
   document.getElementById('menuBox').innerHTML=
+    '<h4>🛡️ RLS - SAKLAR POLISI</h4>'+
+    `<button onclick="rlsAll(true)">🔒 RLS ON SEMUA <span style="color:#94a3b8">(kecuali aturan_kontrol)</span></button>`+
+    `<button class="danger" onclick="rlsAll(false)">🔓 RLS OFF SEMUA - DARURAT</button>`+
+    `<button onclick="rlsSatu(true)">🔒 RLS ON tabel ini: ${esc(AKTIF||'-')}</button>`+
+    `<button class="safe" onclick="rlsSatu(false)">🔓 RLS OFF tabel ini: ${esc(AKTIF||'-')}</button>`+
+    '<h4>🔑 GRANT - SAKLAR SATPAM</h4>'+
+    `<button class="safe" onclick="grantSatu(true)">✅ GRANT ON tabel ini: ${esc(AKTIF||'-')}</button>`+
+    `<button onclick="grantSatu(false)">⛔ GRANT OFF tabel ini: ${esc(AKTIF||'-')}</button>`+
+    `<button class="safe" onclick="grantAll(true)">✅ GRANT ON SEMUA TABEL</button>`+
+    `<button onclick="grantAll(false)">⛔ GRANT OFF SEMUA TABEL</button>`+
+    '<h4>👤 ANON - SAKLAR TAMU</h4>'+
+    `<button class="safe" onclick="anonToggle(true)">👤 ANON ON (tamu boleh masuk)</button>`+
+    `<button class="danger" onclick="anonToggle(false)">🚫 ANON OFF (tamu ditolak)</button>`+
     '<h4>⚙️ FUNGSI DI DATABASE ('+nama.length+')</h4>'+
     (nama.length?nama.map(n=>`<button onclick="jalankanRpc('${n.replace(/'/g,"\\'")}')">${esc(n)}${RPC[n].length?' <span style="color:#94a3b8">('+RPC[n].join(', ')+')</span>':''}</button>`).join('')
       :'<p style="font-size:13px;color:#94a3b8">Tidak ada fungsi</p>');
 }
+
+async function panggilRpc(nama, body){
+  let r=await fetch(URL+'/rest/v1/rpc/'+nama,{method:'POST',headers:H,body:JSON.stringify(body)});
+  let t=await r.text();
+  alert(t.slice(0,500));
+  runSekali();
+}
+async function rlsAll(on){
+  if(on && !confirm('ON-in RLS semua tabel KECUALI aturan_kontrol? Tombol OFF darurat tetep bisa dipake kok. Lanjut?')) return;
+  if(!on && !confirm('OFF-in RLS SEMUA tabel? Ini jalur darurat.')) return;
+  for(let t of TABELS){
+    if(t==='aturan_kontrol') continue;
+    await fetch(URL+'/rest/v1/rpc/admin_set_rls',{method:'POST',headers:H,body:JSON.stringify({p_table:t,p_enable:on})});
+  }
+  alert(on?'RLS ON semua, kecuali aturan_kontrol aman':'RLS OFF semua, selamat 😅');
+  runSekali();
+}
+async function rlsSatu(on){
+  if(!AKTIF) return alert('Pilih tabel dulu');
+  if(AKTIF==='aturan_kontrol' && on) return alert('⛔ GAK BOLEH! aturan_kontrol gak boleh di-ON-in RLS, ini saklar master lo. Kalau ini kekunci, lo bunuh diri.');
+  if(!confirm((on?'ON':'OFF')+' RLS di '+AKTIF+'?')) return;
+  await panggilRpc('admin_set_rls',{p_table:AKTIF,p_enable:on});
+}
+async function grantSatu(on){
+  if(!AKTIF) return alert('Pilih tabel dulu');
+  if(!confirm((on?'KASIH':'CABUT')+' GRANT di '+AKTIF+'?')) return;
+  await panggilRpc('admin_set_grant',{p_table:AKTIF,p_enable:on});
+}
+async function grantAll(on){
+  if(!confirm(on?'GRANT ON semua tabel?':'GRANT OFF semua tabel? Tamu jadi gak bisa ngapa-ngapain.')) return;
+  for(let t of TABELS){
+    await fetch(URL+'/rest/v1/rpc/admin_set_grant',{method:'POST',headers:H,body:JSON.stringify({p_table:t,p_enable:on})});
+  }
+  alert(on?'GRANT ON semua':'GRANT OFF semua');
+  runSekali();
+}
+async function anonToggle(on){
+  if(!confirm(on?'ANON ON: tamu boleh baca/tulis?':'ANON OFF: tamu ditolak semua?')) return;
+  await panggilRpc('admin_set_anon',{p_enable:on});
+}
+window.rlsAll=rlsAll; window.rlsSatu=rlsSatu; window.grantSatu=grantSatu; window.grantAll=grantAll; window.anonToggle=anonToggle;
+
 async function jalankanRpc(nama){
   document.getElementById('menuBox').classList.remove('open');
   let body={};
@@ -146,7 +205,7 @@ async function jalankanRpc(nama){
 window.jalankanRpc=jalankanRpc;
 
 async function pilihTabel(t){
-  AKTIF=t;HALAMAN=0;renderSidebar();
+  AKTIF=t;HALAMAN=0;renderSidebar();renderMenu();
   let main=document.getElementById('main');
   main.innerHTML='<p>⏳ Ambil isi '+esc(t)+'...</p>';
   ROWS=[];let offset=0;
@@ -174,7 +233,6 @@ function kolomsAktif(){
   return koloms;
 }
 
-/* ===== COPY format ringkas: pipa tanpa spasi ===== */
 async function copyTabel(btn){
   if(!AKTIF)return;
   let koloms=kolomsAktif();

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BOT RAKIT</title>
+<title>BOT RAKIT - LEXICON ONLY</title>
 <style>
 *{box-sizing:border-box} body{margin:0;font-family:system-ui;background:#0f172a;color:#e2e8f0}
 header{padding:12px;background:#1e293b;display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -23,7 +23,7 @@ textarea{flex:1;padding:12px;border-radius:12px;border:1px solid #334155;backgro
 </style>
 </head>
 <body>
-<header><div><b>BOT RAKIT</b> <span id="status">DB: MENGHUBUNGKAN...</span></div><div><button id="copyBtn">COPY</button> <button id="clearBtn">HAPUS</button></div></header>
+<header><div><b>BOT RAKIT - LEXICON ONLY</b> <span id="status">DB: MENGHUBUNGKAN...</span></div><div><button id="copyBtn">COPY</button> <button id="clearBtn">HAPUS</button></div></header>
 <div id="wrap">
 <div id="chat"></div>
 <div class="row"><textarea id="inp" rows="1" placeholder="Ketik di sini...&#10;Enter = kirim, Shift+Enter = baris baru"></textarea><button id="sendBtn">KIRIM</button></div>
@@ -33,14 +33,13 @@ textarea{flex:1;padding:12px;border-radius:12px;border:1px solid #334155;backgro
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const H = {'apikey': SUPABASE_ANON_KEY, 'Content-Type':'application/json'};
+// Tetap load 18, tapi yang dipakai buat JAWAB cuma 2: kata_lexicon + frasa_lexicon
 let DB = {
   frasa_lexicon:[], kata_lexicon:[], lexicon_darurat:[], lexicon_serius:[], lexicon_butuh:[], modifiers:[],
   rekomendasi:[], pola_rakit:[], pola_umpan_balik:[], pola_penutup:[], aturan_kontrol:[], aturan_sifat:[],
   nomor_darurat:[], alergi:[], obat:[], interaksi_obat:[], langkah:[], kode_langkah:[]
 };
-let history=[], debugLog=[], pendingDarurat=null, dbLoaded=false;
-let tokoTerdeteksi='teman_chat';
-let memori = { niatTerakhir:[], topikTerakhir:null, giliran:0, sudahDipakai:{} };
+let history=[], debugLog=[], dbLoaded=false;
 const chatEl=document.getElementById('chat'), debugEl=document.getElementById('debug'), inp=document.getElementById('inp'), statusEl=document.getElementById('status');
 function addMsg(t,w){ const d=document.createElement('div'); d.className='msg '+w; d.textContent=t; chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight; history.push((w==='me'?'KAMU: ':'BOT: ')+t); }
 function setDebug(lines){ debugLog=lines; debugEl.textContent=lines.join('\n'); }
@@ -50,18 +49,20 @@ function rowText(r){ return Object.values(r||{}).map(v=>String(v||'')).join(' ')
 function setStatus(teks, ok){ statusEl.textContent=teks; statusEl.className = ok===true ? 'ok' : ok===false ? 'err' : ''; statusEl.id='status'; }
 function autoGrow(){ inp.style.height='auto'; inp.style.height=Math.min(inp.scrollHeight, 110)+'px'; }
 inp.addEventListener('input', autoGrow);
+function isAturan(row){
+  let t = norm(rowText(row));
+  if(t.includes('hardcore')) return true;
+  if(t.includes('jangan diacak')) return true;
+  if(t.includes('aturan rakit')) return true;
+  if(t.includes('aturan kontrol')) return true;
+  return false;
+}
 function scoreDB(row){
   let v = row.score ?? row.skor ?? row.bobot ?? row.prioritas ?? row.nilai ?? row.weight ?? 50;
   let n = Number(String(v).replace(/[^0-9.-]/g,''));
   if(isNaN(n)) return 50;
   return n;
 }
-function scoreEfektif(row, idKunci){
-  let base = scoreDB(row);
-  let dipakai = memori.sudahDipakai[idKunci] || 0;
-  return Math.max(5, base - (dipakai*15));
-}
-function tandaiDipakai(idKunci){ memori.sudahDipakai[idKunci]=(memori.sudahDipakai[idKunci]||0)+1; }
 function sapaanWaktu(){
   let jam=new Date().getHours();
   if(jam>=5 && jam<11) return 'selamat pagi';
@@ -69,49 +70,36 @@ function sapaanWaktu(){
   if(jam>=15 && jam<18) return 'selamat sore';
   return 'selamat malam';
 }
+// AMBIL LEXICON: cuma kata + frasa
 function ambilLexicon(namaTabel){
-  return (DB[namaTabel]||[]).map(r=>({ kata: norm(r.kata || r.frasa || r.lexicon || r.istilah || r.nama || r.butuh || r.kebutuhan || ''), raw: r, score: scoreDB(r), kategori: norm(r.kategori || r.jenis || r.kelas || r.tipe || ''), arti: r.arti || r.makna || r.keterangan || r.deskripsi || '' })).filter(x=>x.kata);
+  return (DB[namaTabel]||[]).map(r=>{
+    let kata = norm(r.kata || r.frasa || r.lexicon || r.istilah || '');
+    let arti = String(r.arti || r.makna || r.keterangan || r.deskripsi || r.jawaban || r.teks || '').trim();
+    return { kata, raw: r, score: scoreDB(r), arti, kategori: norm(r.kategori||r.jenis||'') };
+  }).filter(x=>x.kata && !isAturan(x.raw));
 }
-function cariDiLexicon(n, namaTabel){
-  let list=ambilLexicon(namaTabel);
+// Cari kata/frasa di 2 tabel lexicon doang
+function cariLexicon(n){
   let hasil=[];
-  list.forEach(item=>{
-    if(item.kata.includes(' ')){ if(n.includes(item.kata)) hasil.push(item); }
-    else { if(tokens(n).includes(item.kata)) hasil.push(item); }
+  let kataList = ambilLexicon('kata_lexicon');
+  let frasaList = ambilLexicon('frasa_lexicon');
+  // 1. Frasa dulu (yang ada spasi), biar "perut lapar" ke-detect sebagai 1 frasa, bukan 2 kata pisah
+  frasaList.forEach(item=>{
+    if(item.kata.includes(' ') && n.includes(item.kata)) hasil.push({...item, asal:'frasa_lexicon', jenis:'frasa'});
+  });
+  // 2. Kata tunggal
+  let kataInput = tokens(n);
+  kataList.forEach(item=>{
+    if(!item.kata.includes(' ') && kataInput.includes(item.kata)){
+      // jangan duplikat kalau udah ke-cover frasa yang sama persis
+      if(!hasil.some(h=>h.kata===item.kata)) hasil.push({...item, asal:'kata_lexicon', jenis:'kata'});
+    }
   });
   hasil.sort((a,b)=>b.score-a.score);
   return hasil;
 }
-function cariButuh(n){
-  let gabung=[...cariDiLexicon(n,'lexicon_butuh'), ...cariDiLexicon(n,'kata_lexicon'), ...cariDiLexicon(n,'frasa_lexicon')];
-  let seen=new Set(); let unik=[];
-  gabung.forEach(x=>{ if(!seen.has(x.kata)){ seen.add(x.kata); unik.push(x); } });
-  // FIX: buang kata sambung biar gak ngotorin BUTUH
-  let stop=['pengen','tapi','yang','dan','saja','aja','mau','ingin','kok','sih'];
-  return unik.filter(x=>!stop.includes(x.kata) && x.kata.length>2);
-}
-function semuaData(){
-  let list=[];
-  const push=(arr)=>{
-    (arr||[]).forEach(r=>{
-      let vals={};
-      Object.keys(r||{}).forEach(k=>{ vals[k.toLowerCase()]=r[k]; });
-      list.push({ nama: vals.nama || vals.nama_produk || vals.nama_barang || vals.nama_obat || vals.topik || '', kategori: vals.kategori || vals.jenis_obat || vals.jenis || '', deskripsi: vals.deskripsi || vals.keterangan || vals.kegunaan || vals.gejala || vals.cocok_untuk || '', kegunaan: vals.kegunaan || vals.cocok_untuk || vals.deskripsi || vals.keterangan || '', cocok: vals.cocok_untuk || vals.pasangan || vals.dipadukan_dengan || '', harga: vals.harga || vals.harga_jual || vals.harga_satuan || '', dosis: vals.dosis_umum || vals.dosis || '', pantangan: vals.pantangan || '', raw: r });
-    });
-  };
-  push(DB.obat); push(DB.rekomendasi);
-  return list.filter(x=>String(x.nama).trim()!=='' || String(x.deskripsi).trim()!=='');
-}
-function deteksiToko(){
-  let data=semuaData();
-  let barangValid=data.filter(r=>Number(String(r.harga).replace(/[^0-9]/g,''))>0);
-  if(barangValid.length < 3){ tokoTerdeteksi='teman_chat'; return {jumlah:barangValid.length}; }
-  let obatBerharga=(DB.obat||[]).filter(o=>Number(String(o.harga||o.harga_jual||'').replace(/[^0-9]/g,''))>0);
-  if(obatBerharga.length>=3){ tokoTerdeteksi='apotek'; return {jumlah:barangValid.length}; }
-  tokoTerdeteksi='toko'; return {jumlah:barangValid.length};
-}
 async function loadDB(){
-  let logs=['LOAD: '+SUPABASE_URL];
+  let logs=['LOAD: '+SUPABASE_URL+' | ATURAN BARU: jawab HANYA dari kata_lexicon + frasa_lexicon'];
   let gagal=0, sukses=0;
   for(let t of Object.keys(DB)){
     try{
@@ -120,186 +108,58 @@ async function loadDB(){
       DB[t]=await res.json(); logs.push('OK '+t+' = '+DB[t].length); sukses++;
     }catch(e){ logs.push('GAGAL '+t+' : '+e.message); DB[t]=[]; gagal++; }
   }
-  deteksiToko();
-  logs.push('MODE: '+tokoTerdeteksi+' | LEXICON: kata='+DB.kata_lexicon.length+' frasa='+DB.frasa_lexicon.length+' darurat='+DB.lexicon_darurat.length+' serius='+DB.lexicon_serius.length+' butuh='+DB.lexicon_butuh.length+' pola_rakit='+DB.pola_rakit.length);
+  logs.push('LEXICON YANG DIPAKAI BUAT JAWAB: kata='+DB.kata_lexicon.length+' frasa='+DB.frasa_lexicon.length+' | Tabel lain TIDAK dipakai buat ngerakit kata');
   dbLoaded=true; setDebug(logs);
   if(sukses===0){ setStatus('DB: GAGAL', false); addMsg('Hallo, '+sapaanWaktu()+'. Database belum tersambung.','bot'); }
   else if(gagal>0){ setStatus('DB: SEBAGIAN GAGAL ('+sukses+'/'+(sukses+gagal)+')', false); addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot'); }
   else { setStatus('DB: TERHUBUNG 18 TABEL', true); addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot'); }
 }
-function cekDaruratLexicon(n){
-  let darurat=cariDiLexicon(n,'lexicon_darurat');
-  let serius=cariDiLexicon(n,'lexicon_serius');
-  let modifiers=cariDiLexicon(n,'modifiers');
-  let frasa=cariDiLexicon(n,'frasa_lexicon');
-  let nilaiDarurat=0;
-  darurat.forEach(d=>{ nilaiDarurat+=scoreDB(d.raw); });
-  serius.forEach(s=>{ nilaiDarurat+=scoreDB(s.raw)*0.5; });
-  let modifierKuat = modifiers.filter(m=>scoreDB(m.raw)>=70);
-  if(modifierKuat.length>0) nilaiDarurat+=40;
-  if(frasa.length>0) nilaiDarurat+=20;
-  let isDarurat = darurat.length>=1 && (serius.length>=1 || modifierKuat.length>=1 || darurat[0].score>=80);
-  if(darurat.length===0 && serius.length>0) isDarurat=false;
-  return {darurat, serius, modifiers, frasa, nilaiDarurat, isDarurat};
-}
-function cariInteraksi(n){
-  let hasil=[];
-  (DB.interaksi_obat||[]).forEach(ix=>{
-    let a=norm(ix.obat_a||''); let b=norm(ix.obat_b||'');
-    if(a && b && n.includes(a) && n.includes(b)) hasil.push({ix, nilai: scoreDB(ix)});
-  });
-  hasil.sort((a,b)=>b.nilai-a.nilai);
-  return hasil[0]?.ix||null;
-}
-function cariGenerik(n){
-  let kataInput=tokens(n);
-  if(kataInput.length===0) return [];
-  let hasil=[];
-  semuaData().forEach(item=>{
-    let unik=[...new Set(tokens(item.nama+' '+item.kategori+' '+item.deskripsi+' '+item.kegunaan+' '+item.cocok))];
-    let cocok=kataInput.filter(k=>unik.includes(k)).length;
-    let namaDisebut = item.nama && norm(item.nama).split(' ').some(w=>w.length>3 && kataInput.includes(w));
-    let nilai = scoreDB(item.raw) * cocok;
-    if(namaDisebut) nilai+=scoreDB(item.raw)*2;
-    if((namaDisebut || cocok>=2) && nilai>0) hasil.push({item, nilai, cocok, namaDisebut});
-  });
-  hasil.sort((a,b)=>b.nilai-a.nilai);
-  return hasil.map(h=>h.item).slice(0,3);
-}
-function formatItem(item, isJualan){
-  let parts=[];
-  if(item.nama) parts.push(item.nama);
-  if(item.kategori) parts.push('('+item.kategori+')');
-  let isi=[];
-  if(item.kegunaan) isi.push(item.kegunaan);
-  if(item.cocok) isi.push(item.cocok);
-  if(item.dosis) isi.push(item.dosis);
-  if(item.pantangan) isi.push(item.pantangan);
-  if(isi.length) parts.push(': '+isi.join(' | '));
-  if(isJualan && item.harga) parts.push(' | '+item.harga);
-  return parts.join(' ');
-}
-function teksDariRow(row){
-  if(!row) return null;
-  let kandidat = row.pertanyaan || row.teks || row.keterangan || row.jawaban || row.template || row.pola || '';
-  if(kandidat) return String(kandidat);
-  let vals=Object.values(row).map(v=>String(v||'')).filter(v=>v.trim()!=='');
-  vals.sort((a,b)=>b.length-a.length);
-  return vals[0]||null;
-}
-function deteksiNiat(n){
-  let kataInput=tokens(n);
-  let niatMap={};
-  let semuaPola=[...(DB.pola_umpan_balik||[]).map(r=>({row:r, asal:'umpan'})), ...(DB.pola_rakit||[]).map(r=>({row:r, asal:'rakit'})), ...(DB.rekomendasi||[]).map(r=>({row:r, asal:'rekomendasi'}))];
-  semuaPola.forEach(({row, asal}, idx)=>{
-    let kegiatan=norm(row.kegiatan||row.topik||row.nama||row.kategori||'');
-    if(!kegiatan) return;
-    let kataKegiatan=tokens(kegiatan);
-    let kataIsi=tokens(rowText(row));
-    let cocok=0;
-    kataInput.forEach(k=>{ if(kataKegiatan.includes(k)) cocok+=2; else if(kataIsi.includes(k)) cocok+=1; });
-    if(cocok>0){
-      let idKunci=asal+'_'+(row.id||idx)+'_'+kegiatan;
-      let nilaiAkhir = scoreEfektif(row, idKunci) * cocok;
-      if(!niatMap[kegiatan]) niatMap[kegiatan]={kegiatan, nilaiAkhir:0, cocok:0, rows:[]};
-      niatMap[kegiatan].nilaiAkhir+=nilaiAkhir;
-      niatMap[kegiatan].cocok+=cocok;
-      niatMap[kegiatan].rows.push({row, nilaiAkhir, sDB:scoreDB(row), idKunci, asal});
-    }
-  });
-  let niat=Object.values(niatMap).sort((a,b)=>b.nilaiAkhir-a.nilaiAkhir).slice(0,3);
-  niat.forEach(ni=>{ ni.rows.sort((a,b)=>b.nilaiAkhir-a.nilaiAkhir); });
-  return niat;
-}
-// FIX: rakit dari NIAT + BUTUH, bukan NIAT doang
-function susunJawabanChat(niatList, butuhList, n){
-  let potongan=[];
-  let sudahTeks=new Set();
-  const tambah=(kegiatan, row, nilai, sDB, idKunci, asal)=>{
-    let t=teksDariRow(row);
-    if(!t || sudahTeks.has(t)) return;
-    sudahTeks.add(t);
-    potongan.push({kegiatan, teks:t, nilai, sDB, idKunci, asal});
-    tandaiDipakai(idKunci);
-  };
-  // 1. Dari NIAT
-  niatList.forEach(ni=>{
-    let terbaik=ni.rows[0];
-    if(terbaik) tambah(ni.kegiatan, terbaik.row, terbaik.nilaiAkhir, terbaik.sDB, terbaik.idKunci, terbaik.asal);
-  });
-  // 2. Dari BUTUH: cari rekomendasi / pola yang topiknya = kata butuh (misal lapar -> makan)
-  (butuhList||[]).forEach(b=>{
-    let kataButuh=b.kata;
-    // skip kalau kata butuh udah ke-cover niat
-    if(niatList.some(ni=>ni.kegiatan.includes(kataButuh) || kataButuh.includes(ni.kegiatan))) return;
-    let kandidat=[];
-    [...(DB.rekomendasi||[]), ...(DB.pola_rakit||[]), ...(DB.pola_umpan_balik||[])].forEach((row, idx)=>{
-      let teksRow=norm(rowText(row));
-      let kegiatanRow=norm(row.kegiatan||row.topik||row.nama||'');
-      if(kegiatanRow.includes(kataButuh) || teksRow.includes(kataButuh)){
-        kandidat.push({row, nilai: scoreEfektif(row,'butuh_'+kataButuh+'_'+idx)*2, sDB:scoreDB(row), idKunci:'butuh_'+kataButuh+'_'+idx});
-      }
-    });
-    kandidat.sort((a,b)=>b.nilai-a.nilai);
-    if(kandidat[0]) tambah('butuh:'+kataButuh, kandidat[0].row, kandidat[0].nilai, kandidat[0].sDB, kandidat[0].idKunci, 'butuh');
-  });
-  potongan.sort((a,b)=>b.nilai-a.nilai);
-  let unikTeks=[...new Set(potongan.map(p=>p.teks))];
-  return {jawaban: unikTeks.join('\n'), potongan};
-}
 function jawab(teks){
   const n=norm(teks);
-  memori.giliran++;
-  const lexDarurat=cekDaruratLexicon(n);
-  const interaksi=cariInteraksi(n);
-  const niatList=deteksiNiat(n);
-  const butuh=cariButuh(n);
-  let dbg=['INPUT: '+teks,'MODE: '+tokoTerdeteksi,'NORMALIZED: '+n,'LEXICON DARURAT: '+(lexDarurat.darurat.map(d=>d.kata+' score='+d.score).join(', ')||'tidak'),'LEXICON SERIUS: '+(lexDarurat.serius.map(d=>d.kata).join(', ')||'tidak'),'MODIFIERS: '+(lexDarurat.modifiers.map(d=>d.kata).join(', ')||'tidak'),'NILAI DARURAT: '+lexDarurat.nilaiDarurat.toFixed(0)+' isDarurat='+(lexDarurat.isDarurat?'YA':'TIDAK'),'NIAT + SCORE: '+niatList.map(x=>x.kegiatan+' nilai='+x.nilaiAkhir.toFixed(0)).join(' | '),'BUTUH: '+(butuh.map(b=>b.kata).join(', ')||'tidak')];
-  if(interaksi){ setDebug(dbg); let parts=[]; if(interaksi.obat_a && interaksi.obat_b) parts.push(interaksi.obat_a+' + '+interaksi.obat_b); if(interaksi.efek) parts.push(interaksi.efek); if(interaksi.tindakan) parts.push(interaksi.tindakan); if(interaksi.tingkat_bahaya) parts.push(interaksi.tingkat_bahaya); memori.niatTerakhir=['interaksi']; return parts.join('\n'); }
-  if(lexDarurat.isDarurat){
-    let nomorTerbaik=null, nilaiTerbaik=0;
-    (DB.nomor_darurat||[]).forEach(row=>{ let unik=[...new Set(tokens(rowText(row)))]; let cocok=tokens(n).filter(k=>unik.includes(k)).length; let nilai=scoreDB(row)*cocok; if(nilai>nilaiTerbaik){ nilaiTerbaik=nilai; nomorTerbaik=row; } });
-    let daruratRow=nomorTerbaik;
-    if(daruratRow){
-      let kodeDarurat=daruratRow.kode||daruratRow.jenis||'';
-      if(pendingDarurat && (pendingDarurat.kode||pendingDarurat.jenis)===kodeDarurat && (n.includes('iya')||n.includes('ya')||n.includes('bener'))){
-        pendingDarurat=null;
-        const steps=(DB.kode_langkah||[]).filter(k=>k.kode===daruratRow.kode).sort((a,b)=>(a.urutan||0)-(b.urutan||0)).map(k=>{ const l=(DB.langkah||[]).find(x=>x.id===k.langkah_id); return l? (l.teks||l.keterangan||''):''; }).filter(Boolean);
-        setDebug([...dbg,'VERIFIKASI: IYA']);
-        let out=[]; if(daruratRow.nomor) out.push(daruratRow.nomor); if(daruratRow.jenis) out.push(daruratRow.jenis); if(steps.length) out.push(steps.map((s,i)=>(i+1)+'. '+s).join('\n')); return out.join('\n');
-      }
-      pendingDarurat=daruratRow; setDebug([...dbg,'VERIFIKASI DARURAT 1x - dari lexicon']);
-      let tanya = daruratRow.tanya_verifikasi || daruratRow.pertanyaan || teksDariRow(daruratRow) || ''; let out=[tanya]; if(daruratRow.nomor) out.push(daruratRow.nomor); return out.join('\n');
-    }
+  const ketemu = cariLexicon(n);
+  let kataInput = tokens(n);
+  // Kata yang gak ketemu di lexicon
+  let kataKetemu = new Set();
+  ketemu.forEach(k=>{
+    if(k.jenis==='frasa') tokens(k.kata).forEach(w=>kataKetemu.add(w));
+    else kataKetemu.add(k.kata);
+  });
+  let kataTidakKetemu = kataInput.filter(w=>!kataKetemu.has(w) && !['pengen','tapi','yang','dan','saja','aja','mau','ingin','kok','sih','di','ke','dari'].includes(w));
+  let dbg=[
+    'INPUT: '+teks,
+    'NORMALIZED: '+n,
+    'ATURAN: jawab HANYA dari kata_lexicon + frasa_lexicon',
+    'KETEMU DI LEXICON: '+(ketemu.map(k=>k.kata+' ['+k.asal+' score='+k.score+' arti='+(k.arti||'-')+']').join(' | ')||'tidak ada'),
+    'TIDAK KETEMU: '+(kataTidakKetemu.join(', ')||'tidak ada')
+  ];
+  setDebug(dbg);
+  if(n.includes('halo')||n.includes('hai')||n.includes('hei')){
+    // Halo juga harus dari lexicon kalau ada, kalau gak ada ya sapaan standar aja
+    if(ketemu.length===0) return 'Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?';
   }
-  if((n==='iya' || n==='ya' || n==='bener' || n==='boleh' || n==='oke') && memori.niatTerakhir.length>0 && niatList.length===0){
-    setDebug([...dbg,'ALGORITMA: jawaban singkat, sambung ke memori']);
-    let niatLama=memori.niatTerakhir.map(k=>{ let r=(DB.pola_umpan_balik||[]).find(x=>norm(x.kegiatan||'')===k); return r? {kegiatan:k, nilaiAkhir:scoreDB(r), rows:[{row:r, nilaiAkhir:scoreDB(r), sDB:scoreDB(r), idKunci:'pola_'+k}]} : null; }).filter(Boolean);
-    let susun=susunJawabanChat(niatLama, butuh, n); if(susun) return susun.jawaban;
+  // KALAU GAK KETEMU SAMA SEKALI -> BOT HARUS NGAKU, GAK BOLEH NGARANG DARI TABEL LAIN
+  if(ketemu.length===0){
+    return 'Maaf, kata / frasa "'+teks.trim()+'" belum ada di lexicon.\n\nYang belum ketemu: '+kataInput.join(', ')+'\nCoba pakai kata lain yang udah ada di kata_lexicon / frasa_lexicon, atau tambahin dulu kata itu ke lexicon.';
   }
-  if(niatList.length>0 && niatList[0].nilaiAkhir>=200){
-    let susun=susunJawabanChat(niatList, butuh, n);
-    if(susun){ setDebug([...dbg,'ALGORITMA RAKIT NIAT+BUTUH: '+susun.potongan.map(p=>p.kegiatan+' ('+p.asal+') score='+p.sDB).join(' | ')]); memori.niatTerakhir=niatList.map(x=>x.kegiatan); return susun.jawaban; }
+  // KALAU KETEMU SEBAGIAN -> rakit dari yang ketemu, terus kasih tau yang belum ada
+  let potongan = ketemu.map(k=>{
+    if(k.arti) return k.arti;
+    return k.kata;
+  });
+  // Buang duplikat persis
+  potongan = [...new Set(potongan)];
+  let jawaban = potongan.join('\n');
+  if(kataTidakKetemu.length>0){
+    jawaban += '\n\n[ Yang belum ada di lexicon: '+kataTidakKetemu.join(', ')+' ]';
   }
-  let ketemu=cariGenerik(n);
-  if(ketemu.length>0){
-    let isJualan = tokoTerdeteksi==='toko' || tokoTerdeteksi==='apotek';
-    setDebug([...dbg,'GENERIK pakai scoreDB: ketemu = '+ketemu.map(k=>k.nama).join(', ')]);
-    memori.niatTerakhir=niatList.map(x=>x.kegiatan);
-    let teksItem=ketemu.map(item=>formatItem(item, isJualan)).join('\n');
-    if(ketemu[0].cocok){ let pasangan=cariGenerik(norm(ketemu[0].cocok)); if(pasangan.length>0) teksItem+='\n'+pasangan.map(p=>formatItem(p,isJualan)).join('\n'); }
-    return teksItem;
-  }
-  if(niatList.length>0){ let susun=susunJawabanChat(niatList, butuh, n); if(susun){ setDebug([...dbg,'ALGORITMA RAKIT: '+susun.potongan.map(p=>p.kegiatan+' ('+p.asal+') score='+p.sDB).join(' | ')]); memori.niatTerakhir=niatList.map(x=>x.kegiatan); return susun.jawaban; } }
-  if(n.includes('halo')||n.includes('hai')||n.includes('hei')){ setDebug(dbg); return 'Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?'; }
-  setDebug(dbg); return '';
+  return jawaban;
 }
 function kirim(){ const t=inp.value.trim(); if(!t) return; if(!dbLoaded){ return; } addMsg(t,'me'); inp.value=''; inp.style.height='46px'; addMsg(jawab(t),'bot'); }
 document.getElementById('sendBtn').onclick=kirim;
 inp.addEventListener('keydown',e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); kirim(); } });
-document.getElementById('clearBtn').onclick=()=>{ chatEl.innerHTML=''; history=[]; pendingDarurat=null; memori={niatTerakhir:[], topikTerakhir:null, giliran:0, sudahDipakai:{}}; setDebug(['DEBUG direset']); addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot'); };
+document.getElementById('clearBtn').onclick=()=>{ chatEl.innerHTML=''; history=[]; setDebug(['DEBUG direset']); addMsg('Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?','bot'); };
 document.getElementById('copyBtn').onclick=async()=>{
-  const teks='=== CHAT ===\n'+history.join('\n')+'\n\n=== DEBUG ===\n'+debugLog.join('\n')+'\n\n=== MODE: '+tokoTerdeteksi+' ===\nWAKTU COPY: '+new Date().toLocaleString('id-ID');
+  const teks='=== CHAT ===\n'+history.join('\n')+'\n\n=== DEBUG ===\n'+debugLog.join('\n')+'\n\nWAKTU COPY: '+new Date().toLocaleString('id-ID');
   try{ await navigator.clipboard.writeText(teks); }catch(e){ const ta=document.createElement('textarea'); ta.value=teks; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
 };
 loadDB();

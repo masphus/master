@@ -82,12 +82,13 @@ function cariDiLexicon(n, namaTabel){
   hasil.sort((a,b)=>b.score-a.score);
   return hasil;
 }
-// FIX BUTUH: cek 3 tabel sekaligus, biar lapar ke-detect
 function cariButuh(n){
   let gabung=[...cariDiLexicon(n,'lexicon_butuh'), ...cariDiLexicon(n,'kata_lexicon'), ...cariDiLexicon(n,'frasa_lexicon')];
   let seen=new Set(); let unik=[];
   gabung.forEach(x=>{ if(!seen.has(x.kata)){ seen.add(x.kata); unik.push(x); } });
-  return unik;
+  // FIX: buang kata sambung biar gak ngotorin BUTUH
+  let stop=['pengen','tapi','yang','dan','saja','aja','mau','ingin','kok','sih'];
+  return unik.filter(x=>!stop.includes(x.kata) && x.kata.length>2);
 }
 function semuaData(){
   let list=[];
@@ -150,8 +151,6 @@ function cariInteraksi(n){
   hasil.sort((a,b)=>b.nilai-a.nilai);
   return hasil[0]?.ix||null;
 }
-// FIX GENERIK: harus cocok minimal 2 kata, atau nama obatnya disebut persis
-// Biar 1 kata "perut" doang gak langsung jadi Ibuprofen
 function cariGenerik(n){
   let kataInput=tokens(n);
   if(kataInput.length===0) return [];
@@ -162,7 +161,6 @@ function cariGenerik(n){
     let namaDisebut = item.nama && norm(item.nama).split(' ').some(w=>w.length>3 && kataInput.includes(w));
     let nilai = scoreDB(item.raw) * cocok;
     if(namaDisebut) nilai+=scoreDB(item.raw)*2;
-    // Syarat baru: nama disebut ATAU cocok >=2
     if((namaDisebut || cocok>=2) && nilai>0) hasil.push({item, nilai, cocok, namaDisebut});
   });
   hasil.sort((a,b)=>b.nilai-a.nilai);
@@ -213,12 +211,37 @@ function deteksiNiat(n){
   niat.forEach(ni=>{ ni.rows.sort((a,b)=>b.nilaiAkhir-a.nilaiAkhir); });
   return niat;
 }
-function susunJawabanChat(niatList){
-  if(niatList.length===0) return null;
+// FIX: rakit dari NIAT + BUTUH, bukan NIAT doang
+function susunJawabanChat(niatList, butuhList, n){
   let potongan=[];
+  let sudahTeks=new Set();
+  const tambah=(kegiatan, row, nilai, sDB, idKunci, asal)=>{
+    let t=teksDariRow(row);
+    if(!t || sudahTeks.has(t)) return;
+    sudahTeks.add(t);
+    potongan.push({kegiatan, teks:t, nilai, sDB, idKunci, asal});
+    tandaiDipakai(idKunci);
+  };
+  // 1. Dari NIAT
   niatList.forEach(ni=>{
     let terbaik=ni.rows[0];
-    if(terbaik){ let t=teksDariRow(terbaik.row); if(t){ potongan.push({kegiatan:ni.kegiatan, teks:t, nilai:terbaik.nilaiAkhir, sDB:terbaik.sDB, idKunci:terbaik.idKunci, asal:terbaik.asal}); tandaiDipakai(terbaik.idKunci); } }
+    if(terbaik) tambah(ni.kegiatan, terbaik.row, terbaik.nilaiAkhir, terbaik.sDB, terbaik.idKunci, terbaik.asal);
+  });
+  // 2. Dari BUTUH: cari rekomendasi / pola yang topiknya = kata butuh (misal lapar -> makan)
+  (butuhList||[]).forEach(b=>{
+    let kataButuh=b.kata;
+    // skip kalau kata butuh udah ke-cover niat
+    if(niatList.some(ni=>ni.kegiatan.includes(kataButuh) || kataButuh.includes(ni.kegiatan))) return;
+    let kandidat=[];
+    [...(DB.rekomendasi||[]), ...(DB.pola_rakit||[]), ...(DB.pola_umpan_balik||[])].forEach((row, idx)=>{
+      let teksRow=norm(rowText(row));
+      let kegiatanRow=norm(row.kegiatan||row.topik||row.nama||'');
+      if(kegiatanRow.includes(kataButuh) || teksRow.includes(kataButuh)){
+        kandidat.push({row, nilai: scoreEfektif(row,'butuh_'+kataButuh+'_'+idx)*2, sDB:scoreDB(row), idKunci:'butuh_'+kataButuh+'_'+idx});
+      }
+    });
+    kandidat.sort((a,b)=>b.nilai-a.nilai);
+    if(kandidat[0]) tambah('butuh:'+kataButuh, kandidat[0].row, kandidat[0].nilai, kandidat[0].sDB, kandidat[0].idKunci, 'butuh');
   });
   potongan.sort((a,b)=>b.nilai-a.nilai);
   let unikTeks=[...new Set(potongan.map(p=>p.teks))];
@@ -252,12 +275,11 @@ function jawab(teks){
   if((n==='iya' || n==='ya' || n==='bener' || n==='boleh' || n==='oke') && memori.niatTerakhir.length>0 && niatList.length===0){
     setDebug([...dbg,'ALGORITMA: jawaban singkat, sambung ke memori']);
     let niatLama=memori.niatTerakhir.map(k=>{ let r=(DB.pola_umpan_balik||[]).find(x=>norm(x.kegiatan||'')===k); return r? {kegiatan:k, nilaiAkhir:scoreDB(r), rows:[{row:r, nilaiAkhir:scoreDB(r), sDB:scoreDB(r), idKunci:'pola_'+k}]} : null; }).filter(Boolean);
-    let susun=susunJawabanChat(niatLama); if(susun) return susun.jawaban;
+    let susun=susunJawabanChat(niatLama, butuh, n); if(susun) return susun.jawaban;
   }
-  // FIX URUTAN: NIAT DULU, baru GENERIK. Kalau niat udah kuat, jangan ditabrak obat
   if(niatList.length>0 && niatList[0].nilaiAkhir>=200){
-    let susun=susunJawabanChat(niatList);
-    if(susun){ setDebug([...dbg,'ALGORITMA RAKIT DULU: '+susun.potongan.map(p=>p.kegiatan+' ('+p.asal+') score='+p.sDB).join(' | ')]); memori.niatTerakhir=niatList.map(x=>x.kegiatan); return susun.jawaban; }
+    let susun=susunJawabanChat(niatList, butuh, n);
+    if(susun){ setDebug([...dbg,'ALGORITMA RAKIT NIAT+BUTUH: '+susun.potongan.map(p=>p.kegiatan+' ('+p.asal+') score='+p.sDB).join(' | ')]); memori.niatTerakhir=niatList.map(x=>x.kegiatan); return susun.jawaban; }
   }
   let ketemu=cariGenerik(n);
   if(ketemu.length>0){
@@ -268,7 +290,7 @@ function jawab(teks){
     if(ketemu[0].cocok){ let pasangan=cariGenerik(norm(ketemu[0].cocok)); if(pasangan.length>0) teksItem+='\n'+pasangan.map(p=>formatItem(p,isJualan)).join('\n'); }
     return teksItem;
   }
-  if(niatList.length>0){ let susun=susunJawabanChat(niatList); if(susun){ setDebug([...dbg,'ALGORITMA RAKIT: '+susun.potongan.map(p=>p.kegiatan+' ('+p.asal+') score='+p.sDB).join(' | ')]); memori.niatTerakhir=niatList.map(x=>x.kegiatan); return susun.jawaban; } }
+  if(niatList.length>0){ let susun=susunJawabanChat(niatList, butuh, n); if(susun){ setDebug([...dbg,'ALGORITMA RAKIT: '+susun.potongan.map(p=>p.kegiatan+' ('+p.asal+') score='+p.sDB).join(' | ')]); memori.niatTerakhir=niatList.map(x=>x.kegiatan); return susun.jawaban; } }
   if(n.includes('halo')||n.includes('hai')||n.includes('hei')){ setDebug(dbg); return 'Hallo, '+sapaanWaktu()+'. Ada yang bisa dibantu?'; }
   setDebug(dbg); return '';
 }

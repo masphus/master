@@ -5,179 +5,191 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MONA</title>
 <style>
-    * { box-sizing: border-box; margin: 0; font-family: system-ui, sans-serif; }
-  body { background:#000; color:#f3e9cf; height:100dvh; display:flex; flex-direction:column; }
-  header { background:#0a0906; border-bottom:1px solid #3a2f14; padding:14px 16px;
-           display:flex; justify-content:space-between; align-items:center; }
-  header b { letter-spacing:4px; font-size:20px;
-             background:linear-gradient(120deg,#8a6d1f,#f6d365,#d4af37,#fff2b0,#b8860b);
-             -webkit-background-clip:text; background-clip:text; color:transparent; }
-  header span { color:#a68b45; font-size:12px; display:block; letter-spacing:1px; }
-  #copyBtn { background:#141005; color:#f6d365; border:1px solid #d4af37; padding:10px 16px;
-             border-radius:999px; cursor:pointer; font-weight:600; }
-  #copyBtn:active { background:#2a2008; }
-  #chat { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px;
-          background:radial-gradient(ellipse at top, #1c1608, #000 70%); }
-  .row { display:flex; flex-direction:column; max-width:85%; }
-  .row.user { align-self:flex-end; align-items:flex-end; }
-  .row.mona { align-self:flex-start; }
-  .bubble { padding:11px 14px; border-radius:18px; line-height:1.45; font-size:15px; }
-  .user .bubble { background:linear-gradient(135deg,#f6d365,#d4af37,#b8860b);
-                  color:#1a1405; font-weight:500; border-bottom-right-radius:4px; }
-  .mona .bubble { background:#12100a; border:1px solid #4a3a15; border-bottom-left-radius:4px; }
-  .nama { font-size:11px; color:#a68b45; margin:0 4px 3px; letter-spacing:1px; }
-  details { margin-top:5px; background:#0d0b06; border:1px solid #33270e; border-radius:10px;
-            padding:7px 10px; font-size:12px; color:#c9b37e; max-width:100%; }
-  summary { cursor:pointer; color:#f6d365; }
-  details pre { white-space:pre-wrap; margin-top:6px; font-family:ui-monospace, monospace; }
-  footer { display:flex; gap:8px; padding:12px; background:#0a0906; border-top:1px solid #3a2f14; }
-  #input { flex:1; background:#14110a; border:1px solid #4a3a15; color:#fff8e1;
-           padding:13px 16px; border-radius:999px; outline:none; font-size:15px; }
-  #input:focus { border-color:#d4af37; }
-  #sendBtn { background:linear-gradient(135deg,#f6d365,#b8860b); color:#1a1405; border:none;
-             width:48px; border-radius:50%; font-size:19px; cursor:pointer; font-weight:700; }
-  #toast { position:fixed; bottom:84px; left:50%; transform:translateX(-50%);
-           background:linear-gradient(135deg,#f6d365,#d4af37); color:#1a1405;
-           padding:9px 18px; border-radius:999px; font-size:13px; font-weight:600;
-           opacity:0; transition:.25s; pointer-events:none; }
+  *{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
+  body{background:#000;color:#f3e9cf;height:100dvh;display:flex;flex-direction:column}
+  header{background:#0a0906;border-bottom:1px solid #3a2f14;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}
+  header b{letter-spacing:4px;font-size:20px;background:linear-gradient(120deg,#8a6d1f,#f6d365,#d4af37,#fff2b0,#b8860b);-webkit-background-clip:text;background-clip:text;color:transparent}
+  header span{color:#a68b45;font-size:12px;display:block}
+  #copyBtn{background:#141005;color:#f6d365;border:1px solid #d4af37;padding:10px 16px;border-radius:999px;cursor:pointer;font-weight:600}
+  #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:10px;background:radial-gradient(ellipse at top,#1c1608,#000 70%)}
+  .row{display:flex;flex-direction:column;max-width:85%}
+  .row.user{align-self:flex-end;align-items:flex-end}
+  .row.mona{align-self:flex-start}
+  .bubble{padding:11px 14px;border-radius:18px;line-height:1.45;font-size:15px}
+  .user .bubble{background:linear-gradient(135deg,#f6d365,#d4af37,#b8860b);color:#1a1405;font-weight:500;border-bottom-right-radius:4px}
+  .mona .bubble{background:#12100a;border:1px solid #4a3a15;border-bottom-left-radius:4px}
+  .nama{font-size:11px;color:#a68b45;margin:0 4px 3px;letter-spacing:1px}
+  details{margin-top:5px;background:#0d0b06;border:1px solid #33270e;border-radius:10px;padding:7px 10px;font-size:12px;color:#c9b37e}
+  summary{cursor:pointer;color:#f6d365}
+  details pre{white-space:pre-wrap;margin-top:6px;font-family:ui-monospace,monospace}
+  footer{display:flex;gap:8px;padding:12px;background:#0a0906;border-top:1px solid #3a2f14}
+  #input{flex:1;background:#14110a;border:1px solid #4a3a15;color:#fff8e1;padding:13px 16px;border-radius:999px;outline:none;font-size:15px}
+  #input:focus{border-color:#d4af37}
+  #sendBtn{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;border:none;width:48px;border-radius:50%;font-size:19px;cursor:pointer;font-weight:700}
+  #sendBtn:disabled{opacity:.35}
+  #toast{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,#f6d365,#d4af37);color:#1a1405;padding:9px 18px;border-radius:999px;font-size:13px;font-weight:600;opacity:0;transition:.25s;pointer-events:none}
 </style>
 </head>
 <body>
 <header>
-  <div><b>MONA</b><span>hitam dan gold edition</span></div>
+  <div><b>MONA</b><span id="status">membaca database...</span></div>
   <button id="copyBtn">📋 Copy + Debug</button>
 </header>
 <div id="chat"></div>
 <footer>
   <input id="input" placeholder="Ngobrol sama Mona..." autocomplete="off">
-  <button id="sendBtn">➤</button>
+  <button id="sendBtn" disabled>➤</button>
 </footer>
 <div id="toast">Percakapan + debug tercopy</div>
 
 <script>
-const LEXICON = {
-  "pengen jalan":["saran","Jalan",null,5], "jalan sore":["saran","Jalan",null,6],
-  "jalan":["saran","Jalan",null,3], "sore":["waktu","Sore",null,2],
-  "pagi":["waktu","Pagi",null,2], "malam":["waktu","Malam",null,2],
-  "siang":["waktu","Siang",null,2], "capek":["temenin",null,"capek",5],
-  "sedih":["temenin",null,"sedih",5], "yang tadi":["lanjut",null,null,6],
-  "terus gimana":["lanjut",null,null,6], "kamu salah":["koreksi",null,null,7],
-  "makasih":["penutup",null,null,4], "mau tidur":["penutup","Tidur","capek",6],
-  "semangat":["semangat",null,null,4], "ikut":["ikut",null,null,4],
-  "minum":["saran","Minum",null,3], "haus":["saran","Minum",null,4]
-};
-const REKOMENDASI = [
-  ["Jalan","Sore","taman kota","adem dan enak buat jalan santai"],
-  ["Jalan","Sore","lapangan","adem, luas, enak buat jalan santai"],
-  ["Jalan","Pagi","taman kota","seger, masih sepi"],
-  ["Jalan","Malam","sekitar rumah aja","udah malam, jangan jauh-jauh"],
-  ["Minum","Siang","es kelapa muda","segar, adem di perut"],
-  ["Minum","Malam","teh hangat","hangat, nenangin"]
-];
-const BAHAN = [
-  ["sini aku temenin, jangan sendirian","temenin","sedih","lembut"],
-  ["aku di sini, gak usah sedih sendirian","temenin","sedih","lembut"],
-  ["istirahat dulu ya, jangan dipaksain","temenin","capek","lembut"],
-  ["rebahan dulu sebentar biar badan keisi lagi","temenin","capek","biasa"],
-  ["semangat ya, kamu pasti bisa kok","semangat",null,"biasa"],
-  ["gas terus, aku dukung dari sini","semangat",null,"biasa"],
-  ["mau dong, ikut, seru kayaknya","ikut",null,"biasa"],
-  ["sama-sama ya, seneng bisa bantu kamu","penutup",null,"biasa"],
-  ["selamat tidur ya, istirahat yang cukup","penutup","capek","lembut"],
-  ["eh tunggu, gak gitu juga kali","koreksi",null,"ngeyel"],
-  ["kamu juga bilangnya buru-buru banget tadi","koreksi",null,"celah"],
-  ["jadi wajar kan kalau aku ketuker","koreksi",null,"celah"],
-  ["ya iya sih, bagian itu aku yang salah","koreksi",null,"ngaku"],
-  ["tadi kamu bilangnya beda loh, inget gak","bantah",null,"bantah"],
-  ["aku temenin di sini, pelan-pelan aja ya","umum",null,"lembut"],
-  ["kita obrolin santai aja, gak usah buru-buru","umum",null,"biasa"]
-];
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const HEADERS = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY };
+
+// kolom penanda (buat mencocokkan), bukan bahan jawaban
+const KOLOM_TAG = ["trigger","kondisi","maksud","kegiatan","waktu","sifat",
+                   "keterangan","emosi","tujuan","kata","frasa","topik"];
+// kolom bahan jawaban
+const KOLOM_BAHAN = ["teks","variasi_1","variasi_2","variasi_3","variasi_4","contoh"];
+
+let DB = {};            // nama tabel -> isi baris, semua dari database
+let statusMuat = [];
 const hist = { pesan:[], jawaban:[], bahanDipakai:[] };
 const logCopy = [];
 
-function analisis(teks){
-  let sisa = teks.toLowerCase(), hasil = [];
-  for (const frasa of Object.keys(LEXICON).sort((a,b)=>b.length-a.length)){
-    if (sisa.includes(frasa)){
-      const [maksud,kegiatan,emosi,skor] = LEXICON[frasa];
-      hasil.push({frasa,maksud,kegiatan,emosi,skor:skor+frasa.split(" ").length});
-      sisa = sisa.replace(frasa," ");
+// ===== MUAT DATABASE =====
+async function muatDatabase(){
+  // 1. tanya Supabase: tabel apa saja yang ada
+  const spec = await (await fetch(SUPABASE_URL + "/rest/v1/", {headers:HEADERS})).json();
+  const tabel = Object.keys(spec.paths || {})
+    .map(p => p.replace("/",""))
+    .filter(n => n && !n.startsWith("rpc/"));
+
+  // 2. ambil isi tiap tabel
+  for (const nama of tabel){
+    try{
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, {headers:HEADERS});
+      const data = await r.json();
+      if (Array.isArray(data)){
+        DB[nama] = data;
+        statusMuat.push(`${nama}: ${data.length} baris`);
+      } else {
+        statusMuat.push(`${nama}: GAGAL ${JSON.stringify(data).slice(0,120)}`);
+      }
+    }catch(e){ statusMuat.push(`${nama}: GAGAL ${e.message}`); }
+  }
+  const total = Object.values(DB).reduce((a,b)=>a+b.length,0);
+  document.getElementById("status").textContent =
+    `${Object.keys(DB).length} tabel, ${total} baris terbaca`;
+  document.getElementById("sendBtn").disabled = false;
+  tampil("mona","Halo, aku Mona. Databasenya sudah kubaca, cerita aja pelan-pelan ya.",
+         "MUAT DATABASE\n" + statusMuat.join("\n"));
+  logCopy.push("=== MUAT DATABASE ===\n" + statusMuat.join("\n") + "\n");
+}
+
+// ===== MESIN SKOR (tidak ada bahan di sini) =====
+const kataKecil = s => String(s||"").toLowerCase();
+const token = s => kataKecil(s).match(/[a-zà-ÿ0-9]+/g) || [];
+
+function jawab(pesanUser){
+  const teksUser = kataKecil(pesanUser);
+  const tokenUser = new Set(token(pesanUser));
+  const tokenHistory = new Set(token(hist.pesan.slice(-3).join(" ")));
+
+  // 1. PECAH + SKOR: cari kata/frasa user yang dikenal database
+  let potongan = [];
+  for (const [tabel, baris] of Object.entries(DB)){
+    for (const row of baris){
+      for (const kol of KOLOM_TAG){
+        const nilai = kataKecil(row[kol]);
+        if (nilai && nilai.length > 2 && teksUser.includes(nilai)){
+          potongan.push({frasa:nilai, tabel, id:row.id, kolom:kol,
+                         skor: nilai.split(" ").length * 3 + nilai.length / 5});
+        }
+      }
     }
   }
-  return hasil;
-}
-function jawab(pesanUser){
-  const potongan = analisis(pesanUser);
-  const skorTujuan = {};
-  potongan.forEach(p => skorTujuan[p.maksud] = (skorTujuan[p.maksud]||0)+p.skor);
-  const tujuan = Object.keys(skorTujuan).sort((a,b)=>skorTujuan[b]-skorTujuan[a])[0] || "umum";
-  const kegiatan = (potongan.find(p=>["saran","penutup"].includes(p.maksud)&&p.kegiatan)||{}).kegiatan;
-  const waktu = (potongan.find(p=>p.maksud==="waktu")||{}).kegiatan;
-  const emosi = (potongan.find(p=>p.emosi)||{}).emosi || null;
-  const monaSalah = tujuan==="koreksi";
+  // frasa terpanjang menang, buang yang tumpang tindih
+  potongan.sort((a,b)=>b.frasa.length-a.frasa.length);
+  const terpakai = [];
+  potongan = potongan.filter(p=>{
+    if (terpakai.some(t=>t.includes(p.frasa))) return false;
+    terpakai.push(p.frasa); return true;
+  });
 
+  // tag yang aktif dari potongan: ini arah tujuan + emosi + kegiatan
+  const tagAktif = new Set(potongan.map(p=>p.frasa));
+
+  // 2. CARI BAHAN dari semua tabel, nilai skornya
   let kandidat = [];
-  REKOMENDASI.forEach(([keg,wak,tempat,alasan])=>{
-    if (keg===kegiatan && (wak===waktu || !waktu))
-      kandidat.push({teks:`ke ${tempat} aja, ${alasan}`, sifat:"biasa", skor:15});
-  });
-  BAHAN.forEach(([teks,tuj,emo,sifat])=>{
-    let s = 0;
-    if (tuj===tujuan) s+=10;
-    if (tuj==="umum") s+=2;
-    if (emosi && emo===emosi) s+=8;
-    if (["sedih","capek"].includes(emosi) && sifat==="lembut") s+=4;
-    if (hist.bahanDipakai.slice(-3).includes(teks)) s-=12;
-    if (tujuan==="koreksi"){
-      if (monaSalah && ["ngeyel","celah","ngaku"].includes(sifat)) s+=10;
-      if (!monaSalah && sifat==="bantah") s+=10;
-      if (sifat==="ngaku" && !monaSalah) s=-99;
+  for (const [tabel, baris] of Object.entries(DB)){
+    for (const row of baris){
+      const tagRow = KOLOM_TAG.map(k=>kataKecil(row[k])).filter(Boolean);
+      let skorRow = 0, alasan = [];
+      for (const t of tagRow){
+        if (tagAktif.has(t)){ skorRow += 10; alasan.push("tag cocok: "+t); }
+        for (const w of token(t)) if (tokenUser.has(w)){ skorRow += 3; }
+      }
+      // rekomendasi: tempat + alasan jadi satu bahan
+      const bahanRow = [];
+      for (const kol of KOLOM_BAHAN) if (row[kol]) bahanRow.push(String(row[kol]));
+      if (row.tempat && row.alasan) bahanRow.push(`ke ${row.tempat} aja, ${row.alasan}`);
+
+      for (const teks of bahanRow){
+        let s = skorRow;
+        for (const w of token(teks)){
+          if (tokenUser.has(w)) s += 1;        // nyambung sama omongan user
+          if (tokenHistory.has(w)) s += 0.5;   // nyambung sama history
+        }
+        if (hist.bahanDipakai.slice(-5).includes(teks)) s -= 15; // jangan ngulang
+        if (teks.includes("{")) s -= 5;        // placeholder belum terisi
+        kandidat.push({teks, tabel, id:row.id, skor:Math.round(s*10)/10, alasan});
+      }
     }
-    kandidat.push({teks,sifat,skor:s});
-  });
+  }
   kandidat.sort((a,b)=>b.skor-a.skor);
 
-  const urutan = {ngeyel:0,bantah:0,celah:1,ngaku:2};
-  const antre = [...kandidat].sort((a,b)=>(urutan[a.sifat]??3)-(urutan[b.sifat]??3));
-  let dipilih=[], kata=0;
-  for (const k of antre){
-    if (k.skor<=0) continue;
-    const n = k.teks.split(" ").length;
-    if (kata+n>24) continue;
-    dipilih.push(k); kata+=n;
-    if (kata>=12) break;
+  // 3. RAKIT 12-24 kata dari skor tertinggi
+  let dipilih = [], kata = 0;
+  for (const k of kandidat){
+    if (k.skor <= 0) break;
+    const n = token(k.teks).length;
+    if (kata + n > 24) continue;
+    if (dipilih.some(d=>d.teks===k.teks)) continue;
+    dipilih.push(k); kata += n;
+    if (kata >= 12) break;
   }
-  let kalimat = dipilih.map(d=>d.teks).join(", ");
-  kalimat = kalimat.charAt(0).toUpperCase()+kalimat.slice(1)+".";
 
+  let kalimat = dipilih.map(d=>d.teks.replace(/[.\s]+$/,"")).join(", ");
+  kalimat = kalimat ? kalimat[0].toUpperCase() + kalimat.slice(1) + "."
+                    : "Aku belum nemu bahan yang cocok di database buat itu.";
   hist.pesan.push(pesanUser); hist.jawaban.push(kalimat);
   hist.bahanDipakai.push(...dipilih.map(d=>d.teks));
 
   const debug =
-`potongan : ${potongan.map(p=>`"${p.frasa}"(${p.maksud},skor ${p.skor})`).join(" ")||"-"}
-tujuan   : ${tujuan} | kegiatan: ${kegiatan||"-"} | waktu: ${waktu||"-"} | emosi: ${emosi||"-"}
-kandidat : ${kandidat.slice(0,6).map(k=>`[${k.skor}] ${k.teks}`).join(" | ")}
-dipilih  : ${dipilih.map(d=>`[${d.skor}/${d.sifat}] ${d.teks}`).join(" + ")}
+`potongan : ${potongan.map(p=>`"${p.frasa}"(${p.tabel}#${p.id},skor ${p.skor.toFixed(1)})`).join(" ")||"-"}
+tag aktif: ${[...tagAktif].join(", ")||"-"}
+kandidat : ${kandidat.slice(0,6).map(k=>`[${k.skor} ${k.tabel}#${k.id}] ${k.teks}`).join(" | ")}
+dipilih  : ${dipilih.map(d=>`[${d.skor} ${d.tabel}#${d.id}] ${d.teks}`).join(" + ")||"-"}
 kata     : ${kata} (target 12-24)`;
   return {kalimat, debug};
 }
 
+// ===== UI =====
 const chat = document.getElementById("chat");
 function tampil(siapa, teks, debug){
   const row = document.createElement("div");
   row.className = "row " + siapa;
-  row.innerHTML = `<div class="nama">${siapa==="user"?"KAMU":"MONA"}</div>
-                   <div class="bubble"></div>` +
+  row.innerHTML = `<div class="nama">${siapa==="user"?"KAMU":"MONA"}</div><div class="bubble"></div>` +
     (debug ? `<details><summary>debug</summary><pre></pre></details>` : "");
   row.querySelector(".bubble").textContent = teks;
   if (debug) row.querySelector("pre").textContent = debug;
-  chat.appendChild(row);
-  chat.scrollTop = chat.scrollHeight;
+  chat.appendChild(row); chat.scrollTop = chat.scrollHeight;
 }
 function kirim(){
   const input = document.getElementById("input");
-  const teks = input.value.trim();
-  if (!teks) return;
+  const teks = input.value.trim(); if (!teks) return;
   input.value = "";
   tampil("user", teks);
   const {kalimat, debug} = jawab(teks);
@@ -185,22 +197,21 @@ function kirim(){
   logCopy.push(`USER: ${teks}\nMONA: ${kalimat}\n--- DEBUG ---\n${debug}\n`);
 }
 document.getElementById("sendBtn").onclick = kirim;
-document.getElementById("input").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
-
+document.getElementById("input").addEventListener("keydown",e=>{if(e.key==="Enter")kirim();});
 document.getElementById("copyBtn").onclick = async ()=>{
   const isi = "=== PERCAKAPAN MONA ===\n\n" + logCopy.join("\n");
-  try { await navigator.clipboard.writeText(isi); }
-  catch {
-    const ta = document.createElement("textarea");
-    ta.value = isi; document.body.appendChild(ta);
-    ta.select(); document.execCommand("copy"); ta.remove();
-  }
-  const toast = document.getElementById("toast");
-  toast.style.opacity = 1;
-  setTimeout(()=>toast.style.opacity=0, 1600);
+  try{ await navigator.clipboard.writeText(isi); }
+  catch{ const ta=document.createElement("textarea"); ta.value=isi;
+         document.body.appendChild(ta); ta.select();
+         document.execCommand("copy"); ta.remove(); }
+  const t=document.getElementById("toast"); t.style.opacity=1;
+  setTimeout(()=>t.style.opacity=0,1600);
 };
 
-tampil("mona", "Halo, aku Mona. Cerita aja, aku dengerin kok, pelan-pelan aja ya.");
+muatDatabase().catch(e=>{
+  document.getElementById("status").textContent = "gagal baca database";
+  tampil("mona","Databasenya belum kebaca nih, cek debugnya ya.","ERROR: "+e.message);
+});
 </script>
 </body>
 </html>

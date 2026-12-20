@@ -47,9 +47,13 @@ const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const HEADERS = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY };
 
-// hanya buat ngetuk pintu kalau daftar tabel kosong, bukan bahan
-const TABEL_KETUK = ["pola_lanjutan","pola_penutup","pola_rakit",
-                     "pola_umpan_balik","pola_variasi","rekomendasi"];
+// nama tabel dari database kamu, isinya tetap dibaca dari database
+const TABEL = ["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","history",
+  "interaksi_obat","kamus_ramalam","kata_lexicon","kode_langkah","langkah",
+  "lexicon_butuh","lexicon_darurat","lexicon_serius","modifiers","nomor_darurat",
+  "obat","pola_ajakan","pola_lanjutan","pola_penutup","pola_rakit",
+  "pola_umpan_balik","pola_variasi","rekomendasi"];
+
 const KOLOM_TAG = ["trigger","kondisi","maksud","kegiatan","waktu","sifat",
                    "keterangan","emosi","tujuan","kata","frasa","topik"];
 const KOLOM_BAHAN = ["teks","variasi_1","variasi_2","variasi_3","variasi_4","contoh"];
@@ -58,40 +62,16 @@ let DB = {}, statusMuat = [];
 const hist = { pesan:[], jawaban:[], bahanDipakai:[] };
 const logCopy = [];
 
-async function ambil(url){
-  const r = await fetch(url, {headers:HEADERS});
-  const teks = await r.text();
-  let json = null; try{ json = JSON.parse(teks); }catch(e){}
-  return {status:r.status, teks, json};
-}
-
 async function muatDatabase(){
-  // 1. minta daftar tabel
-  const spec = await ambil(SUPABASE_URL + "/rest/v1/");
-  statusMuat.push(`daftar tabel: HTTP ${spec.status}`);
-  let tabel = [];
-  if (spec.json && spec.json.paths){
-    tabel = Object.keys(spec.json.paths).map(p=>p.replace("/",""))
-              .filter(n=>n && !n.startsWith("rpc/"));
-    statusMuat.push(`tabel dari daftar: ${tabel.join(", ")||"(kosong)"}`);
-  } else {
-    statusMuat.push("jawaban mentah: " + spec.teks.slice(0,300));
-  }
-  if (!tabel.length){
-    tabel = TABEL_KETUK;
-    statusMuat.push("daftar kosong, ketuk langsung: " + tabel.join(", "));
-  }
-
-  // 2. ambil isi tiap tabel
-  for (const nama of tabel){
+  for (const nama of TABEL){
     try{
-      const r = await ambil(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`);
-      if (Array.isArray(r.json)){
-        DB[nama] = r.json;
-        statusMuat.push(`${nama}: HTTP ${r.status}, ${r.json.length} baris`);
-      } else {
-        statusMuat.push(`${nama}: HTTP ${r.status}, ${r.teks.slice(0,200)}`);
-      }
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${nama}?select=*&limit=1000`, {headers:HEADERS});
+      const teks = await r.text();
+      let data = null; try{ data = JSON.parse(teks); }catch(e){}
+      if (Array.isArray(data)){
+        DB[nama] = data;
+        statusMuat.push(`${nama}: HTTP ${r.status}, ${data.length} baris`);
+      } else statusMuat.push(`${nama}: HTTP ${r.status}, ${teks.slice(0,160)}`);
     }catch(e){ statusMuat.push(`${nama}: GAGAL ${e.message}`); }
   }
   const total = Object.values(DB).reduce((a,b)=>a+b.length,0);
@@ -208,11 +188,7 @@ document.getElementById("copyBtn").onclick = async ()=>{
   const t=document.getElementById("toast"); t.style.opacity=1;
   setTimeout(()=>t.style.opacity=0,1600);
 };
-muatDatabase().catch(e=>{
-  document.getElementById("status").textContent = "gagal baca database";
-  tampil("mona","Databasenya belum kebaca nih, cek debugnya ya.","ERROR: "+e.message);
-  logCopy.push("=== MUAT DATABASE ===\nERROR: "+e.message+"\n");
-});
+muatDatabase();
 </script>
 </body>
 </html>

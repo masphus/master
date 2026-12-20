@@ -2,188 +2,205 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MONA</title>
 <style>
-*{box-sizing:border-box;font-family:system-ui,Arial}
-body{margin:0;background:#0f1115;color:#fff;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
-header{padding:12px 16px;background:#1a1d24;flex-shrink:0}
-header b{font-size:16px}
-#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth;padding-bottom:90px}
-.msg{max-width:85%;padding:10px 12px;border-radius:14px;font-size:15px;line-height:1.5;word-wrap:break-word}
-.user{align-self:flex-end;background:#25D366;color:#000;border-bottom-right-radius:4px}
-.bot{align-self:flex-start;background:#22263a;border-bottom-left-radius:4px}
-.meta{font-size:11px;color:#9aa3b2;max-width:85%}
-.copyMini{font-size:10px;background:rgba(255,255,255,.15);border:0;color:#fff;padding:3px 7px;border-radius:10px;cursor:pointer;align-self:flex-start}
-#btnCopyAll{position:fixed;top:12px;right:12px;z-index:99;background:#fff;color:#000;border:0;padding:9px 13px;border-radius:20px;font-weight:700;font-size:12px;box-shadow:0 4px 12px rgba(0,0,0,.5);cursor:pointer}
-#btnClear{position:fixed;top:52px;right:12px;z-index:99;background:#333;color:#fff;border:0;padding:7px 11px;border-radius:20px;font-size:11px;cursor:pointer}
-#toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:8px 14px;border-radius:20px;font-size:13px;font-weight:700;display:none;z-index:100}
-#box{display:flex;gap:8px;padding:10px;background:#1a1d24;flex-shrink:0}
-input{flex:1;padding:12px;border-radius:20px;border:1px solid #333;background:#111;color:#fff;outline:none;min-width:0}
-#btnKirim{padding:12px 18px;border-radius:20px;border:0;background:#25D366;font-weight:700;flex-shrink:0}
+    * { box-sizing: border-box; margin: 0; font-family: system-ui, sans-serif; }
+  body { background:#000; color:#f3e9cf; height:100dvh; display:flex; flex-direction:column; }
+  header { background:#0a0906; border-bottom:1px solid #3a2f14; padding:14px 16px;
+           display:flex; justify-content:space-between; align-items:center; }
+  header b { letter-spacing:4px; font-size:20px;
+             background:linear-gradient(120deg,#8a6d1f,#f6d365,#d4af37,#fff2b0,#b8860b);
+             -webkit-background-clip:text; background-clip:text; color:transparent; }
+  header span { color:#a68b45; font-size:12px; display:block; letter-spacing:1px; }
+  #copyBtn { background:#141005; color:#f6d365; border:1px solid #d4af37; padding:10px 16px;
+             border-radius:999px; cursor:pointer; font-weight:600; }
+  #copyBtn:active { background:#2a2008; }
+  #chat { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px;
+          background:radial-gradient(ellipse at top, #1c1608, #000 70%); }
+  .row { display:flex; flex-direction:column; max-width:85%; }
+  .row.user { align-self:flex-end; align-items:flex-end; }
+  .row.mona { align-self:flex-start; }
+  .bubble { padding:11px 14px; border-radius:18px; line-height:1.45; font-size:15px; }
+  .user .bubble { background:linear-gradient(135deg,#f6d365,#d4af37,#b8860b);
+                  color:#1a1405; font-weight:500; border-bottom-right-radius:4px; }
+  .mona .bubble { background:#12100a; border:1px solid #4a3a15; border-bottom-left-radius:4px; }
+  .nama { font-size:11px; color:#a68b45; margin:0 4px 3px; letter-spacing:1px; }
+  details { margin-top:5px; background:#0d0b06; border:1px solid #33270e; border-radius:10px;
+            padding:7px 10px; font-size:12px; color:#c9b37e; max-width:100%; }
+  summary { cursor:pointer; color:#f6d365; }
+  details pre { white-space:pre-wrap; margin-top:6px; font-family:ui-monospace, monospace; }
+  footer { display:flex; gap:8px; padding:12px; background:#0a0906; border-top:1px solid #3a2f14; }
+  #input { flex:1; background:#14110a; border:1px solid #4a3a15; color:#fff8e1;
+           padding:13px 16px; border-radius:999px; outline:none; font-size:15px; }
+  #input:focus { border-color:#d4af37; }
+  #sendBtn { background:linear-gradient(135deg,#f6d365,#b8860b); color:#1a1405; border:none;
+             width:48px; border-radius:50%; font-size:19px; cursor:pointer; font-weight:700; }
+  #toast { position:fixed; bottom:84px; left:50%; transform:translateX(-50%);
+           background:linear-gradient(135deg,#f6d365,#d4af37); color:#1a1405;
+           padding:9px 18px; border-radius:999px; font-size:13px; font-weight:600;
+           opacity:0; transition:.25s; pointer-events:none; }
 </style>
 </head>
 <body>
-<!-- HEADER BERSIH, GAK ADA MODE, GAK ADA MEMUAT OTAK, GAK ADA DB -->
-<header><b>🤖 Bot</b></header>
-
-<button id="btnCopyAll" onclick="copySemua()">📋 Copy + Debug</button>
-<button id="btnClear" onclick="clearChat()">🗑️ Hapus</button>
-
+<header>
+  <div><b>MONA</b><span>hitam dan gold edition</span></div>
+  <button id="copyBtn">📋 Copy + Debug</button>
+</header>
 <div id="chat"></div>
-<div id="toast">✅ Tercopy!</div>
-<div id="box"><input id="inp" placeholder="Ketik di sini..." autocomplete="off"><button id="btnKirim" onclick="kirim()">Kirim</button></div>
+<footer>
+  <input id="input" placeholder="Ngobrol sama Mona..." autocomplete="off">
+  <button id="sendBtn">➤</button>
+</footer>
+<div id="toast">Percakapan + debug tercopy</div>
 
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const headers = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY };
-let KATA = {}, KATALOG = [], MODE_TOKO = "CURHAT";
-let HISTORY = [];
+const LEXICON = {
+  "pengen jalan":["saran","Jalan",null,5], "jalan sore":["saran","Jalan",null,6],
+  "jalan":["saran","Jalan",null,3], "sore":["waktu","Sore",null,2],
+  "pagi":["waktu","Pagi",null,2], "malam":["waktu","Malam",null,2],
+  "siang":["waktu","Siang",null,2], "capek":["temenin",null,"capek",5],
+  "sedih":["temenin",null,"sedih",5], "yang tadi":["lanjut",null,null,6],
+  "terus gimana":["lanjut",null,null,6], "kamu salah":["koreksi",null,null,7],
+  "makasih":["penutup",null,null,4], "mau tidur":["penutup","Tidur","capek",6],
+  "semangat":["semangat",null,null,4], "ikut":["ikut",null,null,4],
+  "minum":["saran","Minum",null,3], "haus":["saran","Minum",null,4]
+};
+const REKOMENDASI = [
+  ["Jalan","Sore","taman kota","adem dan enak buat jalan santai"],
+  ["Jalan","Sore","lapangan","adem, luas, enak buat jalan santai"],
+  ["Jalan","Pagi","taman kota","seger, masih sepi"],
+  ["Jalan","Malam","sekitar rumah aja","udah malam, jangan jauh-jauh"],
+  ["Minum","Siang","es kelapa muda","segar, adem di perut"],
+  ["Minum","Malam","teh hangat","hangat, nenangin"]
+];
+const BAHAN = [
+  ["sini aku temenin, jangan sendirian","temenin","sedih","lembut"],
+  ["aku di sini, gak usah sedih sendirian","temenin","sedih","lembut"],
+  ["istirahat dulu ya, jangan dipaksain","temenin","capek","lembut"],
+  ["rebahan dulu sebentar biar badan keisi lagi","temenin","capek","biasa"],
+  ["semangat ya, kamu pasti bisa kok","semangat",null,"biasa"],
+  ["gas terus, aku dukung dari sini","semangat",null,"biasa"],
+  ["mau dong, ikut, seru kayaknya","ikut",null,"biasa"],
+  ["sama-sama ya, seneng bisa bantu kamu","penutup",null,"biasa"],
+  ["selamat tidur ya, istirahat yang cukup","penutup","capek","lembut"],
+  ["eh tunggu, gak gitu juga kali","koreksi",null,"ngeyel"],
+  ["kamu juga bilangnya buru-buru banget tadi","koreksi",null,"celah"],
+  ["jadi wajar kan kalau aku ketuker","koreksi",null,"celah"],
+  ["ya iya sih, bagian itu aku yang salah","koreksi",null,"ngaku"],
+  ["tadi kamu bilangnya beda loh, inget gak","bantah",null,"bantah"],
+  ["aku temenin di sini, pelan-pelan aja ya","umum",null,"lembut"],
+  ["kita obrolin santai aja, gak usah buru-buru","umum",null,"biasa"]
+];
+const hist = { pesan:[], jawaban:[], bahanDipakai:[] };
+const logCopy = [];
 
-function showToast(){ const t=document.getElementById("toast"); t.style.display="block"; setTimeout(()=>t.style.display="none",2000); }
-async function copyText(teks){
-  try{ await navigator.clipboard.writeText(teks); showToast(); }
-  catch(e){ const ta=document.createElement("textarea"); ta.value=teks; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); document.body.removeChild(ta); showToast(); }
-}
-function copySatu(i){ const h=HISTORY[i]; copyText(`[${h.waktu}] ${h.siapa}:\n${h.teks}\n${h.debug?"DEBUG: "+h.debug:""}`); }
-function copySemua(){
-  if(!HISTORY.length){ copyText("Belum ada percakapan."); return; }
-  let out = `=== LAPORAN BOT ===\nMODE (hidden): ${MODE_TOKO}\nTOTAL KATA: ${Object.keys(KATA).length}\nTOTAL BARANG/OBAT: ${KATALOG.length}\nWAKTU: ${new Date().toLocaleString("id-ID")}\n------------------------------\n\n`;
-  HISTORY.forEach(h=>{ out+=`[${h.waktu}] ${h.siapa}:\n${h.teks}\n`; if(h.debug) out+=`DEBUG: ${h.debug}\n`; out+=`\n`; });
-  copyText(out);
-}
-function clearChat(){ HISTORY=[]; document.getElementById("chat").innerHTML=""; addMsg("bot","Halo, aku di sini. Mau curhat, tanya harga barang, atau tanya obat? Sebutin aja."); }
-function scrollBawah(){ const c=document.getElementById("chat"); requestAnimationFrame(()=>{c.scrollTop=c.scrollHeight;}); setTimeout(()=>{c.scrollTop=c.scrollHeight;},50); setTimeout(()=>{c.scrollTop=c.scrollHeight;},200); }
-
-const CANDIDATE_TABLES = ["harga","barang","produk","obat","apotek","toko","daftar_harga","daftar_barang","daftar_obat","stok","catalog","katalog","item","medicine","drug","layanan","jasa","menu"];
-async function loadData(){
-  try{
-    const [r1,r2]=await Promise.all([fetch(SUPABASE_URL+"/rest/v1/kata_lexicon?select=*&limit=5000",{headers}), fetch(SUPABASE_URL+"/rest/v1/modifiers?select=*&limit=500",{headers})]);
-    if(!r1.ok) throw new Error("kata_lexicon gagal: "+r1.status);
-    (await r1.json()).forEach(r=>KATA[r.kata]=r);
-    await deteksiTabel();
-    addMsg("bot","Halo, aku di sini. Bisa jadi temen ngobrol, CS toko, atau CS apotek. Coba tanya: pusing, bodrex berapa, digigit ular");
-  }catch(e){
-    addMsg("bot","Maaf, otak gagal load: "+e.message+" — Cek RLS Supabase, tabel kata_lexicon harus bisa dibaca public.", "ERROR LOAD: "+e.message);
-  }
-}
-async function deteksiTabel(){
-  KATALOG=[]; let a=false,t=false;
-  for(let tbl of CANDIDATE_TABLES){
-    try{
-      const r=await fetch(`${SUPABASE_URL}/rest/v1/${tbl}?select=*&limit=1000`,{headers});
-      if(!r.ok) continue;
-      const rows=await r.json(); if(!Array.isArray(rows)||!rows.length) continue;
-      const keys=Object.keys(rows[0]);
-      const namaKey=keys.find(k=>["nama","name","barang","produk","obat","item","judul","layanan","menu"].includes(k.toLowerCase()));
-      if(!namaKey) continue;
-      const hargaKey=keys.find(k=>k.toLowerCase().includes("harga")||k.toLowerCase().includes("price")||k.toLowerCase().includes("nominal"));
-      const stokKey=keys.find(k=>k.toLowerCase().includes("stok")||k.toLowerCase().includes("stock"));
-      let asal="toko";
-      if(tbl.includes("obat")||tbl.includes("apotek")||tbl.includes("medicine")||tbl.includes("drug")){asal="apotek";a=true;} else t=true;
-      rows.forEach(row=>{
-        const nama=String(row[namaKey]||"").toLowerCase(); if(!nama) return;
-        let asalRow=asal;
-        if(/paracetamol|amoxicillin|promag|obat|vitamin|salep|tablet|kapsul|sirup|bodrex/.test(nama)){asalRow="apotek";a=true;}
-        KATALOG.push({tabel:tbl,asal:asalRow,nama,namaAsli:row[namaKey],harga:hargaKey?row[hargaKey]:null,stok:stokKey?row[stokKey]:null,raw:row});
-      });
-    }catch(e){}
-  }
-  if(a&&t) MODE_TOKO="APOTEK + TOKO"; else if(a) MODE_TOKO="APOTEK"; else if(t) MODE_TOKO="TOKO / SALES"; else MODE_TOKO="CURHAT SAJA";
-}
-function pecahKata(token){
-  token=token.toLowerCase().trim();
-  if(KATA[token]) return token;
-  for(let suf of ["kan","in","an","nya","ku","mu","lah","i"]){
-    if(token.endsWith(suf)&&token.length>suf.length+2){
-      let dasar=token.slice(0,-suf.length); let cands=[dasar];
-      if(dasar.endsWith("er")){cands.push(dasar.slice(0,-2)+"ar");cands.push(dasar.slice(0,-2)+"or");}
-      for(let c of cands) if(KATA[c]) return c;
+function analisis(teks){
+  let sisa = teks.toLowerCase(), hasil = [];
+  for (const frasa of Object.keys(LEXICON).sort((a,b)=>b.length-a.length)){
+    if (sisa.includes(frasa)){
+      const [maksud,kegiatan,emosi,skor] = LEXICON[frasa];
+      hasil.push({frasa,maksud,kegiatan,emosi,skor:skor+frasa.split(" ").length});
+      sisa = sisa.replace(frasa," ");
     }
   }
-  for(let [pre,suf] of [["pen","an"],["per","an"],["ke","an"],["ber","an"],["me","kan"],["di","kan"]]){
-    if(token.startsWith(pre)&&token.endsWith(suf)){ let tengah=token.slice(pre.length,-suf.length); if(KATA[tengah]) return tengah; }
-  }
-  for(let pre of ["meny","meng","men","mem","me","di","ber","ter","pe","pen","peng","ke"]){
-    if(token.startsWith(pre)&&token.length>pre.length+2){
-      let dasar=token.slice(pre.length); if(KATA[dasar]) return dasar;
-      if(["meny","meng","men","mem"].includes(pre)){ for(let cand of ["s"+dasar,"k"+dasar,"t"+dasar,"p"+dasar]) if(KATA[cand]) return cand; }
-    }
-  }
-  return token;
+  return hasil;
 }
-function buatJawaban(pesan){
-  const lower=pesan.toLowerCase();
-  const tokens=lower.match(/[a-z]+/g)||[];
-  let total=0,counter={},ditemukan=[],detailKata=[];
-  tokens.forEach(t=>{
-    const dasar=pecahKata(t);
-    if(KATA[dasar]){ const row=KATA[dasar]; total+=row.score||1; const emo=row.emosi||"netral"; counter[emo]=(counter[emo]||0)+(row.score||1); ditemukan.push(dasar); detailKata.push(`${t}->${dasar}(${row.emosi},${row.score})`); }
-    else detailKata.push(`${t}->?`);
+function jawab(pesanUser){
+  const potongan = analisis(pesanUser);
+  const skorTujuan = {};
+  potongan.forEach(p => skorTujuan[p.maksud] = (skorTujuan[p.maksud]||0)+p.skor);
+  const tujuan = Object.keys(skorTujuan).sort((a,b)=>skorTujuan[b]-skorTujuan[a])[0] || "umum";
+  const kegiatan = (potongan.find(p=>["saran","penutup"].includes(p.maksud)&&p.kegiatan)||{}).kegiatan;
+  const waktu = (potongan.find(p=>p.maksud==="waktu")||{}).kegiatan;
+  const emosi = (potongan.find(p=>p.emosi)||{}).emosi || null;
+  const monaSalah = tujuan==="koreksi";
+
+  let kandidat = [];
+  REKOMENDASI.forEach(([keg,wak,tempat,alasan])=>{
+    if (keg===kegiatan && (wak===waktu || !waktu))
+      kandidat.push({teks:`ke ${tempat} aja, ${alasan}`, sifat:"biasa", skor:15});
   });
-  let emosi="netral"; if(Object.keys(counter).length) emosi=Object.keys(counter).reduce((a,b)=>counter[a]>=counter[b]?a:b);
-  const darurat=total>=15||emosi==="darurat"||/sesak|darurat|tolong|bunuh/.test(lower);
-  for(let item of KATALOG){
-    if(lower.includes(item.nama)){
-      const hargaTxt=item.harga?`Rp${Number(item.harga).toLocaleString("id-ID")}`:"harganya belum ada di tabel";
-      const stokTxt=item.stok!=null?`, stok ${item.stok}`:"";
-      const debug=`KATALOG: '${item.nama}' di ${item.tabel} asal=${item.asal} harga=${item.harga} stok=${item.stok} | kata: ${detailKata.join(", ")}`;
-      if(item.asal==="apotek"){
-        if(item.harga&&item.stok===0) return {teks:`Maaf kak, ${item.namaAsli} lagi habis di apotek. Mau saya cariin penggantinya yang sejenis?`,role:"APOTEKER",emosi,total,debug};
-        if(item.harga) return {teks:`Ada kak, ${item.namaAsli} harganya ${hargaTxt}${stokTxt}. Mau berapa kak, saya hitungin totalnya?`,role:"APOTEKER",emosi,total,debug};
-        return {teks:`Untuk ${item.namaAsli}, harganya belum ada di tabel ${item.tabel} kak. Saya tanyain ke admin dulu ya.`,role:"CS",emosi,total,debug};
-      } else {
-        if(item.harga&&item.stok===0) return {teks:`Maaf kak, ${item.namaAsli} lagi habis. Mau saya infoin kalau udah restock?`,role:"SALES",emosi,total,debug};
-        if(item.harga) return {teks:`Ada kak, ${item.namaAsli} harganya ${hargaTxt}${stokTxt}. Mau pesan berapa kak?`,role:"SALES",emosi,total,debug};
-        return {teks:`Untuk ${item.namaAsli}, harganya belum ada di tabel ${item.tabel} kak. Saya cek ke admin dulu ya.`,role:"CS",emosi,total,debug};
-      }
+  BAHAN.forEach(([teks,tuj,emo,sifat])=>{
+    let s = 0;
+    if (tuj===tujuan) s+=10;
+    if (tuj==="umum") s+=2;
+    if (emosi && emo===emosi) s+=8;
+    if (["sedih","capek"].includes(emosi) && sifat==="lembut") s+=4;
+    if (hist.bahanDipakai.slice(-3).includes(teks)) s-=12;
+    if (tujuan==="koreksi"){
+      if (monaSalah && ["ngeyel","celah","ngaku"].includes(sifat)) s+=10;
+      if (!monaSalah && sifat==="bantah") s+=10;
+      if (sifat==="ngaku" && !monaSalah) s=-99;
     }
+    kandidat.push({teks,sifat,skor:s});
+  });
+  kandidat.sort((a,b)=>b.skor-a.skor);
+
+  const urutan = {ngeyel:0,bantah:0,celah:1,ngaku:2};
+  const antre = [...kandidat].sort((a,b)=>(urutan[a.sifat]??3)-(urutan[b.sifat]??3));
+  let dipilih=[], kata=0;
+  for (const k of antre){
+    if (k.skor<=0) continue;
+    const n = k.teks.split(" ").length;
+    if (kata+n>24) continue;
+    dipilih.push(k); kata+=n;
+    if (kata>=12) break;
   }
-  if(/harga|berapa|beli|pesan|stok|ready|jual|obat|barang|ada gak/.test(lower)){
-    return {teks:`Boleh kak, barang atau obat apa yang mau ditanyain? Sebutin namanya ya, saya cek harga dan stoknya di database sekarang.`,role:"CS",emosi,total,debug:`Tidak ketemu barang di KATALOG (${KATALOG.length}) | kata: ${detailKata.join(", ")}`};
-  }
-  if(darurat) return {teks:`Tolong tenang, aku di sini. Kamu aman sekarang? Coba bilang kamu di mana dan apa yang terjadi, biar aku bantuin.`,role:"DARURAT",emosi,total,debug:`DARURAT total=${total} emosi=${emosi} | ${detailKata.join(", ")}`};
-  let pembuka="Aku dengerin kok.";
-  if(emosi==="capek") pembuka="Kedengeran kamu lagi capek.";
-  if(emosi==="sedih") pembuka="Kedengeran kamu lagi sedih.";
-  if(emosi==="cemas") pembuka="Kedengeran kamu lagi cemas.";
-  if(emosi==="semangat") pembuka="Kedengeran kamu lagi semangat banget.";
-  if(emosi==="marah") pembuka="Kedengeran kamu lagi marah.";
-  if(emosi==="senang") pembuka="Kedengeran kamu lagi seneng.";
-  let tengah="Cerita aja pelan-pelan, aku temenin di sini.";
-  if(emosi==="capek") tengah="Yuk istirahat bentar aja, gak usah dipaksain, aku temenin.";
-  if(emosi==="sedih") tengah="Gak apa-apa kok, cerita aja sampe lega, aku temenin.";
-  if(emosi==="cemas") tengah="Coba tarik napas pelan bareng aku, kamu aman di sini.";
-  if(emosi==="semangat") tengah="Keren, lanjutin, aku dukung penuh dari sini.";
-  if(emosi==="marah") tengah="Wajar kok kesel, cerita aja, aku dengerin sampe tenang.";
-  if(emosi==="senang") tengah="Asik, cerita dong, aku ikut seneng dengernya.";
-  let jawaban=pembuka+" "+tengah;
-  if(/jelasin|jelaskan|kenapa|panjang|detail|ceritain/.test(lower)) jawaban+=" Kalau kamu mau, kita urutin bareng ya, dari yang paling bikin capek dulu, terus kita cari yang paling gampang dulu, biar kamu gak kewalahan. Cerita satu-satu aja, aku dengerin.";
-  let arr=jawaban.split(/\s+/);
-  if(arr.length>30 && !/jelasin|jelaskan|kenapa|panjang|detail|ceritain/.test(lower)) jawaban=arr.slice(0,30).join(" ")+".";
-  return {teks:jawaban,role:"CURHAT",emosi,total,debug:`emosi=${emosi} total=${total} kata=[${ditemukan.join(", ")}] | pecah: ${detailKata.join(", ")}`};
+  let kalimat = dipilih.map(d=>d.teks).join(", ");
+  kalimat = kalimat.charAt(0).toUpperCase()+kalimat.slice(1)+".";
+
+  hist.pesan.push(pesanUser); hist.jawaban.push(kalimat);
+  hist.bahanDipakai.push(...dipilih.map(d=>d.teks));
+
+  const debug =
+`potongan : ${potongan.map(p=>`"${p.frasa}"(${p.maksud},skor ${p.skor})`).join(" ")||"-"}
+tujuan   : ${tujuan} | kegiatan: ${kegiatan||"-"} | waktu: ${waktu||"-"} | emosi: ${emosi||"-"}
+kandidat : ${kandidat.slice(0,6).map(k=>`[${k.skor}] ${k.teks}`).join(" | ")}
+dipilih  : ${dipilih.map(d=>`[${d.skor}/${d.sifat}] ${d.teks}`).join(" + ")}
+kata     : ${kata} (target 12-24)`;
+  return {kalimat, debug};
 }
-function addMsg(siapa,teks,debug=""){
-  const waktu=new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  const index=HISTORY.length;
-  HISTORY.push({waktu,siapa:siapa==="user"?"USER":"BOT",teks,debug});
-  const c=document.getElementById("chat");
-  const d=document.createElement("div"); d.className="msg "+siapa; d.textContent=teks; c.appendChild(d);
-  if(debug){ const m=document.createElement("div"); m.className="meta"; m.textContent=debug; c.appendChild(m); }
-  const btn=document.createElement("button"); btn.className="copyMini"; btn.textContent="📋 Copy ini"; btn.onclick=()=>copySatu(index); c.appendChild(btn);
-  scrollBawah();
+
+const chat = document.getElementById("chat");
+function tampil(siapa, teks, debug){
+  const row = document.createElement("div");
+  row.className = "row " + siapa;
+  row.innerHTML = `<div class="nama">${siapa==="user"?"KAMU":"MONA"}</div>
+                   <div class="bubble"></div>` +
+    (debug ? `<details><summary>debug</summary><pre></pre></details>` : "");
+  row.querySelector(".bubble").textContent = teks;
+  if (debug) row.querySelector("pre").textContent = debug;
+  chat.appendChild(row);
+  chat.scrollTop = chat.scrollHeight;
 }
 function kirim(){
-  const inp=document.getElementById("inp"); const txt=inp.value.trim(); if(!txt) return;
-  addMsg("user",txt,"input asli: "+txt); inp.value=""; inp.focus();
-  const out=buatJawaban(txt);
-  const debugFull=`ROLE: ${out.role} • emosi: ${out.emosi} • score: ${out.total} • ${out.teks.split(/\s+/).length} kata • ${out.debug}`;
-  setTimeout(()=>addMsg("bot",out.teks,debugFull),250);
+  const input = document.getElementById("input");
+  const teks = input.value.trim();
+  if (!teks) return;
+  input.value = "";
+  tampil("user", teks);
+  const {kalimat, debug} = jawab(teks);
+  tampil("mona", kalimat, debug);
+  logCopy.push(`USER: ${teks}\nMONA: ${kalimat}\n--- DEBUG ---\n${debug}\n`);
 }
-document.getElementById("inp").addEventListener("keydown",e=>{ if(e.key==="Enter") kirim(); });
-document.getElementById("inp").addEventListener("focus", ()=> scrollBawah());
-loadData();
+document.getElementById("sendBtn").onclick = kirim;
+document.getElementById("input").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
+
+document.getElementById("copyBtn").onclick = async ()=>{
+  const isi = "=== PERCAKAPAN MONA ===\n\n" + logCopy.join("\n");
+  try { await navigator.clipboard.writeText(isi); }
+  catch {
+    const ta = document.createElement("textarea");
+    ta.value = isi; document.body.appendChild(ta);
+    ta.select(); document.execCommand("copy"); ta.remove();
+  }
+  const toast = document.getElementById("toast");
+  toast.style.opacity = 1;
+  setTimeout(()=>toast.style.opacity=0, 1600);
+};
+
+tampil("mona", "Halo, aku Mona. Cerita aja, aku dengerin kok, pelan-pelan aja ya.");
 </script>
 </body>
 </html>

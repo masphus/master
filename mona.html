@@ -46,23 +46,47 @@
 const SUPABASE_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const HEADERS={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"};
-
-// kolom dikenali dari pola namanya, bukan daftar hafalan
 const POLA_TAG=/trigger|kondisi|maksud|kegiatan|waktu|sifat|keterangan|emosi|tujuan|kata|frasa|topik|kategori|jenis/i;
 const POLA_BAHAN=/teks|variasi|contoh|kalimat|jawaban|respon|isi|pesan/i;
+const KATA_UMUM=new Set(["jadi","kalau","yang","dan","di","ke","aku","kamu","ini","itu","ya","kan","dong","sih","deh","aja","juga","lagi","udah","gak","tidak","ada","buat","sama","dari","pada","tadi","nanti","banget","kayak","gitu","gini"]);
+// imbuhan: awalan mengubah rasa, kata dasarnya tetap sama
+const AWALAN=[["meng","aktif"],["meny","aktif"],["mem","aktif"],["men","aktif"],["me","aktif"],
+              ["ter","tidak sengaja"],["ber","melakukan"],["di","dikenai"],
+              ["ke","keadaan"],["se","satu"],["pe","pelaku"],["per","proses"]];
+const AKHIRAN=[["kan",""],["nya",""],["lah",""],["kah",""],["an",""],["i",""]];
 
-let DB={}, STRUKTUR={}, statusMuat=[];
+let DB={},STRUKTUR={},statusMuat=[];
 const hist={pesan:[],jawaban:[],bahanDipakai:[]};
 const logCopy=[];
+const kecil=s=>String(s??"").toLowerCase();
+const token=s=>kecil(s).match(/[a-zà-ÿ0-9]+/g)||[];
+const lolosRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+const cocokUtuh=(teks,frasa)=>new RegExp("(^|[^a-zà-ÿ0-9])"+lolosRegex(frasa)+"([^a-zà-ÿ0-9]|$)").test(teks);
+
+// bedah satu kata jadi semua kemungkinan kata dasarnya
+function bedahKata(kata){
+  const hasil=[{dasar:kata,imbuhan:"",rasa:""}];
+  let bentuk=[{kata,imbuhan:"",rasa:""}];
+  for(const[aw,rasa]of AWALAN)
+    if(kata.startsWith(aw)&&kata.length-aw.length>=3)
+      bentuk.push({kata:kata.slice(aw.length),imbuhan:aw+"-",rasa});
+  for(const b of[...bentuk])
+    for(const[ak]of AKHIRAN)
+      if(b.kata.endsWith(ak)&&b.kata.length-ak.length>=3)
+        bentuk.push({kata:b.kata.slice(0,-ak.length),
+                     imbuhan:b.imbuhan+"-"+ak,rasa:b.rasa});
+  for(const b of bentuk.slice(1))hasil.push({dasar:b.kata,imbuhan:b.imbuhan,rasa:b.rasa});
+  return hasil;
+}
 
 async function ambilSemua(tabel){
-  let semua=[], offset=0;
+  let semua=[],offset=0;
   while(true){
     const r=await fetch(`${SUPABASE_URL}/rest/v1/${encodeURIComponent(tabel)}?select=*&limit=1000&offset=${offset}`,{headers:HEADERS});
     const d=await r.json().catch(()=>null);
-    if(!Array.isArray(d)) return {baris:semua,status:r.status};
+    if(!Array.isArray(d))return{baris:semua,status:r.status};
     semua=semua.concat(d);
-    if(d.length<1000) return {baris:semua,status:r.status};
+    if(d.length<1000)return{baris:semua,status:r.status};
     offset+=1000;
   }
 }
@@ -72,89 +96,104 @@ async function muatDatabase(){
   if(!r.ok||!Array.isArray(peta)){
     tampil("mona","Petanya belum kebaca nih, klik Copy + Debug ya.",
       "MUAT DATABASE GAGAL HTTP "+r.status+"\n"+JSON.stringify(peta).slice(0,300));
-    logCopy.push("=== MUAT DATABASE ===\nGAGAL HTTP "+r.status+"\n");
-    return;
+    logCopy.push("=== MUAT DATABASE ===\nGAGAL HTTP "+r.status+"\n");return;
   }
-  for(const b of peta) (STRUKTUR[b.tabel] ||= []).push({kolom:b.kolom,tipe:b.tipe});
+  for(const b of peta)(STRUKTUR[b.tabel] ||= []).push({kolom:b.kolom,tipe:b.tipe});
   for(const t of Object.keys(STRUKTUR).sort()){
-    const {baris,status}=await ambilSemua(t);
+    const{baris,status}=await ambilSemua(t);
     DB[t]=baris;
     statusMuat.push(`${t}: HTTP ${status}, ${baris.length} baris, ${(STRUKTUR[t]||[]).length} kolom`);
   }
   const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
-  document.getElementById("status").textContent=
-    `${Object.keys(DB).length} tabel, ${total} baris terbaca`;
+  document.getElementById("status").textContent=`${Object.keys(DB).length} tabel, ${total} baris terbaca`;
   document.getElementById("sendBtn").disabled=false;
-  tampil("mona",total?"Halo, aku Mona. Databasenya sudah kubaca, cerita aja pelan-pelan ya."
-                     :"Databasenya belum kebaca nih, klik Copy + Debug ya.",
+  tampil("mona","Halo, aku Mona. Databasenya sudah kubaca, cerita aja pelan-pelan ya.",
     "MUAT DATABASE\n"+statusMuat.join("\n"));
   logCopy.push("=== MUAT DATABASE ===\n"+statusMuat.join("\n")+"\n");
 }
 
-const kecil=s=>String(s??"").toLowerCase();
-const token=s=>kecil(s).match(/[a-zà-ÿ0-9]+/g)||[];
-
 function jawab(pesanUser){
   const teksUser=kecil(pesanUser);
-  const tokenUser=new Set(token(pesanUser));
-  const tokenHistory=new Set(token(hist.pesan.slice(-3).join(" ")));
+  const kataUser=token(pesanUser);
+  // peta kata dasar -> bentuk aslinya di kalimat user
+  const petaDasar=new Map();
+  for(const k of kataUser)
+    for(const b of bedahKata(k))
+      if(!petaDasar.has(b.dasar)||!b.imbuhan)
+        petaDasar.set(b.dasar,{asli:k,imbuhan:b.imbuhan,rasa:b.rasa});
+  const tokenUser=new Set([...petaDasar.keys()].filter(w=>!KATA_UMUM.has(w)));
+  const tokenHistory=new Set(token(hist.pesan.slice(-3).join(" ")).filter(w=>!KATA_UMUM.has(w)));
 
-  // 1. pecah kalimat user, cocokkan ke semua kolom penanda di database
   let potongan=[];
-  for(const [tabel,baris] of Object.entries(DB))
+  for(const[tabel,baris]of Object.entries(DB))
     for(const row of baris)
-      for(const [kol,nilai] of Object.entries(row)){
-        if(!POLA_TAG.test(kol)||typeof nilai!=="string") continue;
+      for(const[kol,nilai]of Object.entries(row)){
+        if(!POLA_TAG.test(kol)||typeof nilai!=="string")continue;
         const v=kecil(nilai).trim();
-        if(v.length>2&&teksUser.includes(v))
-          potongan.push({frasa:v,tabel,id:row.id,kolom:kol,
-                         skor:v.split(" ").length*3+v.length/5});
+        if(v.length<=2)continue;
+        if(v.includes(" ")){
+          if(cocokUtuh(teksUser,v))
+            potongan.push({frasa:v,dasar:v,tabel,id:row.id,kolom:kol,imbuhan:"",
+                           skor:v.split(" ").length*3+v.length/5});
+        }else if(petaDasar.has(v)){
+          const info=petaDasar.get(v);
+          potongan.push({frasa:info.asli,dasar:v,tabel,id:row.id,kolom:kol,
+                         imbuhan:info.imbuhan,rasa:info.rasa,
+                         skor:3+v.length/5-(info.imbuhan?0.5:0)});
+        }
       }
-  potongan.sort((a,b)=>b.frasa.length-a.frasa.length);
+  potongan.sort((a,b)=>b.frasa.length-a.frasa.length||b.skor-a.skor);
   const terpakai=[];
   potongan=potongan.filter(p=>{
-    if(terpakai.some(t=>t.includes(p.frasa)))return false;
+    if(terpakai.some(t=>t===p.frasa))return false;
     terpakai.push(p.frasa);return true;
   });
-  const tagAktif=new Set(potongan.map(p=>p.frasa));
+  const tagAktif=new Set(potongan.map(p=>p.kolom+":"+p.dasar));
+  const nilaiAktif=new Set(potongan.map(p=>p.dasar));
 
-  // 2. cari bahan dari semua kolom bahan, nilai skornya
   let kandidat=[];
-  for(const [tabel,baris] of Object.entries(DB))
+  for(const[tabel,baris]of Object.entries(DB))
     for(const row of baris){
       let skorRow=0;
-      for(const [kol,nilai] of Object.entries(row)){
-        if(!POLA_TAG.test(kol)||typeof nilai!=="string") continue;
+      for(const[kol,nilai]of Object.entries(row)){
+        if(!POLA_TAG.test(kol)||typeof nilai!=="string")continue;
         const v=kecil(nilai).trim();
-        if(tagAktif.has(v)) skorRow+=10;
-        for(const w of token(v)) if(tokenUser.has(w)) skorRow+=3;
+        if(tagAktif.has(kol+":"+v))skorRow+=10;
+        else if(nilaiAktif.has(v))skorRow+=2;
       }
       const bahanRow=[];
-      for(const [kol,nilai] of Object.entries(row))
+      for(const[kol,nilai]of Object.entries(row))
         if(POLA_BAHAN.test(kol)&&typeof nilai==="string"&&nilai.trim())
           bahanRow.push(nilai.trim());
-      if(row.tempat&&row.alasan) bahanRow.push(`ke ${row.tempat} aja, ${row.alasan}`);
-      for(const teks of bahanRow){
+      if(row.tempat&&row.alasan)bahanRow.push(`ke ${row.tempat} aja, ${row.alasan}`);
+      for(const teksAsli of bahanRow){
+        let teks=teksAsli;
+        if(teks.includes("{")){
+          const topik=hist.pesan.length?hist.pesan[hist.pesan.length-1]:"";
+          if(!topik)continue;
+          teks=teks.replaceAll("{topik}",topik).replaceAll("{pesan_user}",topik);
+          if(teks.includes("{"))continue;
+        }
         let s=skorRow;
         for(const w of token(teks)){
+          if(KATA_UMUM.has(w))continue;
           if(tokenUser.has(w))s+=1;
           if(tokenHistory.has(w))s+=0.5;
         }
         if(hist.bahanDipakai.slice(-5).includes(teks))s-=15;
-        if(teks.includes("{"))s-=5;
         kandidat.push({teks,tabel,id:row.id,skor:Math.round(s*10)/10});
       }
     }
   kandidat.sort((a,b)=>b.skor-a.skor);
 
-  // 3. rakit 12-24 kata
-  let dipilih=[],kata=0;
+  let dipilih=[],kata=0;const tabelDipakai=new Set();
   for(const k of kandidat){
     if(k.skor<=0)break;
+    if(tabelDipakai.has(k.tabel))continue;
     const n=token(k.teks).length;
     if(kata+n>24)continue;
     if(dipilih.some(d=>d.teks===k.teks))continue;
-    dipilih.push(k);kata+=n;
+    dipilih.push(k);tabelDipakai.add(k.tabel);kata+=n;
     if(kata>=12)break;
   }
   let kalimat=dipilih.map(d=>d.teks.replace(/[.\s]+$/,"")).join(", ");
@@ -164,7 +203,7 @@ function jawab(pesanUser){
   hist.bahanDipakai.push(...dipilih.map(d=>d.teks));
 
   const debug=
-`potongan : ${potongan.slice(0,12).map(p=>`"${p.frasa}"(${p.tabel}#${p.id}.${p.kolom},skor ${p.skor.toFixed(1)})`).join(" ")||"-"}
+`potongan : ${potongan.slice(0,12).map(p=>`"${p.frasa}"${p.imbuhan?`=${p.imbuhan}+${p.dasar}(${p.rasa})`:""}(${p.tabel}#${p.id}.${p.kolom},skor ${p.skor.toFixed(1)})`).join(" ")||"-"}
 tag aktif: ${[...tagAktif].join(", ")||"-"}
 kandidat : ${kandidat.slice(0,6).map(k=>`[${k.skor} ${k.tabel}#${k.id}] ${k.teks}`).join(" | ")}
 dipilih  : ${dipilih.map(d=>`[${d.skor} ${d.tabel}#${d.id}] ${d.teks}`).join(" + ")||"-"}

@@ -3,219 +3,259 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Bot Rakit Kalimat - Teman / Sales / Apoteker</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<title>Bot Universal</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#0f172a;color:#fff}
-.wrap{max-width:520px;margin:auto;height:100dvh;display:flex;flex-direction:column}
-header{padding:14px 16px;background:#1e293b;display:flex;justify-content:space-between;align-items:center}
-#mode{font-size:12px;background:#22c55e;color:#000;padding:5px 10px;border-radius:99px;font-weight:800}
-#chat{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
-.b{max-width:85%;padding:10px 13px;border-radius:16px;line-height:1.5;font-size:15px;white-space:pre-wrap}
-.me{align-self:flex-end;background:#2563eb;border-bottom-right-radius:4px}
-.bot{align-self:flex-start;background:#1e293b;border-bottom-left-radius:4px}
-.danger{background:#7f1d1d;border:1px solid #ef4444}
-.sales{background:#14532d;border:1px solid #22c55e}
-.warn{background:#451a03;border:1px solid #f59e0b}
-footer{display:flex;gap:8px;padding:10px;background:#1e293b}
-input{flex:1;padding:12px;border-radius:99px;border:0;outline:none}
-button{padding:12px 16px;border-radius:99px;border:0;background:#22c55e;font-weight:800}
-.small{font-size:12px;opacity:.7}
-a.btn{display:inline-block;margin-top:8px;background:#ef4444;color:#fff;padding:9px 13px;border-radius:99px;text-decoration:none;font-weight:800}
+*{box-sizing:border-box;font-family:system-ui,Arial}
+body{margin:0;background:#0f1115;color:#fff;display:flex;flex-direction:column;height:100vh}
+header{padding:14px;background:#1a1d24}
+header b{font-size:16px} header span{font-size:12px;color:#9aa3b2;display:block}
+#role{font-size:11px;background:#25D366;color:#000;padding:3px 8px;border-radius:10px;display:inline-block;margin-top:6px;font-weight:700}
+#topBtn{display:flex;gap:8px;margin-top:8px}
+#topBtn button{padding:7px 12px;border-radius:20px;border:0;font-weight:700;font-size:12px;cursor:pointer}
+#btnCopy{background:#fff;color:#000} #btnClear{background:#333;color:#fff}
+#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.msg{max-width:85%;padding:10px 12px;border-radius:14px;font-size:15px;line-height:1.5;position:relative}
+.user{align-self:flex-end;background:#25D366;color:#000;border-bottom-right-radius:4px}
+.bot{align-self:flex-start;background:#22263a;border-bottom-left-radius:4px}
+.meta{font-size:11px;color:#9aa3b2}
+.copyMini{font-size:10px;background:rgba(255,255,255,.15);border:0;color:#fff;padding:3px 7px;border-radius:10px;margin-top:6px;cursor:pointer}
+#toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#fff;color:#000;padding:8px 14px;border-radius:20px;font-size:13px;font-weight:700;display:none;z-index:99}
+#box{display:flex;gap:8px;padding:10px;background:#1a1d24}
+input{flex:1;padding:12px;border-radius:20px;border:1px solid #333;background:#111;color:#fff;outline:none}
+button{padding:12px 18px;border-radius:20px;border:0;background:#25D366;font-weight:700}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header><div><b>Bot Rakit</b><div class="small" id="status">cek database...</div></div><span id="mode">TEMAN</span></header>
-<div id="chat"></div>
-<footer><input id="inp" placeholder="Ketik... misal: pusing, bodrex berapa, digigit ular"><button onclick="kirim()">Kirim</button></footer>
+<header>
+<b>🤖 Bot Universal</b><span id="info">Memuat otak...</span>
+<div id="role">MODE: ...</div>
+<div id="topBtn">
+<button id="btnCopy" onclick="copySemua()">📋 Copy Percakapan + Debug</button>
+<button id="btnClear" onclick="clearChat()">🗑️ Hapus</button>
 </div>
-
+</header>
+<div id="chat"></div>
+<div id="toast">✅ Tercopy! Tinggal paste</div>
+<div id="box"><input id="inp" placeholder="Cerita / tanya harga barang / obat..." autocomplete="off"><button onclick="kirim()">Kirim</button></div>
 <script>
-// ============ UDAH DITEMPEL, JANGAN DIUBAH ============
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-const USER_ID = "user-1";
-// =====================================================
+const headers = { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY };
+let KATA = {}, KATALOG = [], MODE_TOKO = "CURHAT";
 
-let DB_INFO = { punyaHargaObat:false, punyaFungsiObat:false, punyaHargaToko:false, mode:'TEMAN' };
-let historyCache = [];
-let penutupDipake = new Set();
+// --- INI YANG DI-COPY: semua chat + debug disimpan di sini ---
+let HISTORY = []; // {waktu, siapa, teks, debug}
 
-const chatEl = document.getElementById('chat');
-function addBubble(teks, cls='bot'){ const d=document.createElement('div'); d.className='b '+cls; d.innerHTML=teks; chatEl.appendChild(d); chatEl.scrollTop=chatEl.scrollHeight; return d; }
-function setMode(m, warna){ DB_INFO.mode=m; const e=document.getElementById('mode'); e.textContent=m; e.style.background=warna; }
-
-async function cekStrukturDB(){
-  try{
-    const { data: obat } = await sb.from('obat').select('*').limit(5);
-    if(obat && obat.length){
-      const keys = Object.keys(obat[0]);
-      const adaHarga = keys.includes('harga');
-      const adaFungsi = keys.includes('fungsi') || keys.includes('keterangan');
-      DB_INFO.punyaHargaObat = adaHarga && obat.some(o=>o.harga!==null && o.harga!=='' && Number(o.harga)>0);
-      DB_INFO.punyaFungsiObat = adaFungsi && obat.some(o=> (o.fungsi||o.keterangan||'').length>3);
-    }
-    const { data: toko } = await sb.from('rekomendasi').select('*').limit(5);
-    if(toko && toko.length){
-      const k2 = Object.keys(toko[0]);
-      DB_INFO.punyaHargaToko = k2.includes('harga') && toko.some(t=>t.harga!==null && Number(t.harga)>0);
-    }
-    document.getElementById('status').textContent =
-      `DB: hargaObat=${DB_INFO.punyaHargaObat} | fungsiObat=${DB_INFO.punyaFungsiObat} | hargaToko=${DB_INFO.punyaHargaToko}`;
-  }catch(e){ document.getElementById('status').textContent='DB belum connect, mode TEMAN dulu'; }
+function showToast(){
+  const t = document.getElementById("toast");
+  t.style.display = "block";
+  setTimeout(()=> t.style.display="none", 2000);
 }
 
-async function loadHistory(){
-  const { data } = await sb.from('history').select('*').eq('user_id',USER_ID).order('waktu',{ascending:false}).limit(5);
-  historyCache = data||[];
-  historyCache.forEach(h=>{ if(h.penutup_dipake) penutupDipake.add(h.penutup_dipake); });
-}
-
-async function saveHistory(pesan, jawaban, topik, obatDisebut, kodeDarurat, penutup){
-  await sb.from('history').insert({ user_id:USER_ID, pesan_user:pesan, jawaban_bot:jawaban, topik, obat_disebut:obatDisebut, kode_darurat:kodeDarurat, penutup_dipake:penutup });
-}
-
-async function rakitKalimat(maksud, topik){
-  const { data: vars } = await sb.from('pola_variasi').select('*').eq('maksud',maksud).maybeSingle();
-  if(vars){
-    const list = [vars.variasi_1,vars.variasi_2,vars.variasi_3,vars.variasi_4].filter(Boolean);
-    const belum = list.filter(v=>!penutupDipake.has(v));
-    const pilih = (belum[0]||list[Math.floor(Math.random()*list.length)]);
-    penutupDipake.add(pilih);
-    return { teks: pilih, penutup: pilih };
+async function copyText(teks){
+  try{ await navigator.clipboard.writeText(teks); showToast(); }
+  catch(e){
+    // Fallback buat HP yang clipboard API ke-block
+    const ta = document.createElement("textarea");
+    ta.value = teks; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta); showToast();
   }
-  const { data: pen } = await sb.from('pola_penutup').select('*').limit(20);
-  const pilih = pen?.find(p=>!penutupDipake.has(p.teks))?.teks || "Aku di sini aja ya kalau butuh.";
-  penutupDipake.add(pilih);
-  return { teks: pilih, penutup: pilih };
 }
 
-function bersihinHarga(v){ return new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(v); }
+// Copy 1 pesan + debugnya
+function copySatu(index){
+  const h = HISTORY[index];
+  const teks = `[${h.waktu}] ${h.siapa}:\n${h.teks}\n${h.debug ? "DEBUG: " + h.debug : ""}`;
+  copyText(teks);
+}
 
-async function prosesPesan(pesanRaw){
-  const pesan = pesanRaw.toLowerCase();
-  await loadHistory();
-  const last = historyCache[historyCache.length-1] || historyCache[0];
+// Copy SEMUA percakapan + debug, buat laporan error
+function copySemua(){
+  if(!HISTORY.length){ copyText("Belum ada percakapan."); return; }
+  let out = `=== LAPORAN BOT UNIVERSAL ===\nMODE TOKO: ${MODE_TOKO}\nTOTAL KATA: ${Object.keys(KATA).length}\nTOTAL BARANG/OBAT: ${KATALOG.length}\nWAKTU: ${new Date().toLocaleString("id-ID")}\n------------------------------\n\n`;
+  HISTORY.forEach(h=>{
+    out += `[${h.waktu}] ${h.siapa}:\n${h.teks}\n`;
+    if(h.debug) out += `DEBUG: ${h.debug}\n`;
+    out += `\n`;
+  });
+  out += `------------------------------\nKATALOG TERDETEKSI:\n`;
+  KATALOG.slice(0,20).forEach(k=>{ out += `- ${k.namaAsli} | tabel:${k.tabel} | asal:${k.asal} | harga:${k.harga} | stok:${k.stok}\n`; });
+  copyText(out);
+}
 
-  const { data: dar } = await sb.from('lexicon_darurat').select('*');
-  const kenaDarurat = dar?.find(d => pesan.includes((d.kata||'').toLowerCase()) || pesan.includes((d.frasa||'').toLowerCase()));
-  if(kenaDarurat || pesan.includes('digigit') || pesan.includes('keracunan') || pesan.includes('baygon')){
-    setMode('DARURAT','#ef4444');
-    let kode = 'MEDIS';
-    if(pesan.includes('ular')) kode='ULAR';
-    if(pesan.includes('baygon')||pesan.includes('racun')||pesan.includes('minum')) kode='RACUN';
-    if(pesan.includes('jantung')||pesan.includes('dada')) kode='JANTUNG';
-    if(pesan.includes('api')||pesan.includes('kebakaran')) kode='KEBAKARAN';
-    const { data: no } = await sb.from('nomor_darurat').select('*').eq('kode',kode).maybeSingle();
-    const { data: langkah } = await sb.from('kode_langkah').select('urutan, langkah(teks,sifat)').eq('kode',kode).order('urutan');
-    const listLangkah = (langkah||[]).map(l=>`${l.urutan}. ${l.langkah.teks}`).join('<br>');
-    const tanya = no?.tanya_verifikasi || 'Kamu bener butuh bantuan sekarang?';
-    const jawab = `${tanya}<br><br><b>Yang wajib lo lakuin sekarang:</b><br>${listLangkah}<br><a class="btn" href="tel:${no?.nomor||'119'}">📞 HUBUNGI ${no?.nomor||'119'}</a><br><span class="small">Klik HUBUNGI di bawah. Jangan tunggu chat dibales.</span>`;
-    await saveHistory(pesanRaw, jawab, 'darurat', '', kode, '');
-    return { html: jawab, cls:'danger' };
+function clearChat(){
+  HISTORY = [];
+  document.getElementById("chat").innerHTML = "";
+  addMsg("bot", "Halo, aku di sini. Mau curhat, tanya harga barang, atau tanya obat? Sebutin aja.");
+}
+
+const CANDIDATE_TABLES = ["harga","barang","produk","obat","apotek","toko","daftar_harga","daftar_barang","daftar_obat","stok","catalog","katalog","item","medicine","drug","layanan","jasa","menu"];
+
+async function loadData(){
+  const [r1, r2] = await Promise.all([
+    fetch(SUPABASE_URL + "/rest/v1/kata_lexicon?select=*&limit=5000", {headers}),
+    fetch(SUPABASE_URL + "/rest/v1/modifiers?select=*&limit=500", {headers})
+  ]);
+  (await r1.json()).forEach(r => KATA[r.kata] = r);
+  await deteksiTabel();
+  document.getElementById("info").textContent = `${Object.keys(KATA).length} kata • ${KATALOG.length} barang/obat • ${MODE_TOKO}`;
+  document.getElementById("role").textContent = "MODE: " + MODE_TOKO;
+  addMsg("bot", "Halo, aku di sini. Mau curhat, tanya harga barang, atau tanya obat? Sebutin aja.");
+}
+
+async function deteksiTabel(){
+  KATALOG = []; let a=false, t=false;
+  for(let tbl of CANDIDATE_TABLES){
+    try{
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/${tbl}?select=*&limit=1000`, {headers});
+      if(!r.ok) continue;
+      const rows = await r.json();
+      if(!Array.isArray(rows) || !rows.length) continue;
+      const keys = Object.keys(rows[0]);
+      const namaKey = keys.find(k => ["nama","name","barang","produk","obat","item","judul","layanan","menu"].includes(k.toLowerCase()));
+      if(!namaKey) continue;
+      const hargaKey = keys.find(k => k.toLowerCase().includes("harga") || k.toLowerCase().includes("price") || k.toLowerCase().includes("nominal"));
+      const stokKey = keys.find(k => k.toLowerCase().includes("stok") || k.toLowerCase().includes("stock"));
+      let asal = "toko";
+      if(tbl.includes("obat") || tbl.includes("apotek") || tbl.includes("medicine") || tbl.includes("drug")){ asal="apotek"; a=true; } else t=true;
+      rows.forEach(row=>{
+        const nama = String(row[namaKey]||"").toLowerCase(); if(!nama) return;
+        let asalRow = asal;
+        if(/paracetamol|amoxicillin|promag|obat|vitamin|salep|tablet|kapsul|sirup/.test(nama)){ asalRow="apotek"; a=true; }
+        KATALOG.push({ tabel: tbl, asal: asalRow, nama, namaAsli: row[namaKey], harga: hargaKey?row[hargaKey]:null, stok: stokKey?row[stokKey]:null, raw: row });
+      });
+    }catch(e){}
   }
+  if(a && t) MODE_TOKO = "APOTEK + TOKO";
+  else if(a) MODE_TOKO = "APOTEK";
+  else if(t) MODE_TOKO = "TOKO / SALES";
+  else MODE_TOKO = "CURHAT SAJA";
+}
 
-  const { data: semuaObat } = await sb.from('obat').select('*');
-  const obatKetemu = semuaObat?.find(o=> pesan.includes(o.nama.toLowerCase()));
-  if(obatKetemu){
-    const obatLama = historyCache.find(h=>h.obat_disebut)?.obat_disebut;
-    let peringatan = '';
-    let cls = 'bot';
-    if(obatLama && obatLama!==obatKetemu.nama){
-      const { data: inter } = await sb.from('interaksi_obat').select('*').or(`and(obat_a.eq.${obatLama},obat_b.eq.${obatKetemu.nama}),and(obat_a.eq.${obatKetemu.nama},obat_b.eq.${obatLama})`).maybeSingle();
-      if(inter && inter.level==='Berat'){
-        peringatan = `<br><br>⚠️ <b>JANGAN DIMINUM BARENG.</b> ${obatLama} + ${obatKetemu.nama} = ${inter.efek}. Ini bahaya.`;
-        cls='warn';
+function pecahKata(token){
+  token = token.toLowerCase().trim();
+  if(KATA[token]) return token;
+  for(let suf of ["kan","in","an","nya","ku","mu","lah","i"]){
+    if(token.endsWith(suf) && token.length > suf.length+2){
+      let dasar = token.slice(0,-suf.length);
+      let cands = [dasar];
+      if(dasar.endsWith("er")){ cands.push(dasar.slice(0,-2)+"ar"); cands.push(dasar.slice(0,-2)+"or"); }
+      for(let c of cands) if(KATA[c]) return c;
+    }
+  }
+  for(let [pre,suf] of [["pen","an"],["per","an"],["ke","an"],["ber","an"],["me","kan"],["di","kan"]]){
+    if(token.startsWith(pre) && token.endsWith(suf)){
+      let tengah = token.slice(pre.length,-suf.length);
+      if(KATA[tengah]) return tengah;
+    }
+  }
+  for(let pre of ["meny","meng","men","mem","me","di","ber","ter","pe","pen","peng","ke"]){
+    if(token.startsWith(pre) && token.length > pre.length+2){
+      let dasar = token.slice(pre.length);
+      if(KATA[dasar]) return dasar;
+      if(["meny","meng","men","mem"].includes(pre)){
+        for(let cand of ["s"+dasar,"k"+dasar,"t"+dasar,"p"+dasar]) if(KATA[cand]) return cand;
       }
     }
-    const adaHarga = obatKetemu.harga!==null && obatKetemu.harga!==undefined && Number(obatKetemu.harga)>0;
-    const adaFungsi = (obatKetemu.fungsi||obatKetemu.keterangan||'').length>3;
-    if(adaHarga && adaFungsi){
-      setMode('SALES + APOTEKER','#22c55e');
-      const jawab = `<b>${obatKetemu.nama}</b> ada nih.<br>Harga: <b>${bersihinHarga(obatKetemu.harga)}</b><br>Fungsi: ${obatKetemu.fungsi}<br>Pantangan: ${obatKetemu.pantangan||'-'}${peringatan}<br><br>Mau aku siapin 1? Bilang aja mau berapa.`;
-      await saveHistory(pesanRaw, jawab, 'obat-sales', obatKetemu.nama, '', '');
-      return { html: jawab, cls:'sales' };
-    }
-    if(adaHarga && !adaFungsi){
-      setMode('SALES APOTEK','#22c55e');
-      const jawab = `<b>${obatKetemu.nama}</b> ready, harga <b>${bersihinHarga(obatKetemu.harga)}</b>.${peringatan}<br><br>Mau dibungkus sekarang?`;
-      await saveHistory(pesanRaw, jawab, 'obat-sales', obatKetemu.nama, '', '');
-      return { html: jawab, cls:'sales' };
-    }
-    if(!adaHarga && adaFungsi){
-      setMode('APOTEKER','#f59e0b');
-      const jawab = `<b>${obatKetemu.nama}</b> itu isinya ${obatKetemu.kandungan||'-'}. Fungsinya buat ${obatKetemu.fungsi}.<br>Pantangan: ${obatKetemu.pantangan||'-'}.${peringatan}<br><br>Kalau ada alergi / lagi minum obat lain, bilang dulu ya, biar aman.`;
-      await saveHistory(pesanRaw, jawab, 'obat-apoteker', obatKetemu.nama, '', '');
-      return { html: jawab, cls:cls };
-    }
-    setMode('TEMAN','#22c55e');
-    const r = await rakitKalimat('temenin','obat');
-    const jawab = `Oh yang ${obatKetemu.nama} ya. Aku gak ada info harga / fungsinya di database, jadi aku temenin aja dulu ya. ${r.teks}`;
-    await saveHistory(pesanRaw, jawab, 'obat-teman', obatKetemu.nama, '', r.penutup);
-    return { html: jawab, cls:'bot' };
   }
+  return token;
+}
 
-  if(pesan.includes('pusing')||pesan.includes('demam')||pesan.includes('sakit kepala')||pesan.includes('batuk')||pesan.includes('pilek')){
-    const kataSakit = pesan.includes('pusing')?'nyeri':pesan.includes('batuk')?'batuk':'demam';
-    const { data: cocok } = await sb.from('obat').select('*').ilike('fungsi',`%${kataSakit}%`).limit(1).maybeSingle();
-    if(cocok){
-      setMode(DB_INFO.punyaHargaObat?'SALES + APOTEKER':'APOTEKER','#f59e0b');
-      const hargaTxt = cocok.harga ? `<br>Harga: <b>${bersihinHarga(cocok.harga)}</b>` : '';
-      const jawab = `Kalau ${kataSakit} gitu biasanya bisa diredain pake <b>${cocok.nama}</b>.<br>Fungsi: ${cocok.fungsi}. Pantangan: ${cocok.pantangan||'-'}.${hargaTxt}<br><br>Mau aku jelasin dosisnya atau langsung siapin?`;
-      await saveHistory(pesanRaw, jawab, 'sakit', cocok.nama, '', '');
-      return { html: jawab, cls:'bot' };
-    }
-  }
-
-  const { data: produk } = await sb.from('rekomendasi').select('*');
-  const prodKetemu = produk?.find(p=> pesan.includes((p.nama||'').toLowerCase()) || pesan.includes((p.kata||'').toLowerCase()));
-  if(prodKetemu){
-    const adaHargaToko = prodKetemu.harga!==null && Number(prodKetemu.harga)>0;
-    if(adaHargaToko){
-      setMode('SALES TOKO','#22c55e');
-      const jawab = `<b>${prodKetemu.nama}</b> ada, harga <b>${bersihinHarga(prodKetemu.harga)}</b>.<br>${prodKetemu.keterangan||''}<br><br>Mau aku bookingin?`;
-      await saveHistory(pesanRaw, jawab, 'toko-sales', '', '', '');
-      return { html: jawab, cls:'sales' };
+function buatJawaban(pesan){
+  const lower = pesan.toLowerCase();
+  const tokens = lower.match(/[a-z]+/g) || [];
+  let total=0, counter={}, ditemukan=[], detailKata=[];
+  tokens.forEach(t=>{
+    const dasar = pecahKata(t);
+    if(KATA[dasar]){
+      const row = KATA[dasar];
+      total += row.score||1;
+      const emo = row.emosi||"netral";
+      counter[emo]=(counter[emo]||0)+(row.score||1);
+      ditemukan.push(dasar);
+      detailKata.push(`${t}->${dasar}(${row.emosi},score ${row.score})`);
     } else {
-      setMode('TEMAN','#22c55e');
-      const r = await rakitKalimat('temenin','toko');
-      const jawab = `Yang ${prodKetemu.nama} itu ya, aku liat di database gak ada harganya, jadi aku jadi temen ngobrol aja ya. ${r.teks}`;
-      await saveHistory(pesanRaw, jawab, 'toko-teman', '', '', r.penutup);
-      return { html: jawab, cls:'bot' };
+      detailKata.push(`${t}->? (gak ketemu di kata_lexicon)`);
+    }
+  });
+  let emosi="netral";
+  if(Object.keys(counter).length) emosi = Object.keys(counter).reduce((a,b)=>counter[a]>=counter[b]?a:b);
+  const darurat = total>=15 || emosi==="darurat" || /sesak|darurat|tolong|bunuh/.test(lower);
+
+  for(let item of KATALOG){
+    if(lower.includes(item.nama)){
+      const hargaTxt = item.harga ? `Rp${Number(item.harga).toLocaleString("id-ID")}` : "harganya belum ada di tabel";
+      const stokTxt = item.stok!=null ? `, stok ${item.stok}` : "";
+      const debug = `KATALOG: ketemu '${item.nama}' di tabel ${item.tabel} asal=${item.asal} harga=${item.harga} stok=${item.stok} | kata: ${detailKata.join(", ")}`;
+      if(item.asal==="apotek"){
+        if(item.harga && item.stok===0) return { teks: `Maaf kak, ${item.namaAsli} lagi habis di apotek. Mau saya cariin penggantinya yang sejenis?`, role:"APOTEKER", emosi, total, debug };
+        if(item.harga) return { teks: `Ada kak, ${item.namaAsli} harganya ${hargaTxt}${stokTxt}. Mau berapa kak, saya hitungin totalnya?`, role:"APOTEKER", emosi, total, debug };
+        return { teks: `Untuk ${item.namaAsli}, harganya belum ada di tabel ${item.tabel} kak. Saya tanyain ke admin dulu ya, bentar aja.`, role:"CS", emosi, total, debug };
+      } else {
+        if(item.harga && item.stok===0) return { teks: `Maaf kak, ${item.namaAsli} lagi habis. Mau saya infoin kalau udah restock?`, role:"SALES", emosi, total, debug };
+        if(item.harga) return { teks: `Ada kak, ${item.namaAsli} harganya ${hargaTxt}${stokTxt}. Mau pesan berapa kak?`, role:"SALES", emosi, total, debug };
+        return { teks: `Untuk ${item.namaAsli}, harganya belum ada di tabel ${item.tabel} kak. Saya cek ke admin dulu ya.`, role:"CS", emosi, total, debug };
+      }
     }
   }
-
-  if(pesan.includes('lanjut')||pesan.includes('terus')||pesan.includes('yang tadi')){
-    const topikLama = last?.topik || 'yang tadi';
-    const jawab = `Tadi kan kita lagi bahas ${topikLama}, lanjut ya... mau diapain lagi yang itu?`;
-    await saveHistory(pesanRaw, jawab, topikLama, '', '', '');
-    return { html: jawab, cls:'bot' };
+  if(/harga|berapa|beli|pesan|stok|ready|jual|obat|barang|ada gak/.test(lower)){
+    return { teks: `Boleh kak, barang atau obat apa yang mau ditanyain? Sebutin namanya ya, saya cek harga dan stoknya di database sekarang.`, role:"CS", emosi, total, debug: `Tidak ketemu barang di KATALOG (${KATALOG.length} item) | kata: ${detailKata.join(", ")}` };
   }
-
-  setMode('TEMAN + ASISTEN','#22c55e');
-  let maksud = 'temenin';
-  if(pesan.includes('capek')) maksud='capek';
-  if(pesan.includes('semangat')) maksud='semangat';
-  if(pesan.includes('ikut')) maksud='ikut';
-  const r = await rakitKalimat(maksud,'ngobrol');
-  const tambah = last?.topik ? ` Tadi soal ${last.topik} udah beres kan?` : '';
-  const jawab = `${r.teks}${tambah}`;
-  await saveHistory(pesanRaw, jawab, 'ngobrol', '', '', r.penutup);
-  return { html: jawab, cls:'bot' };
+  if(darurat){
+    return { teks: `Tolong tenang, aku di sini. Kamu aman sekarang? Coba bilang kamu di mana dan apa yang terjadi, biar aku bantuin.`, role:"DARURAT", emosi, total, debug: `DARURAT total=${total} emosi=${emosi} | kata: ${detailKata.join(", ")}` };
+  }
+  let pembuka = "Aku dengerin kok.";
+  if(emosi==="capek") pembuka = "Kedengeran kamu lagi capek.";
+  if(emosi==="sedih") pembuka = "Kedengeran kamu lagi sedih.";
+  if(emosi==="cemas") pembuka = "Kedengeran kamu lagi cemas.";
+  if(emosi==="semangat") pembuka = "Kedengeran kamu lagi semangat banget.";
+  if(emosi==="marah") pembuka = "Kedengeran kamu lagi marah.";
+  if(emosi==="senang") pembuka = "Kedengeran kamu lagi seneng.";
+  let tengah = "Cerita aja pelan-pelan, aku temenin di sini.";
+  if(emosi==="capek") tengah = "Yuk istirahat bentar aja, gak usah dipaksain, aku temenin.";
+  if(emosi==="sedih") tengah = "Gak apa-apa kok, cerita aja sampe lega, aku temenin.";
+  if(emosi==="cemas") tengah = "Coba tarik napas pelan bareng aku, kamu aman di sini.";
+  if(emosi==="semangat") tengah = "Keren, lanjutin, aku dukung penuh dari sini.";
+  if(emosi==="marah") tengah = "Wajar kok kesel, cerita aja, aku dengerin sampe tenang.";
+  if(emosi==="senang") tengah = "Asik, cerita dong, aku ikut seneng dengernya.";
+  let jawaban = pembuka + " " + tengah;
+  if(/jelasin|jelaskan|kenapa|panjang|detail|ceritain/.test(lower)){
+    jawaban += " Kalau kamu mau, kita urutin bareng ya, dari yang paling bikin capek dulu, terus kita cari yang paling gampang dulu, biar kamu gak kewalahan. Cerita satu-satu aja, aku dengerin.";
+  }
+  let kataArr = jawaban.split(/\s+/);
+  if(kataArr.length > 30 && !/jelasin|jelaskan|kenapa|panjang|detail|ceritain/.test(lower)){
+    jawaban = kataArr.slice(0,30).join(" ") + ".";
+  }
+  return { teks: jawaban, role:"CURHAT", emosi, total, debug: `emosi=${emosi} total_score=${total} kata_ditemukan=[${ditemukan.join(", ")}] | pecah: ${detailKata.join(", ")} | KATALOG dicek: ${KATALOG.length} item, tidak ada yang cocok` };
 }
 
-async function kirim(){
-  const inp=document.getElementById('inp');
-  const teks=inp.value.trim(); if(!teks) return;
-  inp.value=''; addBubble(teks,'me');
-  const res = await prosesPesan(teks);
-  addBubble(res.html, res.cls);
+function addMsg(siapa, teks, debug=""){
+  const waktu = new Date().toLocaleTimeString("id-ID", {hour:"2-digit", minute:"2-digit", second:"2-digit"});
+  const index = HISTORY.length;
+  HISTORY.push({ waktu, siapa: siapa==="user"?"USER":"BOT", teks, debug });
+  const c = document.getElementById("chat");
+  const d = document.createElement("div"); d.className="msg "+siapa; d.textContent=teks; c.appendChild(d);
+  if(debug){
+    const m=document.createElement("div"); m.className="meta"; m.textContent=debug; c.appendChild(m);
+  }
+  const btn = document.createElement("button");
+  btn.className="copyMini"; btn.textContent="📋 Copy ini";
+  btn.onclick = ()=> copySatu(index);
+  c.appendChild(btn);
+  c.scrollTop=c.scrollHeight;
 }
-document.getElementById('inp').addEventListener('keydown',e=>{ if(e.key==='Enter') kirim(); });
 
-(async()=>{ await cekStrukturDB(); await loadHistory(); addBubble('Halo, aku di sini. Bisa jadi temen ngobrol, CS toko, atau CS apotek. Coba tanya: <b>pusing, bodrex berapa, digigit ular</b>'); })();
+function kirim(){
+  const inp=document.getElementById("inp"); const txt=inp.value.trim(); if(!txt) return;
+  addMsg("user", txt, "input asli: " + txt);
+  inp.value="";
+  const out = buatJawaban(txt);
+  document.getElementById("role").textContent = "MODE: " + out.role + " | " + MODE_TOKO;
+  const debugFull = `ROLE: ${out.role} • emosi: ${out.emosi} • score: ${out.total} • ${out.teks.split(/\s+/).length} kata • ${out.debug}`;
+  setTimeout(()=> addMsg("bot", out.teks, debugFull), 250);
+}
+document.getElementById("inp").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
+loadData();
 </script>
 </body>
 </html>

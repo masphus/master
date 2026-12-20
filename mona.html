@@ -49,7 +49,12 @@ const HEADERS={apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content
 const POLA_TAG=/trigger|kondisi|maksud|kegiatan|waktu|sifat|keterangan|emosi|tujuan|kata|frasa|topik|kategori|jenis/i;
 const POLA_BAHAN=/teks|variasi|contoh|kalimat|jawaban|respon|isi|pesan/i;
 const KATA_UMUM=new Set(["jadi","kalau","yang","dan","di","ke","aku","kamu","ini","itu","ya","kan","dong","sih","deh","aja","juga","lagi","udah","gak","tidak","ada","buat","sama","dari","pada","tadi","nanti","banget","kayak","gitu","gini"]);
-// imbuhan: awalan mengubah rasa, kata dasarnya tetap sama
+const TABEL_KELUAR=["kamus_ramalam"];
+const WILAYAH={
+  obat:["obat","minum","dosis","tablet","sirup"],
+  alergi:["alergi","gatal","bentol","bengkak"],
+  darurat:["darurat","sesak","pingsan","kejang","berdarah","jatuh","kecelakaan"]
+};
 const AWALAN=[["meng","aktif"],["meny","aktif"],["mem","aktif"],["men","aktif"],["me","aktif"],
               ["ter","tidak sengaja"],["ber","melakukan"],["di","dikenai"],
               ["ke","keadaan"],["se","satu"],["pe","pelaku"],["per","proses"]];
@@ -63,7 +68,6 @@ const token=s=>kecil(s).match(/[a-zà-ÿ0-9]+/g)||[];
 const lolosRegex=s=>s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
 const cocokUtuh=(teks,frasa)=>new RegExp("(^|[^a-zà-ÿ0-9])"+lolosRegex(frasa)+"([^a-zà-ÿ0-9]|$)").test(teks);
 
-// bedah satu kata jadi semua kemungkinan kata dasarnya
 function bedahKata(kata){
   const hasil=[{dasar:kata,imbuhan:"",rasa:""}];
   let bentuk=[{kata,imbuhan:"",rasa:""}];
@@ -73,12 +77,16 @@ function bedahKata(kata){
   for(const b of[...bentuk])
     for(const[ak]of AKHIRAN)
       if(b.kata.endsWith(ak)&&b.kata.length-ak.length>=3)
-        bentuk.push({kata:b.kata.slice(0,-ak.length),
-                     imbuhan:b.imbuhan+"-"+ak,rasa:b.rasa});
+        bentuk.push({kata:b.kata.slice(0,-ak.length),imbuhan:b.imbuhan+"-"+ak,rasa:b.rasa});
   for(const b of bentuk.slice(1))hasil.push({dasar:b.kata,imbuhan:b.imbuhan,rasa:b.rasa});
   return hasil;
 }
-
+function tabelBoleh(tabel,tokenUser,teksUser){
+  for(const[kunci,kataKunci]of Object.entries(WILAYAH))
+    if(tabel.includes(kunci)&&!tabel.startsWith("obat"))
+      return kataKunci.some(k=>tokenUser.has(k)||cocokUtuh(teksUser,k));
+  return true;
+}
 async function ambilSemua(tabel){
   let semua=[],offset=0;
   while(true){
@@ -112,12 +120,110 @@ async function muatDatabase(){
   logCopy.push("=== MUAT DATABASE ===\n"+statusMuat.join("\n")+"\n");
 }
 
+// ---------- rantai obat ----------
+function kondisiUser(teks){
+  const k=[];
+  if(cocokUtuh(teks,"hamil"))k.push({jenis:"hamil",nilai:"hamil"});
+  if(cocokUtuh(teks,"menyusui"))k.push({jenis:"menyusui",nilai:"menyusui"});
+  if(cocokUtuh(teks,"maag"))k.push({jenis:"penyakit",nilai:"maag"});
+  if(teks.includes("darah tinggi")||cocokUtuh(teks,"hipertensi"))k.push({jenis:"penyakit",nilai:"darah tinggi"});
+  if(cocokUtuh(teks,"asma"))k.push({jenis:"penyakit",nilai:"asma"});
+  if(cocokUtuh(teks,"ginjal"))k.push({jenis:"penyakit",nilai:"penyakit ginjal"});
+  if(teks.includes("penyakit hati")||cocokUtuh(teks,"liver"))k.push({jenis:"penyakit",nilai:"penyakit hati"});
+  const m=teks.match(/alergi ([a-z]+)/);
+  if(m)k.push({jenis:"alergi",nilai:m[1]});
+  return k;
+}
+function pantanganObat(obatId){
+  const kandungan=(DB.obat_kandungan||[]).filter(r=>r.obat_id===obatId).map(r=>kecil(r.kandungan));
+  const kode=new Set((DB.kandungan_pantangan||[])
+    .filter(r=>kandungan.includes(kecil(r.kandungan))).map(r=>r.kode));
+  (DB.obat_pantangan_kode||[]).filter(r=>r.obat_id===obatId).forEach(r=>kode.add(r.kode));
+  const daftar=(DB.pantangan_kode||[]).filter(r=>kode.has(r.kode));
+  return{kandungan,daftar};
+}
+function bentrok(pantangan,kondisi){
+  return pantangan.filter(p=>kondisi.some(k=>
+    p.jenis===k.jenis&&(kecil(p.nilai)===k.nilai||kecil(p.nilai).includes(k.nilai)||k.nilai.includes(kecil(p.nilai)))));
+}
+function jawabObat(pesanUser){
+  const teks=kecil(pesanUser);
+  const kondisi=kondisiUser(teks);
+  const obatSemua=DB.obat||[];
+  // obat yang disebut user, nama terpanjang dulu
+  let disebut=obatSemua.filter(o=>{
+    const nama=kecil(o.nama).replace(" generik","");
+    return nama.length>2&&cocokUtuh(teks,nama);
+  }).sort((a,b)=>b.nama.length-a.nama.length);
+  const namaTerpakai=[];
+  disebut=disebut.filter(o=>{
+    if(namaTerpakai.some(n=>n.includes(kecil(o.nama).replace(" generik",""))))return false;
+    namaTerpakai.push(kecil(o.nama));return true;
+  });
+  // gejala yang disebut
+  const gejalaSemua=[...new Set((DB.obat_gejala||[]).map(r=>kecil(r.gejala)))];
+  const gejala=gejalaSemua.filter(g=>cocokUtuh(teks,g))
+    .sort((a,b)=>b.length-a.length);
+  if(!disebut.length&&!gejala.length)return null;
+
+  let kalimat="",debug="";
+  if(disebut.length){
+    const bagian=disebut.map(o=>{
+      const{kandungan,daftar}=pantanganObat(o.id);
+      const kena=bentrok(daftar,kondisi);
+      let s=`${o.nama} itu isinya ${o.kandungan_aktif}, ${kecil(o.fungsi_sederhana||"")}`;
+      if(o.status==="resep")s+=`. Itu obat resep ya, jangan diminum tanpa resep dokter`;
+      if(kena.length)s+=`. ${kena.map(p=>p.pesan_mona||p.alasan).join(". ")}`;
+      return s;
+    });
+    kalimat=bagian.join(". ")+".";
+    if(disebut.length>1){
+      const semua=disebut.map(o=>pantanganObat(o.id).kandungan);
+      const dobel=semua[0].filter(k=>semua.slice(1).some(s=>s.includes(k)));
+      if(dobel.length)kalimat+=` Hati-hati, kandungan ${dobel.join(", ")}-nya dobel kalau diminum bareng.`;
+    }
+    debug=`obat disebut: ${disebut.map(o=>o.nama+"#"+o.id+"("+o.status+")").join(", ")}
+kondisi user: ${kondisi.map(k=>k.jenis+"="+k.nilai).join(", ")||"-"}
+gejala: ${gejala.join(", ")||"-"}`;
+  }else{
+    const idKandidat=new Set((DB.obat_gejala||[])
+      .filter(r=>gejala.includes(kecil(r.gejala))).map(r=>r.obat_id));
+    let kandidat=obatSemua.filter(o=>idKandidat.has(o.id)&&o.status!=="resep")
+      .map(o=>{
+        const{kandungan,daftar}=pantanganObat(o.id);
+        const kena=bentrok(daftar,kondisi);
+        return{o,kandungan,kena,mutlak:kena.some(p=>p.tingkat==="mutlak")};
+      })
+      .filter(x=>!x.mutlak)
+      .sort((a,b)=>(a.o.status==="bebas"?0:1)-(b.o.status==="bebas"?0:1)
+                   ||a.kandungan.length-b.kandungan.length);
+    const pilihan=kandidat.slice(0,3);
+    if(!pilihan.length){
+      kalimat="Buat keluhan itu pilihannya lagi tidak ada yang aman dari dataku, tanya apoteker atau dokter ya.";
+    }else{
+      kalimat=`Buat ${gejala[0]}, yang biasanya dipakai itu ${pilihan.map(x=>x.o.nama).join(", ")}. `+
+        `${pilihan[0].o.nama} isinya ${pilihan[0].o.kandungan_aktif}.`;
+      const peringatan=[...new Set(pilihan.flatMap(x=>x.kena.map(p=>p.pesan_mona)))];
+      if(peringatan.length)kalimat+=" "+peringatan.join(". ")+".";
+      if(!kondisi.length)kalimat+=" Kamu lagi hamil, menyusui, alergi obat, atau lagi minum obat lain tidak?";
+      kalimat+=" Tetap cek kemasan dan tanya apoteker ya sebelum minum.";
+    }
+    debug=`gejala: ${gejala.join(", ")}
+kondisi user: ${kondisi.map(k=>k.jenis+"="+k.nilai).join(", ")||"-"}
+kandidat: ${kandidat.slice(0,6).map(x=>x.o.nama+"("+x.o.status+")").join(", ")}
+dipilih: ${pilihan.map(x=>x.o.nama).join(", ")||"-"}`;
+  }
+  hist.pesan.push(pesanUser);hist.jawaban.push(kalimat);
+  return{kalimat,debug:"RANTAI OBAT\n"+debug};
+}
+
+// ---------- ngobrol umum ----------
 function jawab(pesanUser){
+  const obat=jawabObat(pesanUser);
+  if(obat)return obat;
   const teksUser=kecil(pesanUser);
-  const kataUser=token(pesanUser);
-  // peta kata dasar -> bentuk aslinya di kalimat user
   const petaDasar=new Map();
-  for(const k of kataUser)
+  for(const k of token(pesanUser))
     for(const b of bedahKata(k))
       if(!petaDasar.has(b.dasar)||!b.imbuhan)
         petaDasar.set(b.dasar,{asli:k,imbuhan:b.imbuhan,rasa:b.rasa});
@@ -125,7 +231,8 @@ function jawab(pesanUser){
   const tokenHistory=new Set(token(hist.pesan.slice(-3).join(" ")).filter(w=>!KATA_UMUM.has(w)));
 
   let potongan=[];
-  for(const[tabel,baris]of Object.entries(DB))
+  for(const[tabel,baris]of Object.entries(DB)){
+    if(TABEL_KELUAR.includes(tabel)||tabel.startsWith("obat"))continue;
     for(const row of baris)
       for(const[kol,nilai]of Object.entries(row)){
         if(!POLA_TAG.test(kol)||typeof nilai!=="string")continue;
@@ -142,6 +249,7 @@ function jawab(pesanUser){
                          skor:3+v.length/5-(info.imbuhan?0.5:0)});
         }
       }
+  }
   potongan.sort((a,b)=>b.frasa.length-a.frasa.length||b.skor-a.skor);
   const terpakai=[];
   potongan=potongan.filter(p=>{
@@ -150,9 +258,13 @@ function jawab(pesanUser){
   });
   const tagAktif=new Set(potongan.map(p=>p.kolom+":"+p.dasar));
   const nilaiAktif=new Set(potongan.map(p=>p.dasar));
+  const takKetangkap=token(pesanUser).filter(k=>!KATA_UMUM.has(k)&&
+    !potongan.some(p=>p.frasa===k));
 
   let kandidat=[];
-  for(const[tabel,baris]of Object.entries(DB))
+  for(const[tabel,baris]of Object.entries(DB)){
+    if(TABEL_KELUAR.includes(tabel)||tabel.startsWith("obat"))continue;
+    if(!tabelBoleh(tabel,tokenUser,teksUser))continue;
     for(const row of baris){
       let skorRow=0;
       for(const[kol,nilai]of Object.entries(row)){
@@ -165,7 +277,10 @@ function jawab(pesanUser){
       for(const[kol,nilai]of Object.entries(row))
         if(POLA_BAHAN.test(kol)&&typeof nilai==="string"&&nilai.trim())
           bahanRow.push(nilai.trim());
-      if(row.tempat&&row.alasan)bahanRow.push(`ke ${row.tempat} aja, ${row.alasan}`);
+      if(row.tempat&&row.alasan){
+        const tempat=String(row.tempat).trim(),alasan=String(row.alasan).trim();
+        bahanRow.push(kecil(alasan).includes(kecil(tempat))?alasan:`${tempat} aja, ${alasan}`);
+      }
       for(const teksAsli of bahanRow){
         let teks=teksAsli;
         if(teks.includes("{")){
@@ -181,14 +296,14 @@ function jawab(pesanUser){
           if(tokenHistory.has(w))s+=0.5;
         }
         if(hist.bahanDipakai.slice(-5).includes(teks))s-=15;
-        kandidat.push({teks,tabel,id:row.id,skor:Math.round(s*10)/10});
+        kandidat.push({teks,tabel,id:row.id,skor:Math.round(s*10)/10,skorRow});
       }
     }
+  }
   kandidat.sort((a,b)=>b.skor-a.skor);
-
   let dipilih=[],kata=0;const tabelDipakai=new Set();
   for(const k of kandidat){
-    if(k.skor<=0)break;
+    if(k.skorRow<2)break;
     if(tabelDipakai.has(k.tabel))continue;
     const n=token(k.teks).length;
     if(kata+n>24)continue;
@@ -198,14 +313,14 @@ function jawab(pesanUser){
   }
   let kalimat=dipilih.map(d=>d.teks.replace(/[.\s]+$/,"")).join(", ");
   kalimat=kalimat?kalimat[0].toUpperCase()+kalimat.slice(1)+"."
-                  :"Aku belum nemu bahan yang cocok di database buat itu.";
+                  :"Aku dengerin, tapi bahan buat jawab itu belum ada di databaseku.";
   hist.pesan.push(pesanUser);hist.jawaban.push(kalimat);
   hist.bahanDipakai.push(...dipilih.map(d=>d.teks));
-
   const debug=
 `potongan : ${potongan.slice(0,12).map(p=>`"${p.frasa}"${p.imbuhan?`=${p.imbuhan}+${p.dasar}(${p.rasa})`:""}(${p.tabel}#${p.id}.${p.kolom},skor ${p.skor.toFixed(1)})`).join(" ")||"-"}
+tak ketangkap: ${takKetangkap.join(", ")||"-"}
 tag aktif: ${[...tagAktif].join(", ")||"-"}
-kandidat : ${kandidat.slice(0,6).map(k=>`[${k.skor} ${k.tabel}#${k.id}] ${k.teks}`).join(" | ")}
+kandidat : ${kandidat.slice(0,6).map(k=>`[${k.skor}/row${k.skorRow} ${k.tabel}#${k.id}] ${k.teks}`).join(" | ")}
 dipilih  : ${dipilih.map(d=>`[${d.skor} ${d.tabel}#${d.id}] ${d.teks}`).join(" + ")||"-"}
 kata     : ${kata} (target 12-24)`;
   return{kalimat,debug};

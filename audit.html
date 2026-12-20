@@ -19,9 +19,11 @@ input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--lin
 input:focus{border-color:var(--gold)}
 .layout{display:flex;align-items:flex-start}
 #sidebar{width:250px;flex:0 0 250px;position:sticky;top:150px;max-height:calc(100dvh - 150px);overflow:auto;padding:10px;border-right:1px solid var(--line)}
-#sidebar button{display:flex;justify-content:space-between;width:100%;padding:12px;margin-bottom:6px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:14px;text-align:left}
-#sidebar button.aktif{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405}
-#sidebar .jml{opacity:.75;font-size:12px}
+.baris-tabel{display:flex;gap:6px;margin-bottom:6px}
+.baris-tabel .nama{display:flex;justify-content:space-between;flex:1;min-width:0;padding:12px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:14px;text-align:left}
+.baris-tabel .nama.aktif{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405}
+.baris-tabel .jml{opacity:.75;font-size:12px}
+.baris-tabel .hapus{flex:0 0 44px;background:var(--card);border:1px solid var(--line);font-size:16px}
 #main{flex:1;min-width:0;padding:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
 .card h3{margin:0 0 8px;color:var(--gold2);font-size:16px}
@@ -35,7 +37,7 @@ th{position:sticky;top:0;background:var(--card2);color:var(--gold2);text-align:l
 th small{display:block;color:var(--mut);font-weight:400;font-size:11px}
 td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width:340px;white-space:pre-wrap;word-break:break-word}
 .btn-copy{width:100%;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;margin-bottom:12px}
-@media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px;border-right:0}#sidebar button{width:auto}#main{width:100%}}
+@media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;border-right:0}#main{width:100%}}
 </style>
 </head>
 <body>
@@ -43,7 +45,7 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
   <h2>DB MONA</h2><small id="status">audit otomatis: tabel dan kolom apa pun kebaca</small>
   <div class="top-row">
     <button class="btn-run" id="btn">▶ RUN</button>
-    <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA</button>
+    <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA (5 ISI)</button>
   </div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
 </div>
@@ -55,15 +57,31 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
 const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
+const BATAS=10000;
+const PER_HALAMAN=1000;
 let STRUKTUR={}, DB={}, AKTIF=null;
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+
+async function ambilSemua(t){
+  let semua=[], dari=0;
+  while(dari<BATAS){
+    const sampai=Math.min(dari+PER_HALAMAN,BATAS)-1;
+    const rr=await fetch(`${URL_DB}/rest/v1/${encodeURIComponent(t)}?select=*`,
+      {headers:{...H,Range:`${dari}-${sampai}`}});
+    const d=await rr.json().catch(()=>null);
+    if(!Array.isArray(d)) throw new Error('HTTP '+rr.status);
+    semua=semua.concat(d);
+    if(d.length<PER_HALAMAN) break;
+    dari+=PER_HALAMAN;
+  }
+  return semua;
+}
 
 async function run(){
   const main=document.getElementById('main');
   main.innerHTML='<p>⏳ Membaca peta database...</p>';
   document.getElementById('btn').disabled=true;
-  STRUKTUR={}; DB={};
-  // 1. peta: semua tabel + kolom + tipe, termasuk tabel baru dan tabel kosong
+  STRUKTUR={}; DB={}; AKTIF=null;
   const r=await fetch(URL_DB+'/rest/v1/rpc/daftar_tabel',{method:'POST',headers:H,body:'{}'});
   const peta=await r.json().catch(()=>null);
   if(!r.ok||!Array.isArray(peta)){
@@ -74,36 +92,71 @@ async function run(){
   for(const b of peta){
     (STRUKTUR[b.tabel] ||= []).push({kolom:b.kolom,tipe:b.tipe});
   }
-  // 2. isi tiap tabel yang ada di peta
   let gagal=[];
   for(const t of Object.keys(STRUKTUR)){
-    try{
-      const rr=await fetch(`${URL_DB}/rest/v1/${encodeURIComponent(t)}?select=*&limit=1000`,{headers:H});
-      const d=await rr.json();
-      if(Array.isArray(d)) DB[t]=d; else {DB[t]=[]; gagal.push(t+': HTTP '+rr.status);}
-    }catch(e){ DB[t]=[]; gagal.push(t+': '+e.message); }
+    document.getElementById('status').textContent='⏳ Mengambil isi: '+t+'...';
+    try{ DB[t]=await ambilSemua(t); }
+    catch(e){ DB[t]=[]; gagal.push(t+': '+e.message); }
   }
   const jmlTabel=Object.keys(STRUKTUR).length;
   const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
+  const mentok=Object.keys(DB).filter(t=>DB[t].length>=BATAS);
   document.getElementById('status').textContent=
-    `${jmlTabel} tabel, ${total} baris terbaca`+(gagal.length?' | gagal isi: '+gagal.join(', '):'');
+    `${jmlTabel} tabel, ${total} baris terbaca`+
+    (mentok.length?' | mentok '+BATAS+': '+mentok.join(', '):'')+
+    (gagal.length?' | gagal isi: '+gagal.join(', '):'');
   renderSidebar();
   main.innerHTML=`<p class="ok">✅ ${jmlTabel} tabel ketemu dari peta database, ${total} baris. Klik nama tabelnya.</p>`+
+    (mentok.length?`<p class="warn">⚠️ Tabel ini mentok di ${BATAS} baris, mungkin isinya lebih: ${esc(mentok.join(', '))}</p>`:'')+
     (gagal.length?`<p class="err">Struktur kebaca tapi isi gagal: ${esc(gagal.join(', '))}</p>`:'');
   document.getElementById('btn').disabled=false;
 }
+
 function renderSidebar(){
-  document.getElementById('sidebar').innerHTML=Object.keys(STRUKTUR).sort().map(t=>
-    `<button class="${t===AKTIF?'aktif':''}" onclick="pilihTabel('${t.replace(/'/g,"\\'")}')">
-     <span>📦 ${esc(t)}</span><span class="jml">${(DB[t]||[]).length} row</span></button>`).join('');
+  document.getElementById('sidebar').innerHTML=Object.keys(STRUKTUR).sort().map(t=>{
+    const aman=t.replace(/'/g,"\\'");
+    return `<div class="baris-tabel">
+      <button class="nama ${t===AKTIF?'aktif':''}" onclick="pilihTabel('${aman}')">
+        <span>📦 ${esc(t)}</span><span class="jml">${(DB[t]||[]).length} row</span>
+      </button>
+      <button class="hapus" title="Hapus tabel ${esc(t)}" onclick="hapusTabel('${aman}')">🗑</button>
+    </div>`;
+  }).join('');
 }
-function teksTabel(t){
+
+async function hapusTabel(t){
+  const jml=(DB[t]||[]).length;
+  if(!confirm(`Hapus tabel "${t}" (${jml} row) permanen?\n\nIni tidak bisa dibatalkan.`)) return;
+  if(prompt(`Ketik nama tabelnya buat memastikan:\n${t}`)!==t) return alert('Batal, nama tidak sama.');
+
+  const r=await fetch(URL_DB+'/rest/v1/rpc/hapus_tabel',{
+    method:'POST', headers:H, body:JSON.stringify({nama:t})
+  });
+  if(!r.ok){
+    const e=await r.json().catch(()=>null);
+    return alert('Gagal hapus (HTTP '+r.status+')\n'+
+      (e&&e.message?e.message:'Fungsi hapus_tabel sudah dijalankan SQL-nya belum?'));
+  }
+  delete STRUKTUR[t]; delete DB[t];
+  if(AKTIF===t){
+    AKTIF=null;
+    document.getElementById('main').innerHTML=`<p class="ok">🗑 Tabel "${esc(t)}" sudah dihapus.</p>`;
+  }
+  renderSidebar();
+}
+
+function teksTabel(t,batasIsi){
   const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
+  const tampil=(batasIsi==null)?rows:rows.slice(0,batasIsi);
   const bersih=v=>String(v??'').replace(/\|/g,'/').replace(/\r?\n/g,' ');
-  return `=== ${t} (${rows.length} row) ===\n`+
+  let s=`=== ${t} (${rows.length} row) ===\n`+
     koloms.map(k=>k.kolom+':'+k.tipe+(k.kolom==='id'?':PK':'')).join('|')+'\n'+
-    rows.map(r=>koloms.map(k=>bersih(r[k.kolom])).join('|')).join('\n');
+    tampil.map(r=>koloms.map(k=>bersih(r[k.kolom])).join('|')).join('\n');
+  if(tampil.length<rows.length)
+    s+=`\n... (${rows.length-tampil.length} row lagi tidak ditampilkan)`;
+  return s;
 }
+
 async function salin(teks,btn,label){
   try{ await navigator.clipboard.writeText(teks); }
   catch(e){ const ta=document.createElement('textarea'); ta.value=teks;
@@ -112,6 +165,7 @@ async function salin(teks,btn,label){
   const asal=btn.textContent; btn.textContent='✅ '+label;
   setTimeout(()=>btn.textContent=asal,2000);
 }
+
 function audit(t){
   const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
   let h='';
@@ -140,6 +194,7 @@ function audit(t){
   }
   return '<div class="audit">'+h+'</div>';
 }
+
 function pilihTabel(t){
   AKTIF=t; renderSidebar();
   const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
@@ -156,11 +211,14 @@ function pilihTabel(t){
     </table></div></div>`;
   document.getElementById('btnCopySatu').onclick=e=>salin(teksTabel(t),e.target,'Kesalin: '+t);
 }
+
 window.pilihTabel=pilihTabel;
+window.hapusTabel=hapusTabel;
 document.getElementById('btn').onclick=run;
 document.getElementById('btnCopyAll').onclick=e=>{
   if(!Object.keys(STRUKTUR).length) return alert('RUN dulu');
-  salin(Object.keys(STRUKTUR).sort().map(teksTabel).join('\n\n'),e.target,'Semua tabel kesalin');
+  salin(Object.keys(STRUKTUR).sort().map(t=>teksTabel(t,5)).join('\n\n'),
+        e.target,'Semua tabel kesalin (5 isi)');
 };
 document.getElementById('cari').addEventListener('input',e=>{
   const q=e.target.value.toLowerCase().trim();

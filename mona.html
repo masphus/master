@@ -2,307 +2,273 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>MONA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mona</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:#000;color:#fff8e1;display:flex;flex-direction:column;height:100dvh}
-#atas{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #3a2f14;background:#0d0a04}
-#atas b{color:#f6d365;letter-spacing:2px}
-#copy{padding:8px 14px;border:1px solid #b8860b;border-radius:10px;background:#17130a;color:#f6d365;font-weight:700;cursor:pointer}
-#layar{flex:1;overflow-y:auto;padding:16px;background:radial-gradient(circle at 50% 0,#1c1507,#000 70%)}
-.aku,.dia{max-width:84%;padding:11px 14px;border-radius:16px;margin:8px 0;line-height:1.55;white-space:pre-wrap;text-shadow:0 1px 2px rgba(0,0,0,.8)}
-.aku{margin-left:auto;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;text-shadow:none;font-weight:600}
-.dia{margin-right:auto;background:rgba(28,21,7,.96);border:1px solid #6b5518;color:#fff8e1}
-.debug{font-size:11px;color:#d8c58a;margin:2px 0 10px;white-space:pre-wrap;text-shadow:0 1px 2px #000}
-#baris{display:flex;gap:8px;padding:12px;border-top:1px solid #3a2f14;background:#0d0a04}
-#masuk{flex:1;padding:13px;border-radius:12px;border:1px solid #6b5518;background:#14110a;color:#fff8e1;font-size:16px;outline:none}
-#kirim{padding:13px 20px;border:0;border-radius:12px;font-weight:800;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;cursor:pointer}
+  body { font-family: sans-serif; max-width: 640px; margin: 20px auto; padding: 0 12px; }
+  #chat { border: 1px solid #ccc; border-radius: 12px; padding: 12px; height: 60vh; overflow-y: auto; }
+  .user { text-align: right; margin: 8px 0; }
+  .mona { text-align: left; margin: 8px 0; }
+  .user span, .mona span { display: inline-block; padding: 8px 12px; border-radius: 14px; max-width: 85%; }
+  .user span { background: #d9f2d9; }
+  .mona span { background: #eee; }
+  #bar { display: flex; gap: 8px; margin-top: 10px; }
+  #pesan { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid #ccc; }
+  button { padding: 10px 18px; border-radius: 20px; border: 0; background: #4caf50; color: #fff; }
 </style>
 </head>
 <body>
-<div id="atas"><b>MONA</b><button id="copy">📋 Copy Chat</button></div>
-<div id="layar"></div>
-<div id="baris"><input id="masuk" autocomplete="off" placeholder="..."><button id="kirim">➤</button></div>
+<h3>Mona</h3>
+<div id="chat"></div>
+<div id="bar">
+  <input id="pesan" placeholder="Tulis pesan..." autocomplete="off">
+  <button onclick="kirim()">Kirim</button>
+</div>
+
 <script>
-const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
-const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
-let DB={},SIAP=false,LOG=[],variasiDipakai=new Set(),PETA_KATA={};
-const PENANDA=['ya','yang','sih','dong','deh','kok','lah','kan','nih','tuh','aja','saja','siapa','sapa'];
-let ingat=JSON.parse(localStorage.getItem('mona')||'{}');
-ingat.user_id||='u'+Math.random().toString(36).slice(2,10);ingat.ngotot||=0;
-const simpan=()=>localStorage.setItem('mona',JSON.stringify(ingat));
-function lagiMerajuk(){
-  if(!ingat.merajukSejak)return false;
-  if(Date.now()-ingat.merajukSejak>12*3600*1000){ingat.merajukSejak=0;ingat.ngotot=0;simpan();return false;}
-  return true;
-}
-const layar=document.getElementById('layar'),masuk=document.getElementById('masuk');
-function tampil(t,s){
-  const d=document.createElement('div');d.className=s;d.textContent=t;
-  layar.appendChild(d);layar.scrollTop=layar.scrollHeight;
-  LOG.push((s==='aku'?'User: ':s==='dia'?'Mona: ':'Debug: ')+t);
-}
-document.getElementById('copy').onclick=async e=>{
-  try{await navigator.clipboard.writeText(LOG.join('\n'));}
-  catch(_){const ta=document.createElement('textarea');ta.value=LOG.join('\n');
-    document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();}
-  e.target.textContent='✅ Tercopy';
-  setTimeout(()=>e.target.textContent='📋 Copy Chat',1500);
+// ===== SAMBUNGAN SUPABASE =====
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+
+let db = null;
+const profil = [];
+const konteks = { waktu: "malam" };
+
+const headers = {
+  apikey: SUPABASE_KEY,
+  Authorization: "Bearer " + SUPABASE_KEY
 };
-const norm=s=>' '+String(s||'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim()+' ';
-const jml=s=>s.trim().split(/\s+/).filter(Boolean).length;
-const terbesar=o=>Object.entries(o).sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
-const acak=a=>a[Math.floor(Math.random()*a.length)];
 
-async function ambilSemua(t){
-  let semua=[],dari=0;
-  while(dari<10000){
-    const r=await fetch(`${URL_DB}/rest/v1/${encodeURIComponent(t)}?select=*`,
-      {headers:{...H,Range:`${dari}-${Math.min(dari+1000,10000)-1}`}});
-    const d=await r.json().catch(()=>null);
-    if(!Array.isArray(d))break;
-    semua=semua.concat(d);if(d.length<1000)break;dari+=1000;
-  }return semua;
-}
-async function bangun(){
-  const r=await fetch(URL_DB+'/rest/v1/rpc/daftar_tabel',{method:'POST',headers:H,body:'{}'});
-  const peta=await r.json().catch(()=>[]);
-  for(const t of [...new Set((peta||[]).map(b=>b.tabel))])DB[t]=await ambilSemua(t);
-  for(const k of DB.kata_lexicon||[])PETA_KATA[(k.kata||'').toLowerCase()]=k;
-  SIAP=true;
-  console.log(Object.fromEntries(Object.entries(DB).map(([k,v])=>[k,v.length])));
+// Ambil satu tabel, dipecah per 1000 baris biar tabel besar tetap utuh.
+async function ambilTabel(nama) {
+  const baris = [];
+  for (let mulai = 0; ; mulai += 1000) {
+    const r = await fetch(SUPABASE_URL + nama + "?select=*", {
+      headers: { ...headers, Range: mulai + "-" + (mulai + 999) }
+    });
+    if (!r.ok) return baris;
+    const data = await r.json();
+    baris.push(...data);
+    if (data.length < 1000) return baris;
+  }
 }
 
-// ---- akar kata: bongkar imbuhan + bunyi berubah ----
-// temani=teman+i, temenin=temen+in, menemani=meN+teman+i
-function imbuhan(){
-  const awal=[],akhir=[];
-  for(const m of DB.modifiers||[]){
-    const e=String(m.efek||'');
-    if(e.startsWith('imbuhan_awal'))awal.push(m.kata.replace('-',''));
-    if(e.startsWith('imbuhan_akhir'))akhir.push(m.kata.replace('-',''));
+// Tanya Supabase tabelnya apa aja, lalu ambil semuanya.
+async function muatDatabase() {
+  const r = await fetch(SUPABASE_URL, { headers });
+  const spec = await r.json();
+  const namaTabel = Object.keys(spec.paths || {})
+    .map(p => p.replace("/", ""))
+    .filter(n => n && !n.includes("{"));
+  db = {};
+  await Promise.all(namaTabel.map(async nama => {
+    db[nama] = await ambilTabel(nama);
+  }));
+  // alias_kode bentuknya objek, dibangun dari tabelnya kalau ada
+  if (Array.isArray(db.alias_kode)) {
+    const peta = {};
+    for (const r of db.alias_kode) peta[r.dari] = r.ke;
+    db.alias_kode = peta;
   }
-  // jaga-jaga kalau di modifiers belum ada
-  for(const a of ['meng','meny','men','me','di'])if(!awal.includes(a))awal.push(a);
-  for(const a of ['kan','nya','in','i'])if(!akhir.includes(a))akhir.push(a);
-  return {awal,akhir};
+  tampil("Database dimuat: " + namaTabel.length + " tabel", "mona");
 }
-function calon(x){
-  const hasil=new Set([x]);
-  for(let i=0;i<x.length;i++)if(x[i]==='e')hasil.add(x.slice(0,i)+'a'+x.slice(i+1));
-  if(x.startsWith('men'))hasil.add('t'+x.slice(3));
-  if(x.startsWith('meny'))hasil.add('s'+x.slice(4));
-  if(x.startsWith('meng'))hasil.add(x.slice(4));
-  return hasil;
-}
-function akar(w){
-  const {awal,akhir}=imbuhan();
-  const antre=[w],terlihat=new Set();
-  while(antre.length){
-    const x=antre.shift();
-    if(terlihat.has(x))continue;
-    terlihat.add(x);
-    if(PETA_KATA[x])return x;
-    for(const c of calon(x)){if(PETA_KATA[c])return c;antre.push(c);}
-    for(const a of akhir)if(x.endsWith(a)&&x.length>a.length+2)antre.push(x.slice(0,-a.length));
-    for(const a of awal)if(x.startsWith(a)&&x.length>a.length+2)antre.push(x.slice(a.length));
-  }
-  return w;
-}
+muatDatabase().catch(() => tampil("Database gagal dimuat", "mona"));
 
-// ---- dengar: frasa dulu, sisanya kata ----
-function dengar(bagian){
-  let sisa=norm(bagian);
-  const h={frasa:[],kata:[],score:0,tujuan:{},emosi:{},sifat:{},modifier:[],
-    kurang:/\b(gak|nggak|tidak|belum|ga)\s+(ada|punya)\b/.test(bagian)
-        || /\bsapa siapa\b/.test(bagian)
-        || /\bsiapa\b.*\b(mau|diajak|teman|temenin|ikut)\b/.test(bagian),
-    waktu:(bagian.match(/\b(pagi|siang|sore|malam)\b/)||[])[1]||null};
-  const tambah=(o,k,v)=>{if(k)o[k]=(o[k]||0)+v;};
-  for(const f of [...(DB.frasa_lexicon||[])].filter(f=>f.frasa)
-      .sort((a,b)=>b.frasa.length-a.frasa.length)){
-    const p=norm(f.frasa);
-    if(sisa.includes(p)){h.frasa.push(f);h.score+=f.score||0;
-      tambah(h.tujuan,f.tujuan,f.score||0);sisa=sisa.replace(p,' ');}
-  }
-  h.frasa.sort((a,b)=>norm(bagian).indexOf(norm(a.frasa).trim())
-                     -norm(bagian).indexOf(norm(b.frasa).trim()));
-  for(const m of DB.modifiers||[]){
-    if(!m.kata||String(m.efek||'').startsWith('imbuhan'))continue;
-    if(sisa.includes(norm(m.kata))){
-      h.modifier.push(m);
-      if(/^[+-]\d+$/.test(m.efek))h.score+=parseInt(m.efek);
-      sisa=sisa.replace(norm(m.kata),' ');
+// ===== ALGORITMA MURNI =====
+let state = { menunggu: null };
+
+const norm = s => (s || "").toLowerCase()
+  .replace(/[^a-z0-9\s\-]/g, " ").replace(/\s+/g, " ").trim();
+
+function cocokFrasa(teks, db) {
+  const kena = [];
+  let sisa = " " + teks + " ";
+  const urut = [...(db.frasa_lexicon || [])]
+    .sort((a, b) => norm(b.frasa).length - norm(a.frasa).length);
+  for (const r of urut) {
+    const f = norm(r.frasa);
+    if (f && sisa.includes(" " + f + " ")) {
+      kena.push(r);
+      sisa = sisa.replace(" " + f + " ", " ");
     }
   }
-  for(const kata of sisa.trim().split(/\s+/).filter(Boolean)){
-    const b=PETA_KATA[akar(kata)];
-    if(b){h.kata.push(b);h.score+=b.score||0;
-      tambah(h.emosi,b.emosi,b.score||0);tambah(h.sifat,b.sifat,b.score||0);}
-  }
-  for(const [tabel,tujuan] of [['lexicon_darurat','darurat'],['lexicon_serius','serius'],['lexicon_butuh','butuh']])
-    for(const b of DB[tabel]||[])
-      if(b.kata&&norm(bagian).includes(b.kata.toLowerCase()))tambah(h.tujuan,tujuan,b.score||5);
-  h.bahan=[...h.frasa.map(f=>f.frasa),
-           ...h.kata.map(k=>k.kata).filter(k=>!PENANDA.includes(k))];
-  h.akar=new Set(h.bahan.flatMap(b=>b.split(/\s+/).map(akar)));
-  return h;
+  return { kena, sisa: sisa.trim() };
 }
 
-// ---- pengisi: pola_variasi, dipilih pakai akar kata yang sama ----
-function pilihVariasi(bahanAkar,maksud){
-  const kandidat=[];
-  for(const p of DB.pola_variasi||[]){
-    for(const v of [p.variasi_1,p.variasi_2,p.variasi_3,p.variasi_4].filter(Boolean)){
-      if(variasiDipakai.has(v))continue;
-      let skor=0;
-      const akarV=new Set(v.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean).map(akar));
-      if(bahanAkar&&[...bahanAkar].some(a=>akarV.has(a)))skor+=10;
-      if(maksud&&(p.maksud||'').toLowerCase()===maksud)skor+=3;
-      kandidat.push({skor,v});
+function cocokKata(sisa, db) {
+  const kata = (" " + sisa + " ").split(/\s+/);
+  return (db.kata_lexicon || [])
+    .filter(r => kata.includes(norm(r.kata)));
+}
+
+function hitungSkor(teks, db) {
+  const skor = {};
+  const { kena: frasaKena, sisa } = cocokFrasa(teks, db);
+  const kataKena = cocokKata(sisa, db);
+  for (const r of [...frasaKena, ...kataKena])
+    skor[r.tujuan] = (skor[r.tujuan] || 0) + (+r.score || 0);
+  for (const r of db.modifiers || []) {
+    if (!teks.includes(norm(r.kata))) continue;
+    const n = parseInt(r.efek);
+    const tujuan = Object.keys(skor);
+    if (!isNaN(n) && tujuan.length) {
+      const t = tujuan.reduce((a, b) => skor[a] > skor[b] ? a : b);
+      skor[t] += n;
     }
   }
-  kandidat.sort((a,b)=>b.skor-a.skor);
-  if(!kandidat.length||kandidat[0].skor===0)return '';
-  const top=kandidat.filter(k=>k.skor===kandidat[0].skor);
-  const pilih=acak(top).v;
-  variasiDipakai.add(pilih);
-  return pilih;
+  return { skor, frasaKena, kataKena };
 }
 
-// ---- jawab satu belahan, pola dari user ----
-function jawabBelahan(bagian){
-  const bahan=bagian.bahan.join(' ');
-  if(bagian.kurang){
-    // bahan kosong tapi nanya siapa = kurang orang, akarnya teman
-    const isi=pilihVariasi(bagian.akar.size?bagian.akar:new Set(['teman']));
-    if(!isi)return bahan?`gak ada ${bahan} ? terus gimana enaknya menurut kamu`:'';
-    return bahan?`gak ada ${bahan} ? ${isi}`:isi;
+const tujuanMenang = skor =>
+  Object.keys(skor).sort((a, b) => skor[b] - skor[a])[0] || null;
+
+function ambilSifat(tujuan, konteks, db) {
+  const r = (db.aturan_sifat || []).find(r =>
+    norm(r.kondisi) === norm(tujuan) ||
+    norm(r.kondisi) === norm(konteks.waktu));
+  return r ? r.sifat : null;
+}
+
+function bahanDari(tujuan, sifat, db) {
+  const ambil = t => (db.frasa_lexicon || [])
+    .filter(r => r.tujuan === t &&
+      (!sifat || !r.sifat || r.sifat === sifat))
+    .sort((a, b) => (+b.score || 0) - (+a.score || 0))[0]?.frasa;
+  return {
+    reaksi: ambil(tujuan + "_reaksi"),
+    saran: ambil(tujuan + "_saran"),
+    tanya: ambil(tujuan + "_tanya")
+  };
+}
+
+function rakit(tujuan, bahan, db) {
+  const slot = ((db.aturan_sifat || [])
+    .find(r => norm(r.kondisi) === norm(tujuan))?.urutan_slot
+    || "reaksi,inti,alasan,saran,tanya").split(",");
+  return slot.map(s => bahan[s.trim()]).filter(Boolean)
+    .map(isi => Array.isArray(isi) ? isi.join(" ") : isi)
+    .join(" ").replace(/\s+/g, " ").trim();
+}
+
+function jawab(pesan, db, profil, konteks) {
+  const teks = norm(pesan);
+  const { skor, frasaKena, kataKena } = hitungSkor(teks, db);
+  const tujuan = tujuanMenang(skor);
+  const semuaKena = [...frasaKena, ...kataKena];
+
+  if (state.menunggu) {
+    const v = state.menunggu;
+    state.menunggu = null;
+    const ya = (skor.setuju || 0) > (skor.tolak || 0);
+    const t = ya ? v.tujuan_ya : v.tujuan_tidak;
+    return rakit(t, { ...bahanDari(t, null, db),
+      inti: ya ? v.inti_ya : v.inti_tidak }, db);
   }
-  if(!bahan)return '';
-  let isi=pilihVariasi(bagian.akar);
-  const kegiatan=Object.keys(bagian.tujuan).includes('kerja');
-  if(!isi&&kegiatan)isi=pilihVariasi(null,'ikut');
-  if(!isi)return `${bahan} ? terus gimana, ceritain lagi dong`;
-  // gak ada kapan dari user = jangan sentuh waktu, rekomendasi cuma kalau waktu disebut
-  let tambahan='';
-  if(bagian.waktu){
-    const rek=(DB.rekomendasi||[]).find(r=>r.kegiatan&&
-      bahan.includes(r.kegiatan.toLowerCase())&&
-      (r.waktu||'').toLowerCase()===bagian.waktu);
-    if(rek)tambahan=`${rek.tempat||''} ${rek.alasan||''}`.trim();
-  }
-  return kegiatan?`kalau ${bahan} ${isi} ${tambahan}`.replace(/\s+/g,' ').trim():isi;
-}
 
-// ---- nilai: 8-20 ideal, 50 batas wajar, lebih tetap boleh ----
-function nilai(kalimat,kiri,kanan){
-  const n=jml(kalimat);
-  let skor=n>=8&&n<=20?10:n>20&&n<=50?10-(n-20)*0.2:n>50?4-(n-50)*0.1:-(8-n);
-  for(const b of [...kiri.bahan,...kanan.bahan])if(kalimat.includes(b))skor+=2;
-  if(kanan.kurang&&/temenin|sendirian|gimana/.test(kalimat))skor+=3;
-  if(!kiri.waktu&&/\b(pagi|siang|sore|malam)\b/.test(kalimat))skor-=5;
-  if((kalimat.match(/ikut/g)||[]).length>1)skor-=6;
-  if((kalimat.match(/temenin|temani/g)||[]).length>1)skor-=6;
-  return {skor,lolos:skor>=12&&n>=8&&n<=20};
-}
+  for (const namaTabel of Object.keys(db).filter(t => t.endsWith("_alias"))) {
+    const jenis = namaTabel.replace("_alias", "");
+    if (!Array.isArray(db[jenis])) continue;
+    const alias = db[namaTabel]
+      .filter(r => teks.includes(norm(r.alias)))
+      .sort((a, b) => norm(b.alias).length - norm(a.alias).length)[0];
+    if (!alias) continue;
+    const e = db[jenis].find(r => r.id == alias[jenis + "_id"]);
+    if (!e) continue;
 
-// ---- rakit 5x, langkah ke-6 terbaik dari 5 ----
-function rakit(belahan,kiri,kanan){
-  const kandidat=[];
-  for(let ulang=1;ulang<=5;ulang++){
-    variasiDipakai=new Set();
-    const kalimat=belahan
-      ?[jawabBelahan(kiri),jawabBelahan(kanan)].filter(Boolean).join(', ')
-      :jawabBelahan(kiri);
-    const v=nilai(kalimat,kiri,kanan);
-    kandidat.push({kalimat,...v});
-    if(v.lolos)return {kalimat,ulang,skor:v.skor};
-  }
-  kandidat.sort((a,b)=>b.skor-a.skor);
-  return {kalimat:kandidat[0].kalimat,ulang:6,skor:kandidat[0].skor};
-}
-
-// ---- obat & darurat: tidak merangkai, cuma menerangkan ----
-function terangkanObat(teks){
-  const t=norm(teks);
-  for(const a of DB.obat_alias||[]){
-    if(a.alias&&a.alias.length>3&&t.includes(norm(a.alias).trim())){
-      const o=(DB.obat||[]).find(x=>x.id===a.obat_id);if(!o)continue;
-      const pantangan=(DB.obat_pantangan_kode||[]).filter(p=>p.obat_id===o.id)
-        .map(p=>(DB.pantangan_kode||[]).find(k=>k.kode===p.kode)).filter(Boolean);
-      const alergi=(DB.alergi||[]).filter(al=>al.pantangan_obat&&
-        al.pantangan_obat.toLowerCase().split(',').map(s=>s.trim())
-          .some(n=>t.includes(n)||(o.nama||'').toLowerCase().includes(n)));
-      return [...alergi.map(al=>`${al.nama_alergi}: ${al.efek} (${al.level})`),
-        o.nama,o.fungsi_sederhana,o.fungsi,o.cara_pakai,o.waktu_makan,
-        o.dosis_umum,o.dosis_maksimal,o.batas_usia,o.hamil,o.menyusui,
-        o.efek_samping,o.tanda_bahaya,o.lama_pakai_maksimal,o.catatan,
-        ...pantangan.map(p=>p.pesan_mona),
-        ...(DB.obat_interaksi||[]).filter(i=>i.obat_id===o.id)
-          .map(i=>`${i.dengan}: ${i.akibat}. ${i.tindakan}`)
-      ].filter(Boolean).join('\n');
+    if (e.tanya_verifikasi &&
+        !semuaKena.some(r => r.tujuan === jenis + "_kena")) {
+      state.menunggu = {
+        tujuan_ya: jenis + "_kena",
+        tujuan_tidak: "verifikasi_tidak",
+        inti_ya: e.pertolongan_pertama || e.fungsi_sederhana
+      };
+      return e.tanya_verifikasi;
     }
-  }return null;
-}
-function terangkanRacun(teks){
-  const t=norm(teks);
-  for(const a of DB.racun_alias||[]){
-    if(a.alias&&t.includes(norm(a.alias).trim())){
-      const r=(DB.racun||[]).find(x=>x.id===a.racun_id);
-      if(r)return [r.nama,r.gejala_awal,r.gejala_berat,r.pertolongan_pertama,
-        r.jangan_dilakukan,r.kapan_igd,r.catatan].filter(Boolean).join('\n');
-    }
-  }return null;
-}
-function nominal(teks){
-  const t=teks.toLowerCase().replace(/\./g,'');
-  const m=t.match(/(\d+)\s*(ribu|rb|k|juta|jt)?/);
-  if(m){let n=parseInt(m[1]);
-    if(/ribu|rb|k/.test(m[2]||''))n*=1000;
-    if(/juta|jt/.test(m[2]||''))n*=1000000;
-    if(n>=1000)return n;}
-  return 0;
-}
 
-async function kirim(){
-  const teks=masuk.value.trim();if(!teks)return;
-  masuk.value='';tampil(teks,'aku');
-  if(!SIAP)return;
-  const rendah=teks.toLowerCase();
-  let belahan=null,kiriTeks=rendah,kananTeks='';
-  let m=rendah.match(/\b(tapi|tetapi|namun|sedangkan)\b/);
-  if(m){belahan='tapi';kiriTeks=rendah.slice(0,m.index);kananTeks=rendah.slice(m.index+m[0].length);}
-  else{m=rendah.match(/\bcuma\b/);
-    if(m){belahan='cuma';kiriTeks=rendah.slice(0,m.index);kananTeks=rendah.slice(m.index+4);}}
-  const kiri=dengar(kiriTeks),kanan=dengar(kananTeks);
-  const tujuan=terbesar({...kiri.tujuan,...kanan.tujuan});
-  let jawab=null,info='';
-  if(tujuan==='darurat')jawab=terangkanRacun(teks);
-  if(!jawab&&tujuan!=='darurat')jawab=terangkanObat(teks);
-  if(!jawab){
-    const sifat=terbesar({...kiri.sifat,...kanan.sifat});
-    if(lagiMerajuk()&&!(nominal(teks)>=50000||sifat)){
-      const pendek=(DB.kata_lexicon||[]).filter(k=>k.kata&&k.kata.length<=4);
-      jawab=pendek.length?acak(pendek).kata+'.':'.';
-    }else{
-      if(lagiMerajuk()){ingat.merajukSejak=0;ingat.ngotot=0;simpan();}
-      const h=rakit(belahan,kiri,kanan);
-      jawab=h.kalimat;info=` ulang:${h.ulang} skor:${h.skor.toFixed(1)}`;
+    const bahan = bahanDari(jenis, null, db);
+    bahan.inti = [e.nama, e.fungsi_sederhana || e.fungsi]
+      .filter(Boolean).join(". ");
+    const kandungan = (db[jenis + "_kandungan"] || [])
+      .filter(r => r[jenis + "_id"] == e.id)
+      .map(r => r.kandungan);
+    if (kandungan.length) bahan.alasan = kandungan.join(", ");
+    const pantangan = (db[jenis + "_pantangan_kode"] || [])
+      .filter(r => r[jenis + "_id"] == e.id)
+      .map(r => (db.pantangan_kode || [])
+        .find(p => p.kode === r.kode))
+      .filter(p => p && profil.some(([j, n]) =>
+        j === p.jenis && n === p.nilai))
+      .map(p => p.alasan);
+    if (pantangan.length) bahan.saran = pantangan.join(". ");
+    return rakit(jenis, bahan, db);
+  }
+
+  const darurat = (db.lexicon_darurat || [])
+    .filter(r => teks.includes(norm(r.kata)))
+    .sort((a, b) => norm(b.kata).length - norm(a.kata).length)[0];
+  if (darurat && tujuan !== "larang_halus" &&
+      tujuan !== "bercanda_romantis" &&
+      tujuan !== "kejadian_lewat") {
+    const kode = db.alias_kode?.[darurat.keterangan] || darurat.keterangan;
+    const n = (db.nomor_darurat || [])
+      .find(r => norm(r.kode) === norm(kode));
+    if (n) {
+      state.menunggu = {
+        tujuan_ya: "darurat_kena",
+        tujuan_tidak: "verifikasi_tidak",
+        inti_ya: (db.langkah_darurat || [])
+          .filter(r => norm(r.kode) === norm(kode))
+          .sort((a, b) => a.urutan - b.urutan)
+          .map(r => r.langkah).join(" ") + " " + n.nomor
+      };
+      return n.tanya_verifikasi;
     }
   }
-  tampil(jawab,'dia');
-  tampil(`tujuan:${tujuan} belah:${belahan||'-'} kurang:${kanan.kurang} frasa:[${kiri.frasa.map(f=>f.frasa)}|${kanan.frasa.map(f=>f.frasa)}] kata:[${kiri.kata.map(k=>k.kata)}|${kanan.kata.map(k=>k.kata)}] bahan:[${kiri.bahan}|${kanan.bahan}] modifier:[${[...kiri.modifier,...kanan.modifier].map(x=>x.kata+'='+x.efek)}] ${jml(jawab)} kata${info}`,'debug');
-  try{await fetch(URL_DB+'/rest/v1/history',{method:'POST',headers:{...H,Prefer:'return=minimal'},
-    body:JSON.stringify({user_id:ingat.user_id,pesan_user:teks,jawaban_bot:jawab,topik:tujuan,
-      sifat_user:terbesar({...kiri.sifat,...kanan.sifat}),
-      kode_darurat:tujuan==='darurat'?'DARURAT':null})});}catch(e){}
+
+  const sifat = ambilSifat(tujuan, konteks, db);
+  const bahan = bahanDari(tujuan, sifat, db);
+  const rek = (db.rekomendasi || [])
+    .filter(r => teks.includes(norm(r.kegiatan)) ||
+      tujuan === "larang_halus" || tujuan === "nenangin")
+    .sort((a, b) =>
+      (norm(b.waktu) === norm(konteks.waktu)) -
+      (norm(a.waktu) === norm(konteks.waktu)) ||
+      (+b.skor || 0) - (+a.skor || 0))[0];
+  if (rek && tujuan === "larang_halus") {
+    bahan.inti = rek.tempat;
+    bahan.alasan = rek.alasan;
+  }
+  return rakit(tujuan || "ngobrol", bahan, db);
 }
-document.getElementById('kirim').onclick=kirim;
-masuk.onkeydown=e=>{if(e.key==='Enter')kirim();};
-simpan();bangun();
+
+// ===== TAMPILAN =====
+const chat = document.getElementById("chat");
+const input = document.getElementById("pesan");
+
+function tampil(teks, kelas) {
+  const div = document.createElement("div");
+  div.className = kelas;
+  div.innerHTML = "<span></span>";
+  div.firstChild.textContent = teks;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function kirim() {
+  const teks = input.value.trim();
+  if (!teks) return;
+  tampil(teks, "user");
+  input.value = "";
+  if (!db) {
+    tampil("Database belum selesai dimuat", "mona");
+    return;
+  }
+  tampil(jawab(teks, db, profil, konteks), "mona");
+}
+
+input.addEventListener("keydown", e => {
+  if (e.key === "Enter") kirim();
+});
 </script>
 </body>
 </html>

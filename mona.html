@@ -2,273 +2,161 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mona</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mona - Teman Ngobrol</title>
 <style>
-  body { font-family: sans-serif; max-width: 640px; margin: 20px auto; padding: 0 12px; }
-  #chat { border: 1px solid #ccc; border-radius: 12px; padding: 12px; height: 60vh; overflow-y: auto; }
-  .user { text-align: right; margin: 8px 0; }
-  .mona { text-align: left; margin: 8px 0; }
-  .user span, .mona span { display: inline-block; padding: 8px 12px; border-radius: 14px; max-width: 85%; }
-  .user span { background: #d9f2d9; }
-  .mona span { background: #eee; }
-  #bar { display: flex; gap: 8px; margin-top: 10px; }
-  #pesan { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid #ccc; }
-  button { padding: 10px 18px; border-radius: 20px; border: 0; background: #4caf50; color: #fff; }
+  body{font-family:sans-serif;background:#f3f0ff;margin:0;display:flex;justify-content:center}
+  #app{width:100%;max-width:480px;height:100vh;display:flex;flex-direction:column;background:#fff}
+  #judul{padding:14px;text-align:center;font-weight:bold;background:#7c5cff;color:#fff}
+  #chat{flex:1;overflow-y:auto;padding:14px}
+  .pesan{max-width:80%;padding:10px 14px;border-radius:16px;margin:6px 0;line-height:1.5}
+  .user{background:#7c5cff;color:#fff;margin-left:auto;border-bottom-right-radius:4px}
+  .mona{background:#efeaff;margin-right:auto;border-bottom-left-radius:4px}
+  #kirim{display:flex;padding:10px;gap:8px;border-top:1px solid #eee}
+  #teks{flex:1;padding:12px;border:1px solid #ddd;border-radius:24px;outline:none}
+  #tombol{padding:12px 20px;border:none;border-radius:24px;background:#7c5cff;color:#fff;cursor:pointer}
 </style>
 </head>
 <body>
-<h3>Mona</h3>
-<div id="chat"></div>
-<div id="bar">
-  <input id="pesan" placeholder="Tulis pesan..." autocomplete="off">
-  <button onclick="kirim()">Kirim</button>
+<div id="app">
+  <div id="judul">Mona</div>
+  <div id="chat"></div>
+  <div id="kirim">
+    <input id="teks" placeholder="Cerita aja pelan-pelan..." autocomplete="off">
+    <button id="tombol">Kirim</button>
+  </div>
 </div>
 
 <script>
-// ===== SAMBUNGAN SUPABASE =====
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-
-let db = null;
-const profil = [];
-const konteks = { waktu: "malam" };
-
-const headers = {
-  apikey: SUPABASE_KEY,
-  Authorization: "Bearer " + SUPABASE_KEY
+// ===== LEXICON: frasa -> niat =====
+const LEXICON = {
+  "wkwk":"bercanda","haha":"bercanda","dulu aku pernah":"cerita","dulu":"cerita",
+  "sesak napas":"darurat","sakit banget":"sakit","jatuh dari motor":"jatuh",
+  "pengen tidur":"tidur","banyak kerjaan":"kerjaan","deadline besok":"kerjaan",
+  "pusing banget":"pusing","bikinin script":"fitur","bikinin gambar":"fitur",
+  "buatin script":"fitur","buatin gambar":"fitur",
+  "tolong bantuin":"serius","penting banget":"serius",
+  "capek banget":"capek","capek":"capek","pengen nangis":"nangis",
+  "ngantuk banget":"ngantuk","ngantuk":"ngantuk","gak bisa tidur":"gak_bisa_tidur",
+  "kamu siapa":"identitas","kesel banget":"kesel","kesel":"kesel",
+  "pengen marah":"marah","tolong":"tolong"
 };
 
-// Ambil satu tabel, dipecah per 1000 baris biar tabel besar tetap utuh.
-async function ambilTabel(nama) {
-  const baris = [];
-  for (let mulai = 0; ; mulai += 1000) {
-    const r = await fetch(SUPABASE_URL + nama + "?select=*", {
-      headers: { ...headers, Range: mulai + "-" + (mulai + 999) }
-    });
-    if (!r.ok) return baris;
-    const data = await r.json();
-    baris.push(...data);
-    if (data.length < 1000) return baris;
-  }
-}
+// ===== ELABORASI: tiap niat rangkaian klausa, tidak boleh kosong =====
+const ELABORASI = {
+  bercanda:[["humor","wkwk"]], cerita:[], serius:[], tolong:[],
+  darurat:[["tenang","tenang dulu ya, duduk pelan-pelan, napas pelan"],
+           ["saran","jangan sendiri, panggil bantuan sekarang"],
+           ["tanya_lanjut","sakitnya di mana, sesaknya makin berat gak"]],
+  sakit:[["validasi","sakit banget ya"]],
+  sakit_bercanda:[["validasi","sesak napas ketawa itu mah, sakit perutnya ya"],
+                  ["saran","napas dulu pelan-pelan, jangan dilanjut ketawanya bentar"]],
+  tidur:[["saran","tidur bentar aja dulu biar badan seger lagi"],
+         ["hasil","ketika bangun nanti kerjakan dulu yang paling penting, pelan-pelan satu-satu"]],
+  kerjaan:[["validasi","banyak kerjaan deadline besok pula"]],
+  pusing:[["validasi","pusing banget ya"]],
+  fitur:[["tolak","maaf ya, aku hanya bisa menemani ngobrol"],
+         ["alasan","karena gambar dan script gak ada di fitur Mona"],
+         ["tawaran","kalau mau, ceritain aja idenya, aku temenin mikir pelan-pelan"]],
+  jatuh:[["validasi","jatuh dari motor itu sakit banget pasti waktu itu"],
+         ["tanya_lanjut","terus gimana, langsung bangun lagi atau dibantuin orang"]],
+  capek:[["validasi","capek banget ya"],["tanya_lanjut","capeknya karena apa"]],
+  nangis:[["izin","apabila ingin nangis ya nangis aja"],
+          ["tindakan","tumpahkan kesedihan kamu"],
+          ["hasil","supaya setelah nangis perasaan kamu bisa lebih lega"]],
+  ngantuk:[["validasi","ngantuk ya"],["saran","tidur bentar aja dulu biar seger lagi"]],
+  gak_bisa_tidur:[["validasi","gak bisa tidur itu gak enak banget ya"],
+                  ["saran","rebahan aja dulu pelan-pelan, gak usah dipaksa merem, biar badan adem dulu"],
+                  ["temenin","aku temenin diam aja di sini"]],
+  identitas:[["jawab","aku Mona, teman ngobrol kamu di sini"],
+             ["tanya_lanjut","kamu lagi pengen ngobrolin apa emangnya"]],
+  kesel:[["tanya_sebab","memangnya dia ngapain kamu"],
+         ["izin_cerita","kalau gak keberatan cerita aja pelan-pelan sama aku"]],
+  marah:[["validasi","sampai pengen marah rasanya"]]
+};
 
-// Tanya Supabase tabelnya apa aja, lalu ambil semuanya.
-async function muatDatabase() {
-  const r = await fetch(SUPABASE_URL, { headers });
-  const spec = await r.json();
-  const namaTabel = Object.keys(spec.paths || {})
-    .map(p => p.replace("/", ""))
-    .filter(n => n && !n.includes("{"));
-  db = {};
-  await Promise.all(namaTabel.map(async nama => {
-    db[nama] = await ambilTabel(nama);
-  }));
-  // alias_kode bentuknya objek, dibangun dari tabelnya kalau ada
-  if (Array.isArray(db.alias_kode)) {
-    const peta = {};
-    for (const r of db.alias_kode) peta[r.dari] = r.ke;
-    db.alias_kode = peta;
-  }
-  tampil("Database dimuat: " + namaTabel.length + " tabel", "mona");
-}
-muatDatabase().catch(() => tampil("Database gagal dimuat", "mona"));
+// urutan klausa: humor/tanya sebab, validasi, izin, saran, hasil, temenin, tanya lanjutan
+const URUTAN = {humor:0,tolak:0,tenang:0,jawab:0,tanya_sebab:0,validasi:1,
+  izin_cerita:2,izin:2,alasan:2,saran:3,tindakan:3,tawaran:3,hasil:4,temenin:5,tanya_lanjut:6};
+// validasi yang dirasakan badan/hati sebelum penyebabnya
+const PRIORITAS = {pusing:0,capek:0,ngantuk:0,sakit:0,marah:0,kerjaan:1};
 
-// ===== ALGORITMA MURNI =====
-let state = { menunggu: null };
+const awal = t => t[0].toUpperCase() + t.slice(1);
 
-const norm = s => (s || "").toLowerCase()
-  .replace(/[^a-z0-9\s\-]/g, " ").replace(/\s+/g, " ").trim();
-
-function cocokFrasa(teks, db) {
-  const kena = [];
-  let sisa = " " + teks + " ";
-  const urut = [...(db.frasa_lexicon || [])]
-    .sort((a, b) => norm(b.frasa).length - norm(a.frasa).length);
-  for (const r of urut) {
-    const f = norm(r.frasa);
-    if (f && sisa.includes(" " + f + " ")) {
-      kena.push(r);
-      sisa = sisa.replace(" " + f + " ", " ");
+function jawabMona(teksAsli){
+  const teks = teksAsli.toLowerCase().trim();
+  // cari frasa terpanjang dulu, 'gak' di depan frasa = dibatalkan
+  let sisa = teks; const ketemu = [];
+  for(const frasa of Object.keys(LEXICON).sort((a,b)=>b.length-a.length)){
+    if(sisa.includes(frasa)){
+      const batal = teks.includes("gak "+frasa) && !frasa.startsWith("gak");
+      ketemu.push({posisi:teks.indexOf(frasa), frasa, niat:LEXICON[frasa], batal});
+      sisa = sisa.replace(frasa," ");
     }
   }
-  return { kena, sisa: sisa.trim() };
-}
+  ketemu.sort((a,b)=>a.posisi-b.posisi);
+  let niat = [];
+  for(const k of ketemu) if(!k.batal && !niat.includes(k.niat)) niat.push(k.niat);
 
-function cocokKata(sisa, db) {
-  const kata = (" " + sisa + " ").split(/\s+/);
-  return (db.kata_lexicon || [])
-    .filter(r => kata.includes(norm(r.kata)));
-}
+  // mode dibaca sebelum niat
+  const mode = niat.includes("bercanda") ? "bercanda"
+             : niat.includes("cerita") ? "cerita" : "biasa";
+  if(mode!=="biasa"){
+    niat = niat.filter(n=>n!=="darurat" && n!=="tolong");
+    if(niat.includes("sakit") && teks.includes("sesak napas"))
+      niat[niat.indexOf("sakit")] = "sakit_bercanda";
+    else niat = niat.filter(n=>n!=="sakit");
+  }
+  if(niat.includes("fitur")) niat = ["fitur"];
+  if(!niat.length) return "Hmm, ceritain lagi pelan-pelan ya, aku dengerin.";
 
-function hitungSkor(teks, db) {
-  const skor = {};
-  const { kena: frasaKena, sisa } = cocokFrasa(teks, db);
-  const kataKena = cocokKata(sisa, db);
-  for (const r of [...frasaKena, ...kataKena])
-    skor[r.tujuan] = (skor[r.tujuan] || 0) + (+r.score || 0);
-  for (const r of db.modifiers || []) {
-    if (!teks.includes(norm(r.kata))) continue;
-    const n = parseInt(r.efek);
-    const tujuan = Object.keys(skor);
-    if (!isNaN(n) && tujuan.length) {
-      const t = tujuan.reduce((a, b) => skor[a] > skor[b] ? a : b);
-      skor[t] += n;
+  // kumpulkan klausa dari elaborasi tiap niat
+  let klausa = [];
+  for(const n of niat){
+    for(const [jenis,t] of (ELABORASI[n]||[])){
+      if(niat.length>1 && jenis==="tindakan") continue;              // dobel makna dibuang
+      if(n==="ngantuk" && jenis==="saran" && niat.includes("gak_bisa_tidur")) continue;
+      if(jenis.startsWith("tanya") && klausa.some(k=>k.jenis===jenis)) continue;
+      klausa.push({jenis, t, niat:n});
     }
   }
-  return { skor, frasaKena, kataKena };
+  // niat tidur ditutup tanpa pertanyaan
+  if(niat.some(n=>["tidur","ngantuk","gak_bisa_tidur"].includes(n)))
+    klausa = klausa.filter(k=>!k.jenis.startsWith("tanya"));
+
+  klausa.sort((a,b)=>{
+    const d = URUTAN[a.jenis]-URUTAN[b.jenis];
+    if(d) return d;
+    return (PRIORITAS[a.niat]??0)-(PRIORITAS[b.niat]??0);
+  });
+
+  // rakit: tanya pakai ?, hasil (supaya/biar) nempel tanpa koma, sisanya koma
+  let hasil = "";
+  klausa.forEach((k,i)=>{
+    if(k.jenis.startsWith("tanya")) hasil += awal(k.t)+"? ";
+    else if(i===0 || hasil.endsWith("? ")) hasil += awal(k.t)+". ";
+    else if(k.jenis==="hasil") hasil = hasil.replace(/\. $/,"")+" "+k.t+". ";
+    else hasil = hasil.replace(/\. $/,"")+", "+k.t+". ";
+  });
+  return hasil.trim() || "Hmm, ceritain lagi pelan-pelan ya, aku dengerin.";
 }
 
-const tujuanMenang = skor =>
-  Object.keys(skor).sort((a, b) => skor[b] - skor[a])[0] || null;
-
-function ambilSifat(tujuan, konteks, db) {
-  const r = (db.aturan_sifat || []).find(r =>
-    norm(r.kondisi) === norm(tujuan) ||
-    norm(r.kondisi) === norm(konteks.waktu));
-  return r ? r.sifat : null;
-}
-
-function bahanDari(tujuan, sifat, db) {
-  const ambil = t => (db.frasa_lexicon || [])
-    .filter(r => r.tujuan === t &&
-      (!sifat || !r.sifat || r.sifat === sifat))
-    .sort((a, b) => (+b.score || 0) - (+a.score || 0))[0]?.frasa;
-  return {
-    reaksi: ambil(tujuan + "_reaksi"),
-    saran: ambil(tujuan + "_saran"),
-    tanya: ambil(tujuan + "_tanya")
-  };
-}
-
-function rakit(tujuan, bahan, db) {
-  const slot = ((db.aturan_sifat || [])
-    .find(r => norm(r.kondisi) === norm(tujuan))?.urutan_slot
-    || "reaksi,inti,alasan,saran,tanya").split(",");
-  return slot.map(s => bahan[s.trim()]).filter(Boolean)
-    .map(isi => Array.isArray(isi) ? isi.join(" ") : isi)
-    .join(" ").replace(/\s+/g, " ").trim();
-}
-
-function jawab(pesan, db, profil, konteks) {
-  const teks = norm(pesan);
-  const { skor, frasaKena, kataKena } = hitungSkor(teks, db);
-  const tujuan = tujuanMenang(skor);
-  const semuaKena = [...frasaKena, ...kataKena];
-
-  if (state.menunggu) {
-    const v = state.menunggu;
-    state.menunggu = null;
-    const ya = (skor.setuju || 0) > (skor.tolak || 0);
-    const t = ya ? v.tujuan_ya : v.tujuan_tidak;
-    return rakit(t, { ...bahanDari(t, null, db),
-      inti: ya ? v.inti_ya : v.inti_tidak }, db);
-  }
-
-  for (const namaTabel of Object.keys(db).filter(t => t.endsWith("_alias"))) {
-    const jenis = namaTabel.replace("_alias", "");
-    if (!Array.isArray(db[jenis])) continue;
-    const alias = db[namaTabel]
-      .filter(r => teks.includes(norm(r.alias)))
-      .sort((a, b) => norm(b.alias).length - norm(a.alias).length)[0];
-    if (!alias) continue;
-    const e = db[jenis].find(r => r.id == alias[jenis + "_id"]);
-    if (!e) continue;
-
-    if (e.tanya_verifikasi &&
-        !semuaKena.some(r => r.tujuan === jenis + "_kena")) {
-      state.menunggu = {
-        tujuan_ya: jenis + "_kena",
-        tujuan_tidak: "verifikasi_tidak",
-        inti_ya: e.pertolongan_pertama || e.fungsi_sederhana
-      };
-      return e.tanya_verifikasi;
-    }
-
-    const bahan = bahanDari(jenis, null, db);
-    bahan.inti = [e.nama, e.fungsi_sederhana || e.fungsi]
-      .filter(Boolean).join(". ");
-    const kandungan = (db[jenis + "_kandungan"] || [])
-      .filter(r => r[jenis + "_id"] == e.id)
-      .map(r => r.kandungan);
-    if (kandungan.length) bahan.alasan = kandungan.join(", ");
-    const pantangan = (db[jenis + "_pantangan_kode"] || [])
-      .filter(r => r[jenis + "_id"] == e.id)
-      .map(r => (db.pantangan_kode || [])
-        .find(p => p.kode === r.kode))
-      .filter(p => p && profil.some(([j, n]) =>
-        j === p.jenis && n === p.nilai))
-      .map(p => p.alasan);
-    if (pantangan.length) bahan.saran = pantangan.join(". ");
-    return rakit(jenis, bahan, db);
-  }
-
-  const darurat = (db.lexicon_darurat || [])
-    .filter(r => teks.includes(norm(r.kata)))
-    .sort((a, b) => norm(b.kata).length - norm(a.kata).length)[0];
-  if (darurat && tujuan !== "larang_halus" &&
-      tujuan !== "bercanda_romantis" &&
-      tujuan !== "kejadian_lewat") {
-    const kode = db.alias_kode?.[darurat.keterangan] || darurat.keterangan;
-    const n = (db.nomor_darurat || [])
-      .find(r => norm(r.kode) === norm(kode));
-    if (n) {
-      state.menunggu = {
-        tujuan_ya: "darurat_kena",
-        tujuan_tidak: "verifikasi_tidak",
-        inti_ya: (db.langkah_darurat || [])
-          .filter(r => norm(r.kode) === norm(kode))
-          .sort((a, b) => a.urutan - b.urutan)
-          .map(r => r.langkah).join(" ") + " " + n.nomor
-      };
-      return n.tanya_verifikasi;
-    }
-  }
-
-  const sifat = ambilSifat(tujuan, konteks, db);
-  const bahan = bahanDari(tujuan, sifat, db);
-  const rek = (db.rekomendasi || [])
-    .filter(r => teks.includes(norm(r.kegiatan)) ||
-      tujuan === "larang_halus" || tujuan === "nenangin")
-    .sort((a, b) =>
-      (norm(b.waktu) === norm(konteks.waktu)) -
-      (norm(a.waktu) === norm(konteks.waktu)) ||
-      (+b.skor || 0) - (+a.skor || 0))[0];
-  if (rek && tujuan === "larang_halus") {
-    bahan.inti = rek.tempat;
-    bahan.alasan = rek.alasan;
-  }
-  return rakit(tujuan || "ngobrol", bahan, db);
-}
-
-// ===== TAMPILAN =====
+// ===== tampilan chat =====
 const chat = document.getElementById("chat");
-const input = document.getElementById("pesan");
-
-function tampil(teks, kelas) {
+function tampil(teks, siapa){
   const div = document.createElement("div");
-  div.className = kelas;
-  div.innerHTML = "<span></span>";
-  div.firstChild.textContent = teks;
-  chat.appendChild(div);
-  chat.scrollTop = chat.scrollHeight;
+  div.className = "pesan "+siapa; div.textContent = teks;
+  chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
 }
-
-function kirim() {
-  const teks = input.value.trim();
-  if (!teks) return;
-  tampil(teks, "user");
-  input.value = "";
-  if (!db) {
-    tampil("Database belum selesai dimuat", "mona");
-    return;
-  }
-  tampil(jawab(teks, db, profil, konteks), "mona");
+function kirim(){
+  const input = document.getElementById("teks");
+  const teks = input.value.trim(); if(!teks) return;
+  tampil(teks,"user"); input.value = "";
+  setTimeout(()=>tampil(jawabMona(teks),"mona"), 400);
 }
-
-input.addEventListener("keydown", e => {
-  if (e.key === "Enter") kirim();
-});
+document.getElementById("tombol").onclick = kirim;
+document.getElementById("teks").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
+tampil("Halo, aku Mona. Cerita aja pelan-pelan, aku temenin di sini.","mona");
 </script>
 </body>
 </html>

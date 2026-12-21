@@ -11,14 +11,18 @@ body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--
 .top{position:sticky;top:0;z-index:30;background:rgba(5,4,2,.98);padding:12px;border-bottom:1px solid var(--line)}
 .top h2{margin:0;font-size:20px;letter-spacing:2px;background:linear-gradient(120deg,#8a6d1f,#f6d365,#d4af37,#fff2b0);-webkit-background-clip:text;background-clip:text;color:transparent}
 .top small{color:var(--mut)}
-.top-row{display:flex;gap:8px;margin-top:10px}
+.top-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 button{border:0;border-radius:12px;font-weight:800;cursor:pointer}
-.btn-run{flex:1;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:16px}
+.btn-run{flex:1;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:16px;min-width:120px}
 .btn-copyall{padding:14px;background:#141005;color:var(--gold2);border:1px solid var(--gold);font-size:14px}
+.saklar{padding:12px 14px;font-size:13px;border:1px solid var(--line);background:#141005;color:#fff;min-width:110px}
+.saklar.on{background:linear-gradient(135deg,#4ade80,#16a34a);color:#04120a;border-color:#4ade80}
+.saklar.off{background:#2a1212;color:#f87171;border-color:#f87171}
+.saklar small{display:block;font-weight:400;font-size:10px;opacity:.8}
 input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#14110a;color:#fff8e1;font-size:15px;margin-top:10px;outline:none}
-input:focus{border-color:var(--gold)}
+textarea{width:100%;height:90px;background:#0d0b06;color:#fff8e1;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:monospace;font-size:13px;outline:none}
 .layout{display:flex;align-items:flex-start}
-#sidebar{width:250px;flex:0 0 250px;position:sticky;top:150px;max-height:calc(100dvh - 150px);overflow:auto;padding:10px;border-right:1px solid var(--line)}
+#sidebar{width:250px;flex:0 0 250px;position:sticky;top:230px;max-height:calc(100dvh - 230px);overflow:auto;padding:10px;border-right:1px solid var(--line)}
 #sidebar button{display:flex;justify-content:space-between;width:100%;padding:12px;margin-bottom:6px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:14px;text-align:left}
 #sidebar button.aktif{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405}
 #sidebar .jml{opacity:.75;font-size:12px}
@@ -28,88 +32,150 @@ input:focus{border-color:var(--gold)}
 .err{color:var(--red)}.ok{color:var(--green)}.warn{color:var(--gold2)}
 .audit p{margin:7px 0;font-size:13px;line-height:1.55}
 .badge{display:inline-block;background:#241b08;border:1px solid var(--line);padding:4px 9px;border-radius:20px;font-size:11px;margin:2px}
-pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;background:var(--card2);padding:10px;border-radius:10px}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;background:var(--card2);padding:10px;border-radius:10px;max-height:400px;overflow:auto}
 .grid-wrap{overflow:auto;max-height:65dvh;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}
 th{position:sticky;top:0;background:var(--card2);color:var(--gold2);text-align:left;padding:10px;border-bottom:2px solid var(--line);white-space:nowrap}
 td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width:340px;white-space:pre-wrap;word-break:break-word}
 .btn-copy{width:100%;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;margin-bottom:12px}
+.check-row{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0;color:#f3e9cf}
+.check-row input{width:auto;margin:0}
 @media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px;border-right:0}#sidebar button{width:auto}#main{width:100%}}
 </style>
 </head>
 <body>
 <div class="top">
-  <h2>DB MONA</h2><small id="status">mode aman: baca saja, tanpa saklar master</small>
+  <h2>DB MONA</h2><small id="status">mode aman: baca saja</small>
   <div class="top-row">
     <button class="btn-run" id="btn">▶ RUN</button>
     <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA</button>
   </div>
+  <div class="top-row">
+    <button class="saklar on" id="swGrant" onclick="toggleSaklar('grant')">GRANT: ON<small>kirim apikey</small></button>
+    <button class="saklar on" id="swAnon" onclick="toggleSaklar('anon')">ANON: ON<small>kirim Authorization</small></button>
+    <button class="saklar on" id="swRls" onclick="toggleSaklar('rls')">RLS: ON<small>pakai proteksi RLS</small></button>
+  </div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
 </div>
+
+<!-- SQL PANEL DIPISAH, DI LUAR #main BIAR GAK KETIMPA -->
+<div style="padding:12px 12px 0">
+  <div class="card">
+    <h3>⚡ JALANKAN SQL DARI WEB</h3>
+    <p style="font-size:12px;color:#a68b45;margin:0 0 8px">Pakai RPC yang udah ada dari dulu. Default cuma SELECT. Centang Mode Bahaya untuk ALTER / GRANT / UPDATE / DELETE.</p>
+    <textarea id="sqlInput" placeholder="SELECT * FROM kata_lexicon LIMIT 5"></textarea>
+    <label class="check-row"><input type="checkbox" id="modeBahaya"> 🔥 Mode Bahaya: izinkan ALTER / GRANT / UPDATE / DELETE / DROP / RLS</label>
+    <button class="btn-copy" id="btnSQL">▶ JALANKAN SQL</button>
+    <pre id="sqlHasil">Hasilnya muncul di sini...</pre>
+  </div>
+</div>
+
 <div class="layout">
   <div id="sidebar"></div>
-  <div id="main"><p style="color:#a68b45">Tekan RUN, semua tabel dibaca langsung dari database.</p></div>
+  <div id="main"><p style="color:#a68b45">Tekan RUN, semua tabel dibaca langsung dari database (maks 10.000 / tabel).</p></div>
 </div>
 <script>
 const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const H={apikey:KEY,Authorization:'Bearer '+KEY};
 const TABEL=["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","history",
 "interaksi_obat","kamus_ramalam","kata_lexicon","kode_langkah","langkah",
 "lexicon_butuh","lexicon_darurat","lexicon_serius","modifiers","nomor_darurat",
 "obat","pola_ajakan","pola_lanjutan","pola_penutup","pola_rakit",
 "pola_umpan_balik","pola_variasi","rekomendasi"];
 let DB={}, AKTIF=null;
+let SAKLAR = { grant:true, anon:true, rls:true };
+
+function toggleSaklar(nama){
+  SAKLAR[nama] = !SAKLAR[nama];
+  const on = SAKLAR[nama];
+  const map = { grant:'swGrant', anon:'swAnon', rls:'swRls' };
+  const label = { grant:'GRANT', anon:'ANON', rls:'RLS' };
+  const sub = { grant: on?'kirim apikey':'gak kirim apikey', anon: on?'kirim Authorization':'gak kirim Authorization', rls: on?'pakai proteksi RLS':'tanpa proteksi RLS (tes)' };
+  const el = document.getElementById(map[nama]);
+  el.className = 'saklar ' + (on?'on':'off');
+  el.innerHTML = `${label[nama]}: ${on?'ON':'OFF'}<small>${sub[nama]}</small>`;
+  document.getElementById('status').textContent = `Grant:${SAKLAR.grant?'ON':'OFF'} | Anon:${SAKLAR.anon?'ON':'OFF'} | RLS:${SAKLAR.rls?'ON':'OFF'} — klik RUN lagi`;
+}
+window.toggleSaklar = toggleSaklar;
+
+function headerAktif(){
+  let h = { "Content-Type":"application/json" };
+  if(SAKLAR.grant) h['apikey'] = KEY;
+  if(SAKLAR.anon) h['Authorization'] = 'Bearer '+KEY;
+  if(!SAKLAR.rls) h['Prefer'] = 'return=representation';
+  return h;
+}
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const kolomDari=rows=>rows.length?Object.keys(rows[0]):[];
 const tipeDari=(rows,k)=>{const v=rows.find(r=>r[k]!==null&&r[k]!=='')?.[k];
   return v===undefined?'text':typeof v==='number'?(Number.isInteger(v)?'bigint':'numeric'):typeof v;};
 
+async function ambilTabelPenuh(t){
+  let semua=[]; let offset=0; const BATCH=1000; const MAX=10000;
+  while(offset<MAX){
+    const r=await fetch(`${URL_DB}/rest/v1/${t}?select=*&limit=${BATCH}&offset=${offset}`,{headers:headerAktif()});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const d=await r.json();
+    if(!Array.isArray(d)) throw new Error('bukan array');
+    semua=semua.concat(d);
+    if(d.length<BATCH) break;
+    offset+=BATCH;
+    document.getElementById('status').textContent=`Mengambil ${t}... ${semua.length} baris...`;
+  }
+  return semua;
+}
+
 async function run(){
   const main=document.getElementById('main');
-  main.innerHTML='<p>⏳ Membaca database...</p>';
+  main.innerHTML='<p>⏳ Membaca database (maks 10.000 / tabel)...</p>';
   document.getElementById('btn').disabled=true;
   DB={}; let gagal=[];
   for(const t of TABEL){
-    try{
-      const r=await fetch(`${URL_DB}/rest/v1/${t}?select=*&limit=1000`,{headers:H});
-      const d=await r.json();
-      if(Array.isArray(d)) DB[t]=d; else gagal.push(t+': HTTP '+r.status);
-    }catch(e){ gagal.push(t+': '+e.message); }
+    try{ DB[t]=await ambilTabelPenuh(t); }
+    catch(e){ gagal.push(t+': '+e.message); }
   }
   const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
-  document.getElementById('status').textContent=
-    `${Object.keys(DB).length} tabel, ${total} baris terbaca`+(gagal.length?' | gagal: '+gagal.join(', '):'');
+  document.getElementById('status').textContent=`${Object.keys(DB).length} tabel, ${total} baris | Grant:${SAKLAR.grant?'ON':'OFF'} Anon:${SAKLAR.anon?'ON':'OFF'} RLS:${SAKLAR.rls?'ON':'OFF'}`+(gagal.length?' | gagal: '+gagal.join(', '):'');
   renderSidebar();
-  main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Klik nama tabelnya.</p>`+
-    (gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
+  main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Klik nama tabelnya.</p>`+(gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
   document.getElementById('btn').disabled=false;
 }
+
+async function jalaninSQL(){
+  const q=document.getElementById('sqlInput').value.trim();
+  if(!q) return alert('Isi SQL dulu');
+  const bahaya=document.getElementById('modeBahaya').checked;
+  const atas=q.toUpperCase().trim();
+  const kataBahaya=['ALTER','GRANT','REVOKE','UPDATE','DELETE','DROP','TRUNCATE','INSERT','CREATE','DISABLE','ENABLE'];
+  const isBahaya=kataBahaya.some(k=>atas.includes(k));
+  if(isBahaya && !bahaya){ document.getElementById('sqlHasil').textContent='⛔ DIBLOKIR: Centang dulu Mode Bahaya.'; return; }
+  if(!atas.startsWith('SELECT') && !bahaya){ document.getElementById('sqlHasil').textContent='⛔ DIBLOKIR: Tanpa Mode Bahaya cuma SELECT.'; return; }
+  document.getElementById('sqlHasil').textContent='⏳ Menjalankan...';
+  try{
+    const r=await fetch(`${URL_DB}/rest/v1/rpc/exec_sql`,{method:'POST',headers:headerAktif(),body:JSON.stringify({q:q})});
+    const d=await r.json();
+    document.getElementById('sqlHasil').textContent=JSON.stringify(d,null,2).slice(0,20000);
+  }catch(e){ document.getElementById('sqlHasil').textContent='Error: '+e.message; }
+}
+
 function renderSidebar(){
-  document.getElementById('sidebar').innerHTML=TABEL.filter(t=>t in DB).map(t=>
-    `<button class="${t===AKTIF?'aktif':''}" onclick="pilihTabel('${t}')"><span>📦 ${esc(t)}</span><span class="jml">${DB[t].length}</span></button>`).join('');
+  document.getElementById('sidebar').innerHTML=TABEL.filter(t=>t in DB).map(t=>`<button class="${t===AKTIF?'aktif':''}" onclick="pilihTabel('${t}')"><span>📦 ${esc(t)}</span><span class="jml">${DB[t].length}</span></button>`).join('');
 }
 function teksTabel(t){
   const rows=DB[t]||[], koloms=kolomDari(rows);
   const bersih=v=>String(v??'').replace(/\|/g,'/').replace(/\r?\n/g,' ');
-  return `=== ${t} (${rows.length} row) ===\n`+
-    koloms.map(k=>k+':'+tipeDari(rows,k)+(k==='id'?':PK':'')).join('|')+'\n'+
-    rows.map(r=>koloms.map(k=>bersih(r[k])).join('|')).join('\n');
+  return `=== ${t} (${rows.length} row) ===\n`+koloms.map(k=>k+':'+tipeDari(rows,k)+(k==='id'?':PK':'')).join('|')+'\n'+rows.map(r=>koloms.map(k=>bersih(r[k])).join('|')).join('\n');
 }
 async function salin(teks,btn,label){
   try{ await navigator.clipboard.writeText(teks); }
-  catch(e){ const ta=document.createElement('textarea'); ta.value=teks;
-    ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);
-    ta.select();document.execCommand('copy');ta.remove(); }
-  const asal=btn.textContent; btn.textContent='✅ '+label;
-  setTimeout(()=>btn.textContent=asal,2000);
+  catch(e){ const ta=document.createElement('textarea'); ta.value=teks; ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta); ta.select();document.execCommand('copy');ta.remove(); }
+  const asal=btn.textContent; btn.textContent='✅ '+label; setTimeout(()=>btn.textContent=asal,2000);
 }
 function audit(rows,koloms){
   if(!rows.length) return '<p class="warn">⚠️ Tabel kosong</p>';
   let h='', seen={}, dup=0;
   const isi=koloms.filter(k=>k!=='id');
-  rows.forEach(r=>{const s=isi.map(k=>String(r[k]??'').toLowerCase()).join('|');
-    if(seen[s])dup++; else seen[s]=1;});
+  rows.forEach(r=>{const s=isi.map(k=>String(r[k]??'').toLowerCase()).join('|'); if(seen[s])dup++; else seen[s]=1;});
   h+=dup?`<p class="err">❌ ${dup} baris duplikat utuh</p>`:'<p class="ok">✅ Tidak ada baris duplikat utuh</p>';
   for(const k of isi){
     const nilai=rows.map(r=>r[k]);
@@ -119,8 +185,7 @@ function audit(rows,koloms){
     let catatan=[unik.size+' unik']; if(kosong)catatan.push(kosong+' kosong');
     if(unik.size>1&&unik.size<=15){
       const hitung={}; nilai.forEach(v=>{if(v!==null&&v!=='')hitung[v]=(hitung[v]||0)+1;});
-      catatan.push(Object.entries(hitung).sort((a,b)=>b[1]-a[1])
-        .map(([v,n])=>`<span class="badge">${esc(v)}: ${n}</span>`).join(''));
+      catatan.push(Object.entries(hitung).sort((a,b)=>b[1]-a[1]).map(([v,n])=>`<span class="badge">${esc(v)}: ${n}</span>`).join(''));
     }
     h+=`<p><b>${esc(k)}</b> <span style="color:#a68b45">${tipeDari(rows,k)}</span> — ${catatan.join(' · ')}</p>`;
   }
@@ -140,6 +205,7 @@ function pilihTabel(t){
 }
 window.pilihTabel=pilihTabel;
 document.getElementById('btn').onclick=run;
+document.getElementById('btnSQL').onclick=jalaninSQL;
 document.getElementById('btnCopyAll').onclick=e=>{
   if(!Object.keys(DB).length) return alert('RUN dulu');
   salin(TABEL.filter(t=>t in DB).map(teksTabel).join('\n\n'),e.target,'Semua tabel kesalin');

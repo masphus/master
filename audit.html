@@ -38,10 +38,11 @@ th small{display:block;color:var(--mut);font-weight:400;font-size:11px}
 td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width:340px;white-space:pre-wrap;word-break:break-word}
 .btn-copy{width:100%;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;margin-bottom:12px}
 #panelAman{margin-top:10px}
-.aman{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.aman button{padding:11px 14px;font-size:13px;border:1px solid var(--line);background:var(--card2);color:var(--mut)}
-.aman button.on{background:linear-gradient(135deg,#4ade80,#166534);color:#fff;border-color:#4ade80}
-.aman button.off{background:linear-gradient(135deg,#f87171,#991b1b);color:#fff;border-color:#f87171}
+.saklar-row{display:flex;gap:8px}
+.saklar-row button{flex:1;padding:14px 6px;font-size:15px;border:1px solid var(--line)}
+.saklar-row button.on{background:linear-gradient(135deg,#4ade80,#166534);color:#fff;border-color:#4ade80}
+.saklar-row button.off{background:linear-gradient(135deg,#f87171,#991b1b);color:#fff;border-color:#f87171}
+.saklar-row button:disabled{opacity:.4;cursor:not-allowed}
 @media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;border-right:0}#main{width:100%}}
 </style>
 </head>
@@ -55,10 +56,14 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
   <div class="top-row">
     <button class="btn-copyall" style="flex:1" onclick="aturSemua(true)">🟢 ON SEMUA</button>
     <button class="btn-copyall" style="flex:1" onclick="aturSemua(false)">🔴 OFF SEMUA</button>
-    <button class="btn-copyall" onclick="cekFungsi()">🔎 FUNGSI</button>
-    <button class="btn-copyall" onclick="salinSQL(this)">📋 SQL IZIN</button>
   </div>
-  <div id="panelAman"></div>
+  <div id="panelAman">
+    <div class="saklar-row">
+      <button class="off" disabled>🔴 RLS OFF</button>
+      <button class="off" disabled>🔴 GRANT OFF</button>
+      <button class="off" disabled>🔴 ANON OFF</button>
+    </div>
+  </div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
 </div>
 <div class="layout">
@@ -84,7 +89,7 @@ async function rpc(fn,isi){
   return d;
 }
 
-// Nanya ke database fungsi apa saja yang ada,
+// Nanya ke database fungsi apa saja yang ada, diam-diam di belakang,
 // sama kayak daftar_tabel nanya tabel dan kolom apa saja yang ada.
 async function bacaFungsi(){
   const r=await fetch(URL_DB+'/rest/v1/',{headers:H});
@@ -113,41 +118,6 @@ async function bacaFungsi(){
   return FUNGSI;
 }
 
-async function cekFungsi(){
-  const wadah=document.getElementById('panelAman');
-  wadah.innerHTML='<small>🔎 Nanya daftar fungsi ke database... ⏳</small>';
-  try{ await bacaFungsi(); }
-  catch(e){
-    wadah.innerHTML='<p class="err">Daftar fungsi gak kebaca: '+esc(e.message)+'</p>';
-    return;
-  }
-  const terpakai=new Set(Object.values(PETA).filter(Boolean).map(f=>f.nama));
-  wadah.innerHTML=
-    '<small>🔎 '+FUNGSI.length+' fungsi ketemu, yang hijau yang dipakai tiga saklar:</small>'+
-    '<div class="aman">'+
-    FUNGSI.map(f=>`<button class="${terpakai.has(f.nama)?'on':'off'}">${
-      esc(f.nama)}(${esc(f.param.join(', '))})</button>`).join('')+
-    '</div>'+
-    (terpakai.size?'':'<p class="err">Tidak ada fungsi on/off RLS, anon, atau policy di database.</p>');
-}
-window.cekFungsi=cekFungsi;
-
-// SQL izin eksekusi buat anon, nama fungsinya dari database sendiri.
-function sqlGrant(){
-  const tipeSQL=t=>({string:'text',boolean:'boolean',
-    integer:'integer',number:'numeric'}[t]||'text');
-  return Object.values(PETA).filter(Boolean).map(f=>
-    'grant execute on function public.'+f.nama+'('+
-    f.param.map(p=>tipeSQL(f.tipe[p])).join(', ')+') to anon;'
-  ).join('\n')+'\nnotify pgrst, \'reload schema\';';
-}
-
-async function salinSQL(btn){
-  if(!FUNGSI.length) await bacaFungsi();
-  salin(sqlGrant(),btn,'SQL kesalin');
-}
-window.salinSQL=salinSQL;
-
 function isiParam(f,t,nyala,perintah){
   const isi={};
   for(const p of f.param){
@@ -165,7 +135,7 @@ function isiParam(f,t,nyala,perintah){
 async function panggilAman(jenis,t,nyala,perintah){
   if(!FUNGSI.length) await bacaFungsi();
   const f=PETA[jenis];
-  if(!f) throw new Error('fungsi '+jenis+' tidak ada di database, klik 🔎 FUNGSI');
+  if(!f) throw new Error('fungsi '+jenis+' tidak ada di database');
   return rpc(f.nama,isiParam(f,t,nyala,perintah));
 }
 
@@ -189,7 +159,6 @@ async function run(){
   main.innerHTML='<p>⏳ Membaca peta database...</p>';
   document.getElementById('btn').disabled=true;
   STRUKTUR={}; DB={}; AKTIF=null;
-  document.getElementById('panelAman').innerHTML='';
   try{ await bacaFungsi(); }catch(e){ FUNGSI=[]; }
   const r=await fetch(URL_DB+'/rest/v1/rpc/daftar_tabel',{method:'POST',headers:H,body:'{}'});
   const peta=await r.json().catch(()=>null);
@@ -210,20 +179,15 @@ async function run(){
   const jmlTabel=Object.keys(STRUKTUR).length;
   const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
   const mentok=Object.keys(DB).filter(t=>DB[t].length>=BATAS);
-  const adaAman=Object.entries(PETA).filter(([,f])=>f)
-    .map(([k,f])=>k+'='+f.nama).join(', ');
   document.getElementById('status').textContent=
     `${jmlTabel} tabel, ${total} baris terbaca`+
-    (adaAman?' | fungsi aman: '+adaAman:' | fungsi aman: tidak ketemu')+
     (mentok.length?' | mentok '+BATAS+': '+mentok.join(', '):'')+
     (gagal.length?' | gagal isi: '+gagal.join(', '):'');
   renderSidebar();
-  main.innerHTML=`<p class="ok">✅ ${jmlTabel} tabel ketemu dari peta database, ${total} baris. Klik nama tabelnya.</p>`+
-    (adaAman?`<p class="ok">🔐 Fungsi keamanan ketemu: ${esc(adaAman)}</p>`
-      :'<p class="err">🔐 Fungsi on/off RLS tidak ketemu di database. Klik 🔎 FUNGSI buat lihat daftarnya.</p>')+
-    (mentok.length?`<p class="warn">⚠️ Tabel ini mentok di ${BATAS} baris, mungkin isinya lebih: ${esc(mentok.join(', '))}</p>`:'')+
-    (gagal.length?`<p class="err">Struktur kebaca tapi isi gagal: ${esc(gagal.join(', '))}</p>`:'');
   document.getElementById('btn').disabled=false;
+  const pertama=Object.keys(STRUKTUR).sort()[0];
+  if(pertama) pilihTabel(pertama); // saklar langsung nempel dan hidup
+  else main.innerHTML='<p class="warn">Tidak ada tabel ketemu.</p>';
 }
 
 function renderSidebar(){
@@ -247,13 +211,11 @@ async function hapusTabel(t){
   delete STRUKTUR[t]; delete DB[t];
   if(AKTIF===t){
     AKTIF=null;
-    document.getElementById('panelAman').innerHTML='';
     document.getElementById('main').innerHTML=`<p class="ok">🗑 Tabel "${esc(t)}" sudah dihapus.</p>`;
   }
   renderSidebar();
 }
 
-// Tiga saklar sekaligus buat semua tabel.
 async function aturSemua(nyala){
   const daftar=Object.keys(STRUKTUR);
   if(!daftar.length) return alert('RUN dulu');
@@ -281,24 +243,16 @@ async function aturSemua(nyala){
 }
 window.aturSemua=aturSemua;
 
-// Tiga saklar nempel di atas, mengikuti tabel yang diklik.
-// RLS sendiri, ANON sendiri, GRANT sendiri.
-// Satu tombol dua fungsi: hijau ON, merah OFF, klik buat bolak-balik.
+// Tiga saklar berjajar: RLS | GRANT | ANON
+// Satu tombol dua fungsi. ON hijau diklik jadi OFF merah, begitu juga sebaliknya.
+// Isinya nempel ke tabel yang lagi diklik, pindah tabel saklarnya ikut ganti.
 async function renderKeamanan(t){
   const wadah=document.getElementById('panelAman');
   if(!wadah) return;
-  wadah.innerHTML='<small>🔐 Nempel di: <b>'+esc(t)+'</b> ⏳</small>';
   if(!FUNGSI.length){ try{ await bacaFungsi(); }catch(e){} }
-  if(!PETA.status){
-    wadah.innerHTML='<small>🔐 Nempel di: <b>'+esc(t)+'</b></small>'+
-      '<p class="err">Fungsi status keamanan tidak ketemu di database. Klik 🔎 FUNGSI.</p>';
-    return;
-  }
-  let s;
-  try{ s=await panggilAman('status',t); }
-  catch(e){
-    wadah.innerHTML='<p class="err">Status keamanan gagal dibaca: '+esc(e.message)+'</p>';
-    return;
+  let s=null;
+  if(PETA.status){
+    try{ s=await panggilAman('status',t); }catch(e){ s=null; }
   }
   if(AKTIF!==t) return;
   if(Array.isArray(s)) s=s[0]||{};
@@ -317,15 +271,11 @@ async function renderKeamanan(t){
     `<button class="${on?'on':'off'}" onclick="${fn}">${on?'🟢':'🔴'} ${label} ${on?'ON':'OFF'}</button>`;
   wadah.innerHTML=
     '<small>🔐 Nempel di: <b>'+esc(t)+'</b></small>'+
-    '<div class="aman">'+
+    '<div class="saklar-row" style="margin-top:6px">'+
     saklar('RLS',rls,`toggleAman('${t}','rls',${!rls})`)+
-    saklar('ANON',anon,`toggleAman('${t}','policy',${!anon})`)+
     saklar('GRANT',grant,`toggleAman('${t}','select',${!grant})`)+
-    '</div>'+
-    (Array.isArray(pol)&&pol.length
-      ? pol.map(p=>`<span class="badge">${esc(p.nama||p.policyname||p)} · ${
-          esc(p.perintah||p.cmd||'')} · ${esc(p.peran||p.roles||'')}</span>`).join('')
-      : '');
+    saklar('ANON',anon,`toggleAman('${t}','policy',${!anon})`)+
+    '</div>';
 }
 
 async function toggleAman(t,jenis,nyala){
@@ -432,4 +382,6 @@ document.getElementById('cari').addEventListener('input',e=>{
 </body>
 </html>
 
-RUN, klik satu tabel, tiga saklarnya muncul hijau merah gak?
+Sekarang tampilannya: RUN dan COPY di atas, ON SEMUA dan OFF SEMUA di bawahnya, lalu berjajar tiga saklar RLS, GRANT, ANON. Tombol FUNGSI dan SQL IZIN sudah dibuang, nyari fungsinya jalan diam-diam di belakang.
+
+RUN, saklar tiganya langsung hidup nempel di tabel pertama gak?

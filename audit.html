@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DB MONA - AMAN</title>
+<title>DB MONA - DINAMIS 100%</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#000;--card:#12100a;--card2:#0d0b06;--line:#3a2f14;--txt:#f3e9cf;--mut:#a68b45;--gold:#d4af37;--gold2:#f6d365;--green:#4ade80;--red:#f87171}
@@ -45,7 +45,7 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
 </head>
 <body>
 <div class="top">
-  <h2>DB MONA</h2><small id="status">mode aman: baca saja</small>
+  <h2>DB MONA</h2><small id="status">100% dinamis: tabel, kolom, isi semua dari database</small>
   <div class="top-row">
     <button class="btn-run" id="btn">▶ RUN</button>
     <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA</button>
@@ -58,11 +58,10 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
 </div>
 
-<!-- SQL PANEL DIPISAH, DI LUAR #main BIAR GAK KETIMPA -->
 <div style="padding:12px 12px 0">
   <div class="card">
     <h3>⚡ JALANKAN SQL DARI WEB</h3>
-    <p style="font-size:12px;color:#a68b45;margin:0 0 8px">Pakai RPC yang udah ada dari dulu. Default cuma SELECT. Centang Mode Bahaya untuk ALTER / GRANT / UPDATE / DELETE.</p>
+    <p style="font-size:12px;color:#a68b45;margin:0 0 8px">Pakai RPC exec_sql yang udah ada. Default cuma SELECT. Centang Mode Bahaya untuk ALTER / GRANT / UPDATE / DELETE.</p>
     <textarea id="sqlInput" placeholder="SELECT * FROM kata_lexicon LIMIT 5"></textarea>
     <label class="check-row"><input type="checkbox" id="modeBahaya"> 🔥 Mode Bahaya: izinkan ALTER / GRANT / UPDATE / DELETE / DROP / RLS</label>
     <button class="btn-copy" id="btnSQL">▶ JALANKAN SQL</button>
@@ -72,16 +71,13 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
 
 <div class="layout">
   <div id="sidebar"></div>
-  <div id="main"><p style="color:#a68b45">Tekan RUN, semua tabel dibaca langsung dari database (maks 10.000 / tabel).</p></div>
+  <div id="main"><p style="color:#a68b45">Tekan RUN. Daftar tabel, kolom, dan isi semua diambil langsung dari database.</p></div>
 </div>
 <script>
 const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const TABEL=["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","history",
-"interaksi_obat","kamus_ramalam","kata_lexicon","kode_langkah","langkah",
-"lexicon_butuh","lexicon_darurat","lexicon_serius","modifiers","nomor_darurat",
-"obat","pola_ajakan","pola_lanjutan","pola_penutup","pola_rakit",
-"pola_umpan_balik","pola_variasi","rekomendasi"];
+// GAK ADA LAGI DAFTAR TABEL DI SINI. TABEL DIAMBIL DARI DATABASE PAS RUN.
+let TABEL = [];
 let DB={}, AKTIF=null;
 let SAKLAR = { grant:true, anon:true, rls:true };
 
@@ -110,6 +106,17 @@ const kolomDari=rows=>rows.length?Object.keys(rows[0]):[];
 const tipeDari=(rows,k)=>{const v=rows.find(r=>r[k]!==null&&r[k]!=='')?.[k];
   return v===undefined?'text':typeof v==='number'?(Number.isInteger(v)?'bigint':'numeric'):typeof v;};
 
+// ===== 1. TANYA DAFTAR TABEL KE DATABASE - DINAMIS =====
+async function ambilDaftarTabel(){
+  const q = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name";
+  const r = await fetch(`${URL_DB}/rest/v1/rpc/exec_sql`, { method:'POST', headers: headerAktif(), body: JSON.stringify({ q }) });
+  const d = await r.json();
+  if(d && d.error) throw new Error(d.error);
+  if(!Array.isArray(d)) throw new Error('exec_sql gak ngembaliin array');
+  // d isinya [{table_name: 'alergi'}, ...]
+  return d.map(x => x.table_name).filter(Boolean);
+}
+
 async function ambilTabelPenuh(t){
   let semua=[]; let offset=0; const BATCH=1000; const MAX=10000;
   while(offset<MAX){
@@ -127,9 +134,17 @@ async function ambilTabelPenuh(t){
 
 async function run(){
   const main=document.getElementById('main');
-  main.innerHTML='<p>⏳ Membaca database (maks 10.000 / tabel)...</p>';
+  main.innerHTML='<p>⏳ Nanya daftar tabel ke database dulu...</p>';
   document.getElementById('btn').disabled=true;
   DB={}; let gagal=[];
+  try{
+    TABEL = await ambilDaftarTabel();
+  }catch(e){
+    main.innerHTML=`<p class="err">❌ Gagal ambil daftar tabel: ${esc(e.message)}<br>Pastikan fungsi exec_sql ada dan bisa SELECT information_schema.</p>`;
+    document.getElementById('btn').disabled=false;
+    return;
+  }
+  main.innerHTML=`<p>⏳ Ketemu ${TABEL.length} tabel: ${esc(TABEL.join(', '))}<br>Mengambil isi (maks 10.000 / tabel)...</p>`;
   for(const t of TABEL){
     try{ DB[t]=await ambilTabelPenuh(t); }
     catch(e){ gagal.push(t+': '+e.message); }
@@ -137,7 +152,7 @@ async function run(){
   const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
   document.getElementById('status').textContent=`${Object.keys(DB).length} tabel, ${total} baris | Grant:${SAKLAR.grant?'ON':'OFF'} Anon:${SAKLAR.anon?'ON':'OFF'} RLS:${SAKLAR.rls?'ON':'OFF'}`+(gagal.length?' | gagal: '+gagal.join(', '):'');
   renderSidebar();
-  main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Klik nama tabelnya.</p>`+(gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
+  main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Semua dari database terbaru. Klik nama tabelnya.</p>`+(gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
   document.getElementById('btn').disabled=false;
 }
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DB MONA - DINAMIS 100%</title>
+<title>DB MONA - BERSIH</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#000;--card:#12100a;--card2:#0d0b06;--line:#3a2f14;--txt:#f3e9cf;--mut:#a68b45;--gold:#d4af37;--gold2:#f6d365;--green:#4ade80;--red:#f87171}
@@ -15,12 +15,13 @@ body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--
 button{border:0;border-radius:12px;font-weight:800;cursor:pointer}
 .btn-run{flex:1;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:16px;min-width:120px}
 .btn-copyall{padding:14px;background:#141005;color:var(--gold2);border:1px solid var(--gold);font-size:14px}
-.saklar{padding:12px 14px;font-size:13px;border:1px solid var(--line);background:#141005;color:#fff;min-width:110px}
+/* SAKLAR BERDAMPINGAN - 1 BARIS TERUS */
+.saklar-row{display:flex;gap:6px;margin-top:10px;flex-wrap:nowrap}
+.saklar{flex:1;min-width:0;padding:10px 4px;font-size:12px;line-height:1.2;border:1px solid var(--line);background:#141005;color:#fff;text-align:center;white-space:nowrap;overflow:hidden}
 .saklar.on{background:linear-gradient(135deg,#4ade80,#16a34a);color:#04120a;border-color:#4ade80}
 .saklar.off{background:#2a1212;color:#f87171;border-color:#f87171}
-.saklar small{display:block;font-weight:400;font-size:10px;opacity:.8}
+.saklar small{display:block;font-weight:400;font-size:9px;opacity:.85;margin-top:3px;white-space:normal}
 input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#14110a;color:#fff8e1;font-size:15px;margin-top:10px;outline:none}
-textarea{width:100%;height:90px;background:#0d0b06;color:#fff8e1;border:1px solid var(--line);border-radius:10px;padding:10px;font-family:monospace;font-size:13px;outline:none}
 .layout{display:flex;align-items:flex-start}
 #sidebar{width:250px;flex:0 0 250px;position:sticky;top:230px;max-height:calc(100dvh - 230px);overflow:auto;padding:10px;border-right:1px solid var(--line)}
 #sidebar button{display:flex;justify-content:space-between;width:100%;padding:12px;margin-bottom:6px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:14px;text-align:left}
@@ -38,8 +39,6 @@ table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}
 th{position:sticky;top:0;background:var(--card2);color:var(--gold2);text-align:left;padding:10px;border-bottom:2px solid var(--line);white-space:nowrap}
 td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width:340px;white-space:pre-wrap;word-break:break-word}
 .btn-copy{width:100%;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;margin-bottom:12px}
-.check-row{display:flex;gap:8px;align-items:center;font-size:13px;margin:8px 0;color:#f3e9cf}
-.check-row input{width:auto;margin:0}
 @media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px;border-right:0}#sidebar button{width:auto}#main{width:100%}}
 </style>
 </head>
@@ -50,23 +49,12 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
     <button class="btn-run" id="btn">▶ RUN</button>
     <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA</button>
   </div>
-  <div class="top-row">
+  <div class="saklar-row">
     <button class="saklar on" id="swGrant" onclick="toggleSaklar('grant')">GRANT: ON<small>kirim apikey</small></button>
     <button class="saklar on" id="swAnon" onclick="toggleSaklar('anon')">ANON: ON<small>kirim Authorization</small></button>
     <button class="saklar on" id="swRls" onclick="toggleSaklar('rls')">RLS: ON<small>pakai proteksi RLS</small></button>
   </div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
-</div>
-
-<div style="padding:12px 12px 0">
-  <div class="card">
-    <h3>⚡ JALANKAN SQL DARI WEB</h3>
-    <p style="font-size:12px;color:#a68b45;margin:0 0 8px">Pakai RPC exec_sql yang udah ada. Default cuma SELECT. Centang Mode Bahaya untuk ALTER / GRANT / UPDATE / DELETE.</p>
-    <textarea id="sqlInput" placeholder="SELECT * FROM kata_lexicon LIMIT 5"></textarea>
-    <label class="check-row"><input type="checkbox" id="modeBahaya"> 🔥 Mode Bahaya: izinkan ALTER / GRANT / UPDATE / DELETE / DROP / RLS</label>
-    <button class="btn-copy" id="btnSQL">▶ JALANKAN SQL</button>
-    <pre id="sqlHasil">Hasilnya muncul di sini...</pre>
-  </div>
 </div>
 
 <div class="layout">
@@ -76,7 +64,6 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
 <script>
 const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-// GAK ADA LAGI DAFTAR TABEL DI SINI. TABEL DIAMBIL DARI DATABASE PAS RUN.
 let TABEL = [];
 let DB={}, AKTIF=null;
 let SAKLAR = { grant:true, anon:true, rls:true };
@@ -106,14 +93,12 @@ const kolomDari=rows=>rows.length?Object.keys(rows[0]):[];
 const tipeDari=(rows,k)=>{const v=rows.find(r=>r[k]!==null&&r[k]!=='')?.[k];
   return v===undefined?'text':typeof v==='number'?(Number.isInteger(v)?'bigint':'numeric'):typeof v;};
 
-// ===== 1. TANYA DAFTAR TABEL KE DATABASE - DINAMIS =====
 async function ambilDaftarTabel(){
   const q = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name";
   const r = await fetch(`${URL_DB}/rest/v1/rpc/exec_sql`, { method:'POST', headers: headerAktif(), body: JSON.stringify({ q }) });
   const d = await r.json();
   if(d && d.error) throw new Error(d.error);
   if(!Array.isArray(d)) throw new Error('exec_sql gak ngembaliin array');
-  // d isinya [{table_name: 'alergi'}, ...]
   return d.map(x => x.table_name).filter(Boolean);
 }
 
@@ -140,7 +125,7 @@ async function run(){
   try{
     TABEL = await ambilDaftarTabel();
   }catch(e){
-    main.innerHTML=`<p class="err">❌ Gagal ambil daftar tabel: ${esc(e.message)}<br>Pastikan fungsi exec_sql ada dan bisa SELECT information_schema.</p>`;
+    main.innerHTML=`<p class="err">❌ Gagal ambil daftar tabel: ${esc(e.message)}</p>`;
     document.getElementById('btn').disabled=false;
     return;
   }
@@ -154,23 +139,6 @@ async function run(){
   renderSidebar();
   main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Semua dari database terbaru. Klik nama tabelnya.</p>`+(gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
   document.getElementById('btn').disabled=false;
-}
-
-async function jalaninSQL(){
-  const q=document.getElementById('sqlInput').value.trim();
-  if(!q) return alert('Isi SQL dulu');
-  const bahaya=document.getElementById('modeBahaya').checked;
-  const atas=q.toUpperCase().trim();
-  const kataBahaya=['ALTER','GRANT','REVOKE','UPDATE','DELETE','DROP','TRUNCATE','INSERT','CREATE','DISABLE','ENABLE'];
-  const isBahaya=kataBahaya.some(k=>atas.includes(k));
-  if(isBahaya && !bahaya){ document.getElementById('sqlHasil').textContent='⛔ DIBLOKIR: Centang dulu Mode Bahaya.'; return; }
-  if(!atas.startsWith('SELECT') && !bahaya){ document.getElementById('sqlHasil').textContent='⛔ DIBLOKIR: Tanpa Mode Bahaya cuma SELECT.'; return; }
-  document.getElementById('sqlHasil').textContent='⏳ Menjalankan...';
-  try{
-    const r=await fetch(`${URL_DB}/rest/v1/rpc/exec_sql`,{method:'POST',headers:headerAktif(),body:JSON.stringify({q:q})});
-    const d=await r.json();
-    document.getElementById('sqlHasil').textContent=JSON.stringify(d,null,2).slice(0,20000);
-  }catch(e){ document.getElementById('sqlHasil').textContent='Error: '+e.message; }
 }
 
 function renderSidebar(){
@@ -220,7 +188,6 @@ function pilihTabel(t){
 }
 window.pilihTabel=pilihTabel;
 document.getElementById('btn').onclick=run;
-document.getElementById('btnSQL').onclick=jalaninSQL;
 document.getElementById('btnCopyAll').onclick=e=>{
   if(!Object.keys(DB).length) return alert('RUN dulu');
   salin(TABEL.filter(t=>t in DB).map(teksTabel).join('\n\n'),e.target,'Semua tabel kesalin');

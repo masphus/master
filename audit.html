@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>DB MONA - AUDIT</title>
+<title>DB MONA - AMAN</title>
 <style>
 *{box-sizing:border-box}
 :root{--bg:#000;--card:#12100a;--card2:#0d0b06;--line:#3a2f14;--txt:#f3e9cf;--mut:#a68b45;--gold:#d4af37;--gold2:#f6d365;--green:#4ade80;--red:#f87171}
@@ -19,11 +19,9 @@ input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--lin
 input:focus{border-color:var(--gold)}
 .layout{display:flex;align-items:flex-start}
 #sidebar{width:250px;flex:0 0 250px;position:sticky;top:150px;max-height:calc(100dvh - 150px);overflow:auto;padding:10px;border-right:1px solid var(--line)}
-.baris-tabel{display:flex;gap:6px;margin-bottom:6px}
-.baris-tabel .nama{display:flex;justify-content:space-between;flex:1;min-width:0;padding:12px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:14px;text-align:left}
-.baris-tabel .nama.aktif{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405}
-.baris-tabel .jml{opacity:.75;font-size:12px}
-.baris-tabel .hapus{flex:0 0 44px;background:var(--card);border:1px solid var(--line);font-size:16px}
+#sidebar button{display:flex;justify-content:space-between;width:100%;padding:12px;margin-bottom:6px;background:var(--card);color:var(--txt);border:1px solid var(--line);font-size:14px;text-align:left}
+#sidebar button.aktif{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405}
+#sidebar .jml{opacity:.75;font-size:12px}
 #main{flex:1;min-width:0;padding:12px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:14px}
 .card h3{margin:0 0 8px;color:var(--gold2);font-size:16px}
@@ -34,272 +32,70 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;line-height:1.5;ba
 .grid-wrap{overflow:auto;max-height:65dvh;border:1px solid var(--line);border-radius:12px}
 table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}
 th{position:sticky;top:0;background:var(--card2);color:var(--gold2);text-align:left;padding:10px;border-bottom:2px solid var(--line);white-space:nowrap}
-th small{display:block;color:var(--mut);font-weight:400;font-size:11px}
 td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width:340px;white-space:pre-wrap;word-break:break-word}
 .btn-copy{width:100%;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;margin-bottom:12px}
-#panelAman{margin-top:10px}
-.saklar-row{display:flex;gap:8px}
-.saklar-row button{flex:1;padding:14px 6px;font-size:15px;border:1px solid var(--line)}
-.saklar-row button.on{background:linear-gradient(135deg,#4ade80,#166534);color:#fff;border-color:#4ade80}
-.saklar-row button.off{background:linear-gradient(135deg,#f87171,#991b1b);color:#fff;border-color:#f87171}
-.saklar-row button:disabled{opacity:.4;cursor:not-allowed}
-@media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;border-right:0}#main{width:100%}}
+@media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px;border-right:0}#sidebar button{width:auto}#main{width:100%}}
 </style>
 </head>
 <body>
 <div class="top">
-  <h2>DB MONA</h2><small id="status">audit otomatis: tabel dan kolom apa pun kebaca</small>
+  <h2>DB MONA</h2><small id="status">mode aman: baca saja, tanpa saklar master</small>
   <div class="top-row">
     <button class="btn-run" id="btn">▶ RUN</button>
-    <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA (5 ISI)</button>
-  </div>
-  <div class="top-row">
-    <button class="btn-copyall" style="flex:1" onclick="aturSemua(true)">🟢 ON SEMUA</button>
-    <button class="btn-copyall" style="flex:1" onclick="aturSemua(false)">🔴 OFF SEMUA</button>
-  </div>
-  <div id="panelAman">
-    <div class="saklar-row">
-      <button class="off" disabled>🔴 RLS OFF</button>
-      <button class="off" disabled>🔴 GRANT OFF</button>
-      <button class="off" disabled>🔴 ANON OFF</button>
-    </div>
+    <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA</button>
   </div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
 </div>
 <div class="layout">
   <div id="sidebar"></div>
-  <div id="main"><p style="color:#a68b45">Tekan RUN, peta database dibaca dulu, baru isinya.</p></div>
+  <div id="main"><p style="color:#a68b45">Tekan RUN, semua tabel dibaca langsung dari database.</p></div>
 </div>
 <script>
 const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
-const BATAS=10000;
-const PER_HALAMAN=1000;
-let STRUKTUR={}, DB={}, AKTIF=null;
-let FUNGSI=[], PETA={status:null,rls:null,anon:null,policy:null};
+const H={apikey:KEY,Authorization:'Bearer '+KEY};
+const TABEL=["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","history",
+"interaksi_obat","kamus_ramalam","kata_lexicon","kode_langkah","langkah",
+"lexicon_butuh","lexicon_darurat","lexicon_serius","modifiers","nomor_darurat",
+"obat","pola_ajakan","pola_lanjutan","pola_penutup","pola_rakit",
+"pola_umpan_balik","pola_variasi","rekomendasi"];
+let DB={}, AKTIF=null;
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-
-async function rpc(fn,isi){
-  const r=await fetch(URL_DB+'/rest/v1/rpc/'+fn,
-    {method:'POST',headers:H,body:JSON.stringify(isi)});
-  const d=await r.json().catch(()=>null);
-  if(!r.ok) throw new Error('HTTP '+r.status+' '+
-    (d?((d.message||'')+' '+(d.hint||'')).trim():''));
-  return d;
-}
-
-// Nanya ke database fungsi apa saja yang ada, diam-diam di belakang,
-// sama kayak daftar_tabel nanya tabel dan kolom apa saja yang ada.
-async function bacaFungsi(){
-  const r=await fetch(URL_DB+'/rest/v1/',{headers:H});
-  const spec=await r.json().catch(()=>null);
-  if(!r.ok||!spec||!spec.paths) throw new Error('HTTP '+r.status);
-  FUNGSI=Object.keys(spec.paths)
-    .filter(p=>p.startsWith('/rpc/'))
-    .map(p=>{
-      const post=spec.paths[p].post||{};
-      const param=((post.parameters||[])[0]||{}).schema||{};
-      const props=param.properties||{};
-      return {nama:p.slice(5),
-        param:Object.keys(props),
-        tipe:Object.fromEntries(Object.entries(props)
-          .map(([k,v])=>[k,(v&&v.type)||'']))};
-    })
-    .sort((a,b)=>a.nama.localeCompare(b.nama));
-  const cari=(pola,kecuali)=>FUNGSI.find(f=>
-    pola.test(f.nama)&&!(kecuali&&kecuali.test(f.nama)))||null;
-  PETA={
-    status:cari(/status|keamanan|cek/i),
-    rls:cari(/rls/i,/status|cek/i),
-    anon:cari(/anon|grant/i,/status|cek/i),
-    policy:cari(/policy|polisi/i,/status|cek/i)
-  };
-  return FUNGSI;
-}
-
-function isiParam(f,t,nyala,perintah){
-  const isi={};
-  for(const p of f.param){
-    const n=p.toLowerCase();
-    if(/tabel|nama|name|table/.test(n)) isi[p]=t;
-    else if(/perintah|aksi|action|operasi|jenis|mode|command/.test(n))
-      isi[p]=perintah;
-    else if(f.tipe[p]==='boolean'||/nyala|aktif|enable|on|hidup|status/.test(n))
-      isi[p]=nyala;
-    else isi[p]=t;
-  }
-  return isi;
-}
-
-async function panggilAman(jenis,t,nyala,perintah){
-  if(!FUNGSI.length) await bacaFungsi();
-  const f=PETA[jenis];
-  if(!f) throw new Error('fungsi '+jenis+' tidak ada di database');
-  return rpc(f.nama,isiParam(f,t,nyala,perintah));
-}
-
-async function ambilSemua(t){
-  let semua=[], dari=0;
-  while(dari<BATAS){
-    const sampai=Math.min(dari+PER_HALAMAN,BATAS)-1;
-    const rr=await fetch(`${URL_DB}/rest/v1/${encodeURIComponent(t)}?select=*`,
-      {headers:{...H,Range:`${dari}-${sampai}`}});
-    const d=await rr.json().catch(()=>null);
-    if(!Array.isArray(d)) throw new Error('HTTP '+rr.status);
-    semua=semua.concat(d);
-    if(d.length<PER_HALAMAN) break;
-    dari+=PER_HALAMAN;
-  }
-  return semua;
-}
+const kolomDari=rows=>rows.length?Object.keys(rows[0]):[];
+const tipeDari=(rows,k)=>{const v=rows.find(r=>r[k]!==null&&r[k]!=='')?.[k];
+  return v===undefined?'text':typeof v==='number'?(Number.isInteger(v)?'bigint':'numeric'):typeof v;};
 
 async function run(){
   const main=document.getElementById('main');
-  main.innerHTML='<p>⏳ Membaca peta database...</p>';
+  main.innerHTML='<p>⏳ Membaca database...</p>';
   document.getElementById('btn').disabled=true;
-  STRUKTUR={}; DB={}; AKTIF=null;
-  try{ await bacaFungsi(); }catch(e){ FUNGSI=[]; }
-  const r=await fetch(URL_DB+'/rest/v1/rpc/daftar_tabel',{method:'POST',headers:H,body:'{}'});
-  const peta=await r.json().catch(()=>null);
-  if(!r.ok||!Array.isArray(peta)){
-    main.innerHTML='<p class="err">❌ Fungsi daftar_tabel belum kebaca (HTTP '+r.status+').</p><pre>'+
-      esc(JSON.stringify(peta).slice(0,300))+'</pre>';
-    document.getElementById('btn').disabled=false; return;
-  }
-  for(const b of peta){
-    (STRUKTUR[b.tabel] ||= []).push({kolom:b.kolom,tipe:b.tipe});
-  }
-  let gagal=[];
-  for(const t of Object.keys(STRUKTUR)){
-    document.getElementById('status').textContent='⏳ Mengambil isi: '+t+'...';
-    try{ DB[t]=await ambilSemua(t); }
-    catch(e){ DB[t]=[]; gagal.push(t+': '+e.message); }
-  }
-  const jmlTabel=Object.keys(STRUKTUR).length;
-  const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
-  const mentok=Object.keys(DB).filter(t=>DB[t].length>=BATAS);
-  document.getElementById('status').textContent=
-    `${jmlTabel} tabel, ${total} baris terbaca`+
-    (mentok.length?' | mentok '+BATAS+': '+mentok.join(', '):'')+
-    (gagal.length?' | gagal isi: '+gagal.join(', '):'');
-  renderSidebar();
-  document.getElementById('btn').disabled=false;
-  const pertama=Object.keys(STRUKTUR).sort()[0];
-  if(pertama) pilihTabel(pertama); // saklar langsung nempel dan hidup
-  else main.innerHTML='<p class="warn">Tidak ada tabel ketemu.</p>';
-}
-
-function renderSidebar(){
-  document.getElementById('sidebar').innerHTML=Object.keys(STRUKTUR).sort().map(t=>{
-    const aman=t.replace(/'/g,"\\'");
-    return `<div class="baris-tabel">
-      <button class="nama ${t===AKTIF?'aktif':''}" onclick="pilihTabel('${aman}')">
-        <span>📦 ${esc(t)}</span><span class="jml">${(DB[t]||[]).length} row</span>
-      </button>
-      <button class="hapus" title="Hapus tabel ${esc(t)}" onclick="hapusTabel('${aman}')">🗑</button>
-    </div>`;
-  }).join('');
-}
-
-async function hapusTabel(t){
-  const jml=(DB[t]||[]).length;
-  if(!confirm(`Hapus tabel "${t}" (${jml} row) permanen?\n\nIni tidak bisa dibatalkan.`)) return;
-  if(prompt(`Ketik nama tabelnya buat memastikan:\n${t}`)!==t) return alert('Batal, nama tidak sama.');
-  try{ await rpc('hapus_tabel',{nama:t}); }
-  catch(e){ return alert('Gagal hapus\n'+e.message); }
-  delete STRUKTUR[t]; delete DB[t];
-  if(AKTIF===t){
-    AKTIF=null;
-    document.getElementById('main').innerHTML=`<p class="ok">🗑 Tabel "${esc(t)}" sudah dihapus.</p>`;
-  }
-  renderSidebar();
-}
-
-async function aturSemua(nyala){
-  const daftar=Object.keys(STRUKTUR);
-  if(!daftar.length) return alert('RUN dulu');
-  if(!confirm((nyala?'ON':'OFF')+' semua '+daftar.length+' tabel?')) return;
-  let gagal=[];
-  for(const t of daftar){
-    document.getElementById('status').textContent=
-      (nyala?'🟢 ON: ':'🔴 OFF: ')+t+'...';
+  DB={}; let gagal=[];
+  for(const t of TABEL){
     try{
-      if(nyala){
-        await panggilAman('rls',t,true);
-        if(PETA.policy) await panggilAman('policy',t,true);
-        if(PETA.anon) await panggilAman('anon',t,true,'select');
-      }else{
-        if(PETA.anon) await panggilAman('anon',t,false,'select');
-        if(PETA.policy) await panggilAman('policy',t,false);
-        await panggilAman('rls',t,false);
-      }
+      const r=await fetch(`${URL_DB}/rest/v1/${t}?select=*&limit=1000`,{headers:H});
+      const d=await r.json();
+      if(Array.isArray(d)) DB[t]=d; else gagal.push(t+': HTTP '+r.status);
     }catch(e){ gagal.push(t+': '+e.message); }
   }
+  const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
   document.getElementById('status').textContent=
-    (nyala?'🟢 ON':'🔴 OFF')+' semua selesai'+
-    (gagal.length?' | gagal: '+gagal.join(', '):'');
-  if(AKTIF) renderKeamanan(AKTIF);
+    `${Object.keys(DB).length} tabel, ${total} baris terbaca`+(gagal.length?' | gagal: '+gagal.join(', '):'');
+  renderSidebar();
+  main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Klik nama tabelnya.</p>`+
+    (gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
+  document.getElementById('btn').disabled=false;
 }
-window.aturSemua=aturSemua;
-
-// Tiga saklar berjajar: RLS | GRANT | ANON
-// Satu tombol dua fungsi. ON hijau diklik jadi OFF merah, begitu juga sebaliknya.
-// Isinya nempel ke tabel yang lagi diklik, pindah tabel saklarnya ikut ganti.
-async function renderKeamanan(t){
-  const wadah=document.getElementById('panelAman');
-  if(!wadah) return;
-  if(!FUNGSI.length){ try{ await bacaFungsi(); }catch(e){} }
-  let s=null;
-  if(PETA.status){
-    try{ s=await panggilAman('status',t); }catch(e){ s=null; }
-  }
-  if(AKTIF!==t) return;
-  if(Array.isArray(s)) s=s[0]||{};
-  s=s||{};
-  const ambil=(...kunci)=>{
-    for(const k of kunci) if(s[k]!==undefined) return s[k];
-    return undefined;
-  };
-  const rls=ambil('rls','rls_nyala','row_security','relrowsecurity');
-  const grant=ambil('anon_select','grant','select','anon_baca','baca');
-  const pol=ambil('policy','policies','daftar_policy')||[];
-  const anon=Array.isArray(pol)
-    ? pol.some(p=>String(p.nama||p.policyname||p).includes('anon'))
-    : !!pol;
-  const saklar=(label,on,fn)=>
-    `<button class="${on?'on':'off'}" onclick="${fn}">${on?'🟢':'🔴'} ${label} ${on?'ON':'OFF'}</button>`;
-  wadah.innerHTML=
-    '<small>🔐 Nempel di: <b>'+esc(t)+'</b></small>'+
-    '<div class="saklar-row" style="margin-top:6px">'+
-    saklar('RLS',rls,`toggleAman('${t}','rls',${!rls})`)+
-    saklar('GRANT',grant,`toggleAman('${t}','select',${!grant})`)+
-    saklar('ANON',anon,`toggleAman('${t}','policy',${!anon})`)+
-    '</div>';
+function renderSidebar(){
+  document.getElementById('sidebar').innerHTML=TABEL.filter(t=>t in DB).map(t=>
+    `<button class="${t===AKTIF?'aktif':''}" onclick="pilihTabel('${t}')"><span>📦 ${esc(t)}</span><span class="jml">${DB[t].length}</span></button>`).join('');
 }
-
-async function toggleAman(t,jenis,nyala){
-  try{
-    if(jenis==='rls') await panggilAman('rls',t,nyala);
-    else if(jenis==='policy') await panggilAman('policy',t,nyala);
-    else await panggilAman('anon',t,nyala,jenis);
-  }catch(e){ return alert('Gagal: '+e.message); }
-  renderKeamanan(t);
-}
-window.toggleAman=toggleAman;
-
-function teksTabel(t,batasIsi){
-  const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
-  const tampil=(batasIsi==null)?rows:rows.slice(0,batasIsi);
+function teksTabel(t){
+  const rows=DB[t]||[], koloms=kolomDari(rows);
   const bersih=v=>String(v??'').replace(/\|/g,'/').replace(/\r?\n/g,' ');
-  let s=`=== ${t} (${rows.length} row) ===\n`+
-    koloms.map(k=>k.kolom+':'+k.tipe+(k.kolom==='id'?':PK':'')).join('|')+'\n'+
-    tampil.map(r=>koloms.map(k=>bersih(r[k.kolom])).join('|')).join('\n');
-  if(tampil.length<rows.length)
-    s+=`\n... (${rows.length-tampil.length} row lagi tidak ditampilkan)`;
-  return s;
+  return `=== ${t} (${rows.length} row) ===\n`+
+    koloms.map(k=>k+':'+tipeDari(rows,k)+(k==='id'?':PK':'')).join('|')+'\n'+
+    rows.map(r=>koloms.map(k=>bersih(r[k])).join('|')).join('\n');
 }
-
 async function salin(teks,btn,label){
   try{ await navigator.clipboard.writeText(teks); }
   catch(e){ const ta=document.createElement('textarea'); ta.value=teks;
@@ -308,61 +104,45 @@ async function salin(teks,btn,label){
   const asal=btn.textContent; btn.textContent='✅ '+label;
   setTimeout(()=>btn.textContent=asal,2000);
 }
-
-function audit(t){
-  const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
-  let h='';
-  if(!rows.length) h+='<p class="warn">⚠️ Tabel kosong, tapi strukturnya kebaca di bawah</p>';
-  else{
-    let seen={},dup=0;
-    const isi=koloms.filter(k=>k.kolom!=='id').map(k=>k.kolom);
-    rows.forEach(r=>{const s=isi.map(k=>String(r[k]??'').toLowerCase()).join('|');
-      if(seen[s])dup++; else seen[s]=1;});
-    h+=dup?`<p class="err">❌ ${dup} baris duplikat utuh</p>`:'<p class="ok">✅ Tidak ada baris duplikat utuh</p>';
-  }
-  for(const k of koloms){
-    if(k.kolom==='id') continue;
-    const nilai=rows.map(r=>r[k.kolom]);
+function audit(rows,koloms){
+  if(!rows.length) return '<p class="warn">⚠️ Tabel kosong</p>';
+  let h='', seen={}, dup=0;
+  const isi=koloms.filter(k=>k!=='id');
+  rows.forEach(r=>{const s=isi.map(k=>String(r[k]??'').toLowerCase()).join('|');
+    if(seen[s])dup++; else seen[s]=1;});
+  h+=dup?`<p class="err">❌ ${dup} baris duplikat utuh</p>`:'<p class="ok">✅ Tidak ada baris duplikat utuh</p>';
+  for(const k of isi){
+    const nilai=rows.map(r=>r[k]);
     const kosong=nilai.filter(v=>v===null||v==='').length;
     const unik=new Set(nilai.filter(v=>v!==null&&v!=='').map(v=>String(v).toLowerCase()));
-    let catatan=[unik.size+' unik'];
-    if(rows.length&&kosong===rows.length) catatan=['kosong semua'];
-    else if(kosong) catatan.push(kosong+' kosong');
+    if(kosong===rows.length){h+=`<p class="warn">⚠️ <b>${esc(k)}</b> kosong semua</p>`;continue;}
+    let catatan=[unik.size+' unik']; if(kosong)catatan.push(kosong+' kosong');
     if(unik.size>1&&unik.size<=15){
       const hitung={}; nilai.forEach(v=>{if(v!==null&&v!=='')hitung[v]=(hitung[v]||0)+1;});
       catatan.push(Object.entries(hitung).sort((a,b)=>b[1]-a[1])
         .map(([v,n])=>`<span class="badge">${esc(v)}: ${n}</span>`).join(''));
     }
-    h+=`<p><b>${esc(k.kolom)}</b> <span style="color:#a68b45">${esc(k.tipe)}</span> — ${catatan.join(' · ')}</p>`;
+    h+=`<p><b>${esc(k)}</b> <span style="color:#a68b45">${tipeDari(rows,k)}</span> — ${catatan.join(' · ')}</p>`;
   }
   return '<div class="audit">'+h+'</div>';
 }
-
 function pilihTabel(t){
   AKTIF=t; renderSidebar();
-  renderKeamanan(t);
-  const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
+  const rows=DB[t]||[], koloms=kolomDari(rows);
   document.getElementById('main').innerHTML=`
-    <button class="btn-copy" id="btnCopySatu">📋 COPY TABEL INI: ${esc(t)} (struktur + ${rows.length} row)</button>
-    <div class="card"><h3>📦 ${esc(t)} <span class="ok">${rows.length} row · ${koloms.length} kolom</span></h3>${audit(t)}</div>
-    <div class="card"><h3>🧱 Struktur</h3><div class="grid-wrap" style="max-height:none"><table>
-      <thead><tr><th>Kolom</th><th>Tipe</th></tr></thead>
-      <tbody>${koloms.map(k=>`<tr><td><b>${esc(k.kolom)}</b>${k.kolom==='id'?' 🔑':''}</td><td>${esc(k.tipe)}</td></tr>`).join('')}</tbody>
-    </table></div></div>
+    <button class="btn-copy" id="btnCopySatu">📋 COPY TABEL INI: ${esc(t)} (${rows.length} row)</button>
+    <div class="card"><h3>📦 ${esc(t)} <span class="ok">${rows.length} row · ${koloms.length} kolom</span></h3>${audit(rows,koloms)}</div>
     <div class="card"><h3>📄 Isi</h3><div class="grid-wrap"><table>
-      <thead><tr>${koloms.map(k=>`<th>${esc(k.kolom)}<small>${esc(k.tipe)}</small></th>`).join('')}</tr></thead>
-      <tbody>${rows.map(r=>'<tr>'+koloms.map(k=>`<td>${esc(r[k.kolom])}</td>`).join('')+'</tr>').join('')||'<tr><td>(0 row)</td></tr>'}</tbody>
+      <thead><tr>${koloms.map(k=>`<th>${esc(k)}${k==='id'?' 🔑':''}</th>`).join('')}</tr></thead>
+      <tbody>${rows.map(r=>'<tr>'+koloms.map(k=>`<td>${esc(r[k])}</td>`).join('')+'</tr>').join('')||'<tr><td>(0 row)</td></tr>'}</tbody>
     </table></div></div>`;
   document.getElementById('btnCopySatu').onclick=e=>salin(teksTabel(t),e.target,'Kesalin: '+t);
 }
-
 window.pilihTabel=pilihTabel;
-window.hapusTabel=hapusTabel;
 document.getElementById('btn').onclick=run;
 document.getElementById('btnCopyAll').onclick=e=>{
-  if(!Object.keys(STRUKTUR).length) return alert('RUN dulu');
-  salin(Object.keys(STRUKTUR).sort().map(t=>teksTabel(t,5)).join('\n\n'),
-        e.target,'Semua tabel kesalin (5 isi)');
+  if(!Object.keys(DB).length) return alert('RUN dulu');
+  salin(TABEL.filter(t=>t in DB).map(teksTabel).join('\n\n'),e.target,'Semua tabel kesalin');
 };
 document.getElementById('cari').addEventListener('input',e=>{
   const q=e.target.value.toLowerCase().trim();
@@ -381,7 +161,3 @@ document.getElementById('cari').addEventListener('input',e=>{
 </script>
 </body>
 </html>
-
-Sekarang tampilannya: RUN dan COPY di atas, ON SEMUA dan OFF SEMUA di bawahnya, lalu berjajar tiga saklar RLS, GRANT, ANON. Tombol FUNGSI dan SQL IZIN sudah dibuang, nyari fungsinya jalan diam-diam di belakang.
-
-RUN, saklar tiganya langsung hidup nempel di tabel pertama gak?

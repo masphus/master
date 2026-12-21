@@ -1,162 +1,110 @@
 <!DOCTYPE html>
 <html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lab Bot - Tes</title>
-<style>
-body{font-family:sans-serif;background:#111;color:#fff;max-width:600px;margin:0 auto;padding:16px}
-#chat{height:60vh;overflow:auto;border:1px solid #333;border-radius:12px;padding:12px;margin-bottom:12px;background:#1a1a1a}
-.b{margin:8px 0;padding:10px 12px;border-radius:12px;max-width:85%}
-.user{background:#2563eb;margin-left:auto;text-align:right}
-.bot{background:#262626}
-.small{font-size:11px;color:#999;margin-top:4px}
-input{width:78%;padding:12px;border-radius:10px;border:1px solid #333;background:#222;color:#fff}
-button{width:20%;padding:12px;border-radius:10px;border:none;background:#2563eb;color:#fff}
-</style>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Lab Bot - Supabase</title>
+<style>body{font-family:sans-serif;background:#111;color:#fff;max-width:600px;margin:0 auto;padding:16px}#chat{height:60vh;overflow:auto;border:1px solid #333;border-radius:12px;padding:12px;background:#1a1a1a}.b{margin:8px 0;padding:10px;border-radius:12px;max-width:85%}.user{background:#2563eb;margin-left:auto;text-align:right}.bot{background:#262626}input{width:78%;padding:12px;border-radius:10px;background:#222;color:#fff;border:1px solid #333}button{width:20%;padding:12px;border-radius:10px;background:#2563eb;color:#fff;border:none}</style>
 </head>
 <body>
-<h3>Lab Bot - Tes Cara Baru</h3>
-<p style="font-size:12px;color:#aaa">Cara kerja: baca kalimat → pahami maksud → pecah frasa → pecah kata → cari jawaban</p>
+<h3>Lab Bot - Langsung ke Database</h3>
+<p style="font-size:12px;color:#aaa">Gak ada lagi hardcore. Semua arti kata dari Supabase.</p>
 <div id="chat"></div>
-<input id="inp" placeholder="Ketik... misal: aku capek, kepala pusing" />
-<button onclick="kirim()">Kirim</button>
-<div id="bedah" class="small"></div>
-
+<input id="inp" placeholder="Ketik bebas..." /><button onclick="kirim()">Kirim</button>
+<div id="bedah" style="font-size:11px;color:#999;margin-top:8px"></div>
 <script>
-// ===== DATA DARI LAB (versi ringkas buat tes web) =====
-const alergi = ["paracetamol"];
-const lexicon_darurat = {
-  "ular": {kode:"ULAR", nomor:"119", tanya:"kamu bener digigit ular tadi?"},
-  "baygon": {kode:"RACUN", nomor:"119", tanya:"kamu bener minum baygon tadi?"},
-  "kebakaran": {kode:"API", nomor:"113", tanya:"ada kebakaran beneran sekarang?"},
-  "kebakar": {kode:"API", nomor:"113", tanya:"ada kebakaran beneran sekarang?"},
-  "begal": {kode:"RAMPOK", nomor:"110", tanya:"ini kejadian beneran sekarang, bukan cerita TV?"},
-  "dirampok": {kode:"RAMPOK", nomor:"110", tanya:"ini kejadian beneran sekarang, bukan cerita TV?"},
-  "pingsan": {kode:"MEDIS", nomor:"119", tanya:"kamu bener butuh ambulans sekarang?"},
-  "kejang": {kode:"MEDIS", nomor:"119", tanya:"kamu bener butuh ambulans sekarang?"},
-  "kesetrum": {kode:"LISTRIK", nomor:"119", tanya:"kamu bener kesetrum?"},
-  "tersedak": {kode:"TERSEDAK", nomor:"119", tanya:"kamu bener tersedak sekarang?"},
-  "tenggelam": {kode:"TENGGELAM", nomor:"119", tanya:"ada yang tenggelam sekarang?"},
-  "mimisan": {kode:"MIMISAN", nomor:"119", tanya:"mimisannya gak berhenti-berhenti?"},
-  "pusing": {kode:"BADAN", nomor:"", tanya:""},
-  "mual": {kode:"BADAN", nomor:"", tanya:""},
-  "muntah": {kode:"BADAN", nomor:"", tanya:""},
-  "demam": {kode:"BADAN", nomor:"", tanya:""},
-  "sesak": {kode:"BADAN", nomor:"", tanya:""}
-};
-const obatDB = {
-  "bodrex": "Paracetamol + Kafein, ada Paracetamol 600mg",
-  "paramex": "Paracetamol + Propyphenazone + Kafein + Dexchlorpheniramine",
-  "paracetamol": "Paracetamol 500mg"
-};
-const frasaList = ["jalan jalan","perutku terasa lapar","kepala pusing","capek banget","digigit ular","pengen jalan","pengen rebahan","sakit banget","minta tolong","tolong bantuin","butuh bantuan","penting banget"];
+// ===== CONFIG - DARI KAMU =====
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
+const SUPABASE_KEY = "KEY_KAMU_DI_SINI"; // taruh key publishable kamu di sini, jangan di-share ke orang
 
+// ===== ALGORITMA MURNI - CUMA NGOLAH, GAK NYIMPEN KAMUS =====
 let menungguVerifikasi = null;
+let lastDefault = "";
+
+async function tanyaTabel(tabel, kolom, nilaiList) {
+  // Tanya ke 1 tabel, misal kata_lexicon / frasa_lexicon
+  // nilaiList = array kata/frasa yang mau dicari
+  let hasilSemua = [];
+  for (let v of nilaiList) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}${tabel}?${kolom}=eq.${encodeURIComponent(v)}`, {
+        headers: { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" }
+      });
+      const data = await res.json();
+      if (data && data.length) hasilSemua.push(...data);
+    } catch(e) {}
+  }
+  return hasilSemua;
+}
 
 function tambah(pesan, cls){
   const c = document.getElementById('chat');
-  const d = document.createElement('div');
-  d.className = 'b '+cls;
-  d.innerText = pesan;
-  c.appendChild(d);
-  c.scrollTop = c.scrollHeight;
+  const d = document.createElement('div'); d.className='b '+cls; d.innerText=pesan; c.appendChild(d); c.scrollTop=c.scrollHeight;
 }
 
-function kirim(){
+async function kirim(){
   const inp = document.getElementById('inp');
-  const teksAsli = inp.value.trim();
-  if(!teksAsli) return;
-  tambah(teksAsli, 'user');
-  inp.value = '';
-
+  const teksAsli = inp.value.trim(); if(!teksAsli) return;
+  tambah(teksAsli,'user'); inp.value='';
   const teks = teksAsli.toLowerCase();
 
-  // 1. Kalau lagi nunggu verifikasi darurat, jawab iya / enggak dulu
+  // Kalau lagi nunggu verifikasi darurat
   if(menungguVerifikasi){
-    if(teks.includes('iya') || teks.includes('bener') || teks.includes('ya')){
-      const v = menungguVerifikasi;
-      menungguVerifikasi = null;
-      tambah(`Oke, ini darurat ${v.kode}. Telpon ${v.nomor} sekarang. Jangan panik. Kalau ${v.kode} = ULAR: jangan diikat, jangan dihisap, diemin aja, jangan banyak gerak. Kalau API: keluar dari tempat, jangan balik ambil barang.`, 'bot');
-      return;
-    } else {
-      menungguVerifikasi = null;
-      tambah(`Oke, berarti bukan kejadian darurat sekarang. Ceritain aja pelan-pelan, aku dengerin.`, 'bot');
-      return;
-    }
+    if(teks.includes('iya')||teks.includes('bener')||teks.includes('ya')){
+      const v = menungguVerifikasi; menungguVerifikasi=null;
+      tambah(`Oke, ini darurat. ${v.pesan || 'Telpon nomor darurat yang dari database.'}`,'bot'); return;
+    } else { menungguVerifikasi=null; tambah(`Oke, berarti bukan kejadian darurat sekarang. Ceritain pelan-pelan.`,'bot'); return; }
   }
 
-  // 2. Pecah jadi FRASA dulu
-  let frasaKetemu = frasaList.filter(f => teks.includes(f));
-  // 3. Sisanya pecah jadi KATA
-  let kata = teks.replace(/[.,!?]/g,'').split(/\s+/).filter(k=>k);
+  // 1. PECAH JADI FRASA - coba 3 kata, 2 kata, lalu 1 kata
+  const kataSemua = teks.replace(/[.,!?]/g,'').split(/\s+/);
+  let frasaKetemu = [];
+  let sisaKata = [...kataSemua];
+  // Kita tanya ke tabel frasa_lexicon dulu
+  let calonFrasa = [];
+  for(let n=3; n>=2; n--){ for(let i=0;i<=kataSemua.length-n;i++){ calonFrasa.push(kataSemua.slice(i,i+n).join(' ')); } }
+  const frasaDB = await tanyaTabel('frasa_lexicon','frasa', calonFrasa);
+  frasaKetemu = frasaDB.map(r=>r.frasa || r.kata || r.teks);
 
-  document.getElementById('bedah').innerText = `BEDAH → Frasa: [${frasaKetemu.join(', ') || '-'}] | Kata: [${kata.join(', ')}]`;
+  // 2. SISANYA PECAH JADI KATA
+  let kataCari = kataSemua.filter(k=> !frasaKetemu.join(' ').includes(k));
+  if(kataCari.length===0) kataCari = kataSemua;
 
-  // 4. CARI JAWABAN - DARURAT dulu (score paling tinggi)
-  for(let k in lexicon_darurat){
-    if(kata.includes(k) || teks.includes(k)){
-      let info = lexicon_darurat[k];
-      if(info.nomor){
-        menungguVerifikasi = info;
-        tambah(info.tanya + ` (Ini verifikasi 1x, jawab iya / enggak aja)`, 'bot');
-        return;
-      } else {
-        // BADAN score 5 - tanya dulu, jangan langsung SOP
-        tambah(`Kamu ngerasa ${k} ya? Ceritain dikit, dari kapan? Parah banget atau masih bisa ditahan?`, 'bot');
-        return;
-      }
-    }
-  }
+  document.getElementById('bedah').innerText = `BEDAH → Frasa: [${frasaKetemu.join(', ')}] | Kata: [${kataCari.join(', ')}]`;
 
-  // 5. OBAT - cek alergi dulu
-  for(let o in obatDB){
-    if(teks.includes(o)){
-      if(alergi.some(a => obatDB[o].toLowerCase().includes(a))){
-        tambah(`Jangan dulu, kamu kan alergi Paracetamol. ${o} itu isinya ${obatDB[o]}. Mau aku cariin yang aman?`, 'bot');
-        return;
-      } else {
-        tambah(`${o} itu ${obatDB[o]}. Ikuti label kemasan, jangan lebih dari dosis di kemasan. Kalau ada alergi / ragu, tanya apotek dulu ya.`, 'bot');
-        return;
-      }
-    }
-  }
+  // 3. TANYA ARTI KE DATABASE - kata_lexicon dulu
+  const artiKata = await tanyaTabel('kata_lexicon','kata', kataCari);
+  const artiFrasa = frasaDB;
 
-  // 6. LAPAR + JALAN (kasus kamu tadi) - pahami maksud, bukan pola
-  if(teks.includes('lapar') || teks.includes('laper') || teks.includes('perut')){
-    if(teks.includes('jalan') || teks.includes('pelabuhan')){
-      tambah(`Laper dulu deh yang diberesin, baru jalan. Kalau dipaksain jalan ke pelabuhan pas laper, nanti malah gak enak. Makan yang anget-anget dulu bentar, baru gas jalan santai. Kamu mau makan dulu di rumah / di jalan, atau makan di sekitar pelabuhan aja sekalian?`, 'bot');
-      return;
-    }
-    tambah(`Laper ya? Makan yang anget-anget dulu bentar, biar perut keisi. Mau makan apa?`, 'bot');
+  // 4. CEK DARURAT DARI DATABASE, BUKAN DARI SCRIPT
+  const darurat = [...artiFrasa, ...artiKata].find(r => (r.kode || '').includes('DARURAT') || r.tabel==='lexicon_darurat' || r.kode==='ULAR' || r.kode==='API' || r.kode==='RACUN');
+  // Kalau struktur tabel kamu beda, sesuaikan nama kolomnya di sini aja, bukan bikin kamus baru
+
+  if(darurat){
+    // Kalau ada kolom tanya_verifikasi / nomor di DB, pakai itu
+    menungguVerifikasi = darurat;
+    tambah(darurat.tanya || darurat.pertanyaan || `Kamu bener ngalamin ${darurat.kata || darurat.frasa} sekarang? Jawab iya / enggak aja.`,'bot');
     return;
   }
 
-  // 7. JALAN doang
-  if(teks.includes('jalan') || teks.includes('pelabuhan')){
-    tambah(`Pengen jalan ke pelabuhan ya? Jalan santai aja, jangan buru-buru. Perut udah keisi belum? Kalau belum, makan dikit dulu biar enak jalannya.`, 'bot');
+  // 5. CEK OBAT / ALERGI DARI DATABASE
+  const obat = [...artiFrasa, ...artiKata].find(r => r.tabel==='obat' || r.kategori==='obat');
+  if(obat){
+    tambah(`Dari database: ${obat.nama || obat.kata} itu ${obat.keterangan || ''}. Cek alergi kamu dulu di database alergi ya.`,'bot');
     return;
   }
 
-  // 8. CAPEK
-  if(teks.includes('capek') || teks.includes('lelah')){
-    const variasi = ["Capek banget ya? Istirahat dulu sebentar.", "Keliatan capek nih, rebahan dulu yuk.", "Istirahat dulu ya, jangan dipaksain.", "Pelan-pelan aja, istirahat dulu."];
-    tambah(variasi[Math.floor(Math.random()*variasi.length)], 'bot');
-    return;
-  }
-
-  // 9. SERIUS / MINTA TOLONG
-  if(teks.includes('tolong') || teks.includes('bantuin') || teks.includes('butuh bantuan') || teks.includes('penting banget') || teks.includes('bikinin script') || teks.includes('buatin script')){
-    tambah(`Oke, aku dengerin. Ini penting ya? Ceritain yang kamu butuhin, aku bantuin sampe beres.`, 'bot');
-    return;
-  }
-
-  // 10. Default - dengerin dulu, jangan ngarang pola
-  tambah(`Aku dengerin. Maksud kamu itu gimana? Ceritain dikit lagi biar aku nyambung.`, 'bot');
+  // 6. DEFAULT - JANGAN NGULANG, PAKAI KATA YANG GAK KETEMU
+  const gakKetemu = kataCari.filter(k => !artiKata.some(a=> (a.kata===k)));
+  const pilihanDefault = [
+    `Yang bagian "${gakKetemu[0] || teks}" itu aku belum ngerti, maksudnya gimana?`,
+    `Aku nyangkut di kata "${gakKetemu[0] || teks}". Boleh dijelasin dikit pake kata lain?`,
+    `Oke, aku dengerin kok. Yang "${frasaKetemu[0] || teks}" itu ceritanya gimana?`
+  ];
+  let def = pilihanDefault[Math.floor(Math.random()*pilihanDefault.length)];
+  if(def===lastDefault) def = pilihanDefault[(pilihanDefault.indexOf(def)+1)%pilihanDefault.length];
+  lastDefault = def;
+  tambah(def,'bot');
 }
-
 document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==='Enter') kirim(); });
-tambah('Halo, aku Lab Bot. Coba ketik kalimat bebas, aku bedah jadi frasa + kata.', 'bot');
+tambah('Halo, aku udah nyambung ke database. Coba ketik bebas, aku pecah jadi frasa + kata lalu tanya ke Supabase.','bot');
 </script>
 </body>
 </html>

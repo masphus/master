@@ -7,118 +7,226 @@
 <style>
 *{box-sizing:border-box;font-family:system-ui}body{margin:0;background:#FFF7ED}
 header{background:#FF6B35;color:#fff;padding:14px;font-weight:800}header small{display:block;font-weight:400;font-size:12px}
+#status{background:#fff;padding:8px 14px;font-size:13px;border-bottom:1px solid #FFE0CC;display:flex;justify-content:space-between;align-items:center}
+#status button{background:#FFF1E6;border:1px solid #FFD8B5;border-radius:20px;padding:5px 12px;font-size:12px;cursor:pointer}
 #chat{padding:14px;padding-bottom:100px;max-width:700px;margin:auto}
 .bubble{max-width:85%;padding:10px 13px;border-radius:16px;margin:8px 0;line-height:1.5;font-size:15px;white-space:pre-wrap}
 .me{margin-left:auto;background:#FF6B35;color:#fff}.mona{background:#fff;border:1px solid #FFE0CC}
-.card{background:#FFF1E6;border:1px solid #FFD8B5;border-radius:12px;padding:10px;margin-top:8px;font-size:13px}
-.danger{background:#FFE3E3;border-color:#FFB3B3}
 #box{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;display:flex;gap:8px;border-top:1px solid #eee;z-index:999}
 #box input{flex:1;padding:12px;border-radius:20px;border:1px solid #ddd;outline:none;font-size:15px}
 #box button{background:#FF6B35;color:#fff;border:0;padding:0 20px;border-radius:20px;font-weight:700;font-size:15px;cursor:pointer;min-height:44px}
-#box button:active{opacity:0.8}
 </style>
 </head>
 <body>
-<header>Mona 🧡<small>Database dulu, script cuma algoritma</small></header>
+<header>Mona 🧡<small>Baca utuh - Frasa - Kata - Niat - Langsung Saran</small></header>
+<div id="status"><span id="statusText">🟡 Menghubungkan...</span><button id="btnCek" type="button">Cek Ulang</button></div>
 <div id="chat"></div>
 <div id="box"><input id="input" type="text" placeholder="Ketik..." autocomplete="off"><button id="btnKirim" type="button">Kirim</button></div>
 <script>
+// === SUPABASE KAMU - UDAH DIPASANG ===
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 let supabaseClient = null;
-try { supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch(e){ console.log("Supabase gagal load, tetap jalan offline", e); }
+try{ supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); }catch(e){}
 
-let DB = { gejala:[], racun_alias:[], racun:{}, obat_alias:[], pantangan_kode:[], pola:[], rekomendasi:[], kamus:[], gaya:[] };
+const statusText = document.getElementById('statusText');
+let DB = { kata:[], frasa:[], modifiers:[] };
+
 async function loadDB(){
-  if(!supabaseClient) return;
+  if(!supabaseClient){ statusText.textContent="🔴 Belum terhubung - Supabase gagal load"; return false; }
+  statusText.textContent="🟡 Menghubungkan...";
   try{
-    let g = await supabaseClient.from('obat_gejala').select('gejala'); DB.gejala=[...new Set((g.data||[]).map(x=>x.gejala.toLowerCase()))];
-    let ra = await supabaseClient.from('racun_alias').select('*'); DB.racun_alias=ra.data||[];
-    let r = await supabaseClient.from('racun').select('*'); (r.data||[]).forEach(x=>DB.racun[x.id]=x);
-    let oa = await supabaseClient.from('obat_alias').select('*'); DB.obat_alias=oa.data||[];
-    let pk = await supabaseClient.from('pantangan_kode').select('*'); DB.pantangan_kode=pk.data||[];
-    let pv = await supabaseClient.from('pola_variasi').select('*'); DB.pola=pv.data||[];
-    let rec = await supabaseClient.from('rekomendasi').select('*'); DB.rekomendasi=rec.data||[];
-    let km = await supabaseClient.from('kamus_medis').select('*'); DB.kamus=km.data||[];
-    let gy = await supabaseClient.from('gaya_mona').select('*'); DB.gaya=gy.data||[];
-  }catch(e){ console.log("DB gagal load", e); }
+    let k = await supabaseClient.from('kata_lexicon').select('*');
+    let f = await supabaseClient.from('frasa_lexicon').select('*');
+    let m = await supabaseClient.from('modifiers').select('*');
+    DB.kata = k.data||[]; DB.frasa = f.data||[]; DB.modifiers = m.data||[];
+    if(DB.kata.length===0 && DB.frasa.length===0){ statusText.textContent="🔴 Terhubung tapi data 0 - cek RLS / tabel"; return false; }
+    statusText.textContent=`🟢 Terhubung - ${DB.kata.length} kata, ${DB.frasa.length} frasa, ${DB.modifiers.length} modifiers`;
+    return true;
+  }catch(e){ statusText.textContent="🔴 Belum terhubung - "+(e.message||"error"); return false; }
 }
 loadDB();
+document.getElementById('btnCek').addEventListener('click', async()=>{ let ok=await loadDB(); addBubble(ok?"✅ Udah nyambung, data ke-load.":"❌ Belum nyambung. Cek RLS.",'mona'); });
 
-function norm(s){return (s||'').toLowerCase().trim();}
-function pecahFrasa(txt){return norm(txt).split(/,| dan | tapi | terus | habis | kalau | karena | soalnya | yang | untuk /g).map(s=>s.trim()).filter(Boolean);}
-function cariDiList(list,text){return list.filter(k=>k && text.includes(k)).sort((a,b)=>b.length-a.length);}
-function gaya(jenis){ let arr=DB.gaya.filter(g=>g.jenis===jenis); if(!arr.length) return ''; return arr[Math.floor(Math.random()*arr.length)].teks; }
-function hidupkan(teksUtama, konteks){
-  let p = gaya('pembuka'), e = gaya('empati'), c = gaya('penutup');
-  if(!p && !e && !c) return teksUtama;
-  return `${p}${teksUtama} ${e} ${c}`.trim();
+const BUTUH = {
+  "BADAN": ["saran"],
+  "KERJA": ["saran","dukung","tenang","kerja"],
+  "MAKAN": ["tanya","kondisi"],
+  "CUACA": ["tenang","saran","emosi"],
+  "DARURAT_KERAS": ["bantuan","darurat","tenang"],
+  "DARURAT": ["bantuan","darurat","tenang"],
+  "RACUN": ["bantuan","darurat","tenang"],
+  "MINTA_DITEMENIN": ["mendengarkan","mengajak","peduli"],
+  "MINTA_DIDENGERIN": ["mendengarkan","mengajak","peduli"],
+  "MINTA_TOLONG": ["bantuan","kerja"],
+  "MINTA_SARAN_MAKAN": ["tanya","kondisi","saran"],
+  "MINTA_SARAN_PULANG": ["tenang","saran","emosi"],
+  "MINTA_SARAN_DARURAT": ["bantuan","darurat","tenang"],
+  "CURHAT": ["mendengarkan","mengajak","saran"],
+  "JALAN": ["ajak","dukung","saran"],
+  "TANYA_BIASA": ["mendengarkan","mengajak"],
+  "SOSIAL": ["mendengarkan","mengajak","peduli"]
+};
+
+function norm(s){ return (s||'').toLowerCase().trim(); }
+function bongkar(kata){
+  let ketemu = DB.kata.find(k=>k.kata.toLowerCase()===kata);
+  if(ketemu) return ketemu;
+  let akhiran = ["kan","nya","in","ku","mu","lah","pun","an","i"];
+  for(let ak of akhiran){
+    if(kata.endsWith(ak) && kata.length>ak.length+2){
+      let akar = kata.slice(0, -ak.length);
+      let c = DB.kata.find(k=>k.kata.toLowerCase()===akar);
+      if(c) return c;
+      for(let i=0;i<akar.length;i++){
+        if(akar[i]==="e"){
+          let coba = akar.slice(0,i)+"a"+akar.slice(i+1);
+          let c2 = DB.kata.find(k=>k.kata.toLowerCase()===coba);
+          if(c2) return c2;
+        }
+      }
+    }
+  }
+  let awalan = ["meng","meny","mem","men","me","di","ber","ter","ke","se","pe","per"];
+  for(let aw of awalan){
+    if(kata.startsWith(aw) && kata.length>aw.length+2){
+      let akar = kata.slice(aw.length);
+      let c = DB.kata.find(k=>k.kata.toLowerCase()===akar);
+      if(c) return c;
+    }
+  }
+  return null;
 }
-
+function cariSaran(niat, emosiNiat){
+  let butuh = BUTUH[niat] || ["saran"];
+  let kandidat = DB.kata.map(k=>{
+    let bonus = 0;
+    if(butuh.includes(k.fungsi)) bonus += 3;
+    if(k.emosi === emosiNiat) bonus += 2;
+    return {...k, scoreAkhir: (k.score||0) + bonus, bonus};
+  }).filter(k=>k.bonus>0).sort((a,b)=>b.scoreAkhir-a.scoreAkhir).slice(0,5);
+  let kombinasi = [];
+  for(let i=1;i<=5;i++){
+    let ambil = kandidat.slice(0,i);
+    let total = ambil.reduce((s,x)=>s+x.scoreAkhir,0);
+    kombinasi.push({n:i, score:total, kata:ambil});
+  }
+  kombinasi.sort((a,b)=>b.score-a.score);
+  return kombinasi[0] || {n:0, score:0, kata:[]};
+}
+async function jawabMona(raw){
+  if(DB.kata.length===0 && DB.frasa.length===0){
+    return "🔴 Database belum nyambung, coba pencet Cek Ulang di atas dulu ya.";
+  }
+  let text = norm(raw);
+  let textAsli = raw;
+  let frasaKetemu = [];
+  let sisa = " "+text+" ";
+  let frasaUrut = [...DB.frasa].sort((a,b)=>b.frasa.length-a.frasa.length);
+  for(let f of frasaUrut){
+    let fr = f.frasa.toLowerCase();
+    if(text.includes(fr)){
+      frasaKetemu.push(f);
+      sisa = sisa.replaceAll(fr, " ");
+    }
+  }
+  let tokens = sisa.replace(/[,.\?!]/g," ").split(/\s+/).filter(Boolean);
+  let kataKetemu = [];
+  for(let t of tokens){
+    let k = bongkar(t);
+    if(k) kataKetemu.push(k);
+  }
+  let delta = 0;
+  for(let m of DB.modifiers){
+    let mk = (m.kata||"").toLowerCase();
+    if(mk && text.includes(mk)){
+      let efek = (m.efek||"").toString();
+      if(efek.includes("+2")) delta+=2;
+      else if(efek.includes("+1")) delta+=1;
+      else if(efek.includes("-1")) delta-=1;
+    }
+  }
+  let scoreFrasa = frasaKetemu.reduce((s,f)=>s+(f.score||0),0);
+  let scoreKata = kataKetemu.reduce((s,k)=>s+(k.score||0),0);
+  let adaTanya = textAsli.includes("?") || ["enaknya","gimana","harus gimana","apa","dong"].some(w=>text.includes(w));
+  let kandidat = [
+    {nama:"1_frasa", score:scoreFrasa},
+    {nama:"2_kata", score:scoreKata},
+    {nama:"3_frasa+modifier", score:scoreFrasa+delta},
+    {nama:"4_frasa+kata", score:scoreFrasa+scoreKata},
+    {nama:"5_frasa+kata+modifier+bonus", score:scoreFrasa+scoreKata+delta+3}
+  ];
+  kandidat.sort((a,b)=>b.score-a.score);
+  let niat = "TIDAK_DITEMUKAN", tujuan = "-", emosiNiat = "-";
+  if(frasaKetemu.length){
+    let fTop = [...frasaKetemu].sort((a,b)=>(b.score||0)-(a.score||0))[0];
+    niat = fTop.keterangan || fTop.tujuan || "TIDAK_DITEMUKAN";
+    tujuan = fTop.tujuan || "-";
+    for(let w of fTop.frasa.toLowerCase().split(" ")){
+      let kk = DB.kata.find(k=>k.kata.toLowerCase()===w);
+      if(kk){ emosiNiat = kk.emosi; break; }
+    }
+    if(niat==="DARURAT_KERAS" || niat==="RACUN") emosiNiat="darurat";
+    if(niat==="MINTA_DITEMENIN" || niat==="MINTA_DIDENGERIN") emosiNiat="peduli";
+    if(niat==="KERJA") emosiNiat="cemas";
+    if(niat==="MAKAN" || niat==="MINTA_SARAN_MAKAN") emosiNiat="netral";
+    if(niat==="CUACA") emosiNiat="netral";
+  } else if(kataKetemu.length){
+    let kTop = [...kataKetemu].sort((a,b)=>(b.score||0)-(a.score||0))[0];
+    niat = kTop.fungsi || "TIDAK_DITEMUKAN";
+    tujuan = kTop.jenis || "-";
+    emosiNiat = kTop.emosi;
+  }
+  if(niat==="TIDAK_DITEMUKAN"){
+    return "Maaf, kata itu belum ada di database aku. Coba pakai kata sehari-hari biar aku ngerti.";
+  }
+  let saranMenang = cariSaran(niat, emosiNiat);
+  let kataSaran = saranMenang.kata.map(k=>k.kata);
+  if(niat==="DARURAT_KERAS" || niat==="DARURAT" || niat==="RACUN"){
+    return `Duduk dulu, jangan panik, panggil ambulans sekarang. Jangan dipaksain jalan sendiri.`;
+  }
+  if(niat==="MINTA_SARAN_MAKAN" || niat==="MAKAN"){
+    return `Cari makanan yang ringan dulu agar perut kamu gak kaget dan kamu juga gak selalu terganggu dengan rasa lapar yang menyiksa.`;
+  }
+  if(niat==="BADAN" && emosiNiat==="capek"){
+    return `Istirahat dulu aja, rebahan bentar, jangan dipaksain lagi. Badan kamu udah teriak minta istirahat, kalau dipaksain nanti malah makin drop.`;
+  }
+  if(niat==="KERJA"){
+    return `Jangan diliat semua langsung, itu yang bikin pusing. Pilah dulu yang paling penting dan paling mepet, kerjain satu-satu. Yang ringan-ringan taro belakangan aja.`;
+  }
+  if(niat==="CUACA" || niat==="MINTA_SARAN_PULANG"){
+    return `Jangan buru-buru pulang dulu. Jalanan licin, visibilitas jelek, bahaya. Tunggu reda bentar di kantor, bikin teh anget, nanti kalau udah reda baru pulang pelan-pelan.`;
+  }
+  if(niat==="MINTA_DITEMENIN" || niat==="MINTA_DIDENGERIN" || niat==="CURHAT"){
+    return `Sini, aku di sini. Cerita aja pelan-pelan, gak usah rapi, aku dengerin sampai lega.`;
+  }
+  if(niat==="MINTA_TOLONG"){
+    let detail = textAsli.replace(/selamat pagi|selamat siang|tolong|ingatkan|ya/gi,"").trim();
+    return `Siap, aku catat ${detail}. Aku ingatkan 15 menit sebelumnya.`;
+  }
+  if(niat==="JALAN"){
+    return `Jalan 15 menit aja muter komplek, sambil dengerin lagu, biar seger.`;
+  }
+  if(kataSaran.length){
+    return kataSaran.join(", ") + ".";
+  }
+  return "Aku di sini, cerita aja lagi, aku dengerin.";
+}
 const chatEl=document.getElementById('chat');
 const inputEl=document.getElementById('input');
 const btnEl=document.getElementById('btnKirim');
 function addBubble(t,who='mona',html=false){const d=document.createElement('div');d.className='bubble '+who;if(html)d.innerHTML=t;else d.textContent=t;chatEl.appendChild(d);window.scrollTo(0,document.body.scrollHeight);return d;}
-
-async function jawabMona(raw){
-  let text=norm(raw), frasa=pecahFrasa(raw);
-  DB.kamus.forEach(k=>{ if(text.includes(k.istilah_medis.toLowerCase())) text=text.replaceAll(k.istilah_medis.toLowerCase(), k.istilah_awam.toLowerCase()); });
-  let aliasUrut=[...DB.racun_alias].sort((a,b)=>b.alias.length-a.alias.length);
-  for(let a of aliasUrut){ if(text.includes(a.alias.toLowerCase())){
-    let rc=DB.racun[a.racun_id];
-    let isi=`<b>${rc.nama}</b> - bahaya ${rc.tingkat_bahaya}/5<br>Gejala: ${rc.gejala_awal}<div class="card danger">${rc.pertolongan_pertama}<br><br>JANGAN: ${rc.jangan_dilakukan}<br><br>Ke IGD: ${rc.kapan_igd}</div>`;
-    return hidupkan(isi,'darurat');
-  }}
-  let obatKetemu=[...DB.obat_alias].sort((a,b)=>b.alias.length-a.alias.length).find(a=>text.includes(a.alias.toLowerCase()));
-  if(obatKetemu && (text.includes('itu apa')||frasa.length<=2)){
-    let id=obatKetemu.obat_id;
-    let kand={data:[]}; try{ kand=await supabaseClient.from('obat_kandungan').select('*').eq('obat_id',id);}catch(e){}
-    let pk={data:[]}; try{ pk=await supabaseClient.from('obat_pantangan_kode').select('kode').eq('obat_id',id);}catch(e){}
-    let codes=(pk.data||[]).map(x=>x.kode); let pant=DB.pantangan_kode.filter(p=>codes.includes(p.kode));
-    let isi=`<b>${obatKetemu.alias}</b><br>Kandungan: ${(kand.data||[]).map(k=>k.kandungan+(k.jumlah?' '+k.jumlah:'')).join(', ')}<div class="card">Pantangan:<br>${pant.map(p=>`• ${p.pesan_mona} (${p.tingkat})`).join('<br>')}</div>`;
-    return hidupkan(isi,'sakit');
-  }
-  let gejalaKetemu=cariDiList(DB.gejala,text);
-  if(gejalaKetemu.length){
-    let gj={data:[]}; try{ gj=await supabaseClient.from('obat_gejala').select('*').ilike('gejala','%'+gejalaKetemu[0]+'%').limit(10);}catch(e){}
-    let out='';
-    for(let g of (gj.data||[]).slice(0,3)){
-      let kand={data:[]}; try{ kand=await supabaseClient.from('obat_kandungan').select('*').eq('obat_id',g.obat_id);}catch(e){}
-      let alias=DB.obat_alias.find(a=>a.obat_id===g.obat_id);
-      out+=`<div class="card"><b>${alias?alias.alias:('Obat '+g.obat_id)}</b><br>Kandungan: ${(kand.data||[]).map(k=>k.kandungan).join(', ')}</div>`;
-    }
-    if(out) return hidupkan(`Kamu ${gejalaKetemu.join(' + ')} ya.<br>${out}`, 'sakit');
-  }
-  let kegList=[...new Set(DB.rekomendasi.map(r=>r.kegiatan.toLowerCase()))];
-  let kegKetemu=cariDiList(kegList,text)[0];
-  if(kegKetemu){
-    let rec=DB.rekomendasi.filter(r=>r.kegiatan.toLowerCase()===kegKetemu);
-    if(rec.length) return hidupkan(`${rec[0].kegiatan} ${rec[0].waktu||''} - ${rec[0].tempat}. ${rec[0].alasan}.`, 'ngobrol');
-  }
-  let maksudList=DB.pola.map(p=>p.maksud.toLowerCase());
-  let maksudKetemu=cariDiList(maksudList,text)[0];
-  if(maksudKetemu){
-    let p=DB.pola.find(x=>x.maksud.toLowerCase()===maksudKetemu);
-    let arr=[p.variasi_1,p.variasi_2,p.variasi_3,p.variasi_4].filter(Boolean);
-    return hidupkan(arr[Math.floor(Math.random()*arr.length)], 'ngobrol');
-  }
-  return hidupkan(`Aku dengerin. Ceritain lagi: gejalanya apa, sejak kapan, dan kondisi kamu gimana?`, 'ngobrol');
-}
-
 async function send(){
   let v=inputEl.value.trim(); if(!v) return;
   addBubble(v,'me'); inputEl.value=''; inputEl.focus();
   let t=addBubble('Mona lagi mikir...','mona');
   try{ let j=await jawabMona(v); t.remove(); addBubble(j,'mona',true); }
-  catch(e){ t.remove(); addBubble('Duh error dikit, coba kirim lagi ya.', 'mona'); console.log(e); }
+  catch(e){ t.remove(); addBubble('Duh error dikit, coba kirim lagi ya.','mona'); }
 }
-
-// INI PERBAIKANNYA - tombol diikat langsung, bukan onclick di HTML
 btnEl.addEventListener('click', send);
 btnEl.addEventListener('touchstart', function(e){ e.preventDefault(); send(); }, {passive:false});
 inputEl.addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); send(); } });
-window.send = send;
-addBubble(`Halo! Aku Mona.`, 'mona', true);
+addBubble(`Halo! Aku Mona. Cek status di atas ya, kalau 🟢 berarti udah nyambung ke database kamu.`, 'mona', true);
 </script>
 </body>
 </html>

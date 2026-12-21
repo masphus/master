@@ -40,7 +40,8 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
 #panelAman{margin-top:10px}
 .aman{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .aman button{padding:11px 14px;font-size:13px;border:1px solid var(--line);background:var(--card2);color:var(--mut)}
-.aman button.on{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;border-color:var(--gold)}
+.aman button.on{background:linear-gradient(135deg,#4ade80,#166534);color:#fff;border-color:#4ade80}
+.aman button.off{background:linear-gradient(135deg,#f87171,#991b1b);color:#fff;border-color:#f87171}
 @media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;border-right:0}#main{width:100%}}
 </style>
 </head>
@@ -52,9 +53,10 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
     <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA (5 ISI)</button>
   </div>
   <div class="top-row">
-    <button class="btn-copyall" style="flex:1" onclick="aturSemua(true)">🟢 ON SEMUA (RLS + ANON BACA + POLICY)</button>
-    <button class="btn-copyall" style="flex:1" onclick="aturSemua(false)">⚪ OFF SEMUA</button>
+    <button class="btn-copyall" style="flex:1" onclick="aturSemua(true)">🟢 ON SEMUA</button>
+    <button class="btn-copyall" style="flex:1" onclick="aturSemua(false)">🔴 OFF SEMUA</button>
     <button class="btn-copyall" onclick="cekFungsi()">🔎 FUNGSI</button>
+    <button class="btn-copyall" onclick="salinSQL(this)">📋 SQL IZIN</button>
   </div>
   <div id="panelAman"></div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
@@ -70,8 +72,6 @@ const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json
 const BATAS=10000;
 const PER_HALAMAN=1000;
 let STRUKTUR={}, DB={}, AKTIF=null;
-// Fungsi keamanan hasil nanya ke database, bukan karangan.
-// Diisi otomatis waktu RUN / CEK FUNGSI.
 let FUNGSI=[], PETA={status:null,rls:null,anon:null,policy:null};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 
@@ -84,8 +84,8 @@ async function rpc(fn,isi){
   return d;
 }
 
-// Sama kayak daftar_tabel buat tabel dan kolom:
-// ini nanya fungsi apa saja yang ada di database.
+// Nanya ke database fungsi apa saja yang ada,
+// sama kayak daftar_tabel nanya tabel dan kolom apa saja yang ada.
 async function bacaFungsi(){
   const r=await fetch(URL_DB+'/rest/v1/',{headers:H});
   const spec=await r.json().catch(()=>null);
@@ -123,17 +123,31 @@ async function cekFungsi(){
   }
   const terpakai=new Set(Object.values(PETA).filter(Boolean).map(f=>f.nama));
   wadah.innerHTML=
-    '<small>🔎 '+FUNGSI.length+' fungsi ketemu, yang emas yang dipakai menu keamanan:</small>'+
+    '<small>🔎 '+FUNGSI.length+' fungsi ketemu, yang hijau yang dipakai tiga saklar:</small>'+
     '<div class="aman">'+
-    FUNGSI.map(f=>`<button class="${terpakai.has(f.nama)?'on':''}">${
+    FUNGSI.map(f=>`<button class="${terpakai.has(f.nama)?'on':'off'}">${
       esc(f.nama)}(${esc(f.param.join(', '))})</button>`).join('')+
     '</div>'+
-    (terpakai.size?'':'<p class="err">Tidak ada fungsi on/off RLS, anon, atau policy di database. '+
-      'Menunya tidak akan jalan sebelum fungsinya dibuat sekali di Supabase.</p>');
+    (terpakai.size?'':'<p class="err">Tidak ada fungsi on/off RLS, anon, atau policy di database.</p>');
 }
 window.cekFungsi=cekFungsi;
 
-// Isi parameter ngikutin nama parameter aslinya di database.
+// SQL izin eksekusi buat anon, nama fungsinya dari database sendiri.
+function sqlGrant(){
+  const tipeSQL=t=>({string:'text',boolean:'boolean',
+    integer:'integer',number:'numeric'}[t]||'text');
+  return Object.values(PETA).filter(Boolean).map(f=>
+    'grant execute on function public.'+f.nama+'('+
+    f.param.map(p=>tipeSQL(f.tipe[p])).join(', ')+') to anon;'
+  ).join('\n')+'\nnotify pgrst, \'reload schema\';';
+}
+
+async function salinSQL(btn){
+  if(!FUNGSI.length) await bacaFungsi();
+  salin(sqlGrant(),btn,'SQL kesalin');
+}
+window.salinSQL=salinSQL;
+
 function isiParam(f,t,nyala,perintah){
   const isi={};
   for(const p of f.param){
@@ -239,6 +253,7 @@ async function hapusTabel(t){
   renderSidebar();
 }
 
+// Tiga saklar sekaligus buat semua tabel.
 async function aturSemua(nyala){
   const daftar=Object.keys(STRUKTUR);
   if(!daftar.length) return alert('RUN dulu');
@@ -246,7 +261,7 @@ async function aturSemua(nyala){
   let gagal=[];
   for(const t of daftar){
     document.getElementById('status').textContent=
-      (nyala?'🟢 ON: ':'⚪ OFF: ')+t+'...';
+      (nyala?'🟢 ON: ':'🔴 OFF: ')+t+'...';
     try{
       if(nyala){
         await panggilAman('rls',t,true);
@@ -260,13 +275,15 @@ async function aturSemua(nyala){
     }catch(e){ gagal.push(t+': '+e.message); }
   }
   document.getElementById('status').textContent=
-    (nyala?'🟢 ON':'⚪ OFF')+' semua selesai'+
+    (nyala?'🟢 ON':'🔴 OFF')+' semua selesai'+
     (gagal.length?' | gagal: '+gagal.join(', '):'');
   if(AKTIF) renderKeamanan(AKTIF);
 }
 window.aturSemua=aturSemua;
 
-// Menu keamanan nempel di atas, isinya mengikuti tabel yang diklik.
+// Tiga saklar nempel di atas, mengikuti tabel yang diklik.
+// RLS sendiri, ANON sendiri, GRANT sendiri.
+// Satu tombol dua fungsi: hijau ON, merah OFF, klik buat bolak-balik.
 async function renderKeamanan(t){
   const wadah=document.getElementById('panelAman');
   if(!wadah) return;
@@ -291,25 +308,19 @@ async function renderKeamanan(t){
     return undefined;
   };
   const rls=ambil('rls','rls_nyala','row_security','relrowsecurity');
-  const sel=ambil('anon_select','select','anon_baca','baca');
-  const ins=ambil('anon_insert','insert');
-  const upd=ambil('anon_update','update');
-  const del=ambil('anon_delete','delete');
+  const grant=ambil('anon_select','grant','select','anon_baca','baca');
   const pol=ambil('policy','policies','daftar_policy')||[];
-  const adaPolicyBaca=Array.isArray(pol)
-    ? pol.some(p=>String(p.nama||p.policyname||p).includes('anon baca'))
+  const anon=Array.isArray(pol)
+    ? pol.some(p=>String(p.nama||p.policyname||p).includes('anon'))
     : !!pol;
-  const tombol=(label,on,fn)=>
-    `<button class="${on?'on':''}" onclick="${fn}">${on?'🟢':'⚪'} ${label}</button>`;
+  const saklar=(label,on,fn)=>
+    `<button class="${on?'on':'off'}" onclick="${fn}">${on?'🟢':'🔴'} ${label} ${on?'ON':'OFF'}</button>`;
   wadah.innerHTML=
     '<small>🔐 Nempel di: <b>'+esc(t)+'</b></small>'+
     '<div class="aman">'+
-    tombol('RLS',rls,`toggleAman('${t}','rls',${!rls})`)+
-    tombol('Anon SELECT',sel,`toggleAman('${t}','select',${!sel})`)+
-    tombol('Anon INSERT',ins,`toggleAman('${t}','insert',${!ins})`)+
-    tombol('Anon UPDATE',upd,`toggleAman('${t}','update',${!upd})`)+
-    tombol('Anon DELETE',del,`toggleAman('${t}','delete',${!del})`)+
-    tombol('Policy anon baca',adaPolicyBaca,`toggleAman('${t}','policy',${!adaPolicyBaca})`)+
+    saklar('RLS',rls,`toggleAman('${t}','rls',${!rls})`)+
+    saklar('ANON',anon,`toggleAman('${t}','policy',${!anon})`)+
+    saklar('GRANT',grant,`toggleAman('${t}','select',${!grant})`)+
     '</div>'+
     (Array.isArray(pol)&&pol.length
       ? pol.map(p=>`<span class="badge">${esc(p.nama||p.policyname||p)} · ${
@@ -421,11 +432,4 @@ document.getElementById('cari').addEventListener('input',e=>{
 </body>
 </html>
 
-Yang diperbaiki persis di penyakitnya:
-
-- Waktu RUN, script nanya daftar fungsi ke database, lalu di status atas ditulis fungsi keamanan yang ketemu, contohnya `fungsi aman: rls=..., anon=..., policy=...`
-- Tombol RLS, anon, policy manggil nama fungsi hasil jawaban database itu, parameternya diisi ngikutin nama parameter aslinya
-- Kalau ternyata di database memang gak ada fungsi on/off-nya, script sekarang bilang terus terang di layar, bukan 404 diam-diam, dan tombol 🔎 FUNGSI nunjukin semua fungsi yang ada biar kelihatan sendiri
-- Error sekarang ditampilkan utuh sama pesan dari Supabase, gak dipotong jadi "HTTP 404" doang
-
-RUN dulu, baris status paling atas bunyinya apa sesudah `fungsi aman:`?
+RUN, klik satu tabel, tiga saklarnya muncul hijau merah gak?

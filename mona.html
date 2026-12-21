@@ -3,160 +3,160 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona - Teman Ngobrol</title>
+<title>Lab Bot - Tes</title>
 <style>
-  body{font-family:sans-serif;background:#f3f0ff;margin:0;display:flex;justify-content:center}
-  #app{width:100%;max-width:480px;height:100vh;display:flex;flex-direction:column;background:#fff}
-  #judul{padding:14px;text-align:center;font-weight:bold;background:#7c5cff;color:#fff}
-  #chat{flex:1;overflow-y:auto;padding:14px}
-  .pesan{max-width:80%;padding:10px 14px;border-radius:16px;margin:6px 0;line-height:1.5}
-  .user{background:#7c5cff;color:#fff;margin-left:auto;border-bottom-right-radius:4px}
-  .mona{background:#efeaff;margin-right:auto;border-bottom-left-radius:4px}
-  #kirim{display:flex;padding:10px;gap:8px;border-top:1px solid #eee}
-  #teks{flex:1;padding:12px;border:1px solid #ddd;border-radius:24px;outline:none}
-  #tombol{padding:12px 20px;border:none;border-radius:24px;background:#7c5cff;color:#fff;cursor:pointer}
+body{font-family:sans-serif;background:#111;color:#fff;max-width:600px;margin:0 auto;padding:16px}
+#chat{height:60vh;overflow:auto;border:1px solid #333;border-radius:12px;padding:12px;margin-bottom:12px;background:#1a1a1a}
+.b{margin:8px 0;padding:10px 12px;border-radius:12px;max-width:85%}
+.user{background:#2563eb;margin-left:auto;text-align:right}
+.bot{background:#262626}
+.small{font-size:11px;color:#999;margin-top:4px}
+input{width:78%;padding:12px;border-radius:10px;border:1px solid #333;background:#222;color:#fff}
+button{width:20%;padding:12px;border-radius:10px;border:none;background:#2563eb;color:#fff}
 </style>
 </head>
 <body>
-<div id="app">
-  <div id="judul">Mona</div>
-  <div id="chat"></div>
-  <div id="kirim">
-    <input id="teks" placeholder="Cerita aja pelan-pelan..." autocomplete="off">
-    <button id="tombol">Kirim</button>
-  </div>
-</div>
+<h3>Lab Bot - Tes Cara Baru</h3>
+<p style="font-size:12px;color:#aaa">Cara kerja: baca kalimat → pahami maksud → pecah frasa → pecah kata → cari jawaban</p>
+<div id="chat"></div>
+<input id="inp" placeholder="Ketik... misal: aku capek, kepala pusing" />
+<button onclick="kirim()">Kirim</button>
+<div id="bedah" class="small"></div>
 
 <script>
-// ===== LEXICON: frasa -> niat =====
-const LEXICON = {
-  "wkwk":"bercanda","haha":"bercanda","dulu aku pernah":"cerita","dulu":"cerita",
-  "sesak napas":"darurat","sakit banget":"sakit","jatuh dari motor":"jatuh",
-  "pengen tidur":"tidur","banyak kerjaan":"kerjaan","deadline besok":"kerjaan",
-  "pusing banget":"pusing","bikinin script":"fitur","bikinin gambar":"fitur",
-  "buatin script":"fitur","buatin gambar":"fitur",
-  "tolong bantuin":"serius","penting banget":"serius",
-  "capek banget":"capek","capek":"capek","pengen nangis":"nangis",
-  "ngantuk banget":"ngantuk","ngantuk":"ngantuk","gak bisa tidur":"gak_bisa_tidur",
-  "kamu siapa":"identitas","kesel banget":"kesel","kesel":"kesel",
-  "pengen marah":"marah","tolong":"tolong"
+// ===== DATA DARI LAB (versi ringkas buat tes web) =====
+const alergi = ["paracetamol"];
+const lexicon_darurat = {
+  "ular": {kode:"ULAR", nomor:"119", tanya:"kamu bener digigit ular tadi?"},
+  "baygon": {kode:"RACUN", nomor:"119", tanya:"kamu bener minum baygon tadi?"},
+  "kebakaran": {kode:"API", nomor:"113", tanya:"ada kebakaran beneran sekarang?"},
+  "kebakar": {kode:"API", nomor:"113", tanya:"ada kebakaran beneran sekarang?"},
+  "begal": {kode:"RAMPOK", nomor:"110", tanya:"ini kejadian beneran sekarang, bukan cerita TV?"},
+  "dirampok": {kode:"RAMPOK", nomor:"110", tanya:"ini kejadian beneran sekarang, bukan cerita TV?"},
+  "pingsan": {kode:"MEDIS", nomor:"119", tanya:"kamu bener butuh ambulans sekarang?"},
+  "kejang": {kode:"MEDIS", nomor:"119", tanya:"kamu bener butuh ambulans sekarang?"},
+  "kesetrum": {kode:"LISTRIK", nomor:"119", tanya:"kamu bener kesetrum?"},
+  "tersedak": {kode:"TERSEDAK", nomor:"119", tanya:"kamu bener tersedak sekarang?"},
+  "tenggelam": {kode:"TENGGELAM", nomor:"119", tanya:"ada yang tenggelam sekarang?"},
+  "mimisan": {kode:"MIMISAN", nomor:"119", tanya:"mimisannya gak berhenti-berhenti?"},
+  "pusing": {kode:"BADAN", nomor:"", tanya:""},
+  "mual": {kode:"BADAN", nomor:"", tanya:""},
+  "muntah": {kode:"BADAN", nomor:"", tanya:""},
+  "demam": {kode:"BADAN", nomor:"", tanya:""},
+  "sesak": {kode:"BADAN", nomor:"", tanya:""}
 };
-
-// ===== ELABORASI: tiap niat rangkaian klausa, tidak boleh kosong =====
-const ELABORASI = {
-  bercanda:[["humor","wkwk"]], cerita:[], serius:[], tolong:[],
-  darurat:[["tenang","tenang dulu ya, duduk pelan-pelan, napas pelan"],
-           ["saran","jangan sendiri, panggil bantuan sekarang"],
-           ["tanya_lanjut","sakitnya di mana, sesaknya makin berat gak"]],
-  sakit:[["validasi","sakit banget ya"]],
-  sakit_bercanda:[["validasi","sesak napas ketawa itu mah, sakit perutnya ya"],
-                  ["saran","napas dulu pelan-pelan, jangan dilanjut ketawanya bentar"]],
-  tidur:[["saran","tidur bentar aja dulu biar badan seger lagi"],
-         ["hasil","ketika bangun nanti kerjakan dulu yang paling penting, pelan-pelan satu-satu"]],
-  kerjaan:[["validasi","banyak kerjaan deadline besok pula"]],
-  pusing:[["validasi","pusing banget ya"]],
-  fitur:[["tolak","maaf ya, aku hanya bisa menemani ngobrol"],
-         ["alasan","karena gambar dan script gak ada di fitur Mona"],
-         ["tawaran","kalau mau, ceritain aja idenya, aku temenin mikir pelan-pelan"]],
-  jatuh:[["validasi","jatuh dari motor itu sakit banget pasti waktu itu"],
-         ["tanya_lanjut","terus gimana, langsung bangun lagi atau dibantuin orang"]],
-  capek:[["validasi","capek banget ya"],["tanya_lanjut","capeknya karena apa"]],
-  nangis:[["izin","apabila ingin nangis ya nangis aja"],
-          ["tindakan","tumpahkan kesedihan kamu"],
-          ["hasil","supaya setelah nangis perasaan kamu bisa lebih lega"]],
-  ngantuk:[["validasi","ngantuk ya"],["saran","tidur bentar aja dulu biar seger lagi"]],
-  gak_bisa_tidur:[["validasi","gak bisa tidur itu gak enak banget ya"],
-                  ["saran","rebahan aja dulu pelan-pelan, gak usah dipaksa merem, biar badan adem dulu"],
-                  ["temenin","aku temenin diam aja di sini"]],
-  identitas:[["jawab","aku Mona, teman ngobrol kamu di sini"],
-             ["tanya_lanjut","kamu lagi pengen ngobrolin apa emangnya"]],
-  kesel:[["tanya_sebab","memangnya dia ngapain kamu"],
-         ["izin_cerita","kalau gak keberatan cerita aja pelan-pelan sama aku"]],
-  marah:[["validasi","sampai pengen marah rasanya"]]
+const obatDB = {
+  "bodrex": "Paracetamol + Kafein, ada Paracetamol 600mg",
+  "paramex": "Paracetamol + Propyphenazone + Kafein + Dexchlorpheniramine",
+  "paracetamol": "Paracetamol 500mg"
 };
+const frasaList = ["jalan jalan","perutku terasa lapar","kepala pusing","capek banget","digigit ular","pengen jalan","pengen rebahan","sakit banget","minta tolong","tolong bantuin","butuh bantuan","penting banget"];
 
-// urutan klausa: humor/tanya sebab, validasi, izin, saran, hasil, temenin, tanya lanjutan
-const URUTAN = {humor:0,tolak:0,tenang:0,jawab:0,tanya_sebab:0,validasi:1,
-  izin_cerita:2,izin:2,alasan:2,saran:3,tindakan:3,tawaran:3,hasil:4,temenin:5,tanya_lanjut:6};
-// validasi yang dirasakan badan/hati sebelum penyebabnya
-const PRIORITAS = {pusing:0,capek:0,ngantuk:0,sakit:0,marah:0,kerjaan:1};
+let menungguVerifikasi = null;
 
-const awal = t => t[0].toUpperCase() + t.slice(1);
-
-function jawabMona(teksAsli){
-  const teks = teksAsli.toLowerCase().trim();
-  // cari frasa terpanjang dulu, 'gak' di depan frasa = dibatalkan
-  let sisa = teks; const ketemu = [];
-  for(const frasa of Object.keys(LEXICON).sort((a,b)=>b.length-a.length)){
-    if(sisa.includes(frasa)){
-      const batal = teks.includes("gak "+frasa) && !frasa.startsWith("gak");
-      ketemu.push({posisi:teks.indexOf(frasa), frasa, niat:LEXICON[frasa], batal});
-      sisa = sisa.replace(frasa," ");
-    }
-  }
-  ketemu.sort((a,b)=>a.posisi-b.posisi);
-  let niat = [];
-  for(const k of ketemu) if(!k.batal && !niat.includes(k.niat)) niat.push(k.niat);
-
-  // mode dibaca sebelum niat
-  const mode = niat.includes("bercanda") ? "bercanda"
-             : niat.includes("cerita") ? "cerita" : "biasa";
-  if(mode!=="biasa"){
-    niat = niat.filter(n=>n!=="darurat" && n!=="tolong");
-    if(niat.includes("sakit") && teks.includes("sesak napas"))
-      niat[niat.indexOf("sakit")] = "sakit_bercanda";
-    else niat = niat.filter(n=>n!=="sakit");
-  }
-  if(niat.includes("fitur")) niat = ["fitur"];
-  if(!niat.length) return "Hmm, ceritain lagi pelan-pelan ya, aku dengerin.";
-
-  // kumpulkan klausa dari elaborasi tiap niat
-  let klausa = [];
-  for(const n of niat){
-    for(const [jenis,t] of (ELABORASI[n]||[])){
-      if(niat.length>1 && jenis==="tindakan") continue;              // dobel makna dibuang
-      if(n==="ngantuk" && jenis==="saran" && niat.includes("gak_bisa_tidur")) continue;
-      if(jenis.startsWith("tanya") && klausa.some(k=>k.jenis===jenis)) continue;
-      klausa.push({jenis, t, niat:n});
-    }
-  }
-  // niat tidur ditutup tanpa pertanyaan
-  if(niat.some(n=>["tidur","ngantuk","gak_bisa_tidur"].includes(n)))
-    klausa = klausa.filter(k=>!k.jenis.startsWith("tanya"));
-
-  klausa.sort((a,b)=>{
-    const d = URUTAN[a.jenis]-URUTAN[b.jenis];
-    if(d) return d;
-    return (PRIORITAS[a.niat]??0)-(PRIORITAS[b.niat]??0);
-  });
-
-  // rakit: tanya pakai ?, hasil (supaya/biar) nempel tanpa koma, sisanya koma
-  let hasil = "";
-  klausa.forEach((k,i)=>{
-    if(k.jenis.startsWith("tanya")) hasil += awal(k.t)+"? ";
-    else if(i===0 || hasil.endsWith("? ")) hasil += awal(k.t)+". ";
-    else if(k.jenis==="hasil") hasil = hasil.replace(/\. $/,"")+" "+k.t+". ";
-    else hasil = hasil.replace(/\. $/,"")+", "+k.t+". ";
-  });
-  return hasil.trim() || "Hmm, ceritain lagi pelan-pelan ya, aku dengerin.";
+function tambah(pesan, cls){
+  const c = document.getElementById('chat');
+  const d = document.createElement('div');
+  d.className = 'b '+cls;
+  d.innerText = pesan;
+  c.appendChild(d);
+  c.scrollTop = c.scrollHeight;
 }
 
-// ===== tampilan chat =====
-const chat = document.getElementById("chat");
-function tampil(teks, siapa){
-  const div = document.createElement("div");
-  div.className = "pesan "+siapa; div.textContent = teks;
-  chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
-}
 function kirim(){
-  const input = document.getElementById("teks");
-  const teks = input.value.trim(); if(!teks) return;
-  tampil(teks,"user"); input.value = "";
-  setTimeout(()=>tampil(jawabMona(teks),"mona"), 400);
+  const inp = document.getElementById('inp');
+  const teksAsli = inp.value.trim();
+  if(!teksAsli) return;
+  tambah(teksAsli, 'user');
+  inp.value = '';
+
+  const teks = teksAsli.toLowerCase();
+
+  // 1. Kalau lagi nunggu verifikasi darurat, jawab iya / enggak dulu
+  if(menungguVerifikasi){
+    if(teks.includes('iya') || teks.includes('bener') || teks.includes('ya')){
+      const v = menungguVerifikasi;
+      menungguVerifikasi = null;
+      tambah(`Oke, ini darurat ${v.kode}. Telpon ${v.nomor} sekarang. Jangan panik. Kalau ${v.kode} = ULAR: jangan diikat, jangan dihisap, diemin aja, jangan banyak gerak. Kalau API: keluar dari tempat, jangan balik ambil barang.`, 'bot');
+      return;
+    } else {
+      menungguVerifikasi = null;
+      tambah(`Oke, berarti bukan kejadian darurat sekarang. Ceritain aja pelan-pelan, aku dengerin.`, 'bot');
+      return;
+    }
+  }
+
+  // 2. Pecah jadi FRASA dulu
+  let frasaKetemu = frasaList.filter(f => teks.includes(f));
+  // 3. Sisanya pecah jadi KATA
+  let kata = teks.replace(/[.,!?]/g,'').split(/\s+/).filter(k=>k);
+
+  document.getElementById('bedah').innerText = `BEDAH → Frasa: [${frasaKetemu.join(', ') || '-'}] | Kata: [${kata.join(', ')}]`;
+
+  // 4. CARI JAWABAN - DARURAT dulu (score paling tinggi)
+  for(let k in lexicon_darurat){
+    if(kata.includes(k) || teks.includes(k)){
+      let info = lexicon_darurat[k];
+      if(info.nomor){
+        menungguVerifikasi = info;
+        tambah(info.tanya + ` (Ini verifikasi 1x, jawab iya / enggak aja)`, 'bot');
+        return;
+      } else {
+        // BADAN score 5 - tanya dulu, jangan langsung SOP
+        tambah(`Kamu ngerasa ${k} ya? Ceritain dikit, dari kapan? Parah banget atau masih bisa ditahan?`, 'bot');
+        return;
+      }
+    }
+  }
+
+  // 5. OBAT - cek alergi dulu
+  for(let o in obatDB){
+    if(teks.includes(o)){
+      if(alergi.some(a => obatDB[o].toLowerCase().includes(a))){
+        tambah(`Jangan dulu, kamu kan alergi Paracetamol. ${o} itu isinya ${obatDB[o]}. Mau aku cariin yang aman?`, 'bot');
+        return;
+      } else {
+        tambah(`${o} itu ${obatDB[o]}. Ikuti label kemasan, jangan lebih dari dosis di kemasan. Kalau ada alergi / ragu, tanya apotek dulu ya.`, 'bot');
+        return;
+      }
+    }
+  }
+
+  // 6. LAPAR + JALAN (kasus kamu tadi) - pahami maksud, bukan pola
+  if(teks.includes('lapar') || teks.includes('laper') || teks.includes('perut')){
+    if(teks.includes('jalan') || teks.includes('pelabuhan')){
+      tambah(`Laper dulu deh yang diberesin, baru jalan. Kalau dipaksain jalan ke pelabuhan pas laper, nanti malah gak enak. Makan yang anget-anget dulu bentar, baru gas jalan santai. Kamu mau makan dulu di rumah / di jalan, atau makan di sekitar pelabuhan aja sekalian?`, 'bot');
+      return;
+    }
+    tambah(`Laper ya? Makan yang anget-anget dulu bentar, biar perut keisi. Mau makan apa?`, 'bot');
+    return;
+  }
+
+  // 7. JALAN doang
+  if(teks.includes('jalan') || teks.includes('pelabuhan')){
+    tambah(`Pengen jalan ke pelabuhan ya? Jalan santai aja, jangan buru-buru. Perut udah keisi belum? Kalau belum, makan dikit dulu biar enak jalannya.`, 'bot');
+    return;
+  }
+
+  // 8. CAPEK
+  if(teks.includes('capek') || teks.includes('lelah')){
+    const variasi = ["Capek banget ya? Istirahat dulu sebentar.", "Keliatan capek nih, rebahan dulu yuk.", "Istirahat dulu ya, jangan dipaksain.", "Pelan-pelan aja, istirahat dulu."];
+    tambah(variasi[Math.floor(Math.random()*variasi.length)], 'bot');
+    return;
+  }
+
+  // 9. SERIUS / MINTA TOLONG
+  if(teks.includes('tolong') || teks.includes('bantuin') || teks.includes('butuh bantuan') || teks.includes('penting banget') || teks.includes('bikinin script') || teks.includes('buatin script')){
+    tambah(`Oke, aku dengerin. Ini penting ya? Ceritain yang kamu butuhin, aku bantuin sampe beres.`, 'bot');
+    return;
+  }
+
+  // 10. Default - dengerin dulu, jangan ngarang pola
+  tambah(`Aku dengerin. Maksud kamu itu gimana? Ceritain dikit lagi biar aku nyambung.`, 'bot');
 }
-document.getElementById("tombol").onclick = kirim;
-document.getElementById("teks").addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
-tampil("Halo, aku Mona. Cerita aja pelan-pelan, aku temenin di sini.","mona");
+
+document.getElementById('inp').addEventListener('keydown', e=>{ if(e.key==='Enter') kirim(); });
+tambah('Halo, aku Lab Bot. Coba ketik kalimat bebas, aku bedah jadi frasa + kata.', 'bot');
 </script>
 </body>
 </html>

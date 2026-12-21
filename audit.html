@@ -54,6 +54,7 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
   <div class="top-row">
     <button class="btn-copyall" style="flex:1" onclick="aturSemua(true)">🟢 ON SEMUA (RLS + ANON BACA + POLICY)</button>
     <button class="btn-copyall" style="flex:1" onclick="aturSemua(false)">⚪ OFF SEMUA</button>
+    <button class="btn-copyall" onclick="cekFungsi()">🔎 FUNGSI</button>
   </div>
   <div id="panelAman"></div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
@@ -69,13 +70,89 @@ const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json
 const BATAS=10000;
 const PER_HALAMAN=1000;
 let STRUKTUR={}, DB={}, AKTIF=null;
+// Fungsi keamanan hasil nanya ke database, bukan karangan.
+// Diisi otomatis waktu RUN / CEK FUNGSI.
+let FUNGSI=[], PETA={status:null,rls:null,anon:null,policy:null};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 
 async function rpc(fn,isi){
   const r=await fetch(URL_DB+'/rest/v1/rpc/'+fn,
     {method:'POST',headers:H,body:JSON.stringify(isi)});
-  if(!r.ok) throw new Error('HTTP '+r.status);
-  return r.json().catch(()=>null);
+  const d=await r.json().catch(()=>null);
+  if(!r.ok) throw new Error('HTTP '+r.status+' '+
+    (d?((d.message||'')+' '+(d.hint||'')).trim():''));
+  return d;
+}
+
+// Sama kayak daftar_tabel buat tabel dan kolom:
+// ini nanya fungsi apa saja yang ada di database.
+async function bacaFungsi(){
+  const r=await fetch(URL_DB+'/rest/v1/',{headers:H});
+  const spec=await r.json().catch(()=>null);
+  if(!r.ok||!spec||!spec.paths) throw new Error('HTTP '+r.status);
+  FUNGSI=Object.keys(spec.paths)
+    .filter(p=>p.startsWith('/rpc/'))
+    .map(p=>{
+      const post=spec.paths[p].post||{};
+      const param=((post.parameters||[])[0]||{}).schema||{};
+      const props=param.properties||{};
+      return {nama:p.slice(5),
+        param:Object.keys(props),
+        tipe:Object.fromEntries(Object.entries(props)
+          .map(([k,v])=>[k,(v&&v.type)||'']))};
+    })
+    .sort((a,b)=>a.nama.localeCompare(b.nama));
+  const cari=(pola,kecuali)=>FUNGSI.find(f=>
+    pola.test(f.nama)&&!(kecuali&&kecuali.test(f.nama)))||null;
+  PETA={
+    status:cari(/status|keamanan|cek/i),
+    rls:cari(/rls/i,/status|cek/i),
+    anon:cari(/anon|grant/i,/status|cek/i),
+    policy:cari(/policy|polisi/i,/status|cek/i)
+  };
+  return FUNGSI;
+}
+
+async function cekFungsi(){
+  const wadah=document.getElementById('panelAman');
+  wadah.innerHTML='<small>🔎 Nanya daftar fungsi ke database... ⏳</small>';
+  try{ await bacaFungsi(); }
+  catch(e){
+    wadah.innerHTML='<p class="err">Daftar fungsi gak kebaca: '+esc(e.message)+'</p>';
+    return;
+  }
+  const terpakai=new Set(Object.values(PETA).filter(Boolean).map(f=>f.nama));
+  wadah.innerHTML=
+    '<small>🔎 '+FUNGSI.length+' fungsi ketemu, yang emas yang dipakai menu keamanan:</small>'+
+    '<div class="aman">'+
+    FUNGSI.map(f=>`<button class="${terpakai.has(f.nama)?'on':''}">${
+      esc(f.nama)}(${esc(f.param.join(', '))})</button>`).join('')+
+    '</div>'+
+    (terpakai.size?'':'<p class="err">Tidak ada fungsi on/off RLS, anon, atau policy di database. '+
+      'Menunya tidak akan jalan sebelum fungsinya dibuat sekali di Supabase.</p>');
+}
+window.cekFungsi=cekFungsi;
+
+// Isi parameter ngikutin nama parameter aslinya di database.
+function isiParam(f,t,nyala,perintah){
+  const isi={};
+  for(const p of f.param){
+    const n=p.toLowerCase();
+    if(/tabel|nama|name|table/.test(n)) isi[p]=t;
+    else if(/perintah|aksi|action|operasi|jenis|mode|command/.test(n))
+      isi[p]=perintah;
+    else if(f.tipe[p]==='boolean'||/nyala|aktif|enable|on|hidup|status/.test(n))
+      isi[p]=nyala;
+    else isi[p]=t;
+  }
+  return isi;
+}
+
+async function panggilAman(jenis,t,nyala,perintah){
+  if(!FUNGSI.length) await bacaFungsi();
+  const f=PETA[jenis];
+  if(!f) throw new Error('fungsi '+jenis+' tidak ada di database, klik 🔎 FUNGSI');
+  return rpc(f.nama,isiParam(f,t,nyala,perintah));
 }
 
 async function ambilSemua(t){
@@ -99,11 +176,12 @@ async function run(){
   document.getElementById('btn').disabled=true;
   STRUKTUR={}; DB={}; AKTIF=null;
   document.getElementById('panelAman').innerHTML='';
+  try{ await bacaFungsi(); }catch(e){ FUNGSI=[]; }
   const r=await fetch(URL_DB+'/rest/v1/rpc/daftar_tabel',{method:'POST',headers:H,body:'{}'});
   const peta=await r.json().catch(()=>null);
   if(!r.ok||!Array.isArray(peta)){
-    main.innerHTML='<p class="err">❌ Fungsi daftar_tabel belum kebaca (HTTP '+r.status+'). '+
-      'Jalankan SQL-nya dulu.</p><pre>'+esc(JSON.stringify(peta).slice(0,300))+'</pre>';
+    main.innerHTML='<p class="err">❌ Fungsi daftar_tabel belum kebaca (HTTP '+r.status+').</p><pre>'+
+      esc(JSON.stringify(peta).slice(0,300))+'</pre>';
     document.getElementById('btn').disabled=false; return;
   }
   for(const b of peta){
@@ -118,12 +196,17 @@ async function run(){
   const jmlTabel=Object.keys(STRUKTUR).length;
   const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
   const mentok=Object.keys(DB).filter(t=>DB[t].length>=BATAS);
+  const adaAman=Object.entries(PETA).filter(([,f])=>f)
+    .map(([k,f])=>k+'='+f.nama).join(', ');
   document.getElementById('status').textContent=
     `${jmlTabel} tabel, ${total} baris terbaca`+
+    (adaAman?' | fungsi aman: '+adaAman:' | fungsi aman: tidak ketemu')+
     (mentok.length?' | mentok '+BATAS+': '+mentok.join(', '):'')+
     (gagal.length?' | gagal isi: '+gagal.join(', '):'');
   renderSidebar();
   main.innerHTML=`<p class="ok">✅ ${jmlTabel} tabel ketemu dari peta database, ${total} baris. Klik nama tabelnya.</p>`+
+    (adaAman?`<p class="ok">🔐 Fungsi keamanan ketemu: ${esc(adaAman)}</p>`
+      :'<p class="err">🔐 Fungsi on/off RLS tidak ketemu di database. Klik 🔎 FUNGSI buat lihat daftarnya.</p>')+
     (mentok.length?`<p class="warn">⚠️ Tabel ini mentok di ${BATAS} baris, mungkin isinya lebih: ${esc(mentok.join(', '))}</p>`:'')+
     (gagal.length?`<p class="err">Struktur kebaca tapi isi gagal: ${esc(gagal.join(', '))}</p>`:'');
   document.getElementById('btn').disabled=false;
@@ -145,14 +228,8 @@ async function hapusTabel(t){
   const jml=(DB[t]||[]).length;
   if(!confirm(`Hapus tabel "${t}" (${jml} row) permanen?\n\nIni tidak bisa dibatalkan.`)) return;
   if(prompt(`Ketik nama tabelnya buat memastikan:\n${t}`)!==t) return alert('Batal, nama tidak sama.');
-  const r=await fetch(URL_DB+'/rest/v1/rpc/hapus_tabel',{
-    method:'POST', headers:H, body:JSON.stringify({nama:t})
-  });
-  if(!r.ok){
-    const e=await r.json().catch(()=>null);
-    return alert('Gagal hapus (HTTP '+r.status+')\n'+
-      (e&&e.message?e.message:'Fungsi hapus_tabel sudah dijalankan SQL-nya belum?'));
-  }
+  try{ await rpc('hapus_tabel',{nama:t}); }
+  catch(e){ return alert('Gagal hapus\n'+e.message); }
   delete STRUKTUR[t]; delete DB[t];
   if(AKTIF===t){
     AKTIF=null;
@@ -162,8 +239,6 @@ async function hapusTabel(t){
   renderSidebar();
 }
 
-// ON/OFF semua tabel. Yang mengatur fungsi RPC, bukan tabel,
-// jadi sesudah OFF semua pun tetap bisa ON lagi, dan sebaliknya.
 async function aturSemua(nyala){
   const daftar=Object.keys(STRUKTUR);
   if(!daftar.length) return alert('RUN dulu');
@@ -174,13 +249,13 @@ async function aturSemua(nyala){
       (nyala?'🟢 ON: ':'⚪ OFF: ')+t+'...';
     try{
       if(nyala){
-        await rpc('atur_rls',{nama:t,nyala:true});
-        await rpc('atur_policy_baca',{nama:t,nyala:true});
-        await rpc('atur_anon',{nama:t,perintah:'select',nyala:true});
+        await panggilAman('rls',t,true);
+        if(PETA.policy) await panggilAman('policy',t,true);
+        if(PETA.anon) await panggilAman('anon',t,true,'select');
       }else{
-        await rpc('atur_anon',{nama:t,perintah:'select',nyala:false});
-        await rpc('atur_policy_baca',{nama:t,nyala:false});
-        await rpc('atur_rls',{nama:t,nyala:false});
+        if(PETA.anon) await panggilAman('anon',t,false,'select');
+        if(PETA.policy) await panggilAman('policy',t,false);
+        await panggilAman('rls',t,false);
       }
     }catch(e){ gagal.push(t+': '+e.message); }
   }
@@ -196,36 +271,57 @@ async function renderKeamanan(t){
   const wadah=document.getElementById('panelAman');
   if(!wadah) return;
   wadah.innerHTML='<small>🔐 Nempel di: <b>'+esc(t)+'</b> ⏳</small>';
-  let s;
-  try{ s=await rpc('status_tabel',{nama:t}); }
-  catch(e){
-    wadah.innerHTML='<p class="err">Menu keamanan belum kebaca. SQL-nya sudah dijalankan belum?</p>';
+  if(!FUNGSI.length){ try{ await bacaFungsi(); }catch(e){} }
+  if(!PETA.status){
+    wadah.innerHTML='<small>🔐 Nempel di: <b>'+esc(t)+'</b></small>'+
+      '<p class="err">Fungsi status keamanan tidak ketemu di database. Klik 🔎 FUNGSI.</p>';
     return;
   }
-  if(AKTIF!==t) return; // sudah pindah klik, jangan timpa panel tabel lain
+  let s;
+  try{ s=await panggilAman('status',t); }
+  catch(e){
+    wadah.innerHTML='<p class="err">Status keamanan gagal dibaca: '+esc(e.message)+'</p>';
+    return;
+  }
+  if(AKTIF!==t) return;
+  if(Array.isArray(s)) s=s[0]||{};
+  s=s||{};
+  const ambil=(...kunci)=>{
+    for(const k of kunci) if(s[k]!==undefined) return s[k];
+    return undefined;
+  };
+  const rls=ambil('rls','rls_nyala','row_security','relrowsecurity');
+  const sel=ambil('anon_select','select','anon_baca','baca');
+  const ins=ambil('anon_insert','insert');
+  const upd=ambil('anon_update','update');
+  const del=ambil('anon_delete','delete');
+  const pol=ambil('policy','policies','daftar_policy')||[];
+  const adaPolicyBaca=Array.isArray(pol)
+    ? pol.some(p=>String(p.nama||p.policyname||p).includes('anon baca'))
+    : !!pol;
   const tombol=(label,on,fn)=>
     `<button class="${on?'on':''}" onclick="${fn}">${on?'🟢':'⚪'} ${label}</button>`;
-  const adaPolicyBaca=(s.policy||[]).some(p=>p.nama==='anon baca');
   wadah.innerHTML=
     '<small>🔐 Nempel di: <b>'+esc(t)+'</b></small>'+
     '<div class="aman">'+
-    tombol('RLS',s.rls,`toggleAman('${t}','rls',${!s.rls})`)+
-    tombol('Anon SELECT',s.anon_select,`toggleAman('${t}','select',${!s.anon_select})`)+
-    tombol('Anon INSERT',s.anon_insert,`toggleAman('${t}','insert',${!s.anon_insert})`)+
-    tombol('Anon UPDATE',s.anon_update,`toggleAman('${t}','update',${!s.anon_update})`)+
-    tombol('Anon DELETE',s.anon_delete,`toggleAman('${t}','delete',${!s.anon_delete})`)+
+    tombol('RLS',rls,`toggleAman('${t}','rls',${!rls})`)+
+    tombol('Anon SELECT',sel,`toggleAman('${t}','select',${!sel})`)+
+    tombol('Anon INSERT',ins,`toggleAman('${t}','insert',${!ins})`)+
+    tombol('Anon UPDATE',upd,`toggleAman('${t}','update',${!upd})`)+
+    tombol('Anon DELETE',del,`toggleAman('${t}','delete',${!del})`)+
     tombol('Policy anon baca',adaPolicyBaca,`toggleAman('${t}','policy',${!adaPolicyBaca})`)+
     '</div>'+
-    ((s.policy||[]).length
-      ? s.policy.map(p=>`<span class="badge">${esc(p.nama)} · ${esc(p.perintah)} · ${esc(p.peran)}</span>`).join('')
+    (Array.isArray(pol)&&pol.length
+      ? pol.map(p=>`<span class="badge">${esc(p.nama||p.policyname||p)} · ${
+          esc(p.perintah||p.cmd||'')} · ${esc(p.peran||p.roles||'')}</span>`).join('')
       : '');
 }
 
 async function toggleAman(t,jenis,nyala){
   try{
-    if(jenis==='rls') await rpc('atur_rls',{nama:t,nyala});
-    else if(jenis==='policy') await rpc('atur_policy_baca',{nama:t,nyala});
-    else await rpc('atur_anon',{nama:t,perintah:jenis,nyala});
+    if(jenis==='rls') await panggilAman('rls',t,nyala);
+    else if(jenis==='policy') await panggilAman('policy',t,nyala);
+    else await panggilAman('anon',t,nyala,jenis);
   }catch(e){ return alert('Gagal: '+e.message); }
   renderKeamanan(t);
 }
@@ -283,7 +379,7 @@ function audit(t){
 
 function pilihTabel(t){
   AKTIF=t; renderSidebar();
-  renderKeamanan(t); // panel atas otomatis berganti ke tabel ini
+  renderKeamanan(t);
   const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
   document.getElementById('main').innerHTML=`
     <button class="btn-copy" id="btnCopySatu">📋 COPY TABEL INI: ${esc(t)} (struktur + ${rows.length} row)</button>
@@ -324,3 +420,12 @@ document.getElementById('cari').addEventListener('input',e=>{
 </script>
 </body>
 </html>
+
+Yang diperbaiki persis di penyakitnya:
+
+- Waktu RUN, script nanya daftar fungsi ke database, lalu di status atas ditulis fungsi keamanan yang ketemu, contohnya `fungsi aman: rls=..., anon=..., policy=...`
+- Tombol RLS, anon, policy manggil nama fungsi hasil jawaban database itu, parameternya diisi ngikutin nama parameter aslinya
+- Kalau ternyata di database memang gak ada fungsi on/off-nya, script sekarang bilang terus terang di layar, bukan 404 diam-diam, dan tombol 🔎 FUNGSI nunjukin semua fungsi yang ada biar kelihatan sendiri
+- Error sekarang ditampilkan utuh sama pesan dari Supabase, gak dipotong jadi "HTTP 404" doang
+
+RUN dulu, baris status paling atas bunyinya apa sesudah `fungsi aman:`?

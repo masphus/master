@@ -37,7 +37,8 @@ th{position:sticky;top:0;background:var(--card2);color:var(--gold2);text-align:l
 th small{display:block;color:var(--mut);font-weight:400;font-size:11px}
 td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width:340px;white-space:pre-wrap;word-break:break-word}
 .btn-copy{width:100%;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;margin-bottom:12px}
-.aman{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+#panelAman{margin-top:10px}
+.aman{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .aman button{padding:11px 14px;font-size:13px;border:1px solid var(--line);background:var(--card2);color:var(--mut)}
 .aman button.on{background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;border-color:var(--gold)}
 @media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;border-right:0}#main{width:100%}}
@@ -54,6 +55,7 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
     <button class="btn-copyall" style="flex:1" onclick="aturSemua(true)">🟢 ON SEMUA (RLS + ANON BACA + POLICY)</button>
     <button class="btn-copyall" style="flex:1" onclick="aturSemua(false)">⚪ OFF SEMUA</button>
   </div>
+  <div id="panelAman"></div>
   <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
 </div>
 <div class="layout">
@@ -96,6 +98,7 @@ async function run(){
   main.innerHTML='<p>⏳ Membaca peta database...</p>';
   document.getElementById('btn').disabled=true;
   STRUKTUR={}; DB={}; AKTIF=null;
+  document.getElementById('panelAman').innerHTML='';
   const r=await fetch(URL_DB+'/rest/v1/rpc/daftar_tabel',{method:'POST',headers:H,body:'{}'});
   const peta=await r.json().catch(()=>null);
   if(!r.ok||!Array.isArray(peta)){
@@ -153,6 +156,7 @@ async function hapusTabel(t){
   delete STRUKTUR[t]; delete DB[t];
   if(AKTIF===t){
     AKTIF=null;
+    document.getElementById('panelAman').innerHTML='';
     document.getElementById('main').innerHTML=`<p class="ok">🗑 Tabel "${esc(t)}" sudah dihapus.</p>`;
   }
   renderSidebar();
@@ -160,8 +164,6 @@ async function hapusTabel(t){
 
 // ON/OFF semua tabel. Yang mengatur fungsi RPC, bukan tabel,
 // jadi sesudah OFF semua pun tetap bisa ON lagi, dan sebaliknya.
-// Urutan ON: RLS dulu, lalu policy, lalu grant anon baca.
-// Urutan OFF dibalik, biar tidak ada celah kebuka di tengah jalan.
 async function aturSemua(nyala){
   const daftar=Object.keys(STRUKTUR);
   if(!daftar.length) return alert('RUN dulu');
@@ -189,19 +191,23 @@ async function aturSemua(nyala){
 }
 window.aturSemua=aturSemua;
 
+// Menu keamanan nempel di atas, isinya mengikuti tabel yang diklik.
 async function renderKeamanan(t){
-  const wadah=document.getElementById('keamanan');
+  const wadah=document.getElementById('panelAman');
   if(!wadah) return;
+  wadah.innerHTML='<small>🔐 Nempel di: <b>'+esc(t)+'</b> ⏳</small>';
   let s;
   try{ s=await rpc('status_tabel',{nama:t}); }
   catch(e){
     wadah.innerHTML='<p class="err">Menu keamanan belum kebaca. SQL-nya sudah dijalankan belum?</p>';
     return;
   }
+  if(AKTIF!==t) return; // sudah pindah klik, jangan timpa panel tabel lain
   const tombol=(label,on,fn)=>
     `<button class="${on?'on':''}" onclick="${fn}">${on?'🟢':'⚪'} ${label}</button>`;
   const adaPolicyBaca=(s.policy||[]).some(p=>p.nama==='anon baca');
   wadah.innerHTML=
+    '<small>🔐 Nempel di: <b>'+esc(t)+'</b></small>'+
     '<div class="aman">'+
     tombol('RLS',s.rls,`toggleAman('${t}','rls',${!s.rls})`)+
     tombol('Anon SELECT',s.anon_select,`toggleAman('${t}','select',${!s.anon_select})`)+
@@ -212,7 +218,7 @@ async function renderKeamanan(t){
     '</div>'+
     ((s.policy||[]).length
       ? s.policy.map(p=>`<span class="badge">${esc(p.nama)} · ${esc(p.perintah)} · ${esc(p.peran)}</span>`).join('')
-      : '<p class="warn">Belum ada policy di tabel ini</p>');
+      : '');
 }
 
 async function toggleAman(t,jenis,nyala){
@@ -277,11 +283,11 @@ function audit(t){
 
 function pilihTabel(t){
   AKTIF=t; renderSidebar();
+  renderKeamanan(t); // panel atas otomatis berganti ke tabel ini
   const rows=DB[t]||[], koloms=STRUKTUR[t]||[];
   document.getElementById('main').innerHTML=`
     <button class="btn-copy" id="btnCopySatu">📋 COPY TABEL INI: ${esc(t)} (struktur + ${rows.length} row)</button>
     <div class="card"><h3>📦 ${esc(t)} <span class="ok">${rows.length} row · ${koloms.length} kolom</span></h3>${audit(t)}</div>
-    <div class="card"><h3>🔐 Keamanan: RLS · Anon · Policy</h3><div id="keamanan">⏳</div></div>
     <div class="card"><h3>🧱 Struktur</h3><div class="grid-wrap" style="max-height:none"><table>
       <thead><tr><th>Kolom</th><th>Tipe</th></tr></thead>
       <tbody>${koloms.map(k=>`<tr><td><b>${esc(k.kolom)}</b>${k.kolom==='id'?' 🔑':''}</td><td>${esc(k.tipe)}</td></tr>`).join('')}</tbody>
@@ -291,7 +297,6 @@ function pilihTabel(t){
       <tbody>${rows.map(r=>'<tr>'+koloms.map(k=>`<td>${esc(r[k.kolom])}</td>`).join('')+'</tr>').join('')||'<tr><td>(0 row)</td></tr>'}</tbody>
     </table></div></div>`;
   document.getElementById('btnCopySatu').onclick=e=>salin(teksTabel(t),e.target,'Kesalin: '+t);
-  renderKeamanan(t);
 }
 
 window.pilihTabel=pilihTabel;

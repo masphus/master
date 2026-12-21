@@ -28,7 +28,8 @@ body{margin:0;font-family:system-ui,sans-serif;background:#000;color:#fff8e1;dis
 const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 const H={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'};
-let DB={},SIAP=false,LOG=[];
+let DB={},SIAP=false,LOG=[],variasiDipakai=new Set(),PETA_KATA={};
+const PENANDA=['ya','yang','sih','dong','deh','kok','lah','kan','nih','tuh','aja','saja','siapa','sapa'];
 let ingat=JSON.parse(localStorage.getItem('mona')||'{}');
 ingat.user_id||='u'+Math.random().toString(36).slice(2,10);ingat.ngotot||=0;
 const simpan=()=>localStorage.setItem('mona',JSON.stringify(ingat));
@@ -69,16 +70,56 @@ async function bangun(){
   const r=await fetch(URL_DB+'/rest/v1/rpc/daftar_tabel',{method:'POST',headers:H,body:'{}'});
   const peta=await r.json().catch(()=>[]);
   for(const t of [...new Set((peta||[]).map(b=>b.tabel))])DB[t]=await ambilSemua(t);
+  for(const k of DB.kata_lexicon||[])PETA_KATA[(k.kata||'').toLowerCase()]=k;
   SIAP=true;
   console.log(Object.fromEntries(Object.entries(DB).map(([k,v])=>[k,v.length])));
 }
 
-// ---- dengar: frasa dulu, sisanya kata. Kata & frasa buat dengar DAN ngomong ----
+// ---- akar kata: bongkar imbuhan + bunyi berubah ----
+// temani=teman+i, temenin=temen+in, menemani=meN+teman+i
+function imbuhan(){
+  const awal=[],akhir=[];
+  for(const m of DB.modifiers||[]){
+    const e=String(m.efek||'');
+    if(e.startsWith('imbuhan_awal'))awal.push(m.kata.replace('-',''));
+    if(e.startsWith('imbuhan_akhir'))akhir.push(m.kata.replace('-',''));
+  }
+  // jaga-jaga kalau di modifiers belum ada
+  for(const a of ['meng','meny','men','me','di'])if(!awal.includes(a))awal.push(a);
+  for(const a of ['kan','nya','in','i'])if(!akhir.includes(a))akhir.push(a);
+  return {awal,akhir};
+}
+function calon(x){
+  const hasil=new Set([x]);
+  for(let i=0;i<x.length;i++)if(x[i]==='e')hasil.add(x.slice(0,i)+'a'+x.slice(i+1));
+  if(x.startsWith('men'))hasil.add('t'+x.slice(3));
+  if(x.startsWith('meny'))hasil.add('s'+x.slice(4));
+  if(x.startsWith('meng'))hasil.add(x.slice(4));
+  return hasil;
+}
+function akar(w){
+  const {awal,akhir}=imbuhan();
+  const antre=[w],terlihat=new Set();
+  while(antre.length){
+    const x=antre.shift();
+    if(terlihat.has(x))continue;
+    terlihat.add(x);
+    if(PETA_KATA[x])return x;
+    for(const c of calon(x)){if(PETA_KATA[c])return c;antre.push(c);}
+    for(const a of akhir)if(x.endsWith(a)&&x.length>a.length+2)antre.push(x.slice(0,-a.length));
+    for(const a of awal)if(x.startsWith(a)&&x.length>a.length+2)antre.push(x.slice(a.length));
+  }
+  return w;
+}
+
+// ---- dengar: frasa dulu, sisanya kata ----
 function dengar(bagian){
   let sisa=norm(bagian);
   const h={frasa:[],kata:[],score:0,tujuan:{},emosi:{},sifat:{},modifier:[],
-           kurang:/\b(gak|nggak|tidak|belum|ga)\s+(ada|punya)\b/.test(bagian),
-           waktu:(bagian.match(/\b(pagi|siang|sore|malam)\b/)||[])[1]||null};
+    kurang:/\b(gak|nggak|tidak|belum|ga)\s+(ada|punya)\b/.test(bagian)
+        || /\bsapa siapa\b/.test(bagian)
+        || /\bsiapa\b.*\b(mau|diajak|teman|temenin|ikut)\b/.test(bagian),
+    waktu:(bagian.match(/\b(pagi|siang|sore|malam)\b/)||[])[1]||null};
   const tambah=(o,k,v)=>{if(k)o[k]=(o[k]||0)+v;};
   for(const f of [...(DB.frasa_lexicon||[])].filter(f=>f.frasa)
       .sort((a,b)=>b.frasa.length-a.frasa.length)){
@@ -86,120 +127,105 @@ function dengar(bagian){
     if(sisa.includes(p)){h.frasa.push(f);h.score+=f.score||0;
       tambah(h.tujuan,f.tujuan,f.score||0);sisa=sisa.replace(p,' ');}
   }
-  const awal=[],akhir=[];
+  h.frasa.sort((a,b)=>norm(bagian).indexOf(norm(a.frasa).trim())
+                     -norm(bagian).indexOf(norm(b.frasa).trim()));
   for(const m of DB.modifiers||[]){
-    if(!m.kata)continue;
-    const e=String(m.efek||'');
-    if(e.startsWith('imbuhan_awal'))awal.push(m.kata.replace('-',''));
-    else if(e.startsWith('imbuhan_akhir'))akhir.push(m.kata.replace('-',''));
-    else if(sisa.includes(norm(m.kata))){
+    if(!m.kata||String(m.efek||'').startsWith('imbuhan'))continue;
+    if(sisa.includes(norm(m.kata))){
       h.modifier.push(m);
-      if(/^[+-]\d+$/.test(e))h.score+=parseInt(e);
+      if(/^[+-]\d+$/.test(m.efek))h.score+=parseInt(m.efek);
       sisa=sisa.replace(norm(m.kata),' ');
     }
   }
-  const peta={};for(const k of DB.kata_lexicon||[])peta[(k.kata||'').toLowerCase()]=k;
-  for(let kata of sisa.trim().split(/\s+/).filter(Boolean)){
-    let akar=kata;
-    if(!peta[akar]){
-      for(const a of awal.sort((x,y)=>y.length-x.length))
-        if(akar.startsWith(a)&&peta[akar.slice(a.length)]){akar=akar.slice(a.length);break;}
-      for(const a of akhir.sort((x,y)=>y.length-x.length))
-        if(akar.endsWith(a)&&peta[akar.slice(0,-a.length)]){akar=akar.slice(0,-a.length);break;}
-      if(!peta[akar]&&akar.startsWith('men')&&peta['t'+akar.slice(3)])akar='t'+akar.slice(3);
-      if(!peta[akar]&&akar.startsWith('meny')&&peta['s'+akar.slice(4)])akar='s'+akar.slice(4);
-      if(!peta[akar]&&akar.startsWith('meng')&&peta[akar.slice(4)])akar=akar.slice(4);
-    }
-    const b=peta[akar];
+  for(const kata of sisa.trim().split(/\s+/).filter(Boolean)){
+    const b=PETA_KATA[akar(kata)];
     if(b){h.kata.push(b);h.score+=b.score||0;
       tambah(h.emosi,b.emosi,b.score||0);tambah(h.sifat,b.sifat,b.score||0);}
   }
   for(const [tabel,tujuan] of [['lexicon_darurat','darurat'],['lexicon_serius','serius'],['lexicon_butuh','butuh']])
     for(const b of DB[tabel]||[])
       if(b.kata&&norm(bagian).includes(b.kata.toLowerCase()))tambah(h.tujuan,tujuan,b.score||5);
-  h.bahan=[...h.frasa.map(f=>f.frasa),...h.kata.map(k=>k.kata)];
+  h.bahan=[...h.frasa.map(f=>f.frasa),
+           ...h.kata.map(k=>k.kata).filter(k=>!PENANDA.includes(k))];
+  h.akar=new Set(h.bahan.flatMap(b=>b.split(/\s+/).map(akar)));
   return h;
 }
 
-// pengisi kekosongan: cuma dari pola_variasi
-function variasi(maksud){
-  const b=(DB.pola_variasi||[]).find(p=>(p.maksud||'').toLowerCase()===maksud);
-  if(!b)return '';
-  const isi=[b.variasi_1,b.variasi_2,b.variasi_3,b.variasi_4].filter(Boolean);
-  return isi.length?acak(isi):'';
-}
-// maksud pengisi dibaca dari aturan_kontrol kalau ada
-function maksudPengisi(kunci,bawaan){
-  const a=(DB.aturan_kontrol||[]).find(x=>x.kunci===kunci);
-  return a?a.nilai:bawaan;
+// ---- pengisi: pola_variasi, dipilih pakai akar kata yang sama ----
+function pilihVariasi(bahanAkar,maksud){
+  const kandidat=[];
+  for(const p of DB.pola_variasi||[]){
+    for(const v of [p.variasi_1,p.variasi_2,p.variasi_3,p.variasi_4].filter(Boolean)){
+      if(variasiDipakai.has(v))continue;
+      let skor=0;
+      const akarV=new Set(v.toLowerCase().replace(/[^a-z ]/g,' ').split(/\s+/).filter(Boolean).map(akar));
+      if(bahanAkar&&[...bahanAkar].some(a=>akarV.has(a)))skor+=10;
+      if(maksud&&(p.maksud||'').toLowerCase()===maksud)skor+=3;
+      kandidat.push({skor,v});
+    }
+  }
+  kandidat.sort((a,b)=>b.skor-a.skor);
+  if(!kandidat.length||kandidat[0].skor===0)return '';
+  const top=kandidat.filter(k=>k.skor===kandidat[0].skor);
+  const pilih=acak(top).v;
+  variasiDipakai.add(pilih);
+  return pilih;
 }
 
-// ---- jawab satu belahan, ngikutin pola user sendiri ----
-function jawabBelahan(bagian,belahanLain){
+// ---- jawab satu belahan, pola dari user ----
+function jawabBelahan(bagian){
   const bahan=bagian.bahan.join(' ');
-  if(!bahan)return '';
-  const emosi=terbesar(bagian.emosi);
-  // kekurangan: diisi dari pola_variasi
   if(bagian.kurang){
-    const isi=variasi(maksudPengisi('kosong_teman','temenin'));
-    return acak([
-      `gak ada ${bahan} ? ${isi}`,
-      `${isi} gak usah bingung soal ${bahan}`
-    ]).trim();
+    // bahan kosong tapi nanya siapa = kurang orang, akarnya teman
+    const isi=pilihVariasi(bagian.akar.size?bagian.akar:new Set(['teman']));
+    if(!isi)return bahan?`gak ada ${bahan} ? terus gimana enaknya menurut kamu`:'';
+    return bahan?`gak ada ${bahan} ? ${isi}`:isi;
   }
-  // kegiatan: cari cocoknya kapan di rekomendasi.
-  // gak ada kapan dari user = jangan sentuh waktu
-  const rek=(DB.rekomendasi||[]).filter(r=>r.kegiatan&&
-    bahan.includes(r.kegiatan.toLowerCase()));
+  if(!bahan)return '';
+  let isi=pilihVariasi(bagian.akar);
+  const kegiatan=Object.keys(bagian.tujuan).includes('kerja');
+  if(!isi&&kegiatan)isi=pilihVariasi(null,'ikut');
+  if(!isi)return `${bahan} ? terus gimana, ceritain lagi dong`;
+  // gak ada kapan dari user = jangan sentuh waktu, rekomendasi cuma kalau waktu disebut
   let tambahan='';
-  if(bagian.waktu&&rek.length){
-    const cocok=rek.find(r=>(r.waktu||'').toLowerCase()===bagian.waktu);
-    if(cocok)tambahan=` ${cocok.tempat||''} ${cocok.alasan||''}`.trim();
+  if(bagian.waktu){
+    const rek=(DB.rekomendasi||[]).find(r=>r.kegiatan&&
+      bahan.includes(r.kegiatan.toLowerCase())&&
+      (r.waktu||'').toLowerCase()===bagian.waktu);
+    if(rek)tambahan=`${rek.tempat||''} ${rek.alasan||''}`.trim();
   }
-  const isi=variasi(maksudPengisi('kosong_ikut','ikut'));
-  const semangat=emosi?variasi(emosi):'';
-  return acak([
-    `kalau ${bahan} ${isi} ${tambahan}`,
-    `${bahan} ? ${isi} ${tambahan}`,
-    semangat?`${bahan} ya, ${semangat}`:`kalau ${bahan} ${isi}`
-  ]).replace(/\s+/g,' ').trim();
+  return kegiatan?`kalau ${bahan} ${isi} ${tambahan}`.replace(/\s+/g,' ').trim():isi;
 }
 
-// ---- nilai jawaban: 8-20 ideal, 50 batas wajar, lebih tetap boleh ----
+// ---- nilai: 8-20 ideal, 50 batas wajar, lebih tetap boleh ----
 function nilai(kalimat,kiri,kanan){
   const n=jml(kalimat);
-  let skor=0;
-  if(n>=8&&n<=20)skor+=10;
-  else if(n>20&&n<=50)skor+=10-(n-20)*0.2;
-  else if(n>50)skor+=4-(n-50)*0.1;   // turun, tapi gak dibuang
-  else skor-=8-n;
+  let skor=n>=8&&n<=20?10:n>20&&n<=50?10-(n-20)*0.2:n>50?4-(n-50)*0.1:-(8-n);
   for(const b of [...kiri.bahan,...kanan.bahan])if(kalimat.includes(b))skor+=2;
-  if(kanan.kurang&&/gak ada|temenin|sendirian/.test(kalimat))skor+=3;
+  if(kanan.kurang&&/temenin|sendirian|gimana/.test(kalimat))skor+=3;
   if(!kiri.waktu&&/\b(pagi|siang|sore|malam)\b/.test(kalimat))skor-=5;
+  if((kalimat.match(/ikut/g)||[]).length>1)skor-=6;
+  if((kalimat.match(/temenin|temani/g)||[]).length>1)skor-=6;
   return {skor,lolos:skor>=12&&n>=8&&n<=20};
 }
 
-// ---- rakit 5x, langkah ke-6 pilih terbaik dari 5 ----
+// ---- rakit 5x, langkah ke-6 terbaik dari 5 ----
 function rakit(belahan,kiri,kanan){
   const kandidat=[];
-  for(let ulang=0;ulang<5;ulang++){
-    let kalimat;
-    if(belahan){
-      // tiap belahan dijawab sendiri, lalu digabung. Polanya pola user.
-      kalimat=[jawabBelahan(kiri,kanan),jawabBelahan(kanan,kiri)]
-        .filter(Boolean).join(', ');
-    }else{
-      kalimat=jawabBelahan(kiri,kanan);
-    }
+  for(let ulang=1;ulang<=5;ulang++){
+    variasiDipakai=new Set();
+    const kalimat=belahan
+      ?[jawabBelahan(kiri),jawabBelahan(kanan)].filter(Boolean).join(', ')
+      :jawabBelahan(kiri);
     const v=nilai(kalimat,kiri,kanan);
     kandidat.push({kalimat,...v});
-    if(v.lolos)return {kalimat,ulang:ulang+1,skor:v.skor};
+    if(v.lolos)return {kalimat,ulang,skor:v.skor};
   }
   kandidat.sort((a,b)=>b.skor-a.skor);
   return {kalimat:kandidat[0].kalimat,ulang:6,skor:kandidat[0].skor};
 }
 
-// ---- obat & darurat: TIDAK merangkai, cuma menerangkan isi database ----
+// ---- obat & darurat: tidak merangkai, cuma menerangkan ----
 function terangkanObat(teks){
   const t=norm(teks);
   for(const a of DB.obat_alias||[]){
@@ -210,8 +236,7 @@ function terangkanObat(teks){
       const alergi=(DB.alergi||[]).filter(al=>al.pantangan_obat&&
         al.pantangan_obat.toLowerCase().split(',').map(s=>s.trim())
           .some(n=>t.includes(n)||(o.nama||'').toLowerCase().includes(n)));
-      return [
-        ...alergi.map(al=>`${al.nama_alergi}: ${al.efek} (${al.level})`),
+      return [...alergi.map(al=>`${al.nama_alergi}: ${al.efek} (${al.level})`),
         o.nama,o.fungsi_sederhana,o.fungsi,o.cara_pakai,o.waktu_makan,
         o.dosis_umum,o.dosis_maksimal,o.batas_usia,o.hamil,o.menyusui,
         o.efek_samping,o.tanda_bahaya,o.lama_pakai_maksimal,o.catatan,
@@ -246,35 +271,30 @@ async function kirim(){
   const teks=masuk.value.trim();if(!teks)return;
   masuk.value='';tampil(teks,'aku');
   if(!SIAP)return;
-
   const rendah=teks.toLowerCase();
   let belahan=null,kiriTeks=rendah,kananTeks='';
   let m=rendah.match(/\b(tapi|tetapi|namun|sedangkan)\b/);
   if(m){belahan='tapi';kiriTeks=rendah.slice(0,m.index);kananTeks=rendah.slice(m.index+m[0].length);}
   else{m=rendah.match(/\bcuma\b/);
     if(m){belahan='cuma';kiriTeks=rendah.slice(0,m.index);kananTeks=rendah.slice(m.index+4);}}
-
   const kiri=dengar(kiriTeks),kanan=dengar(kananTeks);
   const tujuan=terbesar({...kiri.tujuan,...kanan.tujuan});
   let jawab=null,info='';
-
   if(tujuan==='darurat')jawab=terangkanRacun(teks);
   if(!jawab&&tujuan!=='darurat')jawab=terangkanObat(teks);
   if(!jawab){
     const sifat=terbesar({...kiri.sifat,...kanan.sifat});
-    if(lagiMerajuk()&&(nominal(teks)>=50000||sifat)){
-      ingat.merajukSejak=0;ingat.ngotot=0;simpan();
-      const h=rakit(belahan,kiri,kanan);jawab=h.kalimat;info=` ulang:${h.ulang} skor:${h.skor.toFixed(1)}`;
-    }else if(lagiMerajuk()){
+    if(lagiMerajuk()&&!(nominal(teks)>=50000||sifat)){
       const pendek=(DB.kata_lexicon||[]).filter(k=>k.kata&&k.kata.length<=4);
       jawab=pendek.length?acak(pendek).kata+'.':'.';
     }else{
-      const h=rakit(belahan,kiri,kanan);jawab=h.kalimat;info=` ulang:${h.ulang} skor:${h.skor.toFixed(1)}`;
+      if(lagiMerajuk()){ingat.merajukSejak=0;ingat.ngotot=0;simpan();}
+      const h=rakit(belahan,kiri,kanan);
+      jawab=h.kalimat;info=` ulang:${h.ulang} skor:${h.skor.toFixed(1)}`;
     }
   }
-
   tampil(jawab,'dia');
-  tampil(`tujuan:${tujuan} belah:${belahan||'-'} kurang:${kanan.kurang} frasa:[${kiri.frasa.map(f=>f.frasa)}|${kanan.frasa.map(f=>f.frasa)}] kata:[${kiri.kata.map(k=>k.kata)}|${kanan.kata.map(k=>k.kata)}] modifier:[${[...kiri.modifier,...kanan.modifier].map(x=>x.kata+'='+x.efek)}] ${jml(jawab)} kata${info}`,'debug');
+  tampil(`tujuan:${tujuan} belah:${belahan||'-'} kurang:${kanan.kurang} frasa:[${kiri.frasa.map(f=>f.frasa)}|${kanan.frasa.map(f=>f.frasa)}] kata:[${kiri.kata.map(k=>k.kata)}|${kanan.kata.map(k=>k.kata)}] bahan:[${kiri.bahan}|${kanan.bahan}] modifier:[${[...kiri.modifier,...kanan.modifier].map(x=>x.kata+'='+x.efek)}] ${jml(jawab)} kata${info}`,'debug');
   try{await fetch(URL_DB+'/rest/v1/history',{method:'POST',headers:{...H,Prefer:'return=minimal'},
     body:JSON.stringify({user_id:ingat.user_id,pesan_user:teks,jawaban_bot:jawab,topik:tujuan,
       sifat_user:terbesar({...kiri.sifat,...kanan.sifat}),

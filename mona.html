@@ -1,188 +1,133 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona - Teman Sehatmu</title>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mona</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box;font-family:system-ui,Arial}body{margin:0;background:#FFF7ED}
-header{background:#FF6B35;color:#fff;padding:14px 16px;font-weight:800;font-size:18px;position:sticky;top:0}
-header small{display:block;font-weight:400;font-size:12px;opacity:.9}
-#chat{padding:14px;padding-bottom:90px;max-width:700px;margin:0 auto}
+*{box-sizing:border-box;font-family:system-ui}body{margin:0;background:#FFF7ED}
+header{background:#FF6B35;color:#fff;padding:14px;font-weight:800}header small{display:block;font-weight:400;font-size:12px}
+#chat{padding:14px;padding-bottom:90px;max-width:700px;margin:auto}
 .bubble{max-width:85%;padding:10px 13px;border-radius:16px;margin:8px 0;line-height:1.5;font-size:15px;white-space:pre-wrap}
-.me{margin-left:auto;background:#FF6B35;color:#fff;border-bottom-right-radius:4px}
-.mona{background:#fff;border:1px solid #FFE0CC;border-bottom-left-radius:4px}
-.mona b{color:#D9480F}
+.me{margin-left:auto;background:#FF6B35;color:#fff}.mona{background:#fff;border:1px solid #FFE0CC}
 .card{background:#FFF1E6;border:1px solid #FFD8B5;border-radius:12px;padding:10px;margin-top:8px;font-size:13px}
-.card b{color:#333}.danger{background:#FFE3E3;border-color:#FFB3B3}
-.warn{background:#FFF3CD;border-color:#FFE69C}
-#box{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;border-top:1px solid #eee;display:flex;gap:8px}
-#box input{flex:1;padding:12px;border-radius:20px;border:1px solid #ddd;outline:none;font-size:15px}
+.danger{background:#FFE3E3;border-color:#FFB3B3}
+#box{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:10px;display:flex;gap:8px;border-top:1px solid #eee}
+#box input{flex:1;padding:12px;border-radius:20px;border:1px solid #ddd;outline:none}
 #box button{background:#FF6B35;color:#fff;border:0;padding:0 18px;border-radius:20px;font-weight:700}
 </style>
 </head>
 <body>
-<header>Mona 🧡<small>Teman sehat - tanya obat, gejala, racun, darurat</small></header>
+<header>Mona 🧡<small>Database dulu, script cuma algoritma</small></header>
 <div id="chat"></div>
-<div id="box">
-<input id="input" placeholder="Ketik... misal: aku pusing demam, aku alergi paracetamol" autocomplete="off">
-<button onclick="send()">Kirim</button>
-</div>
-
+<div id="box"><input id="input" placeholder="Ketik..."><button onclick="send()">Kirim</button></div>
 <script>
-// ===== UDAH DITEMPEL - GAK PERLU ISI LAGI =====
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-let userProfile = { alergi:[], hamil:false, menyusui:false, maag:false, asma:false, darah_tinggi:false, diabetes:false, jantung:false, ginjal:false, hati:false };
-const chatEl = document.getElementById('chat');
-const inputEl = document.getElementById('input');
-function addBubble(text, who='mona', isHTML=false){
-  const d=document.createElement('div'); d.className='bubble '+who;
-  if(isHTML) d.innerHTML=text; else d.textContent=text;
-  chatEl.appendChild(d); window.scrollTo(0,document.body.scrollHeight); return d;
+let DB = { gejala:[], racun_alias:[], racun:{}, obat_alias:[], pantangan_kode:[], pola:[], rekomendasi:[], kamus:[], gaya:[] };
+let profil = {};
+async function loadDB(){
+  let g = await supabase.from('obat_gejala').select('gejala'); DB.gejala=[...new Set((g.data||[]).map(x=>x.gejala.toLowerCase()))];
+  let ra = await supabase.from('racun_alias').select('*'); DB.racun_alias=ra.data||[];
+  let r = await supabase.from('racun').select('*'); (r.data||[]).forEach(x=>DB.racun[x.id]=x);
+  let oa = await supabase.from('obat_alias').select('*'); DB.obat_alias=oa.data||[];
+  let pk = await supabase.from('pantangan_kode').select('*'); DB.pantangan_kode=pk.data||[];
+  let pv = await supabase.from('pola_variasi').select('*'); DB.pola=pv.data||[];
+  let rec = await supabase.from('rekomendasi').select('*'); DB.rekomendasi=rec.data||[];
+  let km = await supabase.from('kamus_medis').select('*'); DB.kamus=km.data||[];
+  let gy = await supabase.from('gaya_mona').select('*'); DB.gaya=gy.data||[];
 }
-function norm(s){ return (s||'').toLowerCase().trim(); }
-function pecahFrasa(text){
-  let parts = norm(text).split(/,| dan | tapi | terus | habis | kalau | karena | soalnya /g);
-  return parts.map(p=>p.trim()).filter(Boolean);
-}
-async function cariObatDariAlias(kata){
-  let {data} = await supabase.from('obat_alias').select('*').ilike('alias', '%'+kata+'%').limit(5);
-  return data||[];
-}
-async function cariRacun(kata){
-  let {data} = await supabase.from('racun_alias').select('*').ilike('alias','%'+kata+'%').limit(3);
-  if(!data||!data.length) return null;
-  let {data:racun} = await supabase.from('racun').select('*').eq('id', data[0].racun_id).single();
-  return racun;
-}
-async function cariGejala(gejalaKata){
-  let {data} = await supabase.from('obat_gejala').select('*').ilike('gejala','%'+gejalaKata+'%').limit(20);
-  return data||[];
-}
-async function cekPantangan(obat_id){
-  let {data:kode} = await supabase.from('obat_pantangan_kode').select('kode').eq('obat_id', obat_id);
-  if(!kode||!kode.length) return [];
-  let codes = kode.map(k=>k.kode);
-  let {data} = await supabase.from('pantangan_kode').select('*').in('kode', codes);
-  return data||[];
-}
-async function cariRekomendasi(kegiatan, waktu){
-  let q = supabase.from('rekomendasi').select('*').ilike('kegiatan','%'+kegiatan+'%');
-  if(waktu) q = q.ilike('waktu','%'+waktu+'%');
-  let {data} = await q.limit(3);
-  return data||[];
-}
-async function cariKamusMedis(kata){
-  let {data} = await supabase.from('kamus_medis').select('*').ilike('istilah_medis','%'+kata+'%').limit(1);
-  return data?.[0];
-}
-async function cariKandungan(obat_id){
-  let {data} = await supabase.from('obat_kandungan').select('*').eq('obat_id', obat_id);
-  return data||[];
-}
-async function jawabMona(textRaw){
-  let text = norm(textRaw);
-  let frasa = pecahFrasa(textRaw);
-  if(text.includes('alergi paracetamol')) userProfile.alergi.push('paracetamol');
-  if(text.includes('alergi nsaid')) userProfile.alergi.push('nsaid');
-  if(text.includes('hamil')) userProfile.hamil=true;
-  if(text.includes('menyusui')) userProfile.menyusui=true;
-  if(text.includes('maag')||text.includes('gastritis')||text.includes('dyspepsia')) userProfile.maag=true;
-  if(text.includes('asma')) userProfile.asma=true;
-  if(text.includes('darah tinggi')||text.includes('hipertensi')) userProfile.darah_tinggi=true;
-  if(text.includes('diabetes')) userProfile.diabetes=true;
+loadDB();
 
-  const daruratKata = ['makan racun','minum bayclin','minum vixal','digigit','kena ubur','makan kamper','muntah darah','nyeri dada','sesak','pingsan','kejang','tidak bisa napas','berhenti napas'];
-  if(daruratKata.some(k=>text.includes(k))){
-    for(let f of frasa){
-      let racun = await cariRacun(f);
-      if(racun){
-        return `<b>Ini darurat ya, jangan panik.</b><br><br><b>${racun.nama}</b> - tingkat bahaya ${racun.tingkat_bahaya}/5<br>Gejala: ${racun.gejala_awal}<br><br><div class="card danger"><b>Yang harus dilakuin SEKARANG:</b><br>${racun.pertolongan_pertama}<br><br><b>JANGAN:</b> ${racun.jangan_dilakukan}<br><br><b>Ke IGD:</b> ${racun.kapan_igd}</div><br>Anaknya masih sadar gak? Muntah berapa kali?`;
-      }
-    }
-    if(text.includes('nyeri dada')||text.includes('sesak')){
-      return `<b>Sesak dan nyeri dada itu darurat.</b><br>Cek nadi dan napas dulu, panggil ambulans sekarang, jangan ditunda.`;
-    }
-    if(text.includes('digigit')){
-      return `Digigit apa? Ular, anjing, kucing, atau serangga? Ceritain bentar, biar aku kasih pertolongan pertamanya yang pas. Jangan dihisap atau diiris lukanya ya.`;
-    }
-    return `Ini kedengeran darurat. Ceritain: apa yang ketelen / kegigit, kapan, dan kondisinya sekarang gimana? Sambil itu, kalau sesak / pingsan, langsung ke IGD dan telepon 119.`;
+function norm(s){return (s||'').toLowerCase().trim();}
+function pecahFrasa(txt){return norm(txt).split(/,| dan | tapi | terus | habis | kalau | karena | soalnya | yang | untuk /g).map(s=>s.trim()).filter(Boolean);}
+function cariDiList(list,text){return list.filter(k=>k && text.includes(k)).sort((a,b)=>b.length-a.length);}
+// AMBIL GAYA DARI DB, BUKAN DARI SCRIPT
+function gaya(jenis){ let arr=DB.gaya.filter(g=>g.jenis===jenis); if(!arr.length) return ''; return arr[Math.floor(Math.random()*arr.length)].teks; }
+function hidupkan(teksUtama, konteks){
+  // konteks: 'sakit' | 'darurat' | 'capek' | 'ngobrol' | 'kantor'
+  // rumus: pembuka (DB) + teksUtama (DB) + empati (DB) + penutup (DB)
+  let p = gaya('pembuka'), e = gaya('empati'), c = gaya('penutup');
+  if(konteks==='darurat') return `${p}${teksUtama} ${e} ${c}`;
+  if(konteks==='sakit') return `${p}${teksUtama} ${e} ${c}`;
+  if(konteks==='capek') return `${p}${teksUtama} ${e} ${c}`;
+  return `${p}${teksUtama} ${c}`;
+}
+
+const chatEl=document.getElementById('chat'), inputEl=document.getElementById('input');
+function addBubble(t,who='mona',html=false){const d=document.createElement('div');d.className='bubble '+who;if(html)d.innerHTML=t;else d.textContent=t;chatEl.appendChild(d);window.scrollTo(0,document.body.scrollHeight);return d;}
+
+async function jawabMona(raw){
+  let text=norm(raw), frasa=pecahFrasa(raw);
+  DB.kamus.forEach(k=>{ if(text.includes(k.istilah_medis.toLowerCase())) text=text.replaceAll(k.istilah_medis.toLowerCase(), k.istilah_awam.toLowerCase()); });
+  DB.pantangan_kode.forEach(p=>{ if(text.includes(p.nilai.toLowerCase())) profil[p.kode]=true; });
+  if(text.includes('alergi')) DB.pantangan_kode.filter(p=>p.jenis==='alergi').forEach(p=>{ if(text.includes(p.nilai.toLowerCase())) profil['ALERGI_'+p.nilai.toUpperCase()]=true; });
+
+  // DARURAT - dari racun_alias + racun
+  let aliasUrut=[...DB.racun_alias].sort((a,b)=>b.alias.length-a.alias.length);
+  for(let a of aliasUrut){ if(text.includes(a.alias.toLowerCase())){
+    let rc=DB.racun[a.racun_id];
+    let isi=`<b>${rc.nama}</b> - bahaya ${rc.tingkat_bahaya}/5<br>Gejala: ${rc.gejala_awal}<div class="card danger">${rc.pertolongan_pertama}<br><br>JANGAN: ${rc.jangan_dilakukan}<br><br>Ke IGD: ${rc.kapan_igd}</div>`;
+    return hidupkan(isi,'darurat');
+  }}
+
+  // OBAT LANGSUNG - dari obat_alias
+  let obatKetemu=[...DB.obat_alias].sort((a,b)=>b.alias.length-a.alias.length).find(a=>text.includes(a.alias.toLowerCase()));
+  if(obatKetemu && (text.includes('itu apa')||frasa.length<=2)){
+    let id=obatKetemu.obat_id;
+    let {data:kand}=await supabase.from('obat_kandungan').select('*').eq('obat_id',id);
+    let {data:pk}=await supabase.from('obat_pantangan_kode').select('kode').eq('obat_id',id);
+    let codes=(pk||[]).map(x=>x.kode); let pant=DB.pantangan_kode.filter(p=>codes.includes(p.kode));
+    let {data:inter}=await supabase.from('obat_interaksi').select('*').eq('obat_id',id);
+    let isi=`<b>${obatKetemu.alias}</b><br>Kandungan: ${(kand||[]).map(k=>k.kandungan+(k.jumlah?' '+k.jumlah:'')).join(', ')}<div class="card">Pantangan:<br>${pant.map(p=>`• ${p.pesan_mona} (${p.tingkat})`).join('<br>')}</div><div class="card">Akibat:<br>${(inter||[]).map(i=>`• ${i.dengan}: ${i.akibat} - ${i.tindakan}`).join('<br>')||'-'}</div>`;
+    return hidupkan(isi,'sakit');
   }
-  for(let f of frasa){
-    let k = await cariKamusMedis(f.split(' ')[0]);
-    if(k && text.includes(k.istilah_medis)){
-      text = text.replaceAll(k.istilah_medis, k.istilah_awam);
-    }
-  }
-  if(text.includes('itu apa')||text.includes('apa itu')||frasa.length===1){
-    let obat = await cariObatDariAlias(text.replace('itu apa','').replace('apa itu','').trim());
-    if(obat.length){
-      let id = obat[0].obat_id;
-      let kandungan = await cariKandungan(id);
-      let pant = await cekPantangan(id);
-      let isi = kandungan.map(k=>k.kandungan+(k.jumlah?' '+k.jumlah:'')).join(', ')||'Belum ada di database';
-      let pantText = pant.map(p=>`• ${p.pesan_mona} (${p.tingkat})`).join('<br>')||'Belum ada pantangan di database';
-      return `<b>Yang kamu maksud ${obat[0].alias} ya?</b><br><br><b>Keterangan:</b> Obat ID ${id}<br><b>Kandungan:</b> ${isi}<br><br><div class="card"><b>Pantangan:</b><br>${pantText}</div><br>Kamu ada alergi / hamil / maag / asma gak? Biar aku cek aman atau enggak buat kamu.`;
-    }
-  }
-  const gejalaList = ['demam','pusing','sakit kepala','nyeri','flu','pilek','batuk','mual','muntah','diare','maag','kembung','gatal','sakit tenggorokan','sariawan','sembelit','pegal','masuk angin','migrain'];
-  let gejalaKetemu = gejalaList.filter(g=>text.includes(g));
+
+  // GEJALA -> OBAT - dari obat_gejala
+  let gejalaKetemu=cariDiList(DB.gejala,text);
   if(gejalaKetemu.length){
-    let hasil = await cariGejala(gejalaKetemu[0]);
-    if(hasil.length){
-      let listText = '';
-      for(let i=0;i<Math.min(3, hasil.length);i++){
-        let oid = hasil[i].obat_id;
-        let kandungan = await cariKandungan(oid);
-        let adaPar = kandungan.some(k=>k.kandungan.toLowerCase().includes('paracetamol'));
-        if(userProfile.alergi.includes('paracetamol') && adaPar) continue;
-        let pant = await cekPantangan(oid);
-        let bahayaHamil = pant.some(p=>p.kode==='HML-HINDARI' && userProfile.hamil);
-        if(bahayaHamil) continue;
-        let {data:aliasData} = await supabase.from('obat_alias').select('alias').eq('obat_id', oid).limit(1);
-        let nama = aliasData?.[0]?.alias || ('Obat ID '+oid);
-        let isi = kandungan.map(k=>k.kandungan).join(', ');
-        listText += `<div class="card"><b>${nama}</b> (ID ${oid})<br>Kandungan: ${isi}<br>Buat: ${gejalaKetemu.join(', ')}<br>Pantangan: ${pant.map(p=>p.kode).join(', ')||'-'}</div>`;
-      }
-      if(!listText) return `Kamu alergi paracetamol ya, jadi yang ada paracetamolnya aku skip semua. Kamu ada maag / asma / hamil gak? Biar aku cariin yang aman.`;
-      return `Kamu ${gejalaKetemu.join(' + ')} ya. Ini yang cocok dari database:<br>${listText}<br><br><b>Akibat kalau digabung:</b> Jangan gabung 2 obat yang sama-sama ada paracetamol, bisa merusak hati.<br><br>Kamu ada alergi / hamil / menyusui / maag gak?`;
+    let {data:gj}=await supabase.from('obat_gejala').select('*').ilike('gejala','%'+gejalaKetemu[0]+'%').limit(10);
+    let out='';
+    for(let g of (gj||[]).slice(0,3)){
+      let {data:kand}=await supabase.from('obat_kandungan').select('*').eq('obat_id',g.obat_id);
+      let alergiUser=DB.pantangan_kode.filter(p=>p.jenis==='alergi' && profil['ALERGI_'+p.nilai.toUpperCase()]);
+      if((kand||[]).some(k=>alergiUser.some(a=>k.kandungan.toLowerCase().includes(a.nilai.toLowerCase())))) continue;
+      let {data:pk2}=await supabase.from('obat_pantangan_kode').select('kode').eq('obat_id',g.obat_id);
+      let codes2=(pk2||[]).map(x=>x.kode);
+      let pantMutlak=DB.pantangan_kode.filter(p=>codes2.includes(p.kode) && p.tingkat==='mutlak');
+      if(pantMutlak.some(p=>profil[p.kode]||profil['ALERGI_'+p.nilai.toUpperCase()])) continue;
+      let alias=DB.obat_alias.find(a=>a.obat_id===g.obat_id);
+      out+=`<div class="card"><b>${alias?alias.alias:('Obat '+g.obat_id)}</b><br>Kandungan: ${(kand||[]).map(k=>k.kandungan).join(', ')}<br>Pantangan: ${codes2.join(', ')||'-'}</div>`;
     }
+    if(out) return hidupkan(`Kamu ${gejalaKetemu.join(' + ')} ya.<br>${out}`, 'sakit');
   }
-  const keg = ['jalan','makan','minum','kerja','belajar','tidur','olahraga','mandi','nonton','musik'];
-  let kegKetemu = keg.find(k=>text.includes(k));
+
+  // REKOMENDASI - dari rekomendasi
+  let kegList=[...new Set(DB.rekomendasi.map(r=>r.kegiatan.toLowerCase()))];
+  let kegKetemu=cariDiList(kegList,text)[0];
   if(kegKetemu){
-    let waktu = ['pagi','siang','sore','malam'].find(w=>text.includes(w))||'';
-    let rec = await cariRekomendasi(kegKetemu, waktu);
-    if(rec.length) return `${kegKetemu.charAt(0).toUpperCase()+kegKetemu.slice(1)} ${waktu||''} enaknya ${rec[0].tempat}. ${rec[0].alasan}. Mau ikut?`;
+    let waktuList=[...new Set(DB.rekomendasi.map(r=>(r.waktu||'').toLowerCase()).filter(Boolean))];
+    let waktuKetemu=cariDiList(waktuList,text)[0]||'';
+    let rec=DB.rekomendasi.filter(r=>r.kegiatan.toLowerCase()===kegKetemu && (!waktuKetemu||(r.waktu||'').toLowerCase()===waktuKetemu));
+    if(!rec.length) rec=DB.rekomendasi.filter(r=>r.kegiatan.toLowerCase()===kegKetemu);
+    if(rec.length) return hidupkan(`${rec[0].kegiatan} ${rec[0].waktu||''} - ${rec[0].tempat}. ${rec[0].alasan}.`, 'ngobrol');
   }
-  let {data:polas} = await supabase.from('pola_variasi').select('*');
-  if(polas){
-    for(let p of polas){
-      if(text.includes(p.maksud)){
-        let arr=[p.variasi_1,p.variasi_2,p.variasi_3,p.variasi_4].filter(Boolean);
-        return arr[Math.floor(Math.random()*arr.length)];
-      }
-    }
+
+  // POLA VARIASI - dari pola_variasi
+  let maksudList=DB.pola.map(p=>p.maksud.toLowerCase());
+  let maksudKetemu=cariDiList(maksudList,text)[0];
+  if(maksudKetemu){
+    let p=DB.pola.find(x=>x.maksud.toLowerCase()===maksudKetemu);
+    let arr=[p.variasi_1,p.variasi_2,p.variasi_3,p.variasi_4].filter(Boolean);
+    return hidupkan(arr[Math.floor(Math.random()*arr.length)], 'ngobrol');
   }
-  if(text.includes('halo')||text.includes('hai')||text.includes('selamat')) return `Halo! Aku Mona, di sini. Kamu lagi apa? Cerita aja, mau tanya obat, gejala, atau sekadar ngobrol?`;
-  if(text.includes('makasih')||text.includes('terima kasih')) return `Sama-sama, seneng bisa bantu. Sehat-sehat ya, kabarin aja kalau butuh lagi.`;
-  if(text.includes('meeting')||text.includes('ingatkan')) return `Siap, saya catat. Jam berapa mau saya ingatkan? Mau 15 menit sebelumnya?`;
-  return `Aku dengerin kok. Ceritain dikit lagi ya: gejala-nya apa, sejak kapan, dan kamu ada alergi / hamil / maag / asma gak? Biar aku kasih jawaban yang pas.`;
+  return hidupkan(`Aku dengerin. Ceritain lagi: gejalanya apa, sejak kapan, dan kondisi kamu gimana?`, 'ngobrol');
 }
-async function send(){
-  let v = inputEl.value.trim(); if(!v) return;
-  addBubble(v,'me'); inputEl.value='';
-  let typing = addBubble('Mona lagi mikir...','mona');
-  let jawab = await jawabMona(v);
-  typing.remove();
-  addBubble(jawab,'mona', true);
-}
-inputEl.addEventListener('keydown', e=>{ if(e.key==='Enter') send(); });
-addBubble(`Halo! Aku Mona 🧡<br><br>Coba tanya aku:<br>• "aku pusing demam"<br>• "bodrek itu apa?"<br>• "anakku makan kamper"<br>• "aku mau jalan sore"<br><br>Kamu ada alergi / hamil / maag gak?`, 'mona', true);
+async function send(){let v=inputEl.value.trim();if(!v)return;addBubble(v,'me');inputEl.value='';let t=addBubble('Mona lagi mikir...','mona');let j=await jawabMona(v);t.remove();addBubble(j,'mona',true);}
+inputEl.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+addBubble(`Halo! Aku Mona.`, 'mona', true);
 </script>
 </body>
 </html>

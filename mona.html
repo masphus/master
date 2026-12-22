@@ -47,18 +47,15 @@ const rakit = (...b) => b.filter(Boolean).join(' ')
 function balas(teks) {
   const t = ' ' + teks.toLowerCase() + ' ';
 
-  // 1. Cocokkan frasa dan kata dari input
-  const frasaKena = FRASA.filter(f => t.includes(' ' + f.frasa + ' ') || t.includes(f.frasa))
+  const frasaKena = FRASA.filter(f => t.includes(f.frasa))
     .sort((a, b) => b.score - a.score);
   const kataKena = [...new Set(teks.toLowerCase().split(/\W+/))]
     .map(k => PETA[k]).filter(Boolean);
 
-  // 2. Tujuan dari keterangan frasa, emosi dari kata berbobot tertinggi
   const tujuan = frasaKena[0]?.keterangan;
   const emosi = kataKena.filter(k => k.emosi !== 'netral')
     .sort((a, b) => b.score - a.score)[0]?.emosi;
 
-  // 3. Modifier mengubah bobot
   let bobot = 0;
   Object.entries(MOD).forEach(([k, efek]) => {
     if (t.includes(' ' + k + ' ') && /^[+-]\d+$/.test(efek)) bobot += +efek;
@@ -66,28 +63,23 @@ function balas(teks) {
 
   const kalimat = [];
 
-  // 4. Validasi: kata sifat terkuat dari input
   const sifat = kataKena.filter(k => k.jenis === 'sifat')
     .sort((a, b) => b.score - a.score)[0];
-  if (sifat) kalimat.push(rakit(sifat.kata, bobot >= 2 ? w('banget') : '', w('ya') + '.'));
+  if (sifat) kalimat.push(rakit(sifat.kata, bobot >= 2 ? w('banget') : '') + '.');
 
-  // 5. Saran: kata fungsi saran yang emosinya sama
   const saran = KATA.filter(k => k.fungsi === 'saran' && k.emosi === emosi)
     .sort((a, b) => b.score - a.score)[0];
   if (saran) kalimat.push(rakit(saran.kata, w('dulu'), w('aja') + '.'));
 
-  // 6. Aksi: frasa kerja seketerangan, bukan yang diucapkan user
   const aksi = FRASA.filter(f => f.keterangan === tujuan && f.tujuan === 'kerja'
     && !frasaKena.includes(f) && !f.frasa.startsWith('pengen') && !f.frasa.startsWith('mau'))
     .sort((a, b) => b.score - a.score)[0];
   if (aksi) kalimat.push(rakit(w('nanti'), aksi.frasa + '.'));
 
-  // 7. Benda: frasa benda seketerangan
   const benda = FRASA.filter(f => f.keterangan === tujuan && f.tujuan === 'benda')
     .sort((a, b) => b.score - a.score)[0];
   if (benda) kalimat.push(rakit(w('jangan'), w('lupa'), benda.frasa + '.'));
 
-  // 8. Tanya lanjut
   if (saran) kalimat.push(rakit(w('mau'), w('cerita'), w('dulu') + ',',
     w('atau'), w('langsung'), saran.kata + '?'));
 

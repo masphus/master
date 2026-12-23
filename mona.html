@@ -29,16 +29,33 @@ const ABAIKAN = ["habis"]; // sudah selesai, tidak dijawab
 let LEXICON = [];
 
 async function ambilLexicon() {
-  const r = await fetch(URL_SUPABASE + "/rest/v1/kata_lexicon?select=*&order=id", {
-    headers: { "apikey": KEY_SUPABASE, "Authorization": "Bearer " + KEY_SUPABASE }
-  });
-  if (!r.ok) throw new Error("Fetch gagal: " + r.status + " " + await r.text());
+  const SEMUA = [];
+  const UKURAN = 1000; // batas sekali fetch Supabase
 
-  const data = await r.json();
-  if (!Array.isArray(data) || !data.length)
-    throw new Error("kata_lexicon kosong: " + JSON.stringify(data));
+  for (let offset = 0; ; offset += UKURAN) {
+    const r = await fetch(
+      URL_SUPABASE + "/rest/v1/kata_lexicon?select=*&order=id" +
+      "&limit=" + UKURAN + "&offset=" + offset,
+      {
+        headers: {
+          "apikey": KEY_SUPABASE,
+          "Authorization": "Bearer " + KEY_SUPABASE
+        }
+      }
+    );
+    if (!r.ok) throw new Error("Fetch gagal: " + r.status + " " + await r.text());
 
-  LEXICON = data.map(d => {
+    const data = await r.json();
+    if (!Array.isArray(data))
+      throw new Error("Format lexicon salah: " + JSON.stringify(data));
+
+    SEMUA.push(...data);
+    if (data.length < UKURAN) break;
+  }
+
+  if (!SEMUA.length) throw new Error("kata_lexicon kosong");
+
+  LEXICON = SEMUA.map(d => {
     if (!d.kata || !d.jenis || !d.fungsi)
       throw new Error("Kolom kurang di baris: " + JSON.stringify(d));
     return d;
@@ -68,15 +85,6 @@ async function lihat() {
   }
 }
 
-// ambil kata dari lexicon berdasarkan fungsi, urut score tertinggi
-function ambilFungsi(fungsi) {
-  const rows = perFungsi()[fungsi];
-  if (!rows) throw new Error(
-    "Fungsi '" + fungsi + "' tidak ada. Fungsi yang ada: " +
-    Object.keys(perFungsi()).join(", "));
-  return rows.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).map(d => d.kata);
-}
-
 function cariKata(kata) {
   const row = LEXICON.find(d => d.kata === kata);
   if (!row) throw new Error("Kata '" + kata + "' tidak ada di lexicon");
@@ -94,7 +102,6 @@ function jawab(user) {
                        .filter(k => !ABAIKAN.includes(k));
   const ada = k => kataUser.includes(k);
 
-  // konteks terdeteksi dari kata user yang ada di lexicon
   const konteks = kataUser.filter(k => LEXICON.some(d => d.kata === k));
   if (!konteks.length)
     throw new Error("Tidak ada kata user yang dikenal lexicon: " + user);
@@ -114,7 +121,7 @@ function jawab(user) {
     kalimat = kalimat.length ? [...kalimat, ",", ...isi] : isi;
   }
 
-  // isi konteks makan + rebahan, satu rangkaian tanpa koma nyasar
+  // isi konteks makan + rebahan, satu rangkaian
   if (ada("makan") || ada("rebahan")) {
     const isi = [];
     if (ada("makan")) isi.push(cariKata("makan"), cariKata("yang"), cariKata("ringan"));

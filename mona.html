@@ -3,102 +3,107 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chatbot</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<title>Bot Lexicon</title>
 <style>
-  body{font-family:sans-serif;max-width:600px;margin:auto;padding:16px}
-  #chat{height:70vh;overflow-y:auto;border:1px solid #ccc;border-radius:12px;padding:12px}
-  .aku{text-align:right;margin:8px 0}.bot{text-align:left;margin:8px 0}
-  .aku span,.bot span{display:inline-block;padding:8px 12px;border-radius:16px}
-  .aku span{background:#dcf8c6}.bot span{background:#eee}
-  form{display:flex;gap:8px;margin-top:12px}
-  input{flex:1;padding:12px;border-radius:24px;border:1px solid #ccc}
-  button{padding:12px 20px;border-radius:24px;border:0;background:#25d366;color:#fff}
+  body { font-family: sans-serif; max-width: 600px; margin: 20px auto; padding: 0 16px; }
+  input, textarea, button { width: 100%; padding: 10px; margin: 6px 0; box-sizing: border-box; }
+  button { cursor: pointer; }
+  #hasil { background: #f2f2f2; padding: 14px; border-radius: 8px; white-space: pre-wrap; }
 </style>
 </head>
 <body>
-<div id="chat"></div>
-<form id="form">
-  <input id="teks" placeholder="Ketik pesan..." autocomplete="off">
-  <button>Kirim</button>
-</form>
+
+<h3>Bot Tanpa Template</h3>
+
+<label>URL</label>
+<input id="url" value="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/">
+
+<label>KEY</label>
+<input id="key" value="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq">
+
+<label>Pesan user</label>
+<textarea id="pesan" rows="3">lelah banget habis rapat di kantor tapi pekerjaan masih banyak</textarea>
+
+<button onclick="kirim()">Kirim</button>
+<div id="hasil"></div>
 
 <script>
-const db = supabase.createClient(
-  'https://msfzsebownnsrpyjusoc.supabase.co',
-  'sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq'
-);
-let KATA = [], PETA = {}, FRASA = [], MOD = {};
+let LEXICON = [];
+const ABAIKAN = ["habis"];
 
-async function muat() {
-  const k = await db.from('kata_lexicon').select('*');
-  const f = await db.from('frasa_lexicon').select('*');
-  const m = await db.from('modifiers').select('*');
-  KATA = k.data || []; FRASA = f.data || [];
-  KATA.forEach(r => PETA[r.kata] = r);
-  (m.data || []).forEach(r => MOD[r.kata] = r.efek);
-}
-muat();
+async function ambilLexicon() {
+  let url = document.getElementById("url").value.trim().replace(/\/$/, "");
+  url = url.replace(/\/rest\/v1$/, ""); // cegah dobel /rest/v1
+  const key = document.getElementById("key").value.trim();
+  if (!url) throw new Error("URL kosong");
+  if (!key) throw new Error("KEY kosong");
 
-const w = kata => PETA[kata] ? kata : '';
-const rakit = (...b) => b.filter(Boolean).join(' ')
-  .replace(/\s+([,.?])/g, '$1').replace(/^./, c => c.toUpperCase());
-
-function balas(teks) {
-  const t = ' ' + teks.toLowerCase() + ' ';
-
-  const frasaKena = FRASA.filter(f => t.includes(f.frasa))
-    .sort((a, b) => b.score - a.score);
-  const kataKena = [...new Set(teks.toLowerCase().split(/\W+/))]
-    .map(k => PETA[k]).filter(Boolean);
-
-  const tujuan = frasaKena[0]?.keterangan;
-  const emosi = kataKena.filter(k => k.emosi !== 'netral')
-    .sort((a, b) => b.score - a.score)[0]?.emosi;
-
-  let bobot = 0;
-  Object.entries(MOD).forEach(([k, efek]) => {
-    if (t.includes(' ' + k + ' ') && /^[+-]\d+$/.test(efek)) bobot += +efek;
+  const r = await fetch(url + "/rest/v1/kata_lexicon?select=*", {
+    headers: { "apikey": key, "Authorization": "Bearer " + key }
   });
+  if (!r.ok) throw new Error("Fetch gagal: " + r.status + " " + await r.text());
 
-  const kalimat = [];
+  const data = await r.json();
+  if (!Array.isArray(data) || !data.length)
+    throw new Error("kata_lexicon kosong atau formatnya salah: " + JSON.stringify(data));
 
-  const sifat = kataKena.filter(k => k.jenis === 'sifat')
-    .sort((a, b) => b.score - a.score)[0];
-  if (sifat) kalimat.push(rakit(sifat.kata, bobot >= 2 ? w('banget') : '') + '.');
-
-  const saran = KATA.filter(k => k.fungsi === 'saran' && k.emosi === emosi)
-    .sort((a, b) => b.score - a.score)[0];
-  if (saran) kalimat.push(rakit(saran.kata, w('dulu'), w('aja') + '.'));
-
-  const aksi = FRASA.filter(f => f.keterangan === tujuan && f.tujuan === 'kerja'
-    && !frasaKena.includes(f) && !f.frasa.startsWith('pengen') && !f.frasa.startsWith('mau'))
-    .sort((a, b) => b.score - a.score)[0];
-  if (aksi) kalimat.push(rakit(w('nanti'), aksi.frasa + '.'));
-
-  const benda = FRASA.filter(f => f.keterangan === tujuan && f.tujuan === 'benda')
-    .sort((a, b) => b.score - a.score)[0];
-  if (benda) kalimat.push(rakit(w('jangan'), w('lupa'), benda.frasa + '.'));
-
-  if (saran) kalimat.push(rakit(w('mau'), w('cerita'), w('dulu') + ',',
-    w('atau'), w('langsung'), saran.kata + '?'));
-
-  return kalimat.join(' ') || rakit(w('hmm') + ',', w('cerita'), w('lagi'), w('dong') + '.');
+  LEXICON = data.map(d => {
+    if (!d.kata || !d.fungsi || !d.konteks || d.urutan == null)
+      throw new Error("Kolom kurang di baris: " + JSON.stringify(d));
+    return [d.kata, d.fungsi, d.konteks, d.urutan];
+  });
 }
 
-const chat = document.getElementById('chat');
-function tampil(teks, kelas) {
-  chat.innerHTML += `<div class="${kelas}"><span>${teks}</span></div>`;
-  chat.scrollTop = chat.scrollHeight;
-}
-document.getElementById('form').onsubmit = e => {
-  e.preventDefault();
-  const t = document.getElementById('teks').value.trim();
-  if (!t) return;
-  tampil(t, 'aku');
-  document.getElementById('teks').value = '';
-  setTimeout(() => tampil(balas(t), 'bot'), 400);
+const ambil = (konteks, min = 0) =>
+  LEXICON.filter(e => e[2] === konteks && e[3] >= min)
+         .sort((a, b) => a[3] - b[3]).map(e => e[0]);
+
+const rakit = (kata, tanda = ".") => {
+  if (!kata.length) throw new Error("Tidak ada kata untuk dirakit");
+  const s = kata.join(" ");
+  return s[0].toUpperCase() + s.slice(1) + tanda;
 };
+
+function jawab(user) {
+  const kataUser = user.toLowerCase().split(/\s+/).filter(k => !ABAIKAN.includes(k));
+  const konteks = ["lelah","pekerjaan","makan","rebahan"]
+    .filter(k => kataUser.includes(k) || (k === "lelah" && kataUser.includes("capek")));
+  if (!konteks.length) throw new Error("Konteks tidak terdeteksi dari: " + user);
+
+  let kalimat = konteks.includes("lelah") ? ambil("lelah") : [];
+  if (konteks.includes("lelah") && !kalimat.length)
+    throw new Error("Konteks lelah ada di pesan, tapi kosong di lexicon");
+
+  for (const k of konteks) {
+    if (k === "lelah") continue;
+    const isi = ambil(k).filter(w =>
+      !["menyusun","urutan","pekerjaannya","ngobrol"].includes(w));
+    if (!isi.length) throw new Error("Konteks " + k + " kosong di lexicon");
+    kalimat = kalimat.length ? [...kalimat, ",", ...isi] : isi;
+  }
+
+  let balasan = rakit(kalimat.join(" ").replace(" ,", ",").split(" "));
+
+  const umpanDasar = ambil("umpan");
+  if (!umpanDasar.length) throw new Error("Konteks umpan kosong di lexicon");
+  const aktivitas = konteks.includes("pekerjaan") ? "istirahat" : "rebahan";
+  let umpan = [umpanDasar[0], aktivitas + ",", ...umpanDasar.slice(1)];
+  for (const k of konteks) umpan.push(...ambil(k, 7));
+  balasan += " " + rakit(umpan, "?");
+
+  return balasan;
+}
+
+async function kirim() {
+  const hasil = document.getElementById("hasil");
+  hasil.textContent = "Memuat lexicon...";
+  try {
+    await ambilLexicon();
+    hasil.textContent = jawab(document.getElementById("pesan").value);
+  } catch (e) {
+    hasil.textContent = "ERROR: " + e.message;
+  }
+}
 </script>
 </body>
 </html>

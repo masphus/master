@@ -1,258 +1,121 @@
 <!DOCTYPE html>
 <html lang="id">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bot Lexicon</title>
-<style>
-  body { font-family: sans-serif; max-width: 600px; margin: 20px auto; padding: 0 16px; }
-  textarea, button, input { width: 100%; padding: 10px; margin: 6px 0; box-sizing: border-box; }
-  button { cursor: pointer; }
-  #hasil { background: #f2f2f2; padding: 14px; border-radius: 8px; white-space: pre-wrap; }
-</style>
-</head>
+<head><meta charset="UTF-8"><title>Mona</title></head>
 <body>
-
-<h3>Bot Tanpa Template</h3>
-
-<label>Kode user (otomatis dari perangkat, cuma buat cek)</label>
-<input id="kodeUser" readonly placeholder="belum dikenal, klik Kirim dulu">
-
-<label>Pesan user</label>
-<textarea id="pesan" rows="3">lelah banget habis rapat di kantor tapi pekerjaan masih banyak</textarea>
-
-<button onclick="lihat()">Lihat Lexicon</button>
+<input type="file" id="file" accept=".txt,.csv,.json">
+<br><br>
+<input id="input" placeholder="Tulis pesan...">
 <button onclick="kirim()">Kirim</button>
-<div id="hasil"></div>
+<div id="chat"></div>
 
 <script>
-const URL_SUPABASE = "https://msfzsebownnsrpyjusoc.supabase.co";
-const KEY_SUPABASE = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const ABAIKAN = ["habis"]; // sudah selesai, tidak dijawab
-const MAKS_KIRIM = 50;     // history maksimal 50x kirim
-let LEXICON = [];
-let HISTORY = [];          // history user ini saja
-let PERANGKAT_HASH = "";
+let LEX = [];
+let history = [];
 
-async function supa(path, opsi = {}) {
-  const r = await fetch(URL_SUPABASE + "/rest/v1/" + path, {
-    ...opsi,
-    headers: {
-      "apikey": KEY_SUPABASE,
-      "Authorization": "Bearer " + KEY_SUPABASE,
-      "Content-Type": "application/json",
-      "Prefer": "return=representation",
-      ...(opsi.headers || {})
+document.getElementById("file").onchange = async e => {
+  const teks = await e.target.files[0].text();
+  LEX = teks.trim().split("\n")
+    .filter(b => b.includes("|") && !b.startsWith("id:"))
+    .map(b => {
+      const k = b.split("|").map(s => s.trim());
+      return {id:+k[0], kata:k[1], jenis:k[2], sifat:k[3],
+              score:+k[4], emosi:k[5], fungsi:k[6], konteks:k[7] || null};
+    });
+  document.getElementById("chat").innerHTML +=
+    "<p>Lexicon termuat: " + LEX.length + " kata</p>";
+};
+
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+function pool(f){
+  return LEX.filter(d =>
+    Object.keys(f).every(k => k === "bukan" ? d.kata !== f.bukan : d[k] === f[k])
+  ).sort((a,b) => b.score - a.score);
+}
+const ambil = f => (pool(f)[0] || {}).kata || "";
+
+function validasi(cocok){
+  const gaul = cocok.some(d => d.fungsi === "gaul");
+  let p = pool({emosi:"peduli"}).filter(d => gaul ? d.fungsi === "gaul" : d.fungsi !== "gaul");
+  if (!p.length) p = pool({emosi:"peduli"});
+  const lalu = new Set(history.join(" ").toLowerCase().split(/\W+/));
+  const sisa = p.filter(d => !lalu.has(d.kata));
+  const v = (sisa.length ? sisa : p)[0];
+  if (v.jenis === "kerja")
+    return cap(ambil({jenis:"pronomina",score:1})) + " " + v.kata + " " + ambil({fungsi:"lembutkan"}) + ".";
+  if (v.jenis === "penguat") return cap(v.kata) + ".";
+  if (v.fungsi === "gaul") return cap(v.kata) + " " + ambil({fungsi:"kuatkan"}) + ".";
+  return cap(v.kata) + " " + ambil({fungsi:"lembutkan"}) + ".";
+}
+
+function jawab(user){
+  const kata = user.toLowerCase().split(/\W+/).filter(Boolean);
+  const cocok = LEX.filter(d => kata.includes(d.kata));
+  const bagian = [];
+
+  const sapaan = cocok.find(d => d.jenis === "sapaan" && d.fungsi === "buka");
+  if (sapaan)
+    bagian.push(cap(ambil({jenis:"sapaan",sifat:sapaan.sifat,score:sapaan.score,bukan:sapaan.kata}))
+      + " " + ambil({jenis:"penyambung",fungsi:"ulang"}) + ".");
+
+  const emosi = cocok
+    .filter(d => d.jenis === "sifat" && !["netral","peduli","tenang"].includes(d.emosi))
+    .sort((a,b) => b.score - a.score)[0];
+  if (emosi) bagian.push(validasi(cocok));
+
+  const kendala = cocok.find(d => d.fungsi === "aktivitas");
+  const waktu = cocok.find(d => d.jenis === "waktu" && d.fungsi === "waktu" && d.konteks);
+  let saran = null;
+
+  if (cocok.some(d => d.fungsi === "saran") && emosi){
+    saran = pool({jenis:"kerja",emosi:emosi.emosi,fungsi:"saran"})[0];
+    const pembuka = saran.konteks
+      ? pool({jenis:"kerja",fungsi:"saran",konteks:saran.konteks,bukan:saran.kata})[0]
+      : null;
+    let kalimat = pembuka
+      ? cap(pembuka.kata) + " " + saran.kata + " "
+        + ambil({jenis:"sifat",fungsi:saran.sifat}) + " "
+        + ambil({fungsi:"lunakkan",sifat:saran.sifat})
+      : cap(saran.kata) + " " + ambil({jenis:"waktu",fungsi:"durasi",emosi:"netral"})
+        + " " + ambil({fungsi:"lunakkan",sifat:"santai"});
+    if (kendala){
+      const batas = pool({jenis:"kerja",fungsi:"kesehatan",
+                          konteks: waktu ? waktu.konteks : "umum"})[0];
+      const w = waktu ? waktu.kata : ambil({jenis:"waktu",fungsi:"waktu",bukan:"besok"});
+      kalimat += ", " + ambil({fungsi:"larang"}) + " " + ambil({fungsi:"akibat"})
+        + " " + batas.kata + ", " + ambil({fungsi:"tujuan"}) + " " + w
+        + " " + ambil({fungsi:"kemampuan"}) + " " + ambil({fungsi:"dukung"})
+        + " " + kendala.kata + " " + ambil({jenis:"penguat",fungsi:"ulang"});
     }
-  });
-  if (!r.ok) throw new Error("Supabase " + r.status + ": " + await r.text());
-  return r.status === 204 ? [] : r.json();
-}
-
-// ---------- identitas user: nempel di history, tanpa tabel lain ----------
-async function hash(teks) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(teks));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
-}
-
-// ciri HP, sengaja TANPA nama browser: ganti browser tetap sama, ganti HP jadi baru
-async function perangkatHash() {
-  const ciri = [
-    screen.width + "x" + screen.height,
-    screen.colorDepth,
-    Intl.DateTimeFormat().resolvedOptions().timeZone,
-    navigator.language,
-    navigator.platform,
-    navigator.maxTouchPoints
-  ].join("|");
-  return hash(ciri);
-}
-
-function buatKode() {
-  return "USR-" + Math.random().toString(36).slice(2, 8).toUpperCase();
-}
-
-async function kenaliUser() {
-  PERANGKAT_HASH = await perangkatHash();
-
-  // perangkat ini pernah chat? cari user_kode-nya di history
-  const ketemu = await supa(
-    "history?select=user_kode&perangkat_hash=eq." + PERANGKAT_HASH +
-    "&order=dibuat_pada.desc&limit=1"
-  );
-  const kode = ketemu.length ? ketemu[0].user_kode : buatKode();
-
-  localStorage.setItem("user_kode", kode);
-  document.getElementById("kodeUser").value = kode;
-  return kode;
-}
-
-// ---------- history: dibaca sebelum balas, maks 50 kiriman ----------
-async function bacaHistory(kode) {
-  const rows = await supa(
-    "history?select=*&user_kode=eq." + encodeURIComponent(kode) +
-    "&order=dibuat_pada.desc&limit=" + (MAKS_KIRIM * 2)
-  );
-  HISTORY = rows.reverse(); // lama ke baru
-  return HISTORY;
-}
-
-async function simpanHistory(kode, pesanUser, balasanMona) {
-  await supa("history", {
-    method: "POST",
-    body: JSON.stringify([
-      { user_kode: kode, perangkat_hash: PERANGKAT_HASH, arah: "user", teks: pesanUser },
-      { user_kode: kode, perangkat_hash: PERANGKAT_HASH, arah: "mona", teks: balasanMona }
-    ])
-  });
-
-  // pangkas: sisakan 50 kiriman terakhir (100 baris), yang lama dibuang
-  const lama = await supa(
-    "history?select=id&user_kode=eq." + encodeURIComponent(kode) +
-    "&order=dibuat_pada.desc&offset=" + (MAKS_KIRIM * 2)
-  );
-  if (lama.length) {
-    await supa("history?id=in.(" + lama.map(r => r.id).join(",") + ")", { method: "DELETE" });
-  }
-}
-
-// ---------- lexicon ----------
-async function ambilLexicon() {
-  const SEMUA = [];
-  const UKURAN = 1000; // batas sekali fetch Supabase
-
-  for (let offset = 0; ; offset += UKURAN) {
-    const data = await supa(
-      "kata_lexicon?select=*&order=id&limit=" + UKURAN + "&offset=" + offset
-    );
-    if (!Array.isArray(data))
-      throw new Error("Format lexicon salah: " + JSON.stringify(data));
-    SEMUA.push(...data);
-    if (data.length < UKURAN) break;
+    bagian.push(kalimat + ".");
   }
 
-  if (!SEMUA.length) throw new Error("kata_lexicon kosong");
+  if (kendala && saran){
+    const tegas = cocok.some(d => d.jenis === "benda" && d.sifat === "tegas");
+    if (tegas){
+      bagian.push(cap(ambil({fungsi:"ajak",jenis:"kerja"})) + " " + kendala.kata
+        + " " + ambil({fungsi:"akibat"}) + " " + ambil({jenis:"benda",fungsi:"waktu"})
+        + " " + ambil({jenis:"tanya",fungsi:"tanya",bukan:"gimana"}) + "?");
+    } else {
+      bagian.push(cap(ambil({jenis:"penyambung",fungsi:"waktu"})) + " " + saran.kata
+        + ", " + ambil({jenis:"tanya",fungsi:"tanya",sifat:"santai"})
+        + " " + ambil({fungsi:"syarat"})
+        + " " + ambil({jenis:"pronomina",bukan:ambil({jenis:"pronomina",score:1})})
+        + " " + ambil({jenis:"kerja",fungsi:"sosial"})
+        + " " + ambil({fungsi:"sambung"}) + " " + ambil({fungsi:"positif"}) + "?");
+    }
+  }
 
-  LEXICON = SEMUA.map(d => {
-    if (!d.kata || !d.jenis || !d.fungsi)
-      throw new Error("Kolom kurang di baris: " + JSON.stringify(d));
-    return d;
-  });
-  return LEXICON;
-}
-
-function perFungsi() {
-  const hasil = {};
-  for (const d of LEXICON) (hasil[d.fungsi] ??= []).push(d);
+  const hasil = bagian.join(" ");
+  history.push(hasil);
   return hasil;
 }
 
-async function lihat() {
-  const hasil = document.getElementById("hasil");
-  hasil.textContent = "Memuat lexicon...";
-  try {
-    await ambilLexicon();
-    hasil.textContent =
-      "Total kata: " + LEXICON.length + "\n\n" +
-      Object.entries(perFungsi())
-        .map(([f, rows]) => f + " (" + rows.length + "): " +
-             rows.map(d => d.kata).join(", "))
-        .join("\n\n");
-  } catch (e) {
-    hasil.textContent = "ERROR: " + e.message;
-  }
+function kirim(){
+  const t = document.getElementById("input").value;
+  document.getElementById("chat").innerHTML +=
+    "<p><b>Kamu:</b> " + t + "</p><p><b>Mona:</b> " + jawab(t) + "</p>";
+  document.getElementById("input").value = "";
 }
-
-const rakit = (kata, tanda = ".") => {
-  if (!kata.length) throw new Error("Tidak ada kata untuk dirakit");
-  const s = kata.join(" ").replace(" ,", ",");
-  return s[0].toUpperCase() + s.slice(1) + tanda;
-};
-
-// ---------- mesin jawab: pola dibaca dari database ----------
-function jawab(user, history) {
-  const kataUser = user.toLowerCase().split(/\s+/)
-                       .filter(k => !ABAIKAN.includes(k));
-  const kataLalu = history.filter(h => h.arah === "user")
-                          .flatMap(h => h.teks.toLowerCase().split(/\s+/));
-
-  const aktif = new Set();
-
-  // 1. pemicu khusus dari tabel, bagian = pemicu
-  for (const d of LEXICON.filter(d => d.bagian === "pemicu")) {
-    if (!kataUser.includes(d.kata)) continue;
-    if (d.syarat?.startsWith("history:") &&
-        !kataLalu.includes(d.syarat.slice(8))) continue;
-    aktif.add(d.konteks);
-    aktif.add(d.kata);
-  }
-
-  // 2. pemicu umum dari emosi + score, memakai semua kata di lexicon
-  for (const k of kataUser) {
-    const rows = LEXICON.filter(d => d.kata === k && !d.bagian);
-    if (!rows.length) continue;
-    const d = rows.sort((a, b) => b.score - a.score)[0];
-    if (d.emosi === "darurat" && d.score >= 7) aktif.add("darurat");
-    else if (d.jenis === "sifat" && d.score >= 4 &&
-             ["sedih", "cemas", "senang", "marah", "capek"].includes(d.emosi))
-      aktif.add(d.emosi);
-  }
-
-  // 3. darurat menang sendiri
-  if (aktif.has("darurat")) { aktif.clear(); aktif.add("darurat"); }
-
-  if (!aktif.size)
-    throw new Error("Tidak ada konteks dikenal: " + user);
-
-  const syaratOk = s => !s || s.split("+").every(t =>
-    t.startsWith("!") ? !aktif.has(t.slice(1)) : aktif.has(t));
-
-  const rakitBagian = (bagian, tanda) => {
-    const rows = LEXICON
-      .filter(d => d.bagian === bagian && syaratOk(d.syarat) &&
-                   (bagian === "umpan" || aktif.has(d.konteks)))
-      .sort((a, b) => a.urutan - b.urutan);
-    if (!rows.length) return "";
-    let kata = [], konteksSebelumnya = null;
-    for (const d of rows) {
-      if (konteksSebelumnya && d.konteks !== konteksSebelumnya) kata.push(",");
-      kata.push(d.kata + (d.akhir || ""));
-      konteksSebelumnya = d.konteks;
-    }
-    return rakit(kata, tanda);
-  };
-
-  const utama = rakitBagian("isi", ".");
-  if (!utama)
-    throw new Error("Konteks aktif tapi belum ada pola isi: " + [...aktif].join(", "));
-
-  // darurat tidak pakai umpan santai
-  const umpan = aktif.has("darurat") ? "" : rakitBagian("umpan", "?");
-  return umpan ? utama + " " + umpan : utama;
-}
-
-async function kirim() {
-  const hasil = document.getElementById("hasil");
-  const pesan = document.getElementById("pesan").value;
-  hasil.textContent = "Memuat...";
-  try {
-    const kode = await kenaliUser();          // 1. siapa user ini, cari di history
-    const history = await bacaHistory(kode);  // 2. lihat history-nya dulu
-    await ambilLexicon();                     // 3. baru langkah berikutnya
-    const balasan = jawab(pesan, history);    // 4. balas pakai konteks history
-    await simpanHistory(kode, pesan, balasan);// 5. simpan, maks 50 kiriman
-
-    hasil.textContent =
-      "User: " + kode + "\n" +
-      "History sebelumnya: " + (history.length / 2) + " kiriman\n" +
-      history.map(h => "- " + h.arah + ": " + h.teks).join("\n") +
-      "\n\nBalasan Mona:\n" + balasan;
-  } catch (e) {
-    hasil.textContent = "ERROR: " + e.message;
-  }
-}
-
-document.getElementById("kodeUser").value = localStorage.getItem("user_kode") || "";
 </script>
 </body>
 </html>

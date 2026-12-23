@@ -6,7 +6,7 @@
 <title>Bot Lexicon</title>
 <style>
   body { font-family: sans-serif; max-width: 600px; margin: 20px auto; padding: 0 16px; }
-  input, textarea, button { width: 100%; padding: 10px; margin: 6px 0; box-sizing: border-box; }
+  textarea, button { width: 100%; padding: 10px; margin: 6px 0; box-sizing: border-box; }
   button { cursor: pointer; }
   #hasil { background: #f2f2f2; padding: 14px; border-radius: 8px; white-space: pre-wrap; }
 </style>
@@ -15,82 +15,130 @@
 
 <h3>Bot Tanpa Template</h3>
 
-<label>URL</label>
-<input id="url" value="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/">
-
-<label>KEY</label>
-<input id="key" value="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq">
-
 <label>Pesan user</label>
 <textarea id="pesan" rows="3">lelah banget habis rapat di kantor tapi pekerjaan masih banyak</textarea>
 
+<button onclick="lihat()">Lihat Lexicon</button>
 <button onclick="kirim()">Kirim</button>
 <div id="hasil"></div>
 
 <script>
+const URL_SUPABASE = "https://msfzsebownnsrpyjusoc.supabase.co";
+const KEY_SUPABASE = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const ABAIKAN = ["habis"]; // sudah selesai, tidak dijawab
 let LEXICON = [];
-const ABAIKAN = ["habis"];
 
 async function ambilLexicon() {
-  let url = document.getElementById("url").value.trim().replace(/\/$/, "");
-  url = url.replace(/\/rest\/v1$/, ""); // cegah dobel /rest/v1
-  const key = document.getElementById("key").value.trim();
-  if (!url) throw new Error("URL kosong");
-  if (!key) throw new Error("KEY kosong");
-
-  const r = await fetch(url + "/rest/v1/kata_lexicon?select=*", {
-    headers: { "apikey": key, "Authorization": "Bearer " + key }
+  const r = await fetch(URL_SUPABASE + "/rest/v1/kata_lexicon?select=*&order=id", {
+    headers: { "apikey": KEY_SUPABASE, "Authorization": "Bearer " + KEY_SUPABASE }
   });
   if (!r.ok) throw new Error("Fetch gagal: " + r.status + " " + await r.text());
 
   const data = await r.json();
   if (!Array.isArray(data) || !data.length)
-    throw new Error("kata_lexicon kosong atau formatnya salah: " + JSON.stringify(data));
+    throw new Error("kata_lexicon kosong: " + JSON.stringify(data));
 
   LEXICON = data.map(d => {
-    if (!d.kata || !d.fungsi || !d.konteks || d.urutan == null)
+    if (!d.kata || !d.jenis || !d.fungsi)
       throw new Error("Kolom kurang di baris: " + JSON.stringify(d));
-    return [d.kata, d.fungsi, d.konteks, d.urutan];
+    return d;
   });
+  return LEXICON;
 }
 
-const ambil = (konteks, min = 0) =>
-  LEXICON.filter(e => e[2] === konteks && e[3] >= min)
-         .sort((a, b) => a[3] - b[3]).map(e => e[0]);
+function perFungsi() {
+  const hasil = {};
+  for (const d of LEXICON) (hasil[d.fungsi] ??= []).push(d);
+  return hasil;
+}
+
+async function lihat() {
+  const hasil = document.getElementById("hasil");
+  hasil.textContent = "Memuat lexicon...";
+  try {
+    await ambilLexicon();
+    hasil.textContent =
+      "Total kata: " + LEXICON.length + "\n\n" +
+      Object.entries(perFungsi())
+        .map(([f, rows]) => f + " (" + rows.length + "): " +
+             rows.map(d => d.kata).join(", "))
+        .join("\n\n");
+  } catch (e) {
+    hasil.textContent = "ERROR: " + e.message;
+  }
+}
+
+// ambil kata dari lexicon berdasarkan fungsi, urut score tertinggi
+function ambilFungsi(fungsi) {
+  const rows = perFungsi()[fungsi];
+  if (!rows) throw new Error(
+    "Fungsi '" + fungsi + "' tidak ada. Fungsi yang ada: " +
+    Object.keys(perFungsi()).join(", "));
+  return rows.sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).map(d => d.kata);
+}
+
+function cariKata(kata) {
+  const row = LEXICON.find(d => d.kata === kata);
+  if (!row) throw new Error("Kata '" + kata + "' tidak ada di lexicon");
+  return row.kata;
+}
 
 const rakit = (kata, tanda = ".") => {
   if (!kata.length) throw new Error("Tidak ada kata untuk dirakit");
-  const s = kata.join(" ");
+  const s = kata.join(" ").replace(" ,", ",");
   return s[0].toUpperCase() + s.slice(1) + tanda;
 };
 
 function jawab(user) {
-  const kataUser = user.toLowerCase().split(/\s+/).filter(k => !ABAIKAN.includes(k));
-  const konteks = ["lelah","pekerjaan","makan","rebahan"]
-    .filter(k => kataUser.includes(k) || (k === "lelah" && kataUser.includes("capek")));
-  if (!konteks.length) throw new Error("Konteks tidak terdeteksi dari: " + user);
+  const kataUser = user.toLowerCase().split(/\s+/)
+                       .filter(k => !ABAIKAN.includes(k));
+  const ada = k => kataUser.includes(k);
 
-  let kalimat = konteks.includes("lelah") ? ambil("lelah") : [];
-  if (konteks.includes("lelah") && !kalimat.length)
-    throw new Error("Konteks lelah ada di pesan, tapi kosong di lexicon");
+  // konteks terdeteksi dari kata user yang ada di lexicon
+  const konteks = kataUser.filter(k => LEXICON.some(d => d.kata === k));
+  if (!konteks.length)
+    throw new Error("Tidak ada kata user yang dikenal lexicon: " + user);
 
-  for (const k of konteks) {
-    if (k === "lelah") continue;
-    const isi = ambil(k).filter(w =>
-      !["menyusun","urutan","pekerjaannya","ngobrol"].includes(w));
-    if (!isi.length) throw new Error("Konteks " + k + " kosong di lexicon");
+  let kalimat = [];
+
+  // user lelah: saran langsung di depan, tanpa pilihan
+  if (ada("lelah") || ada("capek")) {
+    kalimat = [cariKata("istirahat"), cariKata("melepas"),
+               cariKata("penat"), cariKata("aja")];
+  }
+
+  // isi konteks pekerjaan
+  if (ada("pekerjaan")) {
+    const isi = [cariKata("pekerjaan"), cariKata("bisa"),
+                 cariKata("diselesaikan"), cariKata("nanti")];
     kalimat = kalimat.length ? [...kalimat, ",", ...isi] : isi;
   }
 
-  let balasan = rakit(kalimat.join(" ").replace(" ,", ",").split(" "));
+  // isi konteks makan + rebahan, satu rangkaian tanpa koma nyasar
+  if (ada("makan") || ada("rebahan")) {
+    const isi = [];
+    if (ada("makan")) isi.push(cariKata("makan"), cariKata("yang"), cariKata("ringan"));
+    if (ada("makan") && ada("rebahan")) isi.push(cariKata("terus"));
+    if (ada("rebahan")) isi.push(cariKata("rebahan"));
+    kalimat = kalimat.length ? [...kalimat, ",", ...isi] : isi;
+  }
 
-  const umpanDasar = ambil("umpan");
-  if (!umpanDasar.length) throw new Error("Konteks umpan kosong di lexicon");
-  const aktivitas = konteks.includes("pekerjaan") ? "istirahat" : "rebahan";
-  let umpan = [umpanDasar[0], aktivitas + ",", ...umpanDasar.slice(1)];
-  for (const k of konteks) umpan.push(...ambil(k, 7));
+  if (!kalimat.length)
+    throw new Error("Konteks dikenal tapi belum ada aturan jawab: " + konteks.join(", "));
+
+  let balasan = rakit(kalimat);
+
+  // umpan balik ke saran bot sendiri, isi ikut konteks
+  const aktivitas = ada("pekerjaan") ? cariKata("istirahat") : cariKata("rebahan");
+  let umpan = [cariKata("sambil"), aktivitas + ",",
+               cariKata("apakah"), cariKata("kamu"),
+               cariKata("mau"), cariKata("ditemani")];
+  if (ada("pekerjaan"))
+    umpan.push(cariKata("menyusun"), cariKata("urutan"), cariKata("pekerjaannya"));
+  if (ada("rebahan") && !ada("pekerjaan"))
+    umpan.push(cariKata("ngobrol"));
+
   balasan += " " + rakit(umpan, "?");
-
   return balasan;
 }
 

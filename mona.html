@@ -163,74 +163,72 @@ async function lihat() {
   }
 }
 
-function cariKata(kata) {
-  const row = LEXICON.find(d => d.kata === kata);
-  if (!row) throw new Error("Kata '" + kata + "' tidak ada di lexicon");
-  return row.kata;
-}
-
 const rakit = (kata, tanda = ".") => {
   if (!kata.length) throw new Error("Tidak ada kata untuk dirakit");
   const s = kata.join(" ").replace(" ,", ",");
   return s[0].toUpperCase() + s.slice(1) + tanda;
 };
 
+// ---------- mesin jawab: pola dibaca dari database ----------
 function jawab(user, history) {
   const kataUser = user.toLowerCase().split(/\s+/)
                        .filter(k => !ABAIKAN.includes(k));
-  const ada = k => kataUser.includes(k);
+  const kataLalu = history.filter(h => h.arah === "user")
+                          .flatMap(h => h.teks.toLowerCase().split(/\s+/));
 
-  // konteks dari history user ini saja
-  const teksLalu = history.filter(h => h.arah === "user")
-                          .map(h => h.teks.toLowerCase()).join(" ");
-  const adaLalu = k => teksLalu.split(/\s+/).includes(k);
+  const aktif = new Set();
 
-  const konteks = kataUser.filter(k => LEXICON.some(d => d.kata === k));
-  if (!konteks.length)
-    throw new Error("Tidak ada kata user yang dikenal lexicon: " + user);
-
-  let kalimat = [];
-
-  // user lelah: saran langsung di depan, tanpa pilihan
-  if (ada("lelah") || ada("capek")) {
-    kalimat = [cariKata("istirahat"), cariKata("melepas"),
-               cariKata("penat"), cariKata("aja")];
+  // 1. pemicu khusus dari tabel, bagian = pemicu
+  for (const d of LEXICON.filter(d => d.bagian === "pemicu")) {
+    if (!kataUser.includes(d.kata)) continue;
+    if (d.syarat?.startsWith("history:") &&
+        !kataLalu.includes(d.syarat.slice(8))) continue;
+    aktif.add(d.konteks);
+    aktif.add(d.kata);
   }
 
-  // isi konteks pekerjaan, boleh dari pesan ini atau history-nya
-  if (ada("pekerjaan") || (ada("masih") && adaLalu("pekerjaan"))) {
-    const isi = [cariKata("pekerjaan"), cariKata("bisa"),
-                 cariKata("diselesaikan"), cariKata("nanti")];
-    kalimat = kalimat.length ? [...kalimat, ",", ...isi] : isi;
+  // 2. pemicu umum dari emosi + score, memakai semua kata di lexicon
+  for (const k of kataUser) {
+    const rows = LEXICON.filter(d => d.kata === k && !d.bagian);
+    if (!rows.length) continue;
+    const d = rows.sort((a, b) => b.score - a.score)[0];
+    if (d.emosi === "darurat" && d.score >= 7) aktif.add("darurat");
+    else if (d.jenis === "sifat" && d.score >= 4 &&
+             ["sedih", "cemas", "senang", "marah", "capek"].includes(d.emosi))
+      aktif.add(d.emosi);
   }
 
-  // isi konteks makan + rebahan, satu rangkaian
-  if (ada("makan") || ada("rebahan")) {
-    const isi = [];
-    if (ada("makan")) isi.push(cariKata("makan"), cariKata("yang"), cariKata("ringan"));
-    if (ada("makan") && ada("rebahan")) isi.push(cariKata("terus"));
-    if (ada("rebahan")) isi.push(cariKata("rebahan"));
-    kalimat = kalimat.length ? [...kalimat, ",", ...isi] : isi;
-  }
+  // 3. darurat menang sendiri
+  if (aktif.has("darurat")) { aktif.clear(); aktif.add("darurat"); }
 
-  if (!kalimat.length)
-    throw new Error("Konteks dikenal tapi belum ada aturan jawab: " + konteks.join(", "));
+  if (!aktif.size)
+    throw new Error("Tidak ada konteks dikenal: " + user);
 
-  let balasan = rakit(kalimat);
+  const syaratOk = s => !s || s.split("+").every(t =>
+    t.startsWith("!") ? !aktif.has(t.slice(1)) : aktif.has(t));
 
-  // umpan balik ke saran bot sendiri, isi ikut konteks
-  const adaKerja = ada("pekerjaan") || adaLalu("pekerjaan");
-  const aktivitas = adaKerja ? cariKata("istirahat") : cariKata("rebahan");
-  let umpan = [cariKata("sambil"), aktivitas + ",",
-               cariKata("apakah"), cariKata("kamu"),
-               cariKata("mau"), cariKata("ditemani")];
-  if (adaKerja)
-    umpan.push(cariKata("menyusun"), cariKata("urutan"), cariKata("pekerjaannya"));
-  if (ada("rebahan") && !ada("pekerjaan"))
-    umpan.push(cariKata("ngobrol"));
+  const rakitBagian = (bagian, tanda) => {
+    const rows = LEXICON
+      .filter(d => d.bagian === bagian && syaratOk(d.syarat) &&
+                   (bagian === "umpan" || aktif.has(d.konteks)))
+      .sort((a, b) => a.urutan - b.urutan);
+    if (!rows.length) return "";
+    let kata = [], konteksSebelumnya = null;
+    for (const d of rows) {
+      if (konteksSebelumnya && d.konteks !== konteksSebelumnya) kata.push(",");
+      kata.push(d.kata + (d.akhir || ""));
+      konteksSebelumnya = d.konteks;
+    }
+    return rakit(kata, tanda);
+  };
 
-  balasan += " " + rakit(umpan, "?");
-  return balasan;
+  const utama = rakitBagian("isi", ".");
+  if (!utama)
+    throw new Error("Konteks aktif tapi belum ada pola isi: " + [...aktif].join(", "));
+
+  // darurat tidak pakai umpan santai
+  const umpan = aktif.has("darurat") ? "" : rakitBagian("umpan", "?");
+  return umpan ? utama + " " + umpan : utama;
 }
 
 async function kirim() {

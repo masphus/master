@@ -6,7 +6,7 @@
 <title>Bot Lexicon</title>
 <style>
   body { font-family: sans-serif; max-width: 600px; margin: 20px auto; padding: 0 16px; }
-  textarea, button { width: 100%; padding: 10px; margin: 6px 0; box-sizing: border-box; }
+  textarea, button, input { width: 100%; padding: 10px; margin: 6px 0; box-sizing: border-box; }
   button { cursor: pointer; }
   #hasil { background: #f2f2f2; padding: 14px; border-radius: 8px; white-space: pre-wrap; }
 </style>
@@ -14,6 +14,9 @@
 <body>
 
 <h3>Bot Tanpa Template</h3>
+
+<label>Kode user (otomatis dari perangkat, cuma buat cek)</label>
+<input id="kodeUser" readonly placeholder="belum dikenal, klik Kirim dulu">
 
 <label>Pesan user</label>
 <textarea id="pesan" rows="3">lelah banget habis rapat di kantor tapi pekerjaan masih banyak</textarea>
@@ -26,29 +29,104 @@
 const URL_SUPABASE = "https://msfzsebownnsrpyjusoc.supabase.co";
 const KEY_SUPABASE = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const ABAIKAN = ["habis"]; // sudah selesai, tidak dijawab
+const MAKS_KIRIM = 50;     // history maksimal 50x kirim
 let LEXICON = [];
+let HISTORY = [];          // history user ini saja
+let PERANGKAT_HASH = "";
 
+async function supa(path, opsi = {}) {
+  const r = await fetch(URL_SUPABASE + "/rest/v1/" + path, {
+    ...opsi,
+    headers: {
+      "apikey": KEY_SUPABASE,
+      "Authorization": "Bearer " + KEY_SUPABASE,
+      "Content-Type": "application/json",
+      "Prefer": "return=representation",
+      ...(opsi.headers || {})
+    }
+  });
+  if (!r.ok) throw new Error("Supabase " + r.status + ": " + await r.text());
+  return r.status === 204 ? [] : r.json();
+}
+
+// ---------- identitas user: nempel di history, tanpa tabel lain ----------
+async function hash(teks) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(teks));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+// ciri HP, sengaja TANPA nama browser: ganti browser tetap sama, ganti HP jadi baru
+async function perangkatHash() {
+  const ciri = [
+    screen.width + "x" + screen.height,
+    screen.colorDepth,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+    navigator.language,
+    navigator.platform,
+    navigator.maxTouchPoints
+  ].join("|");
+  return hash(ciri);
+}
+
+function buatKode() {
+  return "USR-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+}
+
+async function kenaliUser() {
+  PERANGKAT_HASH = await perangkatHash();
+
+  // perangkat ini pernah chat? cari user_kode-nya di history
+  const ketemu = await supa(
+    "history?select=user_kode&perangkat_hash=eq." + PERANGKAT_HASH +
+    "&order=dibuat_pada.desc&limit=1"
+  );
+  const kode = ketemu.length ? ketemu[0].user_kode : buatKode();
+
+  localStorage.setItem("user_kode", kode);
+  document.getElementById("kodeUser").value = kode;
+  return kode;
+}
+
+// ---------- history: dibaca sebelum balas, maks 50 kiriman ----------
+async function bacaHistory(kode) {
+  const rows = await supa(
+    "history?select=*&user_kode=eq." + encodeURIComponent(kode) +
+    "&order=dibuat_pada.desc&limit=" + (MAKS_KIRIM * 2)
+  );
+  HISTORY = rows.reverse(); // lama ke baru
+  return HISTORY;
+}
+
+async function simpanHistory(kode, pesanUser, balasanMona) {
+  await supa("history", {
+    method: "POST",
+    body: JSON.stringify([
+      { user_kode: kode, perangkat_hash: PERANGKAT_HASH, arah: "user", teks: pesanUser },
+      { user_kode: kode, perangkat_hash: PERANGKAT_HASH, arah: "mona", teks: balasanMona }
+    ])
+  });
+
+  // pangkas: sisakan 50 kiriman terakhir (100 baris), yang lama dibuang
+  const lama = await supa(
+    "history?select=id&user_kode=eq." + encodeURIComponent(kode) +
+    "&order=dibuat_pada.desc&offset=" + (MAKS_KIRIM * 2)
+  );
+  if (lama.length) {
+    await supa("history?id=in.(" + lama.map(r => r.id).join(",") + ")", { method: "DELETE" });
+  }
+}
+
+// ---------- lexicon ----------
 async function ambilLexicon() {
   const SEMUA = [];
   const UKURAN = 1000; // batas sekali fetch Supabase
 
   for (let offset = 0; ; offset += UKURAN) {
-    const r = await fetch(
-      URL_SUPABASE + "/rest/v1/kata_lexicon?select=*&order=id" +
-      "&limit=" + UKURAN + "&offset=" + offset,
-      {
-        headers: {
-          "apikey": KEY_SUPABASE,
-          "Authorization": "Bearer " + KEY_SUPABASE
-        }
-      }
+    const data = await supa(
+      "kata_lexicon?select=*&order=id&limit=" + UKURAN + "&offset=" + offset
     );
-    if (!r.ok) throw new Error("Fetch gagal: " + r.status + " " + await r.text());
-
-    const data = await r.json();
     if (!Array.isArray(data))
       throw new Error("Format lexicon salah: " + JSON.stringify(data));
-
     SEMUA.push(...data);
     if (data.length < UKURAN) break;
   }
@@ -97,10 +175,15 @@ const rakit = (kata, tanda = ".") => {
   return s[0].toUpperCase() + s.slice(1) + tanda;
 };
 
-function jawab(user) {
+function jawab(user, history) {
   const kataUser = user.toLowerCase().split(/\s+/)
                        .filter(k => !ABAIKAN.includes(k));
   const ada = k => kataUser.includes(k);
+
+  // konteks dari history user ini saja
+  const teksLalu = history.filter(h => h.arah === "user")
+                          .map(h => h.teks.toLowerCase()).join(" ");
+  const adaLalu = k => teksLalu.split(/\s+/).includes(k);
 
   const konteks = kataUser.filter(k => LEXICON.some(d => d.kata === k));
   if (!konteks.length)
@@ -114,8 +197,8 @@ function jawab(user) {
                cariKata("penat"), cariKata("aja")];
   }
 
-  // isi konteks pekerjaan
-  if (ada("pekerjaan")) {
+  // isi konteks pekerjaan, boleh dari pesan ini atau history-nya
+  if (ada("pekerjaan") || (ada("masih") && adaLalu("pekerjaan"))) {
     const isi = [cariKata("pekerjaan"), cariKata("bisa"),
                  cariKata("diselesaikan"), cariKata("nanti")];
     kalimat = kalimat.length ? [...kalimat, ",", ...isi] : isi;
@@ -136,11 +219,12 @@ function jawab(user) {
   let balasan = rakit(kalimat);
 
   // umpan balik ke saran bot sendiri, isi ikut konteks
-  const aktivitas = ada("pekerjaan") ? cariKata("istirahat") : cariKata("rebahan");
+  const adaKerja = ada("pekerjaan") || adaLalu("pekerjaan");
+  const aktivitas = adaKerja ? cariKata("istirahat") : cariKata("rebahan");
   let umpan = [cariKata("sambil"), aktivitas + ",",
                cariKata("apakah"), cariKata("kamu"),
                cariKata("mau"), cariKata("ditemani")];
-  if (ada("pekerjaan"))
+  if (adaKerja)
     umpan.push(cariKata("menyusun"), cariKata("urutan"), cariKata("pekerjaannya"));
   if (ada("rebahan") && !ada("pekerjaan"))
     umpan.push(cariKata("ngobrol"));
@@ -151,14 +235,26 @@ function jawab(user) {
 
 async function kirim() {
   const hasil = document.getElementById("hasil");
-  hasil.textContent = "Memuat lexicon...";
+  const pesan = document.getElementById("pesan").value;
+  hasil.textContent = "Memuat...";
   try {
-    await ambilLexicon();
-    hasil.textContent = jawab(document.getElementById("pesan").value);
+    const kode = await kenaliUser();          // 1. siapa user ini, cari di history
+    const history = await bacaHistory(kode);  // 2. lihat history-nya dulu
+    await ambilLexicon();                     // 3. baru langkah berikutnya
+    const balasan = jawab(pesan, history);    // 4. balas pakai konteks history
+    await simpanHistory(kode, pesan, balasan);// 5. simpan, maks 50 kiriman
+
+    hasil.textContent =
+      "User: " + kode + "\n" +
+      "History sebelumnya: " + (history.length / 2) + " kiriman\n" +
+      history.map(h => "- " + h.arah + ": " + h.teks).join("\n") +
+      "\n\nBalasan Mona:\n" + balasan;
   } catch (e) {
     hasil.textContent = "ERROR: " + e.message;
   }
 }
+
+document.getElementById("kodeUser").value = localStorage.getItem("user_kode") || "";
 </script>
 </body>
 </html>

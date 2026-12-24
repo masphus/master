@@ -1,121 +1,118 @@
 <!DOCTYPE html>
 <html lang="id">
-<head><meta charset="UTF-8"><title>Mona</title></head>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teman Cerita</title>
+<style>
+    * { box-sizing: border-box; margin: 0; font-family: system-ui, sans-serif; }
+  body {
+    min-height: 100dvh; display: flex; justify-content: center;
+    background: linear-gradient(160deg, #1e1b4b, #0f766e);
+    padding: 16px;
+  }
+  .app {
+    width: 100%; max-width: 460px; display: flex; flex-direction: column;
+    background: rgba(255,255,255,.08); backdrop-filter: blur(14px);
+    border: 1px solid rgba(255,255,255,.18); border-radius: 24px;
+    overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.35);
+  }
+  header { padding: 20px; color: #fff; text-align: center; }
+  header h1 { font-size: 22px; }
+  header p { opacity: .75; font-size: 13px; margin-top: 4px; }
+  #chat {
+    flex: 1; overflow-y: auto; padding: 16px;
+    display: flex; flex-direction: column; gap: 10px; min-height: 55dvh;
+  }
+  .msg {
+    max-width: 82%; padding: 11px 15px; border-radius: 18px;
+    line-height: 1.45; font-size: 15px; animation: masuk .25s ease;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  @keyframes masuk { from { opacity: 0; transform: translateY(6px); } }
+  .bot { background: #fff; color: #1f2937; align-self: flex-start; border-bottom-left-radius: 6px; }
+  .saya { background: #14b8a6; color: #fff; align-self: flex-end; border-bottom-right-radius: 6px; }
+  .ketik { opacity: .65; font-style: italic; }
+  form { display: flex; gap: 8px; padding: 14px; background: rgba(0,0,0,.18); }
+  input {
+    flex: 1; border: none; outline: none; border-radius: 999px;
+    padding: 13px 18px; font-size: 15px;
+  }
+  button {
+    border: none; cursor: pointer; border-radius: 999px; padding: 0 22px;
+    background: #14b8a6; color: #fff; font-weight: 700; font-size: 15px;
+  }
+  button:disabled { opacity: .5; cursor: wait; }
+</style>
+</head>
 <body>
-<input type="file" id="file" accept=".txt,.csv,.json">
-<br><br>
-<input id="input" placeholder="Tulis pesan...">
-<button onclick="kirim()">Kirim</button>
-<div id="chat"></div>
+<div class="app">
+  <header>
+    <h1>Teman Cerita</h1>
+    <p>Balasannya dirakit kata demi kata dari database</p>
+  </header>
+  <div id="chat"></div>
+  <form id="form">
+    <input id="input" placeholder="Tulis di sini..." autocomplete="off" autofocus>
+    <button id="kirim">Kirim</button>
+  </form>
+</div>
 
 <script>
-let LEX = [];
-let history = [];
+const URL_SUPABASE = 'https://msfzsebownnsrpyjusoc.supabase.co';
+const KUNCI = 'sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
 
-document.getElementById("file").onchange = async e => {
-  const teks = await e.target.files[0].text();
-  LEX = teks.trim().split("\n")
-    .filter(b => b.includes("|") && !b.startsWith("id:"))
-    .map(b => {
-      const k = b.split("|").map(s => s.trim());
-      return {id:+k[0], kata:k[1], jenis:k[2], sifat:k[3],
-              score:+k[4], emosi:k[5], fungsi:k[6], konteks:k[7] || null};
-    });
-  document.getElementById("chat").innerHTML +=
-    "<p>Lexicon termuat: " + LEX.length + " kata</p>";
-};
+const chat = document.getElementById('chat');
+const form = document.getElementById('form');
+const input = document.getElementById('input');
+const tombol = document.getElementById('kirim');
 
-const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
-function pool(f){
-  return LEX.filter(d =>
-    Object.keys(f).every(k => k === "bukan" ? d.kata !== f.bukan : d[k] === f[k])
-  ).sort((a,b) => b.score - a.score);
-}
-const ambil = f => (pool(f)[0] || {}).kata || "";
-
-function validasi(cocok){
-  const gaul = cocok.some(d => d.fungsi === "gaul");
-  let p = pool({emosi:"peduli"}).filter(d => gaul ? d.fungsi === "gaul" : d.fungsi !== "gaul");
-  if (!p.length) p = pool({emosi:"peduli"});
-  const lalu = new Set(history.join(" ").toLowerCase().split(/\W+/));
-  const sisa = p.filter(d => !lalu.has(d.kata));
-  const v = (sisa.length ? sisa : p)[0];
-  if (v.jenis === "kerja")
-    return cap(ambil({jenis:"pronomina",score:1})) + " " + v.kata + " " + ambil({fungsi:"lembutkan"}) + ".";
-  if (v.jenis === "penguat") return cap(v.kata) + ".";
-  if (v.fungsi === "gaul") return cap(v.kata) + " " + ambil({fungsi:"kuatkan"}) + ".";
-  return cap(v.kata) + " " + ambil({fungsi:"lembutkan"}) + ".";
+function tambah(teks, kelas) {
+  const el = document.createElement('div');
+  el.className = 'msg ' + kelas;
+  el.textContent = teks;
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+  return el;
 }
 
-function jawab(user){
-  const kata = user.toLowerCase().split(/\W+/).filter(Boolean);
-  const cocok = LEX.filter(d => kata.includes(d.kata));
-  const bagian = [];
+async function mintaBalasan(pesan) {
+  const res = await fetch(URL_SUPABASE + '/rest/v1/rpc/balas', {
+    method: 'POST',
+    headers: {
+      'apikey': KUNCI,
+      'Authorization': 'Bearer ' + KUNCI,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ p_teks: pesan })
+  });
+  if (!res.ok) throw new Error(await res.text());
+  return res.json();
+}
 
-  const sapaan = cocok.find(d => d.jenis === "sapaan" && d.fungsi === "buka");
-  if (sapaan)
-    bagian.push(cap(ambil({jenis:"sapaan",sifat:sapaan.sifat,score:sapaan.score,bukan:sapaan.kata}))
-      + " " + ambil({jenis:"penyambung",fungsi:"ulang"}) + ".");
-
-  const emosi = cocok
-    .filter(d => d.jenis === "sifat" && !["netral","peduli","tenang"].includes(d.emosi))
-    .sort((a,b) => b.score - a.score)[0];
-  if (emosi) bagian.push(validasi(cocok));
-
-  const kendala = cocok.find(d => d.fungsi === "aktivitas");
-  const waktu = cocok.find(d => d.jenis === "waktu" && d.fungsi === "waktu" && d.konteks);
-  let saran = null;
-
-  if (cocok.some(d => d.fungsi === "saran") && emosi){
-    saran = pool({jenis:"kerja",emosi:emosi.emosi,fungsi:"saran"})[0];
-    const pembuka = saran.konteks
-      ? pool({jenis:"kerja",fungsi:"saran",konteks:saran.konteks,bukan:saran.kata})[0]
-      : null;
-    let kalimat = pembuka
-      ? cap(pembuka.kata) + " " + saran.kata + " "
-        + ambil({jenis:"sifat",fungsi:saran.sifat}) + " "
-        + ambil({fungsi:"lunakkan",sifat:saran.sifat})
-      : cap(saran.kata) + " " + ambil({jenis:"waktu",fungsi:"durasi",emosi:"netral"})
-        + " " + ambil({fungsi:"lunakkan",sifat:"santai"});
-    if (kendala){
-      const batas = pool({jenis:"kerja",fungsi:"kesehatan",
-                          konteks: waktu ? waktu.konteks : "umum"})[0];
-      const w = waktu ? waktu.kata : ambil({jenis:"waktu",fungsi:"waktu",bukan:"besok"});
-      kalimat += ", " + ambil({fungsi:"larang"}) + " " + ambil({fungsi:"akibat"})
-        + " " + batas.kata + ", " + ambil({fungsi:"tujuan"}) + " " + w
-        + " " + ambil({fungsi:"kemampuan"}) + " " + ambil({fungsi:"dukung"})
-        + " " + kendala.kata + " " + ambil({jenis:"penguat",fungsi:"ulang"});
-    }
-    bagian.push(kalimat + ".");
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const pesan = input.value.trim();
+  if (!pesan) return;
+  input.value = '';
+  tambah(pesan, 'saya');
+  tombol.disabled = true;
+  const menunggu = tambah('...', 'bot ketik');
+  try {
+    menunggu.textContent = await mintaBalasan(pesan);
+    menunggu.classList.remove('ketik');
+  } catch (err) {
+    menunggu.textContent = 'Gagal nyambung: ' + err.message;
+    menunggu.classList.remove('ketik');
   }
+  tombol.disabled = false;
+  input.focus();
+  chat.scrollTop = chat.scrollHeight;
+});
 
-  if (kendala && saran){
-    const tegas = cocok.some(d => d.jenis === "benda" && d.sifat === "tegas");
-    if (tegas){
-      bagian.push(cap(ambil({fungsi:"ajak",jenis:"kerja"})) + " " + kendala.kata
-        + " " + ambil({fungsi:"akibat"}) + " " + ambil({jenis:"benda",fungsi:"waktu"})
-        + " " + ambil({jenis:"tanya",fungsi:"tanya",bukan:"gimana"}) + "?");
-    } else {
-      bagian.push(cap(ambil({jenis:"penyambung",fungsi:"waktu"})) + " " + saran.kata
-        + ", " + ambil({jenis:"tanya",fungsi:"tanya",sifat:"santai"})
-        + " " + ambil({fungsi:"syarat"})
-        + " " + ambil({jenis:"pronomina",bukan:ambil({jenis:"pronomina",score:1})})
-        + " " + ambil({jenis:"kerja",fungsi:"sosial"})
-        + " " + ambil({fungsi:"sambung"}) + " " + ambil({fungsi:"positif"}) + "?");
-    }
-  }
-
-  const hasil = bagian.join(" ");
-  history.push(hasil);
-  return hasil;
-}
-
-function kirim(){
-  const t = document.getElementById("input").value;
-  document.getElementById("chat").innerHTML +=
-    "<p><b>Kamu:</b> " + t + "</p><p><b>Mona:</b> " + jawab(t) + "</p>";
-  document.getElementById("input").value = "";
-}
+mintaBalasan('halo')
+  .then(balasan => tambah(balasan, 'bot'))
+  .catch(err => tambah('Gagal nyambung: ' + err.message, 'bot'));
 </script>
 </body>
 </html>

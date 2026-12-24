@@ -79,7 +79,7 @@ async function muatData(){
     ambil("umpan_ajakan"),ambil("saran_kondisi"),ambil("logika_kondisi")]);
   document.getElementById("statusHeader").textContent="online";
   const s=document.createElement("div");s.className="status";
-  s.textContent="Data dimuat: "+kataLexicon.length+" kata, "+frasaLexicon.length+" frasa";
+  s.textContent="Data dimuat: "+kataLexicon.length+" kata, "+frasaLexicon.length+" frasa, "+logikaKondisi.length+" logika";
   document.getElementById("chat").appendChild(s);
   await muatHistory();
   if(riwayat.length===0)tambahBubble("Hai, aku Mona 🌸 Mau ngobrol apa hari ini?","mona");
@@ -105,61 +105,65 @@ function rangkai(potongan,tanda){
   const isi=potongan.filter(p=>p&&p.trim()!=="");
   return isi.length?kapital(isi.join(" "))+(tanda||"."):"";
 }
+function daftar(nilai){
+  return (nilai||"").split(",").map(s=>s.trim()).filter(s=>s!=="");
+}
+function rakitDariPola(pola,tempat,waktu){
+  const slot=daftar(pola);
+  let hasil="";
+  let awalKalimat=true;
+  for(const nama of slot){
+    const baris=frasaLexicon.find(b=>b.tujuan===nama);
+    if(!baris)continue;
+    let potongan=baris.frasa;
+    if(nama==="umpan_tempat")potongan=potongan+" "+tempat+"nya";
+    if(awalKalimat)potongan=kapital(potongan);
+    const tanda=baris.tanda||".";
+    hasil+=(hasil?" ":"")+potongan+tanda;
+    awalKalimat=(tanda==="."||tanda==="?");
+  }
+  return hasil;
+}
 function bedah(kalimatUser){
-  const t=" "+kalimatUser.toLowerCase()+" ";
-  const ada=kata=>t.includes(" "+kata+" ");
-  const penegas=["banget","parah","pol"].some(ada);
-  const negatif=["capek","ngantuk","kenyang","mager","sakit","pusing"].find(ada);
-  const lapar=ada("lapar")||ada("laper");
-  const tempat=["kelas","kantor","kos","rumah"].find(ada)||"";
-  const waktu=["pagi","siang","sore","malam"].find(ada)||"";
-  const ulang=riwayat.filter(r=>r.pesan_user.toLowerCase()===kalimatUser.toLowerCase()).length;
-  const logika=kondisi=>logikaKondisi.find(b=>b.kondisi===kondisi);
-  if(ulang>=2&&lapar)return "Ini sudah ketiga kalinya kamu bilang laper banget. Serius belum makan, atau lagi ngetes aku?";
-  if(ulang===1&&lapar)return "Lho, masih laper banget? Tadi belum sempat makan juga?";
-  if(lapar&&penegas){
-    const l=logika("lapar");
-    if(l)return kapital(l.saran)+". "+l.umpan;
+  const rendah=kalimatUser.toLowerCase();
+  const t=" "+rendah+" ";
+  const ada=kata=>t.includes(" "+kata+" ")||t.includes(" "+kata+"?")||rendah.includes(kata);
+  const penegas=kataLexicon.filter(b=>b.fungsi==="penegas_kondisi").some(b=>ada(b.kata));
+  const tempatBaris=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.jenis==="tempat");
+  const waktuBaris=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.jenis==="waktu");
+  const tempat=tempatBaris?tempatBaris.kata:"";
+  const waktu=waktuBaris?(waktuBaris.konteks||waktuBaris.kata):"";
+
+  const aturan=logikaKondisi
+    .filter(b=>b.pola&&daftar(b.pemicu).length>0)
+    .sort((a,b)=>(a.prioritas||50)-(b.prioritas||50));
+  for(const b of aturan){
+    if(!daftar(b.pemicu).some(ada))continue;
+    if(b.butuh_penegas&&!penegas)continue;
+    if(daftar(b.tempat).length&&!daftar(b.tempat).includes(tempat))continue;
+    if(daftar(b.waktu).length&&!daftar(b.waktu).includes(waktu))continue;
+    infoTerakhir={topik:b.kondisi||"",kegiatan:""};
+    return rakitDariPola(b.pola,tempat,waktu);
   }
-  if(lapar){
-    const l=logika("lapar");
-    if(l&&l.echo_tanya)return l.echo_tanya;
-  }
-  if(negatif==="pusing"&&penegas){
-    const l=logika("pusing");
-    if(l)return l.umpan;
-  }
-  if(negatif==="ngantuk"&&penegas){
-    if(tempat==="kelas"||tempat==="kantor")
-      return "Cuci muka dulu atau minum air putih, jangan dipaksa. Masih lama "+tempat+"nya?";
-    if(waktu==="malam"||tempat==="kos"||tempat==="rumah")
-      return "Selamat tidur. Semoga mimpi indah.";
-    const l=logika("ngantuk");
-    if(l&&l.echo_tanya)return l.echo_tanya;
-  }
-  if(negatif==="capek"&&penegas){
-    const l=logika("capek");
-    if(l&&l.echo_tanya)return l.echo_tanya;
-  }
-  if(negatif){
-    const l=logika(negatif);
-    if(l&&l.saran)return rangkai([l.saran])+" "+rangkai([l.pengikut]);
-    const saran=saranKondisi.find(b=>b.kondisi===negatif);
-    if(saran)return saran.saran;
-  }
+
   const kegiatan=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.jenis==="kerja");
   infoTerakhir={topik:"",kegiatan:kegiatan?kegiatan.kata:""};
-  if(penegas&&kegiatan)
-    return "Wah, gas. "+kapital(kegiatan.kata)+" apa yang paling kamu pengen, di mana?";
   const ajakan=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.fungsi==="ajak"&&b.jenis==="penguat");
   if(ajakan&&kegiatan){
     const penegasAjakan=frasaLexicon.filter(b=>b.tujuan==="penegas_ajakan");
     const umpan=umpanAjakan.filter(b=>b.kegiatan===kegiatan.kata);
-    let hasil=rangkai([pilih(penegasAjakan,kalimatUser).frasa]);
-    if(umpan.length)hasil+=" "+pilih(umpan,kalimatUser).umpan;
-    return hasil;
+    let hasil=penegasAjakan.length?rangkai([pilih(penegasAjakan,kalimatUser).frasa]):"";
+    if(umpan.length)hasil+=(hasil?" ":"")+pilih(umpan,kalimatUser).umpan;
+    if(hasil)return hasil;
   }
-  return "Hmm, yang itu belum ada di dataku.";
+
+  const fallback=logikaKondisi.filter(b=>b.jenis==="fallback"&&b.pola)
+    .sort((a,b)=>(a.prioritas||50)-(b.prioritas||50));
+  if(fallback.length){
+    const sudah=riwayat.filter(r=>fallback.some(f=>rakitDariPola(f.pola,tempat,waktu)===r.jawaban_bot)).length;
+    return rakitDariPola(fallback[Math.min(sudah,fallback.length-1)].pola,tempat,waktu);
+  }
+  return "";
 }
 function kirim(){
   const input=document.getElementById("kalimat");

@@ -46,27 +46,43 @@ function tampil(teks, kelas){
 }
 
 async function ambilTabel(nama){
-  const r = await fetch(SUPABASE_URL + "/rest/v1/" + nama + "?select=*", {
-    headers:{ apikey:SUPABASE_ANON, Authorization:"Bearer " + SUPABASE_ANON }
-  });
-  if(!r.ok) throw new Error(nama + " gagal: " + r.status);
-  return r.json();
+  let semua = [], dari = 0;
+  while(true){
+    const r = await fetch(
+      SUPABASE_URL + "/rest/v1/" + nama + "?select=*&order=id",
+      { headers:{
+          apikey:SUPABASE_ANON,
+          Authorization:"Bearer " + SUPABASE_ANON,
+          Range: dari + "-" + (dari + 999)
+      }}
+    );
+    if(!r.ok) throw new Error(nama + " gagal: " + r.status);
+    const batch = await r.json();
+    semua = semua.concat(batch);
+    if(batch.length < 1000) break;
+    dari += 1000;
+  }
+  return semua;
 }
 
 async function muatDatabase(){
   try{
-    const [kata, frasa, opsi, pola] = await Promise.all([
+    const [kata, frasa, opsi, pola, modifiers] = await Promise.all([
       ambilTabel("kata_lexicon"),
       ambilTabel("frasa_lexicon"),
       ambilTabel("opsi_lexicon"),
-      ambilTabel("pola_lexicon")
+      ambilTabel("pola_lexicon"),
+      ambilTabel("modifiers")
     ]);
     P = Object.fromEntries(pola.map(x=>[x.nama, x.pola]));
     P.pemisah = (P.pemisah || "").split(",").map(s=>s.trim()).filter(Boolean);
     P.konteksDari = JSON.parse(P.konteksDari || "{}");
-    DB = { kata, frasa,
+    P.emosiDari = JSON.parse(P.emosiDari || "{}");
+    P.prioritasTujuan = JSON.parse(P.prioritasTujuan || "[]");
+    DB = { kata, frasa, modifiers,
            opsi: opsi.map(o=>({...o, butuhKeluar:o.butuh_keluar})) };
-    statusEl.textContent = "database terhubung: " + kata.length + " kata, " + frasa.length + " frasa";
+    statusEl.textContent = "database terhubung: " + kata.length + " kata, " +
+      frasa.length + " frasa, " + modifiers.length + " modifier";
     tampil(P.sapaan, "bot");
   }catch(e){
     statusEl.textContent = "database gagal dimuat";
@@ -78,49 +94,111 @@ function isi(pola, nilai){
   return (pola||"").replace(/\{(\w+)\}/g, (_,k)=> nilai[k] ?? "")
                    .replace(/\s+/g," ").trim();
 }
-function ambilKata(fungsi, konteks){
-  const k = DB.kata.filter(w=>w.fungsi===fungsi && w.konteks===konteks)
-                   .sort((a,b)=>b.score-a.score);
-  return k.length ? k[0].kata : null;
-}
 function kapital(s){ return s.charAt(0).toUpperCase() + s.slice(1); }
 
-function proses(kalimat){
-  kalimat = kalimat.toLowerCase();
-  let segmen = [kalimat];
+// ambil kata berdasarkan fungsi + konteks, konteks kosong = umum
+function ambilKata(fungsi, konteks){
+  const k = DB.kata
+    .filter(w=>w.fungsi===fungsi && (w.konteks===konteks || !w.konteks))
+    .sort((a,b)=>(b.konteks===konteks)-(a.konteks===konteks) || b.score-a.score);
+  return k.length ? k[0].kata : null;
+}
+// ambil kata berdasarkan fungsi + emosi
+function ambilKataEmosi(fungsi, emosi){
+  const k = DB.kata
+    .filter(w=>w.fungsi===fungsi && w.emosi===emosi)
+    .sort((a,b)=>b.score-a.score);
+  return k.length ? k[0].kata : null;
+}
+
+function proses(kalimatAsli){
+  const kalimat = " " + kalimatAsli.toLowerCase().replace(/[.,!?]/g," ") + " ";
+
+  // 1. frasa yang cocok, terpanjang dan score tertinggi dulu
+  const cocok = DB.frasa
+    .filter(f=>kalimat.includes(" " + f.frasa + " ") || kalimat.includes(f.frasa))
+    .sort((a,b)=>b.frasa.length-a.frasa.length || b.score-a.score);
+
+  // 2. modifier
+  let bonus = 0, ragu = false, bingkai = false, waktu = null;
+  DB.modifiers.forEach(m=>{
+    if(!kalimat.includes(m.kata)) return;
+    if(m.jenis_efek === "score") bonus += parseInt(m.efek) || 0;
+    if(m.jenis_efek === "ragu") ragu = true;
+    if(m.jenis_efek === "bingkai") bingkai = true;
+    if(m.jenis_efek === "waktu_saran") waktu = m.efek;
+  });
+
+  // 3. mode dari tujuan prioritas tertinggi
+  const mode = P.prioritasTujuan.find(t=>cocok.some(f=>f.tujuan===t)) || null;
+
+  if(mode === "darurat" || mode === "darurat_keras") return P.darurat;
+  if(mode === "penutup") return P.penutup;
+  if(bingkai && mode !== "minta_tolong") return P.bingkai;
+  if(mode === "bercanda" && !cocok.some(f=>f.jenis==="kerja")) return P.bercanda;
+  if(mode === "cerita" && !cocok.some(f=>f.jenis==="kerja")) return P.cerita;
+
+  // 4. pisah segmen kondisi (sesudah tapi/kalau/dsb)
+  let segmen = [kalimatAsli.toLowerCase()];
   P.pemisah.forEach(p=>{ segmen = segmen.flatMap(s=>s.split(" " + p + " ")); });
-  const cocok = segmen.map(s=>DB.frasa.filter(f=>s.includes(f.frasa)));
-  const awal = cocok[0] || [], akhir = cocok.slice(1).flat();
-
-  let saran = [];
-  if(awal.some(f=>f.tujuan==="curhat")){
-    const k = ambilKata("saran", P.konteksDari.CURHAT);
-    if(k) saran.push(isi(P.saranUtama, {kata:k}));
-  }
-  const kebutuhan = awal.find(f=>P.konteksDari[f.keterangan] && f.tujuan!=="curhat");
-  if(kebutuhan){
-    const k = ambilKata("aksi_ringan", P.konteksDari[kebutuhan.keterangan]);
-    if(k) saran.push(isi(saran.length ? P.saranSambil : P.saranUtama, {kata:k}));
-  }
-
-  const kondisi = akhir.filter(f=>f.tujuan!=="tanya_biasa").map(f=>f.keterangan);
-  const cuacaBuruk = kondisi.includes("CUACA");
-  const opsi = DB.opsi.filter(o=>!kebutuhan || o.keterangan===kebutuhan.keterangan);
-  const gugur = opsi.filter(o=>cuacaBuruk && o.butuhKeluar);
-  const layak = opsi.filter(o=>!gugur.includes(o));
+  const cocokSegmen = segmen.map(s=>DB.frasa.filter(f=>s.includes(f.frasa)));
+  const awal = cocokSegmen[0] || [], akhir = cocokSegmen.slice(1).flat();
 
   let bagian = [];
-  if(saran.length) bagian.push(kapital(saran.join(" ")) + ".");
-  if(gugur.length){
+
+  // 5. validasi emosi
+  const frasaEmosi = awal.find(f=>P.emosiDari[f.keterangan]);
+  if(frasaEmosi){
+    const v = ambilKataEmosi("validasi", P.emosiDari[frasaEmosi.keterangan]);
+    if(v) bagian.push(isi(P.validasi, {kata: kapital(v)}));
+  }
+
+  // 6. saran utama dari konteks kebutuhan
+  const kebutuhan = awal.find(f=>P.konteksDari[f.keterangan] && f.jenis==="kerja")
+                 || awal.find(f=>P.konteksDari[f.keterangan] && f.tujuan!=="curhat");
+  let saran = [];
+  if(mode === "curhat"){
+    const k = ambilKata("aksi", P.konteksDari.CURHAT) || ambilKata("saran", null);
+    if(k) saran.push(isi(P.saranUtama, {kata:k}));
+  }
+  if(kebutuhan){
+    const konteks = P.konteksDari[kebutuhan.keterangan];
+    const k = ambilKata("aksi_ringan", konteks);
+    if(k && !saran.join(" ").includes(k))
+      saran.push(isi(saran.length ? P.saranSambil : P.saranUtama, {kata:k}));
+  }
+  if(saran.length){
+    if(waktu === "saran_jangan_telat" && saran.length === 1)
+      bagian.push(isi(P.saranMalam, {kata: saran[0].replace(/ dulu$/,"")}));
+    else
+      bagian.push(kapital(saran.join(" ")) + ".");
+  }
+
+  // 7. kondisi menggugurkan opsi
+  const kondisi = akhir.filter(f=>f.jenis==="sifat").map(f=>f.keterangan);
+  const larang = cocok.some(f=>f.jenis==="larang");
+  const cuacaBuruk = kondisi.includes("CUACA");
+  const opsi = DB.opsi.filter(o=>!kebutuhan || o.keterangan===kebutuhan.keterangan);
+  const gugur = opsi.filter(o=>(cuacaBuruk || larang) && o.butuhKeluar);
+  const layak = opsi.filter(o=>!gugur.includes(o));
+
+  if(kebutuhan && gugur.length){
     bagian.push(isi(P.umpanStok, {
       tempat: ambilKata("tempat","lapar"),
       objek: ambilKata("objek","lapar")
     }));
     gugur.forEach(o=> bagian.push(isi(P.alasanGugur, {opsi:o.nama, pelaku:o.pelaku||""})));
-  }else if(layak.length > 1){
+  }else if(kebutuhan && layak.length > 1){
     bagian.push(isi(P.pilihan, {pilihan: layak.map(o=>o.nama).join(P.pemisahPilihan)}));
   }
-  return bagian.length ? bagian.join(" ") : P.tidakPaham;
+
+  if(mode === "minta_tolong" && !bagian.length) return P.mintaTolong;
+  if(ragu && bagian.length) bagian.push(P.ragu);
+  if(!bagian.length){
+    if(mode === "tanya_biasa") return P.tanyaBiasa;
+    return P.tidakPaham;
+  }
+  return bagian.join(" ");
 }
 
 document.getElementById("form").onsubmit = e=>{

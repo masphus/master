@@ -41,13 +41,31 @@ const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 
 let kataLexicon = [], frasaLexicon = [], modifiers = [], gayaMona = [];
-let isiJawaban = [], pertimbangan = [], umpanAjakan = [];
+let isiJawaban = [], pertimbangan = [], umpanAjakan = [], saranKondisi = [];
 
+// ambil semua baris, per halaman 1000, sampai habis (kuat 20.000+)
 async function ambil(tabel) {
-  const res = await fetch(SUPABASE_URL + "/rest/v1/" + tabel + "?select=*&limit=5000", {
-    headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY }
-  });
-  return res.json();
+  const ukuranHalaman = 1000;
+  let semua = [];
+  let mulai = 0;
+  while (true) {
+    const res = await fetch(
+      SUPABASE_URL + "/rest/v1/" + tabel + "?select=*&order=id",
+      {
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: "Bearer " + SUPABASE_KEY,
+          Range: mulai + "-" + (mulai + ukuranHalaman - 1)
+        }
+      }
+    );
+    const data = await res.json();
+    if (!Array.isArray(data) || data.length === 0) break;
+    semua = semua.concat(data);
+    if (data.length < ukuranHalaman) break;
+    mulai += ukuranHalaman;
+  }
+  return semua;
 }
 
 function tambahBubble(teks, kelas) {
@@ -59,13 +77,18 @@ function tambahBubble(teks, kelas) {
 }
 
 async function muatData() {
-  kataLexicon = await ambil("kata_lexicon");
-  frasaLexicon = await ambil("frasa_lexicon");
-  modifiers = await ambil("modifiers");
-  gayaMona = await ambil("gaya_mona");
-  isiJawaban = await ambil("isi_jawaban");
-  pertimbangan = await ambil("pertimbangan");
-  umpanAjakan = await ambil("umpan_ajakan");
+  [kataLexicon, frasaLexicon, modifiers, gayaMona,
+   isiJawaban, pertimbangan, umpanAjakan, saranKondisi] =
+  await Promise.all([
+    ambil("kata_lexicon"),
+    ambil("frasa_lexicon"),
+    ambil("modifiers"),
+    ambil("gaya_mona"),
+    ambil("isi_jawaban"),
+    ambil("pertimbangan"),
+    ambil("umpan_ajakan"),
+    ambil("saran_kondisi")
+  ]);
   document.getElementById("statusHeader").textContent = "online";
   const s = document.createElement("div");
   s.className = "status";
@@ -106,6 +129,7 @@ function bedah(kalimatUser) {
   if (!["pagi","sore","malam"].includes(bagian)) bagian = "";
   const awal = kapital(((waktu ? waktu.kata + " " : "") + (kegiatan ? kegiatan.kata : "")).trim());
 
+  // pertanyaan jam berapa / di mana / ke mana enaknya
   if (frasaTanya && kegiatan) {
     const jenisIsi = frasaTanya.tujuan === "tanya_jam" ? "jam"
                    : frasaTanya.tujuan === "tanya_tempat" ? "tempat" : "tujuan";
@@ -131,6 +155,7 @@ function bedah(kalimatUser) {
     }
   }
 
+  // ajakan yuk
   if (ajakan && kegiatan) {
     const penegas = frasaLexicon.filter(b => b.tujuan === "penegas_ajakan");
     const umpan = umpanAjakan.filter(b => b.kegiatan === kegiatan.kata);
@@ -139,6 +164,20 @@ function bedah(kalimatUser) {
     return hasil;
   }
 
+  // pola keinginan tapi kondisi
+  if (kalimatUser.toLowerCase().includes(" tapi ")) {
+    const sesudahTapi = kalimatUser.toLowerCase().split(" tapi ")[1];
+    const kondisi = cariBaris(kataLexicon, "kata", sesudahTapi);
+    const keinginan = cariBaris(frasaLexicon, "frasa", kalimatUser);
+    if (kondisi && keinginan) {
+      const saran = saranKondisi.find(b => b.kondisi === kondisi.kata);
+      let hasil = kapital(keinginan.frasa) + " tapi " + sesudahTapi.replace("?", "").trim() + "?";
+      if (saran) hasil += " " + saran.saran;
+      return hasil;
+    }
+  }
+
+  // frasa lain
   const frasa = cariBaris(frasaLexicon, "frasa", kalimatUser);
   if (frasa) {
     const pembuka = gayaMona.filter(b => b.jenis === "pembuka" && b.konteks === "umum");

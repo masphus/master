@@ -6,7 +6,7 @@
 <title>Mona</title>
 <style>
     * { box-sizing: border-box; margin: 0; font-family: system-ui, sans-serif; }
-  body { background: #e5ddd5; height: 100vh; display: flex; flex-direction: column; }
+  body { background: #e5ddd5; height: 100dvh; display: flex; flex-direction: column; }
   header { background: #075e54; color: #fff; padding: 14px 18px; display: flex; align-items: center; gap: 12px; }
   .avatar { width: 42px; height: 42px; border-radius: 50%; background: #25d366;
             display: flex; align-items: center; justify-content: center; font-size: 22px; }
@@ -19,10 +19,10 @@
   .user { background: #dcf8c6; align-self: flex-end; border-top-right-radius: 2px; }
   .status { align-self: center; background: #fdf3c6; color: #665; font-size: 12px;
             padding: 5px 12px; border-radius: 8px; }
-  footer { display: flex; gap: 8px; padding: 10px; background: #f0f0f0; }
-  input { flex: 1; border: none; border-radius: 24px; padding: 12px 18px; font-size: 16px; outline: none; }
-  button { width: 48px; height: 48px; border: none; border-radius: 50%;
-           background: #25d366; color: #fff; font-size: 20px; cursor: pointer; }
+  footer { display: flex; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #f0f0f0; }
+  input { flex: 1; border: none; border-radius: 24px; padding: 10px 16px; font-size: 16px; outline: none; }
+  button { width: 44px; height: 44px; border: none; border-radius: 50%;
+           background: #25d366; color: #fff; font-size: 18px; cursor: pointer; flex-shrink: 0; }
 </style>
 </head>
 <body>
@@ -39,11 +39,19 @@
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const MAKS_RIWAYAT = 100;
 
 let kataLexicon = [], frasaLexicon = [], modifiers = [], gayaMona = [];
 let isiJawaban = [], pertimbangan = [], umpanAjakan = [], saranKondisi = [];
+let riwayat = [];
+let infoTerakhir = { topik: "", kegiatan: "" };
 
-// ambil semua baris, per halaman 1000, sampai habis (kuat 20.000+)
+let userId = localStorage.getItem("mona_user_id");
+if (!userId) {
+  userId = "user_" + Math.random().toString(36).slice(2, 10);
+  localStorage.setItem("mona_user_id", userId);
+}
+
 async function ambil(tabel) {
   const ukuranHalaman = 1000;
   let semua = [];
@@ -69,11 +77,62 @@ async function ambil(tabel) {
 }
 
 function tambahBubble(teks, kelas) {
+  const chat = document.getElementById("chat");
   const div = document.createElement("div");
   div.className = "bubble " + kelas;
   div.textContent = teks;
-  document.getElementById("chat").appendChild(div);
-  div.scrollIntoView({ behavior: "smooth" });
+  chat.appendChild(div);
+  const bubbles = chat.querySelectorAll(".bubble");
+  if (bubbles.length > MAKS_RIWAYAT * 2) bubbles[0].remove();
+  chat.scrollTop = chat.scrollHeight;
+}
+
+async function muatHistory() {
+  const res = await fetch(
+    SUPABASE_URL + "/rest/v1/history?select=*&user_id=eq." + userId +
+    "&order=waktu.desc,id.desc&limit=" + MAKS_RIWAYAT,
+    { headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY } }
+  );
+  const data = await res.json();
+  riwayat = Array.isArray(data) ? data.reverse() : [];
+  for (const item of riwayat) {
+    tambahBubble(item.pesan_user, "user");
+    tambahBubble(item.jawaban_bot, "mona");
+  }
+}
+
+async function simpanHistory(pesanUser, jawabanBot) {
+  const baris = {
+    user_id: userId,
+    pesan_user: pesanUser,
+    jawaban_bot: jawabanBot,
+    topik: infoTerakhir.topik || "",
+    kegiatan_terakhir: infoTerakhir.kegiatan || "",
+    sifat_user: "",
+    kode_darurat: "",
+    obat_disebut: "",
+    penutup_dipake: ""
+  };
+  riwayat.push(baris);
+  while (riwayat.length > MAKS_RIWAYAT) riwayat.shift();
+  await fetch(SUPABASE_URL + "/rest/v1/history", {
+    method: "POST",
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: "Bearer " + SUPABASE_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(baris)
+  });
+}
+
+function kondisiTerakhirDariRiwayat() {
+  for (let i = riwayat.length - 1; i >= 0; i--) {
+    const saran = saranKondisi.find(b =>
+      riwayat[i].pesan_user.toLowerCase().includes(b.kondisi));
+    if (saran) return saran.kondisi;
+  }
+  return "";
 }
 
 async function muatData() {
@@ -94,7 +153,10 @@ async function muatData() {
   s.className = "status";
   s.textContent = "Data dimuat: " + kataLexicon.length + " kata, " + frasaLexicon.length + " frasa";
   document.getElementById("chat").appendChild(s);
-  tambahBubble("Hai, aku Mona 🌸 Mau ngobrol apa hari ini?", "mona");
+  await muatHistory();
+  if (riwayat.length === 0) {
+    tambahBubble("Hai, aku Mona 🌸 Mau ngobrol apa hari ini?", "mona");
+  }
 }
 
 function cariBaris(barisList, kolom, kalimat, saring) {
@@ -118,16 +180,42 @@ function pilih(kandidat, benih) {
 
 function kapital(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
+// ambil satu kata dari lexicon berdasarkan fungsi
+function kataDari(fungsi) {
+  const baris = kataLexicon.find(b => b.fungsi === fungsi);
+  return baris ? baris.kata : "";
+}
+
+// ambil satu frasa dari lexicon berdasarkan tujuan
+function frasaDari(tujuan) {
+  const baris = frasaLexicon.find(b => b.tujuan === tujuan);
+  return baris ? baris.frasa : "";
+}
+
+// rangkai potongan jadi kalimat, potongan kosong dilewati
+function rangkai(potongan, tandaAkhir) {
+  const isi = potongan.filter(p => p && p.trim() !== "");
+  if (isi.length === 0) return "";
+  return kapital(isi.join(" ")) + (tandaAkhir || ".");
+}
+
 function bedah(kalimatUser) {
   const waktu = cariBaris(kataLexicon, "kata", kalimatUser, b => b.jenis === "waktu");
   const kegiatan = cariBaris(kataLexicon, "kata", kalimatUser, b => b.jenis === "kerja");
   const frasaTanya = cariBaris(frasaLexicon, "frasa", kalimatUser,
-    b => b.tujuan && b.tujuan.startsWith("tanya_"));
+    b => b.tujuan && b.tujuan.startsWith("tanya_") && b.tujuan !== "tanya_izin");
   const ajakan = cariBaris(kataLexicon, "kata", kalimatUser,
     b => b.fungsi === "ajak" && b.jenis === "penguat");
   let bagian = waktu ? waktu.konteks : "";
   if (!["pagi","sore","malam"].includes(bagian)) bagian = "";
-  const awal = kapital(((waktu ? waktu.kata + " " : "") + (kegiatan ? kegiatan.kata : "")).trim());
+  const echo = ((waktu ? waktu.kata + " " : "") + (kegiatan ? kegiatan.kata : "")).trim();
+  const enaknya = kataDari("penghubung") && kataLexicon.find(b => b.kata === "enaknya")
+    ? "enaknya" : "";
+
+  infoTerakhir = {
+    topik: frasaTanya ? frasaTanya.tujuan : ajakan ? "ajakan" : "",
+    kegiatan: kegiatan ? kegiatan.kata : ""
+  };
 
   // pertanyaan jam berapa / di mana / ke mana enaknya
   if (frasaTanya && kegiatan) {
@@ -138,20 +226,25 @@ function bedah(kalimatUser) {
         b.jenis === jenisIsi && b.kunci === kegiatan.kata + "|" + bagian);
       if (!kandidat.length) kandidat = isiJawaban.filter(b =>
         b.jenis === jenisIsi && (b.kunci === bagian || b.kunci === ""));
-      let hasil = awal + " enaknya " + pilih(kandidat, kalimatUser).nilai + ".";
+      const isi = pilih(kandidat, kalimatUser).nilai;
+      const inti = rangkai([echo, enaknya, isi]);
       if (ajakan) {
         const penegas = frasaLexicon.filter(b => b.tujuan === "penegas_ajakan");
-        hasil = kapital(pilih(penegas, kalimatUser).frasa) + ". " + hasil;
+        return rangkai([pilih(penegas, kalimatUser).frasa]) + " " + inti;
       }
-      return hasil;
+      return inti;
     }
-    const pertanyaan = frasaTanya.frasa.replace(" enaknya", "");
+    const pertanyaan = frasaTanya.frasa.replace(" " + enaknya, "");
     const p = pertimbangan.find(b =>
       b.kegiatan === kegiatan.kata && b.pertanyaan === pertanyaan);
     if (p) {
-      return "Kalau menurutmu sendiri enaknya " + pertanyaan + " kira-kira? " +
-             "Kalau " + p.pilihan1 + ", " + p.kelebihan1 + ". " +
-             "Kalau " + p.pilihan2 + ", " + p.kelebihan2 + ".";
+      const kalau = kataLexicon.find(b => b.kata === "kalau") ? "kalau" : "";
+      const kiraKira = kataLexicon.find(b => b.kata === "kira-kira") ? "kira-kira" : "";
+      const tanyaBalik = rangkai(
+        [kalau, frasaDari("potongan_tanya_balik"), enaknya, pertanyaan, kiraKira], "?");
+      const pilihanSatu = rangkai([kalau, p.pilihan1 + ",", p.kelebihan1]);
+      const pilihanDua = rangkai([kalau, p.pilihan2 + ",", p.kelebihan2]);
+      return tanyaBalik + " " + pilihanSatu + " " + pilihanDua;
     }
   }
 
@@ -159,19 +252,33 @@ function bedah(kalimatUser) {
   if (ajakan && kegiatan) {
     const penegas = frasaLexicon.filter(b => b.tujuan === "penegas_ajakan");
     const umpan = umpanAjakan.filter(b => b.kegiatan === kegiatan.kata);
-    let hasil = kapital(pilih(penegas, kalimatUser).frasa) + ". " + awal + ".";
+    let hasil = rangkai([pilih(penegas, kalimatUser).frasa]) + " " + rangkai([echo]);
     if (umpan.length) hasil += " " + pilih(umpan, kalimatUser).umpan;
     return hasil;
   }
 
-  // pola keinginan tapi kondisi
-  if (kalimatUser.toLowerCase().includes(" tapi ")) {
-    const sesudahTapi = kalimatUser.toLowerCase().split(" tapi ")[1];
-    const kondisi = cariBaris(kataLexicon, "kata", sesudahTapi);
+  // tanya izin: apa gak boleh ngemil
+  const frasaIzin = cariBaris(frasaLexicon, "frasa", kalimatUser,
+    b => b.tujuan === "tanya_izin");
+  if (frasaIzin && kegiatan) {
+    const kondisi = kondisiTerakhirDariRiwayat();
+    const izin = frasaDari("potongan_izin");
+    if (kondisi) {
+      return rangkai([izin, kegiatan.kata + ",", frasaDari("potongan_pembatas") + ",",
+                      frasaDari("potongan_alasan"), kondisi]);
+    }
+    return rangkai([izin, kegiatan.kata]);
+  }
+
+  // keinginan tapi kondisi
+  const tapi = kataLexicon.find(b => b.kata === "tapi") ? "tapi" : "";
+  if (tapi && kalimatUser.toLowerCase().includes(" " + tapi + " ")) {
+    const sesudahTapi = kalimatUser.toLowerCase().split(" " + tapi + " ")[1];
     const keinginan = cariBaris(frasaLexicon, "frasa", kalimatUser);
-    if (kondisi && keinginan) {
-      const saran = saranKondisi.find(b => b.kondisi === kondisi.kata);
-      let hasil = kapital(keinginan.frasa) + " tapi " + sesudahTapi.replace("?", "").trim() + "?";
+    const saran = saranKondisi.find(b => sesudahTapi.includes(b.kondisi));
+    if (keinginan) {
+      let hasil = rangkai(
+        [keinginan.frasa, tapi, sesudahTapi.replace("?", "").trim()], "?");
       if (saran) hasil += " " + saran.saran;
       return hasil;
     }
@@ -181,7 +288,7 @@ function bedah(kalimatUser) {
   const frasa = cariBaris(frasaLexicon, "frasa", kalimatUser);
   if (frasa) {
     const pembuka = gayaMona.filter(b => b.jenis === "pembuka" && b.konteks === "umum");
-    return kapital(pilih(pembuka, kalimatUser).teks.trim()) + " " + frasa.frasa + ".";
+    return rangkai([pilih(pembuka, kalimatUser).teks.trim(), frasa.frasa]);
   }
 
   return "Hmm, yang itu belum ada di dataku.";
@@ -193,7 +300,11 @@ function kirim() {
   if (!teks) return;
   tambahBubble(teks, "user");
   input.value = "";
-  setTimeout(() => tambahBubble(bedah(teks), "mona"), 450);
+  setTimeout(() => {
+    const jawaban = bedah(teks);
+    tambahBubble(jawaban, "mona");
+    simpanHistory(teks, jawaban);
+  }, 450);
 }
 
 document.getElementById("kalimat").addEventListener("keydown", e => {

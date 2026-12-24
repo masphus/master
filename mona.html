@@ -2,7 +2,7 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<title>Bot Bedah Slot</title>
+<title>Mona</title>
 <style>
   body { font-family: sans-serif; max-width: 640px; margin: 24px auto; padding: 0 16px; }
   input { width: 75%; padding: 10px; font-size: 16px; }
@@ -12,7 +12,7 @@
 </style>
 </head>
 <body>
-<h2>Bot Bedah Slot</h2>
+<h2>Mona</h2>
 <input id="kalimat" placeholder="Ketik kalimat di sini">
 <button onclick="kirim()">Kirim</button>
 <div id="hasil"></div>
@@ -21,46 +21,46 @@
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 
-let lexicon = {};
-let isi = {};
-let pertimbangan = {};
-let template = {};
+let kataLexicon = [];
+let frasaLexicon = [];
+let modifiers = [];
+let gayaMona = [];
+let isiJawaban = [];
+let pertimbangan = [];
+let umpanAjakan = [];
 
 async function ambil(tabel) {
-  const res = await fetch(SUPABASE_URL + "/rest/v1/" + tabel + "?select=*", {
+  const res = await fetch(SUPABASE_URL + "/rest/v1/" + tabel + "?select=*&limit=5000", {
     headers: { apikey: SUPABASE_KEY, Authorization: "Bearer " + SUPABASE_KEY }
   });
   return res.json();
 }
 
 async function muatData() {
-  for (const baris of await ambil("lexicon")) {
-    (lexicon[baris.jenis] = lexicon[baris.jenis] || []).push(baris.kata);
-  }
-  for (const baris of await ambil("isi")) {
-    const kunci = baris.jenis + "|" + baris.kunci;
-    (isi[kunci] = isi[kunci] || []).push(baris.nilai);
-  }
-  for (const baris of await ambil("pertimbangan")) {
-    pertimbangan[baris.kegiatan + "|" + baris.pertanyaan] =
-      [baris.pilihan1, baris.kelebihan1, baris.pilihan2, baris.kelebihan2];
-  }
-  for (const baris of await ambil("template")) {
-    template[baris.nama] = baris.pola;
-  }
+  kataLexicon = await ambil("kata_lexicon");
+  frasaLexicon = await ambil("frasa_lexicon");
+  modifiers = await ambil("modifiers");
+  gayaMona = await ambil("gaya_mona");
+  isiJawaban = await ambil("isi_jawaban");
+  pertimbangan = await ambil("pertimbangan");
+  umpanAjakan = await ambil("umpan_ajakan");
   document.getElementById("hasil").innerHTML =
-    '<div class="bot">Data dari Supabase sudah dimuat, silakan ketik kalimat.</div>';
+    '<div class="bot">Data Mona sudah dimuat: ' + kataLexicon.length + ' kata, ' +
+    frasaLexicon.length + ' frasa. Silakan ketik kalimat.</div>';
 }
 
-function cari(kandidat, kalimat) {
-  if (!kandidat) return null;
-  const urut = [...kandidat].sort((a, b) => b.length - a.length);
-  for (const k of urut) if (kalimat.toLowerCase().includes(k)) return k;
-  return null;
-}
-
-function bagianHari(waktu) {
-  return cari(lexicon.bagian_hari, waktu || "");
+// cari baris terpanjang yang katanya ada di kalimat, per kata utuh
+function cariBaris(barisList, kolom, kalimat, saring) {
+  const teks = " " + kalimat.toLowerCase() + " ";
+  let terbaik = null;
+  for (const baris of barisList) {
+    if (saring && !saring(baris)) continue;
+    const kata = baris[kolom];
+    if (kata && teks.includes(" " + kata + " ") || teks.includes(" " + kata + "?") || teks.includes(" " + kata + ",")) {
+      if (!terbaik || kata.length > terbaik[kolom].length) terbaik = baris;
+    }
+  }
+  return terbaik;
 }
 
 function pilih(kandidat, benih) {
@@ -71,56 +71,68 @@ function pilih(kandidat, benih) {
 
 function kapital(s) { return s ? s[0].toUpperCase() + s.slice(1) : s; }
 
-function isiPola(nama, nilai) {
-  let hasil = template[nama];
-  for (const kunci in nilai) hasil = hasil.replaceAll("{" + kunci + "}", nilai[kunci]);
-  return hasil;
-}
-
 function bedah(kalimatUser) {
-  const waktu = cari(lexicon.waktu, kalimatUser);
-  const kegiatan = cari(lexicon.kegiatan, kalimatUser);
-  const pertanyaan = cari(lexicon.penanda_pertanyaan, kalimatUser);
-  const penegasan = cari(lexicon.penegasan, kalimatUser) || lexicon.penegasan[0];
-  const ajakan = cari(lexicon.penanda_ajakan, kalimatUser);
-  const bagian = bagianHari(waktu);
-  const awal = kapital((waktu ? waktu + " " : "") + (kegiatan || ""));
+  const waktu = cariBaris(kataLexicon, "kata", kalimatUser, b => b.jenis === "waktu");
+  const kegiatan = cariBaris(kataLexicon, "kata", kalimatUser, b => b.jenis === "kerja");
+  const frasaTanya = cariBaris(frasaLexicon, "frasa", kalimatUser,
+    b => b.tujuan && b.tujuan.startsWith("tanya_"));
+  const ajakan = cariBaris(kataLexicon, "kata", kalimatUser,
+    b => b.fungsi === "ajak" && b.jenis === "penguat");
+  const bagian = waktu ? waktu.konteks : "";
+  const awal = kapital(((waktu ? waktu.kata + " " : "") + (kegiatan ? kegiatan.kata : "")).trim());
 
-  if (pertanyaan && kegiatan) {
+  // pertanyaan
+  if (frasaTanya && kegiatan) {
+    const jenisIsi = frasaTanya.tujuan === "tanya_jam" ? "jam"
+                   : frasaTanya.tujuan === "tanya_tempat" ? "tempat" : "tujuan";
     if (bagian) {
-      const jenisIsi = pertanyaan.includes("jam") ? "jam"
-                     : pertanyaan.includes("di mana") ? "tempat" : "tujuan";
-      const kandidat = isi[jenisIsi + "|" + kegiatan + "|" + bagian]
-                    || isi[jenisIsi + "|" + bagian]
-                    || isi[jenisIsi + "|"];
-      let hasil = isiPola("jawaban_pasti", {
-        awal: awal, penegasan: penegasan, isi: pilih(kandidat, kalimatUser)
-      });
+      // pasti: dijawab dari isi_jawaban
+      let kandidat = isiJawaban.filter(b =>
+        b.jenis === jenisIsi && b.kunci === kegiatan.kata + "|" + bagian);
+      if (!kandidat.length) kandidat = isiJawaban.filter(b =>
+        b.jenis === jenisIsi && (b.kunci === bagian || b.kunci === ""));
+      const isi = pilih(kandidat, kalimatUser).nilai;
+      let hasil = awal + " enaknya " + isi + ".";
       if (ajakan) {
-        hasil = isiPola("penegas", {
-          tegas: kapital(pilih(lexicon.jawaban_ajakan, kalimatUser))
-        }) + " " + hasil;
+        const penegas = frasaLexicon.filter(b => b.tujuan === "penegas_ajakan");
+        hasil = kapital(pilih(penegas, kalimatUser).frasa) + ". " + hasil;
       }
       return hasil;
     }
-    const p = pertimbangan[kegiatan + "|" + pertanyaan];
-    return isiPola("echo_pertimbangan", {
-      penegasan: penegasan, pertanyaan: pertanyaan,
-      pilihan1: p[0], kelebihan1: p[1], pilihan2: p[2], kelebihan2: p[3]
-    });
+    // tidak pasti: echo plus pertimbangan
+    const pertanyaan = frasaTanya.frasa.replace(" enaknya", "");
+    const p = pertimbangan.find(b =>
+      b.kegiatan === kegiatan.kata && b.pertanyaan === pertanyaan);
+    if (p) {
+      return "Kalau menurutmu sendiri enaknya " + pertanyaan + " kira-kira? " +
+             "Kalau " + p.pilihan1 + ", " + p.kelebihan1 + ". " +
+             "Kalau " + p.pilihan2 + ", " + p.kelebihan2 + ".";
+    }
   }
+
+  // ajakan: penegas, echo, umpan detail
   if (ajakan && kegiatan) {
-    return isiPola("ajakan", {
-      tegas: kapital(pilih(lexicon.jawaban_ajakan, kalimatUser)), awal: awal
-    });
+    const penegas = frasaLexicon.filter(b => b.tujuan === "penegas_ajakan");
+    const umpan = umpanAjakan.filter(b => b.kegiatan === kegiatan.kata);
+    let hasil = kapital(pilih(penegas, kalimatUser).frasa) + ". " + awal + ".";
+    if (umpan.length) hasil += " " + pilih(umpan, kalimatUser).umpan;
+    return hasil;
   }
-  return template.tidak_dikenali;
+
+  // frasa lain: pakai gaya yang konteksnya cocok dengan emosi frasa
+  const frasa = cariBaris(frasaLexicon, "frasa", kalimatUser);
+  if (frasa) {
+    const pembuka = gayaMona.filter(b => b.jenis === "pembuka" && b.konteks === "umum");
+    return kapital(pilih(pembuka, kalimatUser).teks.trim()) + " " + frasa.frasa + ".";
+  }
+
+  return "Hmm, yang itu belum ada di dataku.";
 }
 
 function tampil(kalimatUser) {
   const div = document.getElementById("hasil");
   div.innerHTML += '<div class="user">USER: ' + kalimatUser + '</div>' +
-                   '<div class="bot">BOT: ' + bedah(kalimatUser) + '</div>';
+                   '<div class="bot">MONA: ' + bedah(kalimatUser) + '</div>';
 }
 
 function kirim() {

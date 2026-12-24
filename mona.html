@@ -113,10 +113,10 @@ function bedah(kalimatUser){
   const lapar=ada("lapar")||ada("laper");
   const tempat=["kelas","kantor","kos","rumah"].find(ada)||"";
   const waktu=["pagi","siang","sore","malam"].find(ada)||"";
-  const diulang=riwayat.filter(r=>r.pesan_user.toLowerCase()===kalimatUser.toLowerCase()).length;
+  const ulang=riwayat.filter(r=>r.pesan_user.toLowerCase()===kalimatUser.toLowerCase()).length;
   const logika=kondisi=>logikaKondisi.find(b=>b.kondisi===kondisi);
-  if(di ulang>=2&&lapar)return "Ini sudah ketiga kalinya kamu bilang laper banget. Serius belum makan, atau lagi ngetes aku?";
-  if(di ulang===1&&lapar)return "Lho, masih laper banget? Tadi belum sempat makan juga?";
+  if(ulang>=2&&lapar)return "Ini sudah ketiga kalinya kamu bilang laper banget. Serius belum makan, atau lagi ngetes aku?";
+  if(ulang===1&&lapar)return "Lho, masih laper banget? Tadi belum sempat makan juga?";
   if(lapar&&penegas){
     const l=logika("lapar");
     if(l)return kapital(l.saran)+". "+l.umpan;

@@ -28,8 +28,7 @@ button{width:44px;height:44px;border:none;border-radius:50%;background:#25d366;c
 const SUPABASE_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const MAKS_RIWAYAT=100;
-let kataLexicon=[],frasaLexicon=[],modifiers=[],gayaMona=[];
-let isiJawaban=[],pertimbangan=[],umpanAjakan=[],saranKondisi=[],logikaKondisi=[];
+let kataLexicon=[],frasaLexicon=[],modifiers=[];
 let riwayat=[];
 let infoTerakhir={topik:"",kegiatan:""};
 let userId=localStorage.getItem("mona_user_id");
@@ -72,50 +71,28 @@ async function simpanHistory(pesanUser,jawabanBot){
     body:JSON.stringify(baris)});
 }
 async function muatData(){
-  [kataLexicon,frasaLexicon,modifiers,gayaMona,isiJawaban,pertimbangan,umpanAjakan,saranKondisi,logikaKondisi]=
-  await Promise.all([ambil("kata_lexicon"),ambil("frasa_lexicon"),ambil("modifiers"),
-    ambil("gaya_mona"),ambil("isi_jawaban"),ambil("pertimbangan"),
-    ambil("umpan_ajakan"),ambil("saran_kondisi"),ambil("logika_kondisi")]);
+  [kataLexicon,frasaLexicon,modifiers]=
+  await Promise.all([ambil("kata_lexicon"),ambil("frasa_lexicon"),ambil("modifiers")]);
   document.getElementById("statusHeader").textContent="online";
   const s=document.createElement("div");s.className="status";
-  s.textContent="Data dimuat: "+kataLexicon.length+" kata, "+frasaLexicon.length+" frasa, "+logikaKondisi.length+" logika";
+  s.textContent="Data dimuat: "+kataLexicon.length+" kata, "+frasaLexicon.length+" frasa, "+modifiers.length+" modifier";
   document.getElementById("chat").appendChild(s);
   await muatHistory();
   tambahBubble("Hai, aku Mona 🌸 Mau ngobrol apa hari ini?","mona");
 }
-function cariBaris(list,kolom,kalimat,saring){
-  const teks=" "+kalimat.toLowerCase()+" ";let terbaik=null;
-  for(const baris of list){
-    if(saring&&!saring(baris))continue;
-    const kata=baris[kolom];
-    if(kata&&(teks.includes(" "+kata+" ")||teks.includes(" "+kata+"?")||teks.includes(" "+kata+","))){
-      if(!terbaik||kata.length>terbaik[kolom].length)terbaik=baris;
-    }
-  }
-  return terbaik;
-}
+function kapital(s){return s?s[0].toUpperCase()+s.slice(1):s;}
 function pilih(kandidat,benih){
   let total=0;
   for(let i=0;i<benih.length;i++)total+=benih.charCodeAt(i)*(i+1);
   return kandidat[total%kandidat.length];
 }
-function kapital(s){return s?s[0].toUpperCase()+s.slice(1):s;}
-function rangkai(potongan,tanda){
-  const isi=potongan.filter(p=>p&&p.trim()!=="");
-  return isi.length?kapital(isi.join(" "))+(tanda||"."):"";
-}
-function daftar(nilai){
-  return (nilai||"").split(",").map(s=>s.trim()).filter(s=>s!=="");
-}
-function rakitDariPola(pola,tempat,waktu){
-  const slot=daftar(pola);
+function rakit(potonganList,tempat){
   let hasil="";
   let awalKalimat=true;
-  for(const nama of slot){
-    const baris=frasaLexicon.find(b=>b.tujuan===nama);
-    if(!baris)continue;
+  for(const baris of potonganList){
     let potongan=baris.frasa;
-    if(nama==="umpan_tempat")potongan=potongan+" "+tempat+"nya";
+    if(baris.tujuan.endsWith(".umpan")&&potongan.endsWith("lama")&&tempat)
+      potongan=potongan+" "+tempat+"nya";
     if(awalKalimat)potongan=kapital(potongan);
     const tanda=baris.tanda||".";
     hasil+=(hasil?" ":"")+potongan+tanda;
@@ -123,60 +100,80 @@ function rakitDariPola(pola,tempat,waktu){
   }
   return hasil;
 }
-function rakitDariBaris(b,tempat,waktu){
-  if(b.pola)return rakitDariPola(b.pola,tempat,waktu);
-  let hasil="";
-  const urutan=[
-    [b.saran,"."],
-    [b.pengikut,"."],
-    [b.umpan,"?"],
-    [b.echo_tanya,"?"]
-  ];
-  for(const [potongan,tanda] of urutan){
-    if(!potongan)continue;
-    const bersih=potongan.replace(/[.?]+$/,"");
-    hasil+=(hasil?" ":"")+kapital(bersih)+tanda;
+function kelompokFrasa(awalan){
+  const kelompok={};
+  for(const b of frasaLexicon){
+    if(!b.tujuan||!b.tujuan.startsWith(awalan+"."))continue;
+    const sisa=b.tujuan.slice(awalan.length+1).split(".");
+    const urut=parseInt(sisa[sisa.length-2]);
+    if(isNaN(urut))continue;
+    const kunci=sisa.slice(0,-2).join(".");
+    if(!kelompok[kunci])kelompok[kunci]=[];
+    kelompok[kunci].push({baris:b,urut:urut});
   }
-  return hasil;
+  for(const kunci in kelompok)
+    kelompok[kunci]=kelompok[kunci].sort((a,b)=>a.urut-b.urut).map(x=>x.baris);
+  return kelompok;
 }
 function bedah(kalimatUser){
   const rendah=kalimatUser.toLowerCase();
   const t=" "+rendah+" ";
-  const ada=kata=>t.includes(" "+kata+" ")||t.includes(" "+kata+"?")||rendah.includes(kata);
-  const penegas=kataLexicon.filter(b=>b.fungsi==="penegas_kondisi").some(b=>ada(b.kata));
-  const tempatBaris=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.jenis==="tempat");
-  const waktuBaris=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.jenis==="waktu");
+  const ada=kata=>kata&&(t.includes(" "+kata+" ")||t.includes(" "+kata+"?")||rendah.includes(kata));
+
+  let skor=0,ragu=false,bingkaiIngatan=false;
+  for(const m of modifiers){
+    if(!m.kata||!ada(m.kata))continue;
+    if(m.jenis_efek==="score")skor+=parseInt(m.efek)||0;
+    if(m.jenis_efek==="ragu")ragu=true;
+    if(m.jenis_efek==="bingkai")bingkaiIngatan=true;
+  }
+  const tingkat=(skor>=2&&!ragu&&!bingkaiIngatan)?"banget":"biasa";
+
+  const kataKetemu=kataLexicon.filter(b=>ada(b.kata));
+  const tempatBaris=kataKetemu.find(b=>b.jenis==="tempat");
+  const waktuBaris=kataKetemu.find(b=>b.jenis==="waktu");
   const tempat=tempatBaris?tempatBaris.kata:"";
   const waktu=waktuBaris?(waktuBaris.konteks||waktuBaris.kata):"";
+  const keadaan=[tempat,waktu].filter(x=>x);
 
-  const aturan=logikaKondisi
-    .filter(b=>daftar(b.pemicu).length>0&&(b.pola||b.saran||b.umpan||b.echo_tanya))
-    .sort((a,b)=>(a.prioritas||50)-(b.prioritas||50));
-  for(const b of aturan){
-    if(!daftar(b.pemicu).some(ada))continue;
-    if(b.butuh_penegas&&!penegas)continue;
-    if(daftar(b.tempat).length&&!daftar(b.tempat).includes(tempat))continue;
-    if(daftar(b.waktu).length&&!daftar(b.waktu).includes(waktu))continue;
-    infoTerakhir={topik:b.kondisi||"",kegiatan:""};
-    return rakitDariBaris(b,tempat,waktu);
+  const kandidat=kataKetemu
+    .map(b=>b.konteks||b.kata)
+    .filter((v,i,a)=>a.indexOf(v)===i);
+
+  for(const nama of kandidat){
+    const kelompok=kelompokFrasa(nama);
+    const kunciCocok=Object.keys(kelompok)
+      .filter(k=>k===tingkat||k.startsWith(tingkat+"."))
+      .sort((a,b)=>{
+        const skorKunci=k=>keadaan.filter(x=>k.split(".").includes(x)).length;
+        return skorKunci(b)-skorKunci(a)||b.length-a.length;
+      });
+    for(const kunci of kunciCocok){
+      const bagian=kunci.split(".").slice(1);
+      if(bagian.length&&!bagian.every(x=>keadaan.includes(x)))continue;
+      infoTerakhir={topik:nama,kegiatan:""};
+      return rakit(kelompok[kunci],tempat);
+    }
   }
 
-  const kegiatan=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.jenis==="kerja");
-  infoTerakhir={topik:"",kegiatan:kegiatan?kegiatan.kata:""};
-  const ajakan=cariBaris(kataLexicon,"kata",kalimatUser,b=>b.fungsi==="ajak"&&b.jenis==="penguat");
+  const kegiatanBaris=kataKetemu.find(b=>b.jenis==="kerja");
+  const kegiatan=kegiatanBaris?kegiatanBaris.kata:"";
+  infoTerakhir={topik:"",kegiatan:kegiatan};
+  const ajakan=kataKetemu.find(b=>b.fungsi==="ajak");
   if(ajakan&&kegiatan){
-    const penegasAjakan=frasaLexicon.filter(b=>b.tujuan==="penegas_ajakan");
-    const umpan=umpanAjakan.filter(b=>b.kegiatan===kegiatan.kata);
-    let hasil=penegasAjakan.length?rangkai([pilih(penegasAjakan,kalimatUser).frasa]):"";
-    if(umpan.length)hasil+=(hasil?" ":"")+pilih(umpan,kalimatUser).umpan;
-    if(hasil)return hasil;
+    const penegas=frasaLexicon.filter(b=>b.tujuan==="ajakan.penegas");
+    const umpan=frasaLexicon.filter(b=>b.tujuan==="ajakan."+kegiatan+".umpan");
+    const potongan=[];
+    if(penegas.length)potongan.push(pilih(penegas,kalimatUser));
+    if(umpan.length)potongan.push(pilih(umpan,kalimatUser));
+    if(potongan.length)return rakit(potongan,tempat);
   }
 
-  const fallback=logikaKondisi.filter(b=>b.jenis==="fallback")
-    .sort((a,b)=>(a.prioritas||50)-(b.prioritas||50));
-  if(fallback.length){
-    const sudah=riwayat.filter(r=>fallback.some(f=>rakitDariBaris(f,tempat,waktu)===r.jawaban_bot)).length;
-    return rakitDariBaris(fallback[Math.min(sudah,fallback.length-1)],tempat,waktu);
+  const kelompokFallback=kelompokFrasa("fallback");
+  const kunciFallback=Object.keys(kelompokFallback).sort();
+  if(kunciFallback.length){
+    const sudah=riwayat.filter(r=>kunciFallback.some(k=>rakit(kelompokFallback[k],tempat)===r.jawaban_bot)).length;
+    return rakit(kelompokFallback[kunciFallback[Math.min(sudah,kunciFallback.length-1)]],tempat);
   }
   return "";
 }

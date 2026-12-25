@@ -28,8 +28,7 @@ button{width:44px;height:44px;border:none;border-radius:50%;background:#25d366;c
 const SUPABASE_URL="https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const MAKS_RIWAYAT=100;
-let kataLexicon=[],frasaLexicon=[],modifiers=[];
-let riwayat=[];
+let kataLexicon=[],frasaLexicon=[],modifiers=[],riwayat=[];
 let infoTerakhir={topik:"",kegiatan:""};
 let userId=localStorage.getItem("mona_user_id");
 if(!userId){userId="user_"+Math.random().toString(36).slice(2,10);localStorage.setItem("mona_user_id",userId);}
@@ -81,99 +80,84 @@ async function muatData(){
   tambahBubble("Hai, aku Mona 🌸 Mau ngobrol apa hari ini?","mona");
 }
 function kapital(s){return s?s[0].toUpperCase()+s.slice(1):s;}
-function pilih(kandidat,benih){
-  let total=0;
-  for(let i=0;i<benih.length;i++)total+=benih.charCodeAt(i)*(i+1);
-  return kandidat[total%kandidat.length];
-}
-function rakit(potonganList,tempat){
-  let hasil="";
-  let awalKalimat=true;
+function rakit(potonganList){
+  let hasil="",awal=true;
   for(const baris of potonganList){
     let potongan=baris.frasa;
-    if(baris.tujuan.endsWith(".umpan")&&potongan.endsWith("lama")&&tempat)
-      potongan=potongan+" "+tempat+"nya";
-    if(awalKalimat)potongan=kapital(potongan);
+    if(awal)potongan=kapital(potongan);
     const tanda=baris.tanda||".";
     hasil+=(hasil?" ":"")+potongan+tanda;
-    awalKalimat=(tanda==="."||tanda==="?");
+    awal=(tanda==="."||tanda==="?");
   }
   return hasil;
 }
-function kelompokFrasa(awalan){
+function kelompokFrasa(kondisi){
   const kelompok={};
   for(const b of frasaLexicon){
-    if(!b.tujuan||!b.tujuan.startsWith(awalan+"."))continue;
-    const sisa=b.tujuan.slice(awalan.length+1).split(".");
+    if(!b.tujuan||!b.tujuan.startsWith(kondisi+"."))continue;
+    const sisa=b.tujuan.slice(kondisi.length+1).split(".");
     const urut=parseInt(sisa[sisa.length-2]);
     if(isNaN(urut))continue;
     const kunci=sisa.slice(0,-2).join(".");
     if(!kelompok[kunci])kelompok[kunci]=[];
-    kelompok[kunci].push({baris:b,urut:urut});
+    kelompok[kunci].push({baris:b,urut:urut,peran:sisa[sisa.length-1]});
   }
   for(const kunci in kelompok)
-    kelompok[kunci]=kelompok[kunci].sort((a,b)=>a.urut-b.urut).map(x=>x.baris);
+    kelompok[kunci]=kelompok[kunci].sort((a,b)=>a.urut-b.urut);
   return kelompok;
 }
 function bedah(kalimatUser){
   const rendah=kalimatUser.toLowerCase();
-  const t=" "+rendah+" ";
-  const ada=kata=>kata&&(t.includes(" "+kata+" ")||t.includes(" "+kata+"?")||rendah.includes(kata));
+  const ada=kata=>kata&&rendah.includes(kata.toLowerCase());
 
-  let skor=0,ragu=false,bingkaiIngatan=false;
+  // modifier dibaca dari database: skor, ragu, negatif, positif
+  let skor=0,ragu=false,negatif=false,positif=false;
   for(const m of modifiers){
     if(!m.kata||!ada(m.kata))continue;
     if(m.jenis_efek==="score")skor+=parseInt(m.efek)||0;
     if(m.jenis_efek==="ragu")ragu=true;
-    if(m.jenis_efek==="bingkai")bingkaiIngatan=true;
+    if(m.jenis_efek==="negatif")negatif=true;
+    if(m.jenis_efek==="positif")positif=true;
   }
-  const tingkat=(skor>=2&&!ragu&&!bingkaiIngatan)?"banget":"biasa";
+  const tingkat=skor<0?"ringan":skor>=2?"banget":"biasa";
 
+  // kondisi diambil dari kalimat user, dicocokkan ke kata_lexicon
   const kataKetemu=kataLexicon.filter(b=>ada(b.kata));
-  const tempatBaris=kataKetemu.find(b=>b.jenis==="tempat");
-  const waktuBaris=kataKetemu.find(b=>b.jenis==="waktu");
-  const tempat=tempatBaris?tempatBaris.kata:"";
-  const waktu=waktuBaris?(waktuBaris.konteks||waktuBaris.kata):"";
-  const keadaan=[tempat,waktu].filter(x=>x);
+  const keadaan=kataKetemu
+    .filter(b=>b.jenis==="tempat"||b.jenis==="waktu")
+    .map(b=>b.konteks||b.kata);
+  if(negatif)keadaan.push("negatif");
+  if(ragu&&!kataKetemu.some(b=>b.jenis==="tempat"))keadaan.push("ragu");
 
-  const kandidat=kataKetemu
-    .map(b=>b.konteks||b.kata)
-    .filter((v,i,a)=>a.indexOf(v)===i);
+  const daftarKondisi=[...new Set(kataKetemu
+    .filter(b=>b.jenis!=="tempat"&&b.jenis!=="waktu")
+    .map(b=>b.konteks||b.kata))];
 
-  for(const nama of kandidat){
-    const kelompok=kelompokFrasa(nama);
+  const semuaPotongan=[];
+  const kondisiKetemu=[];
+  for(const kondisi of daftarKondisi){
+    const kelompok=kelompokFrasa(kondisi);
     const kunciCocok=Object.keys(kelompok)
       .filter(k=>k===tingkat||k.startsWith(tingkat+"."))
-      .sort((a,b)=>{
-        const skorKunci=k=>keadaan.filter(x=>k.split(".").includes(x)).length;
-        return skorKunci(b)-skorKunci(a)||b.length-a.length;
-      });
-    for(const kunci of kunciCocok){
-      const bagian=kunci.split(".").slice(1);
-      if(bagian.length&&!bagian.every(x=>keadaan.includes(x)))continue;
-      infoTerakhir={topik:nama,kegiatan:""};
-      return rakit(kelompok[kunci],tempat);
+      .filter(k=>k.split(".").slice(1).every(x=>keadaan.includes(x)))
+      .sort((a,b)=>b.split(".").length-a.split(".").length);
+    if(kunciCocok.length){
+      kondisiKetemu.push(kondisi);
+      let potongan=kelompok[kunciCocok[0]];
+      if(negatif&&!positif)potongan=potongan.filter(p=>p.peran!=="umpan");
+      semuaPotongan.push(...potongan.map(p=>p.baris));
     }
   }
-
-  const kegiatanBaris=kataKetemu.find(b=>b.jenis==="kerja");
-  const kegiatan=kegiatanBaris?kegiatanBaris.kata:"";
-  infoTerakhir={topik:"",kegiatan:kegiatan};
-  const ajakan=kataKetemu.find(b=>b.fungsi==="ajak");
-  if(ajakan&&kegiatan){
-    const penegas=frasaLexicon.filter(b=>b.tujuan==="ajakan.penegas");
-    const umpan=frasaLexicon.filter(b=>b.tujuan==="ajakan."+kegiatan+".umpan");
-    const potongan=[];
-    if(penegas.length)potongan.push(pilih(penegas,kalimatUser));
-    if(umpan.length)potongan.push(pilih(umpan,kalimatUser));
-    if(potongan.length)return rakit(potongan,tempat);
+  if(semuaPotongan.length){
+    infoTerakhir={topik:kondisiKetemu.join(","),kegiatan:""};
+    return rakit(semuaPotongan);
   }
 
   const kelompokFallback=kelompokFrasa("fallback");
   const kunciFallback=Object.keys(kelompokFallback).sort();
   if(kunciFallback.length){
-    const sudah=riwayat.filter(r=>kunciFallback.some(k=>rakit(kelompokFallback[k],tempat)===r.jawaban_bot)).length;
-    return rakit(kelompokFallback[kunciFallback[Math.min(sudah,kunciFallback.length-1)]],tempat);
+    infoTerakhir={topik:"",kegiatan:""};
+    return rakit(kelompokFallback[kunciFallback[0]].map(p=>p.baris));
   }
   return "";
 }

@@ -37,7 +37,8 @@
   #inputWrap{flex:1;background:#1c1c1c;border:1px solid rgba(212,175,55,.25);border-radius:24px;display:flex;align-items:center;padding:0 14px}
   input{flex:1;background:transparent;border:0;outline:0;color:#fff;padding:12px 0;font-size:15px}
   input::placeholder{color:#777}
-  #sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4)}
+  #sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4);touch-action:manipulation}
+  #sendBtn:active{transform:scale(.92)}
   #micInfo{text-align:center;color:#b8a86a;font-size:11px;padding:0 0 6px;background:#0a0a0a;max-width:520px;width:100%;margin:0 auto;display:none}
   #chat::-webkit-scrollbar{width:5px}
   #chat::-webkit-scrollbar-thumb{background:#d4af37;border-radius:20px}
@@ -52,9 +53,9 @@
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
 <div id="micInfo">🎤 Merekam VN... ngomong aja, pencet ⏹️ kalau udah</div>
 <div id="form">
-  <button id="micBtn" onclick="toggleVN()">🎤</button>
+  <button type="button" id="micBtn">🎤</button>
   <div id="inputWrap"><input id="input" placeholder="Tulis pesan / pencet 🎤 buat VN..." autocomplete="off" /></div>
-  <button id="sendBtn" onclick="kirim()">➤</button>
+  <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
@@ -365,15 +366,31 @@ async function botReply(userText){
 }
 function jamNow(){ const d = new Date(); let h = d.getHours(); let m = d.getMinutes(); if(h < 10) h = "0" + h; if(m < 10) m = "0" + m; return h + ":" + m; }
 function addMsg(text, cls){ const chat = document.getElementById("chat"); const div = document.createElement("div"); div.className = "msg " + cls; div.textContent = text; const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm); chat.appendChild(div); chat.scrollTop = chat.scrollHeight; }
+
+// ===== FIX TOMBOL KIRIM - V6 =====
+// Dulu: onclick="kirim()" di HTML, kadang gak kepanggil di HP.
+// Sekarang: addEventListener + type="button" + cegah double-kirim.
+let lagiKirim = false;
 async function kirim(){
-  stopNgomong();
+  if(lagiKirim) return;
   const inp = document.getElementById("input");
   const text = inp.value.trim(); if(!text) return;
-  addMsg(text, "user"); inp.value = "";
-  const reply = await botReply(text);
-  addMsg(reply, "bot");
+  lagiKirim = true;
+  try{ stopNgomong(); }catch(e){}
+  addMsg(text, "user"); inp.value = ""; inp.focus();
+  try{
+    const reply = await botReply(text);
+    addMsg(reply, "bot");
+  }catch(e){
+    addMsg("Hmm, yang itu belum ada di dataku.", "bot");
+  }
+  lagiKirim = false;
 }
-document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter") kirim(); });
+window.kirim = kirim;
+document.getElementById("sendBtn").addEventListener("click", kirim);
+document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
+document.getElementById("micBtn").addEventListener("click", toggleVN);
+document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
 </script>
 </body>
 </html>

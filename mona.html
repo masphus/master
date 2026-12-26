@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Bot - Terserah Mood</title>
+<title>Mona</title>
 <style>
   body{font-family:sans-serif;background:#f6f6f6;margin:0;padding:16px}
   #chat{max-width:520px;margin:auto;background:#fff;border-radius:16px;padding:16px;min-height:400px}
@@ -18,80 +18,32 @@
 <body>
 <div id="chat"></div>
 <div id="form">
-  <input id="input" placeholder="Tulis... contoh: Yuk jalan sore ini" />
+  <input id="input" placeholder="Tulis..." />
   <button onclick="kirim()">Kirim</button>
 </div>
-
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
 const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const headers = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" };
-
-// === LOGIKA BEKU DARI TEST ===
-// Bot gak boleh milih, cuma nyaranin + nanya balik biar percakapan lanjut
-// Negatif = tanpa umpan balik. Tanya/Ajakan/Bingung = wajib umpan balik
-// Penegasan 1 kata boleh, echo full kalimat hapus. Mood penegasan terserah bot.
-
-const MOOD_AJAKAN = ["Yuk", "Gas", "Let's go", "Ayo"];
-const NEGATIF = ["lapar", "ngantuk", "capek", "lelah", "pusing"];
-const AJAKAN_WORDS = ["yuk", "gas", "gaskeun", "gaskan", "let's go", "ayo", "gas cuy", "gas keun"];
-const MINTA_HISTORY = ["history", "histori", "riwayat", "lihat chat", "tampilkan chat", "apa aja yang kita omongin", "apa yang kita omongin", "chat sebelumnya", "percakapan sebelumnya", "tampilin history", "lihat history", "buka history"];
-
-function isNegatif(t){ return NEGATIF.some(k => t.toLowerCase().includes(k)); }
-function isAjakan(t){ return AJAKAN_WORDS.some(k => t.toLowerCase().includes(k)); }
-function isMintaHistory(t){
-  const q = t.toLowerCase();
-  return MINTA_HISTORY.some(k => q.includes(k));
-}
-function pickMood(){ return MOOD_AJAKAN[Math.floor(Math.random()*MOOD_AJAKAN.length)]; }
-
-// === HISTORY - HANYA UNTUK BOT, TIDAK PERNAH DITAMPILKAN ===
-// Struktur asli: id | user_id | waktu | pesan_user | jawaban_bot | topik |
-// kegiatan_terakhir | sifat_user | kode_darurat | obat_disebut | penutup_dipake
-// 1 baris = 1 giliran. Max 200, yang lama auto hapus.
-const HISTORY_LIMIT = 200;
 const USER_ID = "user_p6rigssh";
+const HISTORY_LIMIT = 200;
 const HISTORY_KEY = "bot_history_200";
-function safeStr(v){ return (v === null || v === undefined) ? "" : String(v); }
-function getTopic(text){
-  const t = safeStr(text).toLowerCase();
-  if(t.includes("kondangan")) return "kondangan";
-  if(t.includes("jalan") && t.includes("sore")) return "jalan_sore";
-  if(t.includes("kantor") && t.includes("lapar")) return "lapar_kantor";
-  if(t.includes("jalan")) return "jalan";
-  if(t.includes("lapar")) return "lapar";
-  return "umum";
+function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
+function lower(s){ return safeStr(s).toLowerCase(); }
+
+async function getDB(table, q){
+  try{ const res = await fetch(SUPABASE_URL + table + q, {headers}); const d = await res.json(); return Array.isArray(d) ? d : []; }
+  catch(e){ return []; }
 }
 async function loadHistory(){
   try{
     const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200", {headers});
-    const data = await res.json();
-    if(Array.isArray(data)) return data;
-    return [];
-  }catch(e){
-    try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; }
-  }
+    const d = await res.json(); if(Array.isArray(d)) return d; return [];
+  }catch(e){ try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; } }
 }
 async function saveHistory(pesanUser, jawabanBot, topik){
-  const row = {
-    user_id: USER_ID,
-    waktu: new Date().toISOString(),
-    pesan_user: safeStr(pesanUser),
-    jawaban_bot: safeStr(jawabanBot),
-    topik: safeStr(topik || getTopic(pesanUser)),
-    kegiatan_terakhir: safeStr(topik || ""),
-    sifat_user: "",
-    kode_darurat: "",
-    obat_disebut: "",
-    penutup_dipake: ""
-  };
-  try{
-    let local = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    if(!Array.isArray(local)) local = [];
-    local.push(row);
-    if(local.length > HISTORY_LIMIT) local = local.slice(-HISTORY_LIMIT);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(local));
-  }catch(e){}
+  const row = { user_id: USER_ID, waktu: new Date().toISOString(), pesan_user: safeStr(pesanUser), jawaban_bot: safeStr(jawabanBot), topik: safeStr(topik), kegiatan_terakhir: safeStr(topik), sifat_user: "", kode_darurat: "", obat_disebut: "", penutup_dipake: "" };
+  try{ let local = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); if(!Array.isArray(local)) local = []; local.push(row); if(local.length > HISTORY_LIMIT) local = local.slice(-HISTORY_LIMIT); localStorage.setItem(HISTORY_KEY, JSON.stringify(local)); }catch(e){}
   try{
     const post = await fetch(SUPABASE_URL + "history", {method: "POST", headers, body: JSON.stringify(row)});
     if(!post.ok) return;
@@ -103,52 +55,232 @@ async function saveHistory(pesanUser, jawabanBot, topik){
     }
   }catch(e){}
 }
-function getKompas(history){
-  if(!Array.isArray(history) || history.length === 0) return {topik: "baru"};
-  const last = history[history.length - 1] || {};
-  return {topik: safeStr(last.topik) || "baru", kegiatan_terakhir: safeStr(last.kegiatan_terakhir)};
-}
 
-// === BOT REPLY ===
-async function botReplyWithKompas(userText){
-  // RULE PURA-PURA BEGO: kalau user minta history, jangan tampilkan, jawab ngeles.
-  // History tetap direkam, tapi isinya tidak dibocorkan.
-  // Ini dicek PALING AWAL, sebelum kompas dipakai buat jawab.
-  if(isMintaHistory(userText)){
-    const bego = [
-      "Hmm, history yang mana? Aku lupa, kita kan baru ngobrol ini?",
-      "Hmm, yang itu belum ada di dataku.",
-      "Eh, aku gak nyimpen-nyimpen gituan. Kita ngobrol apa tadi?"
-    ];
-    const reply = bego[Math.floor(Math.random()*bego.length)];
-    // Tetap rekam gilirannya, tapi jangan tampilkan isi history lama
-    await saveHistory(userText, reply, "minta_history");
+async function botReply(userText){
+  const q = lower(userText);
+  const FALLBACK = "Hmm, yang itu belum ada di dataku.";
+
+  if(["history","histori","riwayat","lihat chat","tampilkan chat","percakapan sebelumnya","chat sebelumnya"].some(k => q.includes(k))){
+    await saveHistory(userText, FALLBACK, "minta_history");
+    return FALLBACK;
+  }
+
+  const [frasaRows, kataRows, logikaRows, modRows, history] = await Promise.all([
+    getDB("frasa_lexicon", "?select=*&limit=500"),
+    getDB("kata_lexicon", "?select=*&limit=1500"),
+    getDB("logika_kondisi", "?select=*&limit=50"),
+    getDB("modifiers", "?select=*&limit=50"),
+    loadHistory()
+  ]);
+
+  let modScore = 0;
+  for(const m of modRows){
+    const kataMod = lower(m.kata);
+    if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){
+      const n = parseInt(safeStr(m.efek).replace("+","")) || 0;
+      modScore += safeStr(m.efek).startsWith("-") ? -Math.abs(n) : n;
+    }
+  }
+
+  // 0. CEK SUBJEK DULU: 'aku lagi' vs 'kamu lagi'
+  // 'aku lagi capek' = user cerita -> saran buat user
+  // 'kamu lagi capek ya?' = tanya kondisi bot -> jawab kondisi bot, BUKAN saran
+  const logikaMap = {};
+  for(const l of logikaRows){ logikaMap[lower(l.kondisi)] = l; }
+
+  // Helper: cari kegiatan bot dari kata_lexicon fungsi=aktivitas
+  const kegiatanRow = kataRows.find(k => lower(k.fungsi) === "aktivitas" && lower(k.kata));
+  const kegiatanBot = kegiatanRow ? lower(kegiatanRow.kata) : "ngemil";
+
+  // 1. 'aku lagi [kondisi]' -> saran buat user, dari logika_kondisi
+  if(q.includes("aku lagi") || q.includes("aku lg")){
+    for(const kond in logikaMap){
+      if(kond && q.includes(kond) && kond !== "panggilan" && kond !== "kondangan"){
+        const L = logikaMap[kond];
+        let parts = [];
+        if(L.saran) parts.push(safeStr(L.saran));
+        if(L.pengikut) parts.push(safeStr(L.pengikut));
+        if(L.umpan) parts.push(safeStr(L.umpan));
+        else if(L.echo_tanya) parts.push(safeStr(L.echo_tanya));
+        let reply = parts.join(", ").replace(/\s+/g," ").trim();
+        if(reply && !/[.!?]$/.test(reply)) reply += ".";
+        if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+        await saveHistory(userText, reply, kond);
+        return reply || FALLBACK;
+      }
+    }
+    // 'aku lagi' tapi kondisi tidak ada di logika -> fallback, jangan balik ke Hmm
+    if(q.includes("aku lagi")){
+      await saveHistory(userText, FALLBACK, "umum");
+      return FALLBACK;
+    }
+  }
+
+  // 2. PANGGILAN: bedain 'Mona' vs 'kamu'
+  // 'Mona' = panggil nama -> perlu 'Hmm, ada apa ya?' dulu
+  // 'kamu' = langsung -> tanpa 'Hmm', langsung jawab
+  const isMona = q.includes("mona");
+  const isKamu = q.includes("kamu");
+  const isTanyaAktivitas = q.includes("lagi ngapain") || q.includes("lagi apa") || q.includes("ngapain");
+  const logikaPanggilan = logikaMap["panggilan"];
+
+  if(isMona && !isTanyaAktivitas && !isKamu && (q.trim() === "mona" || q.trim() === "mona?" || q.includes("halo mona"))){
+    let reply = "Hmm, ada apa ya?";
+    await saveHistory(userText, reply, "panggilan");
+    return reply;
+  }
+  if(isMona && isTanyaAktivitas){
+    // Hmm, ada apa ya? Oh aku lagi [kegiatan], kamu lagi ngapain?
+    // 'kamu lagi ngapain' itu KALIMAT, dirangkai dari kata 'kamu' + frasa 'lagi ngapain', bukan frasa yang disimpan
+    let reply = "Hmm, ada apa ya? Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?";
+    await saveHistory(userText, reply, "panggilan");
+    return reply;
+  }
+  if(isKamu && !isMona && isTanyaAktivitas){
+    // Langsung jawab, tanpa Hmm
+    let reply = "Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?";
+    reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+    await saveHistory(userText, reply, "panggilan");
+    return reply;
+  }
+  if(isKamu && !isMona && !isTanyaAktivitas && (q.trim() === "kamu" || q.trim() === "kamu?")){
+    await saveHistory(userText, "Iya?", "panggilan");
+    return "Iya?";
+  }
+  // 'kamu lagi [kondisi] ya?' -> tanya kondisi bot, bukan saran buat user
+  if(isKamu && !isMona && q.includes("kamu lagi")){
+    // Bot jawab kondisi bot sendiri: lagi ngemil, jadi enggak capek / enggak ngantuk
+    // Kalau ditanya kenyang, bot jawab iya karena abis ngemil
+    if(q.includes("kenyang")){
+      let reply = "Oh, iya, aku lagi kenyang abis ngemil, kamu lagi kenyang juga?";
+      await saveHistory(userText, reply, "panggilan");
+      return reply;
+    }
+    // Untuk capek / ngantuk / dll yang bot tidak rasakan, jawab enggak + kegiatan bot + umpan balik
+    for(const kond in logikaMap){
+      if(kond && q.includes(kond) && kond !== "panggilan"){
+        let reply = "Oh, enggak, aku lagi " + kegiatanBot + ", kamu lagi " + kond + " ya?";
+        reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+        await saveHistory(userText, reply, "panggilan");
+        return reply;
+      }
+    }
+  }
+
+  // 3. AJAKAN: frasa ajakan + echo + umpan tempat + waktu
+  // Frasa ajakan dari DB: Gas keun, Let's go, Ok siap, Laksanakan, Siapa takut, Dicopy cuy
+  // Karena ajakan ambigu -> umpan tanya tempat + waktu
+  // Tujuan pasti (ngopi -> cafe) -> 'di cafe mana, jam berapa jadinya?'
+  // Tujuan ambigu (jalan) -> 'kemana ini tujuannya dan jam berapa enaknya berangkat?'
+  const isAjakan = q.includes("yuk") || q.includes("ayo") || q.includes("gas") || q.includes("gaskeun") || q.includes("letsgo") || q.includes("let's go");
+  if(isAjakan){
+    // Cari kegiatan yang diajakin
+    let kegiatanAjakan = "";
+    for(const k of kataRows){
+      const kataK = lower(k.kata);
+      if(kataK && q.includes(kataK) && (lower(k.fungsi) === "aktivitas" || lower(k.fungsi) === "aktivitas" || kataK === "ngopi" || kataK === "jalan" || kataK === "nongkrong" || kataK === "makan" || kataK === "main" || kataK === "ngemil")){
+        kegiatanAjakan = kataK; break;
+      }
+    }
+    // Frasa ajakan: ambil dari frasa_lexicon yang tujuan ajakan, atau pakai 'Gas keun' sebagai default dari DB
+    const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan).includes("ajakan") || lower(f.frasa).includes("gas") || lower(f.frasa).includes("let's go"));
+    // Pilih frasa ajakan pertama yang ada, bebas mana saja, asal dari DB
+    let frasaAjakan = "Gas keun";
+    if(frasaAjakanRows.length){
+      // Cari yang paling cocok: kalau user bilang 'yuk ngopi' -> 'Let's go', kalau 'yuk jalan' -> 'Gas keun'
+      if(q.includes("ngopi")) frasaAjakan = "Let's go";
+      else if(q.includes("nongkrong")) frasaAjakan = "Ok siap";
+      else if(q.includes("makan")) frasaAjakan = "Siapa takut";
+      else if(q.includes("main")) frasaAjakan = "Dicopy cuy";
+      else frasaAjakan = "Gas keun";
+    }
+    if(!kegiatanAjakan){
+      let reply = frasaAjakan + ", mau ajak kemana ini tujuannya dan jam berapa enaknya berangkat?";
+      await saveHistory(userText, reply, "ajakan");
+      return reply;
+    }
+    // Mapping tempat pasti: ngopi -> cafe, nongkrong -> cafe, makan -> warung. Jalan / main / ngemil -> ambigu.
+    const tempatPasti = { "ngopi": "cafe", "nongkrong": "cafe", "makan": "warung" };
+    const tempat = tempatPasti[kegiatanAjakan];
+    let reply = "";
+    if(tempat){
+      reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya?";
+    } else {
+      reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat?";
+    }
+    await saveHistory(userText, reply, "ajakan");
     return reply;
   }
 
-  const history = await loadHistory(); // cuma bot yang baca, tidak pernah di-render
-  const kompas = getKompas(history);
-  const q = safeStr(userText).toLowerCase();
-  const topikNow = getTopic(userText);
-  const isJawabanSingkat = q.trim().split(/\s+/).length <= 2 && !q.includes("jalan") && !q.includes("kondangan");
-  const topikFinal = isJawabanSingkat && kompas.topik !== "baru" ? kompas.topik : topikNow;
-
-  let reply = "";
-  if(topikFinal === "kondangan"){
-    reply = "Pengen ke kondangan memang enak buat ketemu orang, sebaiknya pakai batik agar terlihat rapi, kalau menurut kamu batik atau kemeja yang bagus?";
-  } else if(topikFinal === "lapar_kantor"){
-    reply = "Tahan dulu sebentar karena masih di kantor, sebaiknya cari makanan ringan agar perutmu tidak kaget.";
-  } else if(topikFinal === "jalan_sore"){
-    if(isAjakan(q)) reply = `${pickMood()}, sore ini memang enak buat jalan santai, sebaiknya jalan ke taman kota agar adem, kalau menurut kamu taman kota atau lapangan yang adem?`;
-    else reply = "Sore sore gini memang enak buat jalan santai, sebaiknya jalan ke taman kota agar adem, kalau menurut kamu taman kota atau lapangan yang adem?";
-  } else {
-    reply = "Hmm, yang itu belum ada di dataku.";
+  // 4. KONDANGAN BARU: saran umum + umpan pilihan
+  // Lama (SALAH): 'Pakai dulu batik atau kemeja yang rapi, batik atau kemeja?'
+  // Baru (BENER): 'Pakai pakaian yang rapi agar terlihat sopan dan elegan, kamu mau pakai batik atau kemeja?'
+  // Saran = umum (pakaian rapi, sopan, elegan), Umpan = pilihan spesifik (batik atau kemeja)
+  if(q.includes("kondangan")){
+    const L = logikaMap["kondangan"];
+    let reply = "";
+    if(L && L.saran && L.umpan){
+      // Saran dan umpan dari logika_kondisi kondisi='kondangan', bukan hardcode di script
+      // Saran di DB harusnya: 'Pakai pakaian yang rapi agar terlihat sopan dan elegan'
+      // Umpan di DB harusnya: 'kamu mau pakai batik atau kemeja?'
+      reply = safeStr(L.saran) + ", " + safeStr(L.umpan);
+    } else {
+      // Fallback kalau logika kondangan belum masuk DB, jangan ngarang batik di saran
+      reply = FALLBACK;
+      await saveHistory(userText, reply, "kondangan");
+      return reply;
+    }
+    reply = reply.replace(/\s+/g," ").trim();
+    if(reply && !/[.!?]$/.test(reply)) reply += "?";
+    if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+    await saveHistory(userText, reply, "kondangan");
+    return reply;
   }
-  await saveHistory(userText, reply, topikFinal);
+
+  // 5. Cari frasa (frasa doang, bukan kalimat) + logika kondisi lain
+  let bestFrasa = null;
+  let bestScore = -999;
+  for(const f of frasaRows){
+    const fr = lower(f.frasa);
+    if(fr && q.includes(fr)){
+      const s = (parseInt(f.score) || 0) + modScore;
+      if(s > bestScore){ bestScore = s; bestFrasa = f; }
+    }
+  }
+  let logika = null;
+  if(bestFrasa){
+    const kunci = [lower(bestFrasa.tujuan), lower(bestFrasa.keterangan), lower(bestFrasa.kondisi), lower(bestFrasa.frasa)];
+    for(const l of logikaRows){
+      const kond = lower(l.kondisi);
+      if(kond && (kunci.some(k => k && (k.includes(kond) || kond.includes(k))) || q.includes(kond))){ logika = l; break; }
+    }
+    if(!logika){
+      for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } }
+    }
+  } else {
+    for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } }
+  }
+  if(!bestFrasa && !logika){
+    await saveHistory(userText, FALLBACK, "umum");
+    return FALLBACK;
+  }
+  if(!logika){
+    await saveHistory(userText, FALLBACK, safeStr(bestFrasa.tujuan));
+    return FALLBACK;
+  }
+  let parts = [];
+  if(logika.saran) parts.push(safeStr(logika.saran));
+  if(logika.pengikut) parts.push(safeStr(logika.pengikut));
+  if(logika.umpan) parts.push(safeStr(logika.umpan));
+  else if(logika.echo_tanya) parts.push(safeStr(logika.echo_tanya));
+  let reply = parts.join(", ").replace(/\s+/g," ").trim();
+  if(reply && !/[.!?]$/.test(reply)) reply += ".";
+  if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+  if(!reply) reply = FALLBACK;
+  await saveHistory(userText, reply, safeStr(logika.kondisi));
   return reply;
 }
 
-// === UI - HANYA CHAT BARU, HISTORY LAMA TIDAK PERNAH DITAMPILKAN ===
 function addMsg(text, cls){
   const chat = document.getElementById("chat");
   const div = document.createElement("div");
@@ -163,12 +295,10 @@ async function kirim(){
   if(!text) return;
   addMsg(text, "user");
   inp.value = "";
-  const reply = await botReplyWithKompas(text);
+  const reply = await botReply(text);
   addMsg(reply, "bot");
 }
 document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter") kirim(); });
-// SENGAJA tidak ada load history ke layar saat buka halaman.
-// History cuma dibaca bot lewat loadHistory(), bukan di-render.
 </script>
 </body>
 </html>

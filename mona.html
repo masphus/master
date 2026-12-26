@@ -55,7 +55,7 @@
   <div id="headDot"></div>
 </div>
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
-<div id="debugLog">DEBUG V21: SCRIPT BELUM JALAN - kalau tulisan ini gak berubah, berarti file lama / cache.</div>
+<div id="debugLog">DEBUG V22: TANGGAL -> GENDER -> RAMALAM. Kalau tulisan ini gak berubah, berarti file lama / cache.</div>
 <div id="micInfo">🎤 Merekam VN... ngomong aja, pencet ⏹️ kalau udah</div>
 <div id="form">
   <button type="button" id="micBtn">🎤</button>
@@ -63,9 +63,9 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// V21 - DIBANGUN DARI V20 YANG UDAH TERBUKTI 38/38
-// Kode cek di bawah ini PERSIS kayak V20, gak ditambah exec_sql, gak ditambah timeout.
-document.getElementById("debugLog").textContent = "V21 SCRIPT JALAN ✅ - mulai cek GET 38 tabel...";
+// V22 - FIX ALUR: TANGGAL LANGSUNG TANYA GENDER, GAK PERLU BILANG "MAU" DULU
+// Kode cek 38 tabel PERSIS V20/V21 yang udah terbukti 38/38, gak diutak-atik.
+document.getElementById("debugLog").textContent = "V22 SCRIPT JALAN ✅ - mulai cek GET 38 tabel...";
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
@@ -104,7 +104,7 @@ function updateStatusUI(){
   }
 }
 async function cekKoneksiDB_Background(){
-  tulisLog("V21 SCRIPT JALAN ✅ - mulai cek GET 38 tabel, tanpa exec_sql...");
+  tulisLog("V22 SCRIPT JALAN ✅ - mulai cek GET 38 tabel, tanpa exec_sql...");
   dbTotal = DAFTAR.length; dbOkCount = 0; dbGagalList = [];
   updateStatusUI();
   for(const t of DAFTAR){
@@ -353,6 +353,8 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
+  // ===== V22 FIX: URUTAN BARU =====
+  // 1. Kalau lagi nunggu gender -> cek gender dulu, langsung jalan ramalan
   if(tungguGender && tanggalSimpan){
     let g = "";
     if(q.includes("cewek") || q.includes("wanita") || q.includes("perempuan")) g = "cewek";
@@ -360,33 +362,35 @@ async function botReply(userText){
     if(g){
       tungguGender = false;
       const out = await bacaSemuaSekaligus(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
-      tanggalSimpan = null; ramalamState = null;
+      tanggalSimpan = null; ramalamState = null; tungguTanggalLahir = false;
       await saveHistory(userText, out, "ramalam_all");
       return out;
     } else { return "Kamu cewek atau cowok?"; }
   }
-  if(tungguTanggalLahir){
+  // 2. Kalau lagi nunggu tanggal ATAU habis ditawarin (ramalamState) -> COBA BACA TANGGAL DULU, gak perlu nunggu kata "mau"
+  if(tungguTanggalLahir || ramalamState){
     const parsed = parseTanggalLahir(userText);
     if(parsed){
+      // Dapet tanggal -> SIMPAN, langsung tanya gender (SELALU, bukan cuma kalau kua==5)
+      tanggalSimpan = parsed;
       tungguTanggalLahir = false;
-      const kuaMentah = hitungKuaMentah(parsed.thn);
-      if(kuaMentah === 5){
-        tanggalSimpan = parsed; tungguGender = true;
-        const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
-        await saveHistory(userText, r, "ramalam_tanya_gender");
-        return r;
-      }
-      const out = await bacaSemuaSekaligus(parsed.tgl, parsed.bln, parsed.thn, "cowok");
-      ramalamState = null;
-      await saveHistory(userText, out, "ramalam_all");
-      return out;
-    } else { return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya."; }
-  }
-  if(ramalamState && isSetujuRamalam(userText)){
-    tungguTanggalLahir = true;
-    const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-    await saveHistory(userText, r, "ramalam_tanya_tanggal");
-    return r;
+      tungguGender = true;
+      const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
+      await saveHistory(userText, r, "ramalam_tanya_gender");
+      return r;
+    }
+    // Kalau bukan tanggal, tapi user bilang "mau" -> minta tanggal
+    if(ramalamState && isSetujuRamalam(userText) && !tungguTanggalLahir){
+      tungguTanggalLahir = true;
+      const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
+      await saveHistory(userText, r, "ramalam_tanya_tanggal");
+      return r;
+    }
+    // Kalau lagi nunggu tanggal tapi yang dikirim bukan tanggal -> minta ulang tanggal, jangan jatuh ke FALLBACK
+    if(tungguTanggalLahir){
+      return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
+    }
+    // Kalau ramalamState aktif tapi yang dikirim bukan tanggal dan bukan "mau", biarin jatuh ke bawah (biar bisa batal / ngobrol lain)
   }
   const pemicu = cekPemicuRamalam(userText);
   if(pemicu && !ramalamState && !tungguTanggalLahir && !tungguGender){

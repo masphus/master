@@ -61,20 +61,14 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// ===== CARA NYAMBUNG PAKE CARA FILE AUDIT - V12 =====
-// Sama persis kayak file DB MONA audit kamu: nanya daftar tabel via exec_sql, bukan hardcode 39 nama.
+// ===== V13 - DAFTAR TABEL DARI exec_sql, BUKAN HARDCODE 39 =====
+// Bukti dari tes.html kamu: exec_sql balikin alergi, aturan_kontrol, frasa_lexicon, kamus_ramalam, dll.
+// Daftar lama activities/agenda_terjadwal dll itu SALAH, makanya V9-V11 stuck merah.
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const SUPABASE_KEY = KEY;
-let SAKLAR = { grant:true, anon:true, rls:true };
-function headerAktif(){
-  let h = { "Content-Type":"application/json" };
-  if(SAKLAR.grant) h['apikey'] = KEY;
-  if(SAKLAR.anon) h['Authorization'] = 'Bearer '+KEY;
-  return h;
-}
-const headers = headerAktif();
+const headers = { "apikey": KEY, "Authorization": "Bearer " + KEY, "Content-Type": "application/json" };
 const USER_ID = "user_p6rigssh";
 const HISTORY_LIMIT = 200;
 const HISTORY_KEY = "bot_history_200";
@@ -82,8 +76,7 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// ===== STATUS - NANYA DAFTAR TABEL KE DB, KAYAK AUDIT =====
-let dbOkCount = 0, dbTotal = 0, dbGagalList = [];
+let dbTotal = 0, dbOkCount = 0, dbGagalList = [];
 function updateStatusUI(){
   const dot = document.getElementById("headDot");
   const st = document.getElementById("headStatus");
@@ -91,9 +84,12 @@ function updateStatusUI(){
   if(dbTotal>0 && dbGagalList.length===0 && dbOkCount===dbTotal){
     dot.classList.add("ready"); st.classList.add("ready");
     st.textContent = "online • Black & Gold Edition • " + dbTotal + "/" + dbTotal + " tabel";
+  } else if(dbTotal>0){
+    dot.classList.remove("ready"); st.classList.remove("ready");
+    st.textContent = "menyambungkan... " + dbOkCount + "/" + dbTotal + (dbGagalList.length ? " (" + dbGagalList.slice(0,2).join(", ") + " gagal)" : "");
   } else {
     dot.classList.remove("ready"); st.classList.remove("ready");
-    st.textContent = "menyambungkan... " + dbOkCount + "/" + (dbTotal||"?") + (dbGagalList.length ? " (" + dbGagalList.slice(0,2).join(", ") + " gagal)" : "");
+    st.textContent = "menyambungkan...";
   }
 }
 async function fetchTimeout(url, opt, ms){
@@ -102,25 +98,22 @@ async function fetchTimeout(url, opt, ms){
   try{ const r = await fetch(url, {...opt, signal: ctrl.signal}); clearTimeout(t); return r; }
   catch(e){ clearTimeout(t); throw e; }
 }
-async function ambilDaftarTabel(){
-  const q = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name";
-  const r = await fetchTimeout(URL_DB + "/rest/v1/rpc/exec_sql", { method:'POST', headers: headerAktif(), body: JSON.stringify({ q }) }, 8000);
-  const d = await r.json();
-  if(d && d.error) throw new Error(d.error);
-  if(!Array.isArray(d)) throw new Error('exec_sql gak ngembaliin array');
-  return d.map(x => x.table_name).filter(Boolean);
-}
 async function cekKoneksiDB_Background(){
   try{
-    const daftar = await ambilDaftarTabel();
+    // 1. Tanya daftar tabel beneran ke DB, persis kayak TES 2 yang 200 di HP kamu
+    const q = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name";
+    const r = await fetchTimeout(URL_DB + "/rest/v1/rpc/exec_sql", { method:'POST', headers, body: JSON.stringify({ q }) }, 8000);
+    const d = await r.json();
+    if(!Array.isArray(d)) throw new Error('exec_sql bukan array');
+    const daftar = d.map(x=>x.table_name).filter(Boolean);
     dbTotal = daftar.length; dbOkCount = 0; dbGagalList = [];
     updateStatusUI();
-    // Cek satu-satu kayak audit, tapi cuma limit=1 biar ringan, gak ambil 10.000 row
+    // 2. Cek satu-satu, tapi cuma yang ada di daftar beneran itu. Gak ada lagi activities dll.
     for(const t of daftar){
       try{
         let qq = "?select=*&limit=1";
-        if(["history","chat_history","chat_log","jadwal_user","agenda_terjadwal","habit_tracker","obat_minum","profil_user","user_profiles","user_settings","aroma_terapi_user","foto_profil","suara_profil"].includes(t)) qq = "?user_id=eq." + USER_ID + "&select=id&limit=1";
-        const res = await fetchTimeout(SUPABASE_URL + t + qq, { headers: headerAktif() }, 4000);
+        if(t==="history") qq = "?user_id=eq." + USER_ID + "&select=id&limit=1";
+        const res = await fetchTimeout(SUPABASE_URL + t + qq, { headers }, 4000);
         if(!res.ok) throw new Error('HTTP '+res.status);
         const dd = await res.json();
         if(Array.isArray(dd)) dbOkCount++; else dbGagalList.push(t);
@@ -128,16 +121,15 @@ async function cekKoneksiDB_Background(){
       updateStatusUI();
     }
   }catch(e){
-    // Kalau exec_sql gagal (misal RPC belum ada), fallback: anggap nyambung kayak file lama, jangan kunci chat
-    const st = document.getElementById("headStatus");
-    if(st) st.textContent = "online • Black & Gold Edition";
+    // Kalau exec_sql gagal, jangan kunci chat. Balik ke cara file lama: langsung anggap online.
     const dot = document.getElementById("headDot");
+    const st = document.getElementById("headStatus");
     if(dot) dot.classList.add("ready");
-    if(st) st.classList.add("ready");
+    if(st){ st.classList.add("ready"); st.textContent = "online • Black & Gold Edition"; }
   }
 }
 
-// ===== RAMALAN - feeling + firasat, perasaan TIDAK disentuh =====
+// ===== RAMALAN =====
 const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
 let ramalanState = null;
 let tungguTanggalLahir = false;
@@ -446,7 +438,6 @@ document.getElementById("sendBtn").addEventListener("click", kirim);
 document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
 document.getElementById("micBtn").addEventListener("click", toggleVN);
 document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
-// Status jalan di background pake cara audit, gak block chat
 cekKoneksiDB_Background();
 </script>
 </body>

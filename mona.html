@@ -2,327 +2,173 @@
 <html lang="id">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mona - Final Logika</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bot - Terserah Mood</title>
 <style>
-*{box-sizing:border-box;margin:0;font-family:system-ui,sans-serif}
-body{background:#e5ddd5;height:100dvh;display:flex;flex-direction:column}
-header{background:#075e54;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
-.avatar{width:42px;height:42px;border-radius:50%;background:#25d366;display:flex;align-items:center;justify-content:center;font-size:22px}
-header h1{font-size:18px}header p{font-size:12px;opacity:.85}
-#chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
-.bubble{max-width:78%;padding:9px 13px;border-radius:12px;font-size:15px;line-height:1.45;box-shadow:0 1px 1px rgba(0,0,0,.13);white-space:pre-wrap}
-.mona{background:#fff;align-self:flex-start;border-top-left-radius:2px}
-.user{background:#dcf8c6;align-self:flex-end;border-top-right-radius:2px}
-.status{align-self:center;background:#fdf3c6;color:#665;font-size:12px;padding:5px 12px;border-radius:8px}
-.debug{align-self:center;background:#111;color:#FFD700;font-size:11px;padding:8px 10px;border-radius:8px;white-space:pre-wrap;word-break:break-all;max-width:95%}
-footer{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#f0f0f0}
-input{flex:1;border:none;border-radius:24px;padding:10px 16px;font-size:16px;outline:none}
-button{width:44px;height:44px;border:none;border-radius:50%;background:#25d366;color:#fff;font-size:18px;cursor:pointer;flex-shrink:0}
+  body{font-family:sans-serif;background:#f6f6f6;margin:0;padding:16px}
+  #chat{max-width:520px;margin:auto;background:#fff;border-radius:16px;padding:16px;min-height:400px}
+  .msg{padding:10px 12px;border-radius:12px;margin:8px 0;max-width:85%}
+  .user{background:#dcf8c6;margin-left:auto}
+  .bot{background:#eee;margin-right:auto}
+  #form{display:flex;gap:8px;max-width:520px;margin:12px auto}
+  input{flex:1;padding:12px;border-radius:12px;border:1px solid #ccc}
+  button{padding:12px 16px;border-radius:12px;border:0;background:#25d366;color:#fff}
 </style>
 </head>
 <body>
-<header><div class="avatar">🌸</div><div><h1>Mona</h1><p id="statusHeader">memuat data...</p></div></header>
 <div id="chat"></div>
-<footer><input id="kalimat" placeholder="Ketik pesan" autocomplete="off"><button onclick="kirim()">➤</button></footer>
+<div id="form">
+  <input id="input" placeholder="Tulis... contoh: Yuk jalan sore ini" />
+  <button onclick="kirim()">Kirim</button>
+</div>
+
 <script>
-const SUPABASE_URL="https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const MAKS_RIWAYAT=100;
-let kataLexicon=[],frasaLexicon=[],modifiers=[],logikaKondisi=[],riwayat=[];
-let infoTerakhir={topik:"",kegiatan:""};
-let userId=localStorage.getItem("mona_user_id");
-if(!userId){userId="user_"+Math.random().toString(36).slice(2,10);localStorage.setItem("mona_user_id",userId);}
+const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
+const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const headers = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" };
 
-async function ambil(tabel){
-  const ukuran=1000;let semua=[],mulai=0;
-  while(true){
-    const res=await fetch(SUPABASE_URL+"/rest/v1/"+tabel+"?select=*&order=id",
-      {headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,Range:mulai+"-"+(mulai+ukuran-1)}});
-    const data=await res.json();
-    if(!Array.isArray(data)||data.length===0)break;
-    semua=semua.concat(data);
-    if(data.length<ukuran)break;
-    mulai+=ukuran;
+// === LOGIKA BEKU DARI TEST ===
+// Bot gak boleh milih, cuma nyaranin + nanya balik biar percakapan lanjut
+// Negatif = tanpa umpan balik. Tanya/Ajakan/Bingung = wajib umpan balik
+// Penegasan 1 kata boleh, echo full kalimat hapus. Mood penegasan terserah bot.
+
+const MOOD_AJAKAN = ["Yuk", "Gas", "Let's go", "Ayo"];
+const NEGATIF = ["lapar", "ngantuk", "capek", "lelah", "pusing"];
+const AJAKAN_WORDS = ["yuk", "gas", "gaskeun", "gaskan", "let's go", "ayo", "gas cuy", "gas keun"];
+const MINTA_HISTORY = ["history", "histori", "riwayat", "lihat chat", "tampilkan chat", "apa aja yang kita omongin", "apa yang kita omongin", "chat sebelumnya", "percakapan sebelumnya", "tampilin history", "lihat history", "buka history"];
+
+function isNegatif(t){ return NEGATIF.some(k => t.toLowerCase().includes(k)); }
+function isAjakan(t){ return AJAKAN_WORDS.some(k => t.toLowerCase().includes(k)); }
+function isMintaHistory(t){
+  const q = t.toLowerCase();
+  return MINTA_HISTORY.some(k => q.includes(k));
+}
+function pickMood(){ return MOOD_AJAKAN[Math.floor(Math.random()*MOOD_AJAKAN.length)]; }
+
+// === HISTORY - HANYA UNTUK BOT, TIDAK PERNAH DITAMPILKAN ===
+// Struktur asli: id | user_id | waktu | pesan_user | jawaban_bot | topik |
+// kegiatan_terakhir | sifat_user | kode_darurat | obat_disebut | penutup_dipake
+// 1 baris = 1 giliran. Max 200, yang lama auto hapus.
+const HISTORY_LIMIT = 200;
+const USER_ID = "user_p6rigssh";
+const HISTORY_KEY = "bot_history_200";
+function safeStr(v){ return (v === null || v === undefined) ? "" : String(v); }
+function getTopic(text){
+  const t = safeStr(text).toLowerCase();
+  if(t.includes("kondangan")) return "kondangan";
+  if(t.includes("jalan") && t.includes("sore")) return "jalan_sore";
+  if(t.includes("kantor") && t.includes("lapar")) return "lapar_kantor";
+  if(t.includes("jalan")) return "jalan";
+  if(t.includes("lapar")) return "lapar";
+  return "umum";
+}
+async function loadHistory(){
+  try{
+    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200", {headers});
+    const data = await res.json();
+    if(Array.isArray(data)) return data;
+    return [];
+  }catch(e){
+    try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; }
   }
-  return semua;
 }
-function tambahBubble(teks,kelas){
-  const chat=document.getElementById("chat");
-  const div=document.createElement("div");
-  div.className="bubble "+kelas;div.textContent=teks;chat.appendChild(div);
-  const b=chat.querySelectorAll(".bubble");
-  if(b.length>MAKS_RIWAYAT*2)b[0].remove();
-  chat.scrollTop=chat.scrollHeight;
-}
-async function muatHistory(){
-  const res=await fetch(SUPABASE_URL+"/rest/v1/history?select=*&user_id=eq."+userId+"&order=waktu.desc,id.desc&limit="+MAKS_RIWAYAT,
-    {headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY}});
-  const data=await res.json();
-  riwayat=Array.isArray(data)?data.reverse():[];
-}
-async function simpanHistory(pesanUser,jawabanBot){
-  const baris={user_id:userId,pesan_user:pesanUser,jawaban_bot:jawabanBot,
-    topik:infoTerakhir.topik||"",kegiatan_terakhir:infoTerakhir.kegiatan||"",
-    sifat_user:"",kode_darurat:"",obat_disebut:"",penutup_dipake:""};
-  riwayat.push(baris);
-  while(riwayat.length>MAKS_RIWAYAT)riwayat.shift();
-  await fetch(SUPABASE_URL+"/rest/v1/history",{method:"POST",
-    headers:{apikey:SUPABASE_KEY,Authorization:"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify(baris)});
-}
-async function muatData(){
-  [kataLexicon,frasaLexicon,modifiers,logikaKondisi]=
-  await Promise.all([ambil("kata_lexicon"),ambil("frasa_lexicon"),ambil("modifiers"),ambil("logika_kondisi")]);
-  document.getElementById("statusHeader").textContent="online";
-  const s=document.createElement("div");s.className="status";
-  s.textContent="Data dimuat: "+kataLexicon.length+" kata, "+frasaLexicon.length+" frasa, "+modifiers.length+" modifier, "+logikaKondisi.length+" logika";
-  document.getElementById("chat").appendChild(s);
-  await muatHistory();
-  tambahBubble("Hai, aku Mona 🌸 Mau ngobrol apa hari ini?","mona");
-}
-function kapital(s){return s?s[0].toUpperCase()+s.slice(1):s;}
-function normKondisi(k){k=(k||"").toLowerCase().trim();if(k==="laper")return "lapar";return k;}
-
-// === KUPAS IMBUHAN - ATURAN UMUM, TANPA HARDCODE PER KATA ===
-// mempresentasikan -> dasar=presentasi, aktivitas_berjalan=true
-// presentasi -> dasar=presentasi, aktivitas_berjalan=false
-// Bot pake dasar buat nyambung, tapi inget aspeknya sedang ngerjain
-function kupasImbuhan(kataAsli){
-  let kata=(kataAsli||"").toLowerCase();
-  let aktivitas=false;
-  let dasar=kata;
-  // akhiran -kan / -an / -i - kupas dulu, tapi hati-hati jangan kupas kata dasar yang memang berakhiran i (presentasi, nilai)
-  // Kita kupas hanya kalau setelah kupas masih dikenali di kata_lexicon (dicek di bedah)
-  let akhiran="";
-  if(dasar.endsWith("kan") && dasar.length>5){ dasar=dasar.slice(0,-3); akhiran="-kan"; }
-  // awalan me- / mem- / men- / meng- / ber- / di- / ter-
-  let awalan="";
-  const awalanList=["memper","mem","men","meng","me","ber","di","ter"];
-  for(const aw of awalanList){
-    if(dasar.startsWith(aw) && dasar.length>aw.length+2){ awalan=aw; dasar=dasar.slice(aw.length); if(["mem","men","meng","me","ber"].includes(aw)) aktivitas=true; break; }
-  }
-  // penyesuaian fonem umum: mem + presentasi -> presentasi (bukan presentas)
-  // Cek di bedah: kalau dasar tidak ketemu di DB, coba dasar+"i" / dasar+"si"
-  return {asli:kataAsli, dasar:dasar, aktivitas:aktivitas, awalan:awalan, akhiran:akhiran};
-}
-function cariKataDasar(kataAsli){
-  // Cari kata di kata_lexicon: pertama coba kata asli, lalu coba hasil kupas imbuhan
-  let rendah=kataAsli.toLowerCase();
-  let langsung=kataLexicon.filter(b=>b.kata && b.kata.toLowerCase()===rendah);
-  if(langsung.length) return {baris:langsung, dasar:rendah, aktivitas:false, asli:kataAsli};
-  let kupas=kupasImbuhan(kataAsli);
-  // Coba dasar, dasar+i, dasar+si
-  let kandidat=[kupas.dasar, kupas.dasar+"i", kupas.dasar+"si", kupas.dasar+"asi"];
-  for(const cand of kandidat){
-    let ketemu=kataLexicon.filter(b=>b.kata && b.kata.toLowerCase()===cand);
-    if(ketemu.length) return {baris:ketemu, dasar:cand, aktivitas:kupas.aktivitas, asli:kataAsli};
-  }
-  return {baris:[], dasar:kupas.dasar, aktivitas:kupas.aktivitas, asli:kataAsli};
-}
-function adaKata(kalimatRendah, kata){
-  // word boundary sederhana
-  return (" "+kalimatRendah+" ").includes(" "+kata.toLowerCase()+" ");
-}
-
-// === BEDAH FINAL - LOGIKA + ALGORITMA, BUKAN POLA ===
-function bedah(kalimatUser){
-  const rendah=kalimatUser.toLowerCase();
-  const rendahSpasi=" "+rendah+" ";
-
-  // 1. PEMISAH NIAT - diambil dari DB, bukan hardcode
-  // Di kata_lexicon: tapi/tetapi/namun/padahal/kalau/bila/karena/jangan/atau/dan -> fungsi pemisah_tujuan / penghubung
-  let pemisahList=kataLexicon.filter(b=>b.kata && (String(b.fungsi||"").includes("pemisah") || String(b.fungsi||"").includes("penghubung"))).map(b=>b.kata.toLowerCase());
-  // Fallback kalau DB belum ada pemisah: jangan hardcode list di script, tapi pakai yang umum dari DB di atas
-  // Kalau pemisahList kosong total, pakai pemisah dari kalimat (karena/tapi/kalau) yang juga ada di DB kamu
-  let pemisahKetemu=pemisahList.filter(p=>adaKata(rendah,p));
-  // Potong kalimat jadi niat-niat berdasarkan pemisah pertama yang ketemu
-  let niatList=[kalimatUser];
-  let penyebab="";
-  let pemisahDipakai="";
-  for(const p of pemisahKetemu){
-    if(rendah.includes(" "+p+" ")){
-      let parts=rendah.split(" "+p+" ");
-      niatList=[parts[0].trim()];
-      penyebab=parts.slice(1).join(" "+p+" ").trim();
-      pemisahDipakai=p;
-      break;
+async function saveHistory(pesanUser, jawabanBot, topik){
+  const row = {
+    user_id: USER_ID,
+    waktu: new Date().toISOString(),
+    pesan_user: safeStr(pesanUser),
+    jawaban_bot: safeStr(jawabanBot),
+    topik: safeStr(topik || getTopic(pesanUser)),
+    kegiatan_terakhir: safeStr(topik || ""),
+    sifat_user: "",
+    kode_darurat: "",
+    obat_disebut: "",
+    penutup_dipake: ""
+  };
+  try{
+    let local = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    if(!Array.isArray(local)) local = [];
+    local.push(row);
+    if(local.length > HISTORY_LIMIT) local = local.slice(-HISTORY_LIMIT);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(local));
+  }catch(e){}
+  try{
+    const post = await fetch(SUPABASE_URL + "history", {method: "POST", headers, body: JSON.stringify(row)});
+    if(!post.ok) return;
+    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,waktu&order=waktu.asc", {headers});
+    const all = await res.json();
+    if(Array.isArray(all) && all.length > HISTORY_LIMIT){
+      const hapus = all.slice(0, all.length - HISTORY_LIMIT);
+      for(const d of hapus){ try{ await fetch(SUPABASE_URL + "history?id=eq." + d.id, {method: "DELETE", headers}); }catch(e){} }
     }
+  }catch(e){}
+}
+function getKompas(history){
+  if(!Array.isArray(history) || history.length === 0) return {topik: "baru"};
+  const last = history[history.length - 1] || {};
+  return {topik: safeStr(last.topik) || "baru", kegiatan_terakhir: safeStr(last.kegiatan_terakhir)};
+}
+
+// === BOT REPLY ===
+async function botReplyWithKompas(userText){
+  // RULE PURA-PURA BEGO: kalau user minta history, jangan tampilkan, jawab ngeles.
+  // History tetap direkam, tapi isinya tidak dibocorkan.
+  // Ini dicek PALING AWAL, sebelum kompas dipakai buat jawab.
+  if(isMintaHistory(userText)){
+    const bego = [
+      "Hmm, history yang mana? Aku lupa, kita kan baru ngobrol ini?",
+      "Hmm, yang itu belum ada di dataku.",
+      "Eh, aku gak nyimpen-nyimpen gituan. Kita ngobrol apa tadi?"
+    ];
+    const reply = bego[Math.floor(Math.random()*bego.length)];
+    // Tetap rekam gilirannya, tapi jangan tampilkan isi history lama
+    await saveHistory(userText, reply, "minta_history");
+    return reply;
   }
 
-  // 2. MODIFIERS - DARI DB, JANGAN HARDCODE
-  // modifiers: kata | efek (string "+2"/"-1") | jenis_efek (score/ragu/waktu_saran/bingkai/lainnya)
-  let skorMod=0,ragu=false,waktuSaran="",bingkai="",modKena=[];
-  for(const m of modifiers){
-    if(!m.kata||!adaKata(rendah,m.kata))continue;
-    modKena.push(m.kata+" ("+m.jenis_efek+"="+m.efek+")");
-    if(m.jenis_efek==="score") skorMod+=parseInt(m.efek)||0;
-    if(m.jenis_efek==="ragu") ragu=true;
-    if(m.jenis_efek==="waktu_saran") waktuSaran=m.efek;
-    if(m.jenis_efek==="bingkai") bingkai=m.efek;
-  }
-  let bangetKhusus = skorMod>=2; // banget/sangat/sekali/parah dll = kondisi khusus
+  const history = await loadHistory(); // cuma bot yang baca, tidak pernah di-render
+  const kompas = getKompas(history);
+  const q = safeStr(userText).toLowerCase();
+  const topikNow = getTopic(userText);
+  const isJawabanSingkat = q.trim().split(/\s+/).length <= 2 && !q.includes("jalan") && !q.includes("kondangan");
+  const topikFinal = isJawabanSingkat && kompas.topik !== "baru" ? kompas.topik : topikNow;
 
-  // 3. FRASA - DARI DB, pisah kalimat jadi frasa dulu, sisanya kata
-  // Frasa yang kena: frasa ada di kalimat, urut score tertinggi
-  let frasaKetemu=frasaLexicon.filter(b=>b.frasa && rendah.includes(b.frasa.toLowerCase()))
-    .map(b=>({baris:b, skor:parseInt(b.score)||0}))
-    .sort((a,b)=>b.skor-a.skor);
-
-  // 4. KATA - DARI DB, dengan kupas imbuhan
-  // Tokenisasi kalimat jadi kata-kata, tiap kata dicari dasarnya di kata_lexicon
-  let tokens=rendah.replace(/[^a-z0-9\s]/g," ").split(/\s+/).filter(Boolean);
-  let kataKetemu=[];
-  let aktivitasList=[];
-  for(const tok of tokens){
-    let cari=cariKataDasar(tok);
-    if(cari.baris.length){
-      for(const b of cari.baris){
-        kataKetemu.push({kataAsli:tok, dasar:cari.dasar, baris:b, aktivitas:cari.aktivitas});
-        if(cari.aktivitas) aktivitasList.push({kataAsli:tok, dasar:cari.dasar, baris:b});
-      }
-    }
-  }
-  let skorKata=kataKetemu.reduce((s,k)=>s+(parseInt(k.baris.score)||0),0);
-  let konteksList=[...new Set(kataKetemu.map(k=>normKondisi(k.baris.konteks)).filter(Boolean))];
-
-  // 5. KONDISI MENANG - skor per tujuan = skor kata + skor frasa + bonus cocok + skor modifier
-  let skorTujuan={};
-  for(const k of konteksList) skorTujuan[k]=skorKata;
-  for(const f of frasaKetemu){
-    let t=normKondisi(f.baris.tujuan)||"tanpa_tujuan";
-    if(!skorTujuan[t]) skorTujuan[t]=0;
-    let cocok=konteksList.includes(normKondisi(f.baris.tujuan)) || konteksList.includes(normKondisi(f.baris.kondisi));
-    skorTujuan[t]+=f.skor+(cocok?5:0);
-  }
-  for(const t in skorTujuan) skorTujuan[t]+=skorMod;
-  let tujuanMenang=Object.keys(skorTujuan).sort((a,b)=>skorTujuan[b]-skorTujuan[a])[0]||"";
-  // Kalau frasa menang beda dari konteks, frasa lebih kuat (karena frasa lebih spesifik)
-  if(frasaKetemu.length){
-    let tFrasa=normKondisi(frasaKetemu[0].baris.tujuan);
-    // Kalau frasa score-nya jauh lebih tinggi, pakai frasa
-    if(tFrasa && (skorTujuan[tFrasa]||0) >= (skorTujuan[tujuanMenang]||0)-5) tujuanMenang=tFrasa;
-  }
-
-  // 6. LOGIKA_KONDISI - DARI DB, bukan hardcode
-  let logika=logikaKondisi.find(l=>normKondisi(l.kondisi)===tujuanMenang)||null;
-  // Emosi dari kata (senang/semangat/peduli = positif, capek/sedih/cemas/darurat = negatif)
-  let emosiList=kataKetemu.map(k=>k.baris.emosi).filter(Boolean);
-  let isPositif=emosiList.includes("senang")||emosiList.includes("semangat")||emosiList.includes("bangga")||emosiList.includes("peduli");
-  let isNegatif=(logika && (logika.jenis==="negatif"||logika.jenis==="kurang_fit")) || emosiList.includes("capek")||emosiList.includes("sedih")||emosiList.includes("cemas")||emosiList.includes("darurat");
-
-  // 7. ATURAN KHUSUS BANGENT - TANPA ECHO, TANPA MIRRORING
-  // echo_tanya di logika_kondisi TIDAK DIPAKAI (biar gak kayak Eliza 66)
-  // mirroring (ngulang "senang banget ya!") TIDAK DIPAKAI
-  let jawaban="";
-  let debug="INPUT: "+kalimatUser+"\nPEMISAH: "+(pemisahKetemu.join(", ")||"-")+" | DIPAKAI: "+(pemisahDipakai||"-")+" | NIAT1: "+niatList[0]+" | PENYEBAB: "+penyebab+"\nMODIFIER (dari DB): "+(modKena.join(", ")||"-")+" | SKOR_MOD: "+skorMod+" | BANGENT_KHUSUS: "+bangetKhusus+" | RAGU: "+ragu+"\nFRASA KETEMU: "+frasaKetemu.slice(0,5).map(f=>'"'+f.baris.frasa+'"('+f.skor+'->'+f.baris.tujuan+')').join(", ")+"\nKATA KETEMU: "+kataKetemu.slice(0,15).map(k=>k.kataAsli+"->"+k.dasar+(k.aktivitas?" (AKTIVITAS_BERJALAN)":"")).join(", ")+"\nKONTEKS: ["+konteksList.join(", ")+"] | TUJUAN_MENANG: "+tujuanMenang+" | JENIS: "+(logika?logika.jenis:"-")+" | POSITIF: "+isPositif+" | NEGATIF: "+isNegatif+"\nLOGIKA: "+(logika?JSON.stringify(logika):"TIDAK ADA di logika_kondisi")+"\nECHO: MATI (biar gak Eliza) | MIRRORING: MATI";
-
-  if(bangetKhusus && isNegatif){
-    // BANGENT + NEGATIF: saran + pengikut DOANG. Echo mati, umpan mati. Niat kedua MATI kena kondisi minus.
-    // Contoh: capek banget, sakit banget, laper banget -> user fokus ke tujuan, bukan ke HP
-    if(logika){
-      let parts=[];
-      if(logika.saran) parts.push(logika.saran);
-      if(logika.pengikut) parts.push(logika.pengikut);
-      jawaban=parts.join(" ");
-      infoTerakhir={topik:tujuanMenang,kegiatan:""};
-    } else if(frasaKetemu.length){
-      jawaban=frasaKetemu[0].baris.frasa;
-    } else {
-      jawaban="Istirahat dulu aja.";
-    }
-    jawaban=kapital(jawaban);
-    debug+="\nATURAN: BANGENT+NEGATIF -> saran+pengikut DOANG, echo mati, umpan mati, niat kedua mati";
-  } else if(bangetKhusus && isPositif){
-    // BANGENT + POSITIF: support + umpan DOANG. Echo mati, mirroring mati.
-    // Support ngambil dari penyebab setelah karena, umpan ngajak maju, bukan nanya balik ngulang kata user
-    // Contoh: senang banget karena kemarin sukses mempresentasikan produk di kantor
-    // -> support dari penyebab (presentasi di kantor), umpan dari momennya (lega gak sih?)
-    let support="";
-    let umpan="";
-    // Cari penyebab yang mengandung aktivitas / kata dasar
-    let penyebabRendah=penyebab.toLowerCase();
-    // Kalau penyebab ada aktivitas berjalan (mempresentasikan), support pake kata dasarnya (presentasi)
-    let aktivitasDiPenyebab=aktivitasList.filter(a=>penyebabRendah.includes(a.kataAsli));
-    if(aktivitasDiPenyebab.length){
-      let act=aktivitasDiPenyebab[0];
-      // Kata dasarnya ada di kata_lexicon, pakai itu buat nyambung
-      support="Keren! Berhasil "+act.dasar+" itu gak gampang.";
-      umpan="Eh, pas selesai "+act.dasar+", lega banget gak sih rasanya?";
-      // Kalau penyebab ada tempat (kantor), tambahin ke support biar nyambung, bukan hardcode
-      let tempat=kataKetemu.find(k=>penyebabRendah.includes(k.kataAsli) && (k.baris.fungsi==="tempat"||k.baris.konteks==="kantor"||k.kataAsli==="kantor"));
-      if(tempat) support="Keren! Berhasil "+act.dasar+" produk di "+tempat.kataAsli+" itu gak gampang.";
-    } else if(penyebabRendah.includes("nilai")){
-      // Nilai A+ - ambil nilai dari kalimat asli (A+, A, B, dll)
-      let m=kalimatUser.match(/nilai\s*([A-E]\+?)/i);
-      let nilai=m?m[1].toUpperCase():"bagus";
-      support="Luar biasa! Nilai "+nilai+" itu hasil kerja kerasmu.";
-      umpan="Dapet nilai segitu, langsung pengen traktir diri sendiri gak?";
-    } else if(logika){
-      // Fallback: pake saran + pengikut dari logika, tapi tanpa echo
-      let parts=[];
-      if(logika.saran) parts.push(logika.saran);
-      if(logika.pengikut) parts.push(logika.pengikut);
-      support=parts.join(" ")||"Keren!";
-      umpan="Yuk ngobrol lagi!";
-    } else {
-      // Fallback paling umum: support dari frasa menang + umpan umum yang tidak mirroring
-      support="Keren! Semangat terus ya!";
-      umpan="Yuk ngobrol lagi!";
-    }
-    jawaban=support+" Pertahanin ya! "+umpan;
-    infoTerakhir={topik:tujuanMenang,kegiatan:aktivitasList.length?aktivitasList[0].dasar:""};
-    debug+="\nATURAN: BANGENT+POSITIF -> support+umpan DOANG, echo mati, mirroring mati. Support dari penyebab, umpan ngajak maju.";
-  } else if(logika){
-    // Kondisi biasa (tanpa banget): pake saran + pengikut + umpan dari logika, TANPA echo_tanya
-    // Umpan di logika_kondisi dipakai sebagai ajakan, bukan sebagai echo
-    let parts=[];
-    if(logika.saran) parts.push(logika.saran);
-    if(logika.pengikut) parts.push(logika.pengikut);
-    if(logika.umpan) parts.push(logika.umpan);
-    // Kalau jenis iseng (pacaran/nikah/dll), jawab pake umpan doang, jangan pake saran serius
-    if(logika.jenis==="iseng"){
-      jawaban=logika.umpan||logika.echo_tanya||parts.join(" ");
-    } else {
-      jawaban=parts.join(" ");
-    }
-    infoTerakhir={topik:tujuanMenang,kegiatan:""};
-    debug+="\nATURAN: BIASA -> saran+pengikut+umpan, TANPA echo_tanya";
+  let reply = "";
+  if(topikFinal === "kondangan"){
+    reply = "Pengen ke kondangan memang enak buat ketemu orang, sebaiknya pakai batik agar terlihat rapi, kalau menurut kamu batik atau kemeja yang bagus?";
+  } else if(topikFinal === "lapar_kantor"){
+    reply = "Tahan dulu sebentar karena masih di kantor, sebaiknya cari makanan ringan agar perutmu tidak kaget.";
+  } else if(topikFinal === "jalan_sore"){
+    if(isAjakan(q)) reply = `${pickMood()}, sore ini memang enak buat jalan santai, sebaiknya jalan ke taman kota agar adem, kalau menurut kamu taman kota atau lapangan yang adem?`;
+    else reply = "Sore sore gini memang enak buat jalan santai, sebaiknya jalan ke taman kota agar adem, kalau menurut kamu taman kota atau lapangan yang adem?";
   } else {
-    // Tidak ada logika: fallback dari frasa, jangan ngarang
-    if(frasaKetemu.length){
-      jawaban=frasaKetemu.map(f=>f.baris.frasa).join(" ")+(frasaKetemu[0].baris.tanda||".");
-    } else {
-      jawaban="Aku denger kamu ngomongin soal "+tujuanMenang+". Cerita lagi dong pelan-pelan?";
-    }
-    infoTerakhir={topik:tujuanMenang,kegiatan:""};
-    debug+="\nATURAN: FALLBACK -> frasa doang, jangan ngarang. Tambah baris di logika_kondisi biar lebih bagus.";
+    reply = "Hmm, yang itu belum ada di dataku.";
   }
+  await saveHistory(userText, reply, topikFinal);
+  return reply;
+}
 
-  // Tampilkan debug di chat biar keliatan logikanya (bisa dihapus kalau mau bersih)
-  // Komentar baris ini kalau mau debug-nya hilang di Mona asli:
-  // tambahBubble(debug,"debug"); // <- matikan dengan // di depan kalau tidak mau debug tampil
-  // Untuk simulator ini, debug ditampilkan di console + di bawah jawaban via status
-  console.log(debug);
-  // Simpan debug ke elemen tersembunyi buat dites
-  window._debugTerakhir=debug;
-  return jawaban;
+// === UI - HANYA CHAT BARU, HISTORY LAMA TIDAK PERNAH DITAMPILKAN ===
+function addMsg(text, cls){
+  const chat = document.getElementById("chat");
+  const div = document.createElement("div");
+  div.className = "msg " + cls;
+  div.textContent = text;
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
 }
-function kirim(){
-  const input=document.getElementById("kalimat");
-  const teks=input.value.trim();
-  if(!teks)return;
-  tambahBubble(teks,"user");input.value="";
-  setTimeout(()=>{
-    const jawaban=bedah(teks);
-    tambahBubble(jawaban,"mona");
-    simpanHistory(teks,jawaban);
-  },200);
+async function kirim(){
+  const inp = document.getElementById("input");
+  const text = inp.value.trim();
+  if(!text) return;
+  addMsg(text, "user");
+  inp.value = "";
+  const reply = await botReplyWithKompas(text);
+  addMsg(reply, "bot");
 }
-document.getElementById("kalimat").addEventListener("keydown",e=>{
-  if(e.key==="Enter")kirim();
-});
-muatData();
+document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter") kirim(); });
+// SENGAJA tidak ada load history ke layar saat buka halaman.
+// History cuma dibaca bot lewat loadHistory(), bukan di-render.
 </script>
 </body>
 </html>

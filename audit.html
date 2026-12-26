@@ -28,6 +28,10 @@ button{border:0;border-radius:12px;font-weight:800;cursor:pointer}
 .saklar.off{border-color:#ef4444}
 .saklar.off .txt-status{color:#f87171}
 .saklar.off .lampu{background:#ef4444;box-shadow:0 0 10px 2px rgba(239,68,68,.9),0 0 3px #ef4444}
+/* BARIS CARI + TOMBOL */
+.cari-row{display:flex;gap:8px;margin-top:10px;align-items:stretch}
+.cari-row input{flex:1;margin-top:0}
+.btn-cari{padding:13px 18px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;white-space:nowrap}
 input{width:100%;padding:13px 12px;border-radius:12px;border:1px solid var(--line);background:#14110a;color:#fff8e1;font-size:15px;margin-top:10px;outline:none}
 .layout{display:flex;align-items:flex-start}
 #sidebar{width:250px;flex:0 0 250px;position:sticky;top:230px;max-height:calc(100dvh - 230px);overflow:auto;padding:10px;border-right:1px solid var(--line)}
@@ -74,7 +78,10 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
       <span class="status-row"><span class="txt-status">ON</span><span class="lampu"></span></span>
     </button>
   </div>
-  <input id="cari" placeholder="🔍 Cari di SEMUA tabel + SEMUA kolom... (mis: Gas keun, cafe, batik)">
+  <div class="cari-row">
+    <input id="cari" placeholder="🔍 Cari di SEMUA tabel + SEMUA kolom... (mis: Gas keun, cafe, batik)" enterkeyhint="search">
+    <button class="btn-cari" id="btnCari">🔍 CARI</button>
+  </div>
 </div>
 
 <div class="layout">
@@ -213,11 +220,15 @@ document.getElementById('btnCopyAll').onclick=e=>{
   salin(TABEL.filter(t=>t in DB).map(teksTabel).join('\n\n'),e.target,'Semua tabel kesalin');
 };
 
-// === CARI GLOBAL: SEMUA TABEL + SEMUA KOLOM ===
-document.getElementById('cari').addEventListener('input',e=>{
-  const q=e.target.value.toLowerCase().trim();
+// === CARI GLOBAL: SEMUA TABEL + SEMUA KOLOM — VIA TOMBOL + ENTER + KETIK ===
+function cariGlobal(){
+  const inputEl=document.getElementById('cari');
+  const q=inputEl.value.toLowerCase().trim();
   document.getElementById('hasilCari')?.remove();
-  if(!q) return;
+  if(!q){
+    inputEl.focus();
+    return;
+  }
   if(!Object.keys(DB).length){
     const div=document.createElement('div');
     div.id='hasilCari'; div.className='card'; div.style.border='2px solid #d4af37';
@@ -251,7 +262,11 @@ document.getElementById('cari').addEventListener('input',e=>{
     div.innerHTML=`<h3>🔍 "${esc(q)}" — ${totalKetemu} ketemu di semua tabel</h3>${htmlPerTabel}`;
   }
   document.getElementById('main').prepend(div);
-});
+  div.scrollIntoView({behavior:'smooth', block:'start'});
+}
+document.getElementById('btnCari').onclick=cariGlobal;
+document.getElementById('cari').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); cariGlobal(); } });
+document.getElementById('cari').addEventListener('input',e=>{ if(!e.target.value.trim()) document.getElementById('hasilCari')?.remove(); });
 </script>
 </body>
 </html>

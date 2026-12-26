@@ -12,8 +12,11 @@
   #headText{flex:1;min-width:0}
   #headName{color:#f5e08a;font-weight:700;font-size:16px;letter-spacing:.3px;display:flex;align-items:center;gap:6px}
   #headName span{font-size:10px;background:#d4af37;color:#000;padding:2px 6px;border-radius:20px;letter-spacing:.8px;font-weight:800}
-  #headStatus{color:#b8a86a;font-size:12px;margin-top:1px}
-  #headDot{width:9px;height:9px;background:#25d366;border-radius:50%;box-shadow:0 0 8px #25d366;flex-shrink:0}
+  #headStatus{color:#e11d48;font-size:12px;margin-top:1px}
+  #headStatus.ready{color:#b8a86a}
+  #headDot{width:9px;height:9px;background:#e11d48;border-radius:50%;box-shadow:0 0 8px #e11d48;flex-shrink:0;animation:blinkDot 1s infinite}
+  #headDot.ready{background:#25d366;box-shadow:0 0 8px #25d366;animation:none}
+  @keyframes blinkDot{0%,100%{opacity:1}50%{opacity:.4}}
   #chat{max-width:520px;width:100%;margin:0 auto;flex:1;overflow-y:auto;padding:16px 12px 12px;background:#0b0b0b;background-image:radial-gradient(rgba(212,175,55,.06) 1px,transparent 1px);background-size:22px 22px}
   .datePill{text-align:center;margin:6px 0 12px}
   .datePill span{background:rgba(212,175,55,.14);color:#d4af37;border:1px solid rgba(212,175,55,.25);font-size:11px;padding:5px 12px;border-radius:20px;letter-spacing:.4px}
@@ -47,7 +50,7 @@
 <body>
 <div id="header">
   <div id="avatar">M</div>
-  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">online • Black & Gold Edition</div></div>
+  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">menyambungkan...</div></div>
   <div id="headDot"></div>
 </div>
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
@@ -67,6 +70,48 @@ const HISTORY_KEY = "bot_history_200";
 function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
+
+// ===== STATUS KONEKSI DATABASE - V7 =====
+// Awal: MERAH + menyambungkan... | Ready: HIJAU + online
+let dbReady = false;
+function setStatusMenyambungkan(){
+  dbReady = false;
+  const dot = document.getElementById("headDot");
+  const st = document.getElementById("headStatus");
+  if(dot) dot.classList.remove("ready");
+  if(st){ st.classList.remove("ready"); st.textContent = "menyambungkan..."; }
+}
+function setStatusReady(){
+  dbReady = true;
+  const dot = document.getElementById("headDot");
+  const st = document.getElementById("headStatus");
+  if(dot) dot.classList.add("ready");
+  if(st){ st.classList.add("ready"); st.textContent = "online • Black & Gold Edition"; }
+}
+async function cekKoneksiDB(){
+  setStatusMenyambungkan();
+  const tabelWajib = ["kamus_ramalam","frasa_lexicon","kata_lexicon","logika_kondisi","modifiers","history"];
+  try{
+    const hasil = await Promise.all(tabelWajib.map(async (t)=>{
+      try{
+        const res = await fetch(SUPABASE_URL + t + "?select=*&limit=1", {headers});
+        if(!res.ok) return false;
+        const d = await res.json();
+        return Array.isArray(d);
+      }catch(e){ return false; }
+    }));
+    const semuaOk = hasil.every(v=>v===true);
+    if(semuanyaOk()){ setStatusReady(); return true; }
+    function semuanyaOk(){ return semuaOk; }
+    setStatusMenyambungkan();
+    setTimeout(cekKoneksiDB, 3000);
+    return false;
+  }catch(e){
+    setStatusMenyambungkan();
+    setTimeout(cekKoneksiDB, 3000);
+    return false;
+  }
+}
 
 // ===== PATCH V5 FINAL - RAMALAN =====
 const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
@@ -168,7 +213,6 @@ async function bacaSemuaSekaligus(tgl, bln, thn, gender){
     + "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
   return out;
 }
-// ===== PATCH V5 SELESAI =====
 
 let monaVoice = null;
 function cariSuaraMona(){
@@ -283,6 +327,9 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
+  if(!dbReady){
+    return "Tunggu bentar ya, aku masih menyambungkan ke Database... 🔴";
+  }
   if(tungguGender && tanggalSimpan){
     const g = q.includes("cewek") || q.includes("wanita") || q.includes("perempuan") ? "cewek" : q.includes("cowok") || q.includes("pria") || q.includes("laki") ? "cowok" : "";
     if(g){
@@ -366,10 +413,6 @@ async function botReply(userText){
 }
 function jamNow(){ const d = new Date(); let h = d.getHours(); let m = d.getMinutes(); if(h < 10) h = "0" + h; if(m < 10) m = "0" + m; return h + ":" + m; }
 function addMsg(text, cls){ const chat = document.getElementById("chat"); const div = document.createElement("div"); div.className = "msg " + cls; div.textContent = text; const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm); chat.appendChild(div); chat.scrollTop = chat.scrollHeight; }
-
-// ===== FIX TOMBOL KIRIM - V6 =====
-// Dulu: onclick="kirim()" di HTML, kadang gak kepanggil di HP.
-// Sekarang: addEventListener + type="button" + cegah double-kirim.
 let lagiKirim = false;
 async function kirim(){
   if(lagiKirim) return;
@@ -391,6 +434,8 @@ document.getElementById("sendBtn").addEventListener("click", kirim);
 document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
 document.getElementById("micBtn").addEventListener("click", toggleVN);
 document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
+// Jalankan cek koneksi pas halaman dibuka
+cekKoneksiDB();
 </script>
 </body>
 </html>

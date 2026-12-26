@@ -12,11 +12,8 @@
   #headText{flex:1;min-width:0}
   #headName{color:#f5e08a;font-weight:700;font-size:16px;letter-spacing:.3px;display:flex;align-items:center;gap:6px}
   #headName span{font-size:10px;background:#d4af37;color:#000;padding:2px 6px;border-radius:20px;letter-spacing:.8px;font-weight:800}
-  #headStatus{color:#e11d48;font-size:12px;margin-top:1px}
-  #headStatus.ready{color:#b8a86a}
-  #headDot{width:9px;height:9px;background:#e11d48;border-radius:50%;box-shadow:0 0 8px #e11d48;flex-shrink:0;animation:blinkDot 1s infinite}
-  #headDot.ready{background:#25d366;box-shadow:0 0 8px #25d366;animation:none}
-  @keyframes blinkDot{0%,100%{opacity:1}50%{opacity:.4}}
+  #headStatus{color:#b8a86a;font-size:12px;margin-top:1px}
+  #headDot{width:9px;height:9px;background:#25d366;border-radius:50%;box-shadow:0 0 8px #25d366;flex-shrink:0}
   #chat{max-width:520px;width:100%;margin:0 auto;flex:1;overflow-y:auto;padding:16px 12px 12px;background:#0b0b0b;background-image:radial-gradient(rgba(212,175,55,.06) 1px,transparent 1px);background-size:22px 22px}
   .datePill{text-align:center;margin:6px 0 12px}
   .datePill span{background:rgba(212,175,55,.14);color:#d4af37;border:1px solid rgba(212,175,55,.25);font-size:11px;padding:5px 12px;border-radius:20px;letter-spacing:.4px}
@@ -40,8 +37,7 @@
   #inputWrap{flex:1;background:#1c1c1c;border:1px solid rgba(212,175,55,.25);border-radius:24px;display:flex;align-items:center;padding:0 14px}
   input{flex:1;background:transparent;border:0;outline:0;color:#fff;padding:12px 0;font-size:15px}
   input::placeholder{color:#777}
-  #sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4);touch-action:manipulation}
-  #sendBtn:active{transform:scale(.92)}
+  #sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4)}
   #micInfo{text-align:center;color:#b8a86a;font-size:11px;padding:0 0 6px;background:#0a0a0a;max-width:520px;width:100%;margin:0 auto;display:none}
   #chat::-webkit-scrollbar{width:5px}
   #chat::-webkit-scrollbar-thumb{background:#d4af37;border-radius:20px}
@@ -50,15 +46,15 @@
 <body>
 <div id="header">
   <div id="avatar">M</div>
-  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">menyambungkan... 0/39</div></div>
+  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">online • Black & Gold Edition</div></div>
   <div id="headDot"></div>
 </div>
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
 <div id="micInfo">🎤 Merekam VN... ngomong aja, pencet ⏹️ kalau udah</div>
 <div id="form">
-  <button type="button" id="micBtn">🎤</button>
+  <button id="micBtn" onclick="toggleVN()">🎤</button>
   <div id="inputWrap"><input id="input" placeholder="Tulis pesan / pencet 🎤 buat VN..." autocomplete="off" /></div>
-  <button type="button" id="sendBtn">➤</button>
+  <button id="sendBtn" onclick="kirim()">➤</button>
 </div>
 <script>
 const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
@@ -71,199 +67,11 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// ===== STATUS KONEKSI 39 TABEL - V10 FIX 0/39 =====
-// Penyebab 0/39 di V9: Promise.all 39 sekaligus, 1 fetch nyangkut -> semua stuck.
-// Fix V10: cek SATU-SATU + timeout 4 detik per tabel + update live per tabel.
-let dbReady = false;
-let dbCoreReady = false;
-let dbTotal = 39;
-let dbOkCount = 0;
-let dbGagalList = [];
-let dbTerakhirDicek = "";
-const SEMUA_TABEL = [
-  "activities","agenda_terjadwal","app_memory","aroma_terapi","aroma_terapi_user",
-  "bot_jawaban","cara_berhenti","chat_history","chat_log","dialog_perilaku",
-  "foto_profil","frasa_lexicon","habit_tracker","history","jadwal_user",
-  "kamus_ramalam","kata_lexicon","kode_darurat","koleksi_kata","logika_kondisi",
-  "makanan_favorit","medis_darurat","miskonsepsi","modifiers","obat_minum",
-  "obat_sakit","pesan_santai","pola_perilaku","profil","profil_user",
-  "riwayat_perilaku","rutinitas","suara_profil","system_prompts","tabel_baru",
-  "tes","user_profiles","user_settings","pengingat"
-];
-const TABEL_INTI = ["kamus_ramalam","frasa_lexicon","kata_lexicon","logika_kondisi","modifiers","history"];
-const TABEL_PAKE_USER_ID = ["history","chat_history","chat_log","jadwal_user","agenda_terjadwal","habit_tracker","obat_minum","profil_user","user_profiles","user_settings","pengingat","aroma_terapi_user","foto_profil","suara_profil"];
-function setStatusMenyambungkan(pesan){
-  const dot = document.getElementById("headDot");
-  const st = document.getElementById("headStatus");
-  if(dot) dot.classList.remove("ready");
-  if(st){ st.classList.remove("ready"); st.textContent = pesan; }
-}
-function setStatusReady(){
-  dbReady = true;
-  const dot = document.getElementById("headDot");
-  const st = document.getElementById("headStatus");
-  if(dot) dot.classList.add("ready");
-  if(st){ st.classList.add("ready"); st.textContent = "online • Black & Gold Edition • " + dbTotal + "/" + dbTotal + " tabel"; }
-}
-// Fetch dengan timeout, biar 1 tabel yang nyangkut gak bikin 39-nya stuck
-async function fetchTimeout(url, ms){
-  const ctrl = new AbortController();
-  const timer = setTimeout(()=>ctrl.abort(), ms);
-  try{
-    const res = await fetch(url, {headers, signal: ctrl.signal});
-    clearTimeout(timer);
-    return res;
-  }catch(e){ clearTimeout(timer); throw e; }
-}
-async function cekSatuTabel(nama){
-  try{
-    let q = "?select=*&limit=1";
-    if(TABEL_PAKE_USER_ID.includes(nama)) q = "?user_id=eq." + USER_ID + "&select=id&limit=1";
-    if(nama==="profil" || nama==="system_prompts" || nama==="tabel_baru" || nama==="tes") q = "?select=*&limit=1";
-    const res = await fetchTimeout(SUPABASE_URL + nama + q, 4000);
-    if(!res.ok) return false;
-    const d = await res.json();
-    return Array.isArray(d);
-  }catch(e){ return false; }
-}
-async function cekKoneksiDB(){
-  dbReady = false; dbCoreReady = false; dbOkCount = 0; dbGagalList = [];
-  // Cek satu-satu, update live tiap tabel selesai
-  for(let i=0;i<SEMUA_TABEL.length;i++){
-    const nama = SEMUA_TABEL[i];
-    dbTerakhirDicek = nama;
-    setStatusMenyambungkan("menyambungkan... " + dbOkCount + "/" + dbTotal + " • cek " + nama);
-    const ok = await cekSatuTabel(nama);
-    if(ok) dbOkCount++; else dbGagalList.push(nama);
-    // Kalau 6 tabel inti udah ok, chat boleh jalan walau tabel lain masih dicek
-    const intiOk = TABEL_INTI.every(t=> !dbGagalList.includes(t) && SEMUA_TABEL.indexOf(t) <= i);
-    if(intiOk) dbCoreReady = true;
-  }
-  if(dbGagalList.length===0){
-    setStatusReady();
-    return true;
-  }
-  // Kalau inti ok tapi ada tabel lain gagal, tetep kasih tau tapi jangan kunci chat
-  if(dbCoreReady){
-    // Coba lagi cuma yang gagal, 1x lagi, biar gak loop terus
-    const gagalLama = [...dbGagalList];
-    dbGagalList = [];
-    for(const nama of gagalLama){
-      setStatusMenyambungkan("menyambungkan ulang... " + dbOkCount + "/" + dbTotal + " • cek ulang " + nama);
-      const ok = await cekSatuTabel(nama);
-      if(ok) dbOkCount++; else dbGagalList.push(nama);
-    }
-    if(dbGagalList.length===0){ setStatusReady(); return true; }
-  }
-  setStatusMenyambungkan("menyambungkan... " + dbOkCount + "/" + dbTotal + " (" + dbGagalList.slice(0,3).join(", ") + (dbGagalList.length>3 ? " +"+(dbGagalList.length-3)+" lagi" : "") + " gagal)");
-  setTimeout(cekKoneksiDB, 5000);
-  return false;
-}
-
-// ===== PATCH V5 FINAL - RAMALAN =====
-const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-let ramalanState = null;
-let tungguTanggalLahir = false;
-let tungguGender = false;
-let tanggalSimpan = null;
-function normalFeng(q){ return q.replace(/feng\s*sui|feng\s*shui|fengsui|fengshui/gi, "fengshui"); }
-function cekPemicuRamalan(qRaw){
-  const q = " " + normalFeng(lower(qRaw)) + " ";
-  const map = [
-    { kata:"sifat", bagian:"sifat" },
-    { kata:"watak", bagian:"watak" },
-    { kata:"zodiak", bagian:"zodiak" },
-    { kata:"fengshui", bagian:"fengshui" },
-    { kata:"posisi", bagian:"fengshui" },
-    { kata:"rumah", bagian:"fengshui" },
-    { kata:"jodoh", bagian:"cinta" },
-    { kata:"rezeki", bagian:"rezeki" },
-    { kata:"hoki", bagian:"untung" },
-    { kata:"nasib", bagian:"rekam" },
-    { kata:"mimpi", bagian:"paham" },
-    { kata:"feeling", bagian:"sifat" },
-    { kata:"firasat", bagian:"paham" },
-    { kata:"shio", bagian:"shio" },
-    { kata:"weton", bagian:"weton" },
-  ];
-  let ketemu = null;
-  for(const p of map){ if(q.includes(p.kata)){ ketemu = p; break; } }
-  if(!ketemu) return null;
-  if(q.includes("obat") || q.includes("dosis") || q.includes("kandungan") || q.includes("sakit") || q.includes("sesak") || q.includes("darurat") || q.includes("pusing") || q.includes("ngantuk")) return null;
-  if(ketemu.kata==="sifat" && q.includes("obat")) return null;
-  const isDiri = q.includes("aku") || q.includes("saya") || q.includes("gue") || q.includes("rumah") || q.includes("kamar") || q.includes("ku ");
-  if(!isDiri) return null;
-  return ketemu;
-}
-function isSetujuRamalan(qRaw){
-  const x = lower(qRaw);
-  return ["mau","gas","boleh","iya","coba","liatin","ramal"].some(w=>x.includes(w)) && x.length < 30;
-}
-function parseTanggalLahir(qRaw){
-  const q = lower(qRaw);
-  const bulanMap = {januari:1, jan:1, februari:2, feb:2, maret:3, mar:3, april:4, apr:4, mei:5, juni:6, jun:6, juli:7, jul:7, agustus:8, agu:8, agt:8, september:9, sep:9, sept:9, oktober:10, okt:10, november:11, nov:11, desember:12, des:12};
-  let m = q.match(/(\d{1,2})[\s\/\-.]+(\d{1,2})[\s\/\-.]+(\d{2,4})/);
-  if(m){
-    let tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
-    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && bln>=1 && bln<=12 && thn>=1900 && thn<=2100) return {tgl, bln, thn};
-  }
-  m = q.match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);
-  if(m && bulanMap[m[2]]){
-    let tgl = parseInt(m[1]), bln = bulanMap[m[2]], thn = parseInt(m[3]);
-    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && thn>=1900 && thn<=2100) return {tgl, bln, thn};
-  }
-  return null;
-}
-function isTanggalLahir(qRaw){ return parseTanggalLahir(qRaw) !== null; }
-function getRamalanDari(rows, bagian, kunci){
-  if(!rows || !kunci) return "";
-  let r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci)));
-  if(!r) r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci).includes(lower(String(kunci))));
-  return r ? safeStr(r.isi) : "";
-}
-function hitungShio(tahun){
-  const list = ["Tikus","Kerbau","Harimau","Kelinci","Naga","Ular","Kuda","Kambing","Monyet","Ayam","Anjing","Babi"];
-  return list[(tahun - 4) % 12];
-}
-function hitungKuaMentah(tahun){
-  let s = String(tahun).split("").reduce((a,b)=>a+parseInt(b),0);
-  while(s > 9) s = String(s).split("").reduce((a,b)=>a+parseInt(b),0);
-  let kua = 11 - s;
-  if(kua === 10) kua = 1;
-  if(kua === 0) kua = 9;
-  return kua;
-}
-async function bacaSemuaSekaligus(tgl, bln, thn, gender){
-  const ramalanRows = await getDB("kamus_ramalam", "?select=*&limit=500");
-  const shio = hitungShio(thn);
-  let kua = hitungKuaMentah(thn);
-  if(kua === 5){
-    if(gender === "cewek" || gender === "wanita" || gender === "perempuan") kua = 8;
-    else kua = 2;
-  }
-  const elemenMap = {1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
-  const elemen = elemenMap[kua] || "Kayu";
-  const watakKunci = elemen + " Besar";
-  const ambil = (bagian, kunci) => getRamalanDari(ramalanRows, bagian, kunci);
-  const out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n"
-    + "SHIO: " + ambil("shio", shio) + "\n\n"
-    + "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n"
-    + "WATAK: " + ambil("watak", watakKunci) + "\n\n"
-    + "SIFAT: " + ambil("sifat", watakKunci) + "\n\n"
-    + "REZEKI: " + ambil("rezeki", watakKunci) + "\n\n"
-    + "KARIER: " + ambil("karier", watakKunci) + "\n\n"
-    + "CINTA: " + ambil("cinta", watakKunci) + "\n\n"
-    + "SEHAT: " + ambil("sehat", watakKunci) + "\n\n"
-    + "FENG SHUI - Kua " + kua + ": " + ambil("fengshui", String(kua)) + "\n\n"
-    + "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
-  return out;
-}
-
+// === SUARA MONA - TTS BAWAN BROWSER, RINGAN ===
 let monaVoice = null;
 function cariSuaraMona(){
   const vs = speechSynthesis.getVoices();
+  // Cari suara Indonesia cewek dulu, kalau gak ada pake id-ID apa aja
   monaVoice = vs.find(v => v.lang === "id-ID" && /female|women|google indonesia/i.test(v.name)) ||
               vs.find(v => v.lang === "id-ID") ||
               vs.find(v => v.lang.startsWith("id")) || null;
@@ -280,6 +88,7 @@ function ngomongMona(teks){
 }
 function stopNgomong(){ try{ speechSynthesis.cancel(); }catch(e){} }
 
+// === VN USER + BALASAN MONA NGIKUTIN MODE ===
 let mediaRecorder = null, audioChunks = [], audioStream = null, recognition = null, vnOn = false, vnStart = 0, vnTeks = "";
 async function toggleVN(){
   if(vnOn){ stopVN(); return; }
@@ -295,9 +104,12 @@ async function toggleVN(){
       const blob = new Blob(audioChunks, { type: "audio/webm" });
       const url = URL.createObjectURL(blob);
       const dur = Math.max(1, Math.round((Date.now() - vnStart) / 1000));
+      // 1. Tampilkan VN user, teks disembunyiin
       addVNUser(url, dur);
+      // 2. Teks tersembunyi kirim ke Mona
       const teksKirim = vnTeks.trim() || "VN suara";
       const reply = await botReply(teksKirim);
+      // 3. MODE SUARA: Mona balas VN juga, auto play, tanpa teks
       addVNMona(reply);
       ngomongMona(reply);
       if(audioStream){ audioStream.getTracks().forEach(t => t.stop()); audioStream = null; }
@@ -349,11 +161,13 @@ function addVNUser(url, dur){
   chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
 }
 function addVNMona(teks){
+  // Bubble VN Mona: tanpa teks, bisa diputer ulang, auto play pas muncul
   const chat = document.getElementById("chat");
   const div = document.createElement("div"); div.className = "msg bot";
   const row = document.createElement("div"); row.className = "vnRow";
   const btn = document.createElement("button"); btn.className = "vnPlay botPlay"; btn.textContent = "▶";
   btn.onclick = () => { stopNgomong(); ngomongMona(teks); btn.textContent = "⏸"; setTimeout(()=> btn.textContent = "▶", teks.length * 60); };
+  // Estimasi durasi dari panjang teks
   const estDur = Math.max(2, Math.round(teks.length / 12));
   const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(estDur);
   row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
@@ -374,56 +188,6 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
-  if(!dbReady && !dbCoreReady){
-    return "Tunggu bentar ya, aku masih menyambungkan ke Database... 🔴 " + dbOkCount + "/" + dbTotal + " tabel, terakhir cek: " + dbTerakhirDicek + ", gagal: " + dbGagalList.slice(0,3).join(", ");
-  }
-  if(tungguGender && tanggalSimpan){
-    const g = q.includes("cewek") || q.includes("wanita") || q.includes("perempuan") ? "cewek" : q.includes("cowok") || q.includes("pria") || q.includes("laki") ? "cowok" : "";
-    if(g){
-      tungguGender = false;
-      const out = await bacaSemuaSekaligus(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
-      tanggalSimpan = null; ramalanState = null;
-      await saveHistory(userText, out, "ramalan_all");
-      return out;
-    } else {
-      return "Kamu cewek atau cowok?";
-    }
-  }
-  if(tungguTanggalLahir){
-    const parsed = parseTanggalLahir(userText);
-    if(parsed){
-      tungguTanggalLahir = false;
-      const kuaMentah = hitungKuaMentah(parsed.thn);
-      if(kuaMentah === 5){
-        tanggalSimpan = parsed;
-        tungguGender = true;
-        const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
-        await saveHistory(userText, r, "ramalan_tanya_gender");
-        return r;
-      }
-      const out = await bacaSemuaSekaligus(parsed.tgl, parsed.bln, parsed.thn, "cowok");
-      ramalanState = null;
-      await saveHistory(userText, out, "ramalan_all");
-      return out;
-    } else {
-      return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
-    }
-  }
-  if(ramalanState && isSetujuRamalan(userText)){
-    tungguTanggalLahir = true;
-    const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-    await saveHistory(userText, r, "ramalan_tanya_tanggal");
-    return r;
-  }
-  const pemicu = cekPemicuRamalan(userText);
-  if(pemicu && !ramalanState && !tungguTanggalLahir && !tungguGender){
-    if(!q.includes("ingetin") && !q.includes("ingatkan") && !q.includes("bangunin") && !q.includes("yuk") && !q.includes("ayo") && !q.includes("kondangan")){
-      ramalanState = pemicu;
-      const out = TAWAR_RAMAL;
-      await saveHistory(userText, out, "ramalan_tawar_" + pemicu.kata);
-      return out;
-    }
-  }
   if(["history","histori","riwayat","lihat chat","tampilkan chat","percakapan sebelumnya","chat sebelumnya"].some(k => q.includes(k))){ await saveHistory(userText, FALLBACK, "minta_history"); return FALLBACK; }
   const [frasaRows, kataRows, logikaRows, modRows, history] = await Promise.all([ getDB("frasa_lexicon", "?select=*&limit=500"), getDB("kata_lexicon", "?select=*&limit=1500"), getDB("logika_kondisi", "?select=*&limit=50"), getDB("modifiers", "?select=*&limit=50"), loadHistory() ]);
   let modScore = 0; for(const m of modRows){ const kataMod = lower(m.kata); if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){ const n = parseInt(safeStr(m.efek).replace("+","")) || 0; modScore += safeStr(m.efek).startsWith("-") ? -Math.abs(n) : n; } }
@@ -453,35 +217,23 @@ async function botReply(userText){
   if(adaAjakan){ let kegiatanAjakan = ""; for(const k of kataRows){ const kataK = lower(k.kata); if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){ kegiatanAjakan = kataK; break; } } const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan) === "ajakan"); let frasaAjakan = ""; if(frasaAjakanRows.length){ frasaAjakan = safeStr(frasaAjakanRows[Math.floor(Math.random() * frasaAjakanRows.length)].frasa); } if(!frasaAjakan){ await saveHistory(userText, FALLBACK, "ajakan"); return FALLBACK; } if(!kegiatanAjakan){ let reply = frasaAjakan + ", mau ajak kemana ini tujuannya dan jam berapa enaknya berangkat?"; await saveHistory(userText, reply, "ajakan"); return reply; } let tempat = ""; for(const k of kataRows){ const kataK = lower(k.kata); const ketK = lower(k.keterangan) + " " + lower(k.kondisi) + " " + lower(k.fungsi) + " " + lower(k.tujuan || ""); if(kataK && lower(k.fungsi) === "tempat" && ketK.includes(kegiatanAjakan)){ tempat = kataK; break; } } if(!tempat){ for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && lower(f.tujuan).includes(kegiatanAjakan)){ if(fr.includes("cafe")){ tempat = "cafe"; break; } if(fr.includes("warung")){ tempat = "warung"; break; } } } } let reply = ""; if(tempat) reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya?"; else reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat?"; await saveHistory(userText, reply, "ajakan"); return reply; }
   if(adaKondangan){ const L = logikaMap["kondangan"]; let reply = ""; if(L && L.saran && L.umpan) reply = safeStr(L.saran) + ", " + safeStr(L.umpan); else { reply = FALLBACK; await saveHistory(userText, reply, "kondangan"); return reply; } reply = reply.replace(/\s+/g," ").trim(); if(reply && !/[.!?]$/.test(reply)) reply += "?"; if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, "kondangan"); return reply; }
   if(adaCurhat){ const LCurhat = logikaMap["curhat"]; let reply = ""; if(LCurhat && LCurhat.saran) reply = safeStr(LCurhat.saran) + ", " + (LCurhat.umpan ? safeStr(LCurhat.umpan) : "kamu mau cerita apa?"); else if(kondisiKetemu.length >= 1) reply = "Ceritain aja apa yang bikin " + kondisiKetemu[0] + ", kamu mau cerita dari awal atau dari yang paling bikin kepikiran dulu? " + EMOJI["bingung"]; else reply = FALLBACK; await saveHistory(userText, reply, "curhat"); return reply; }
-  let bestFrasa = null; let bestScore = -999; for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && q.includes(fr)){ const s = (parseInt(f.score) || 0) + modScore; if(s > bestScore){ bestScore = s; bestFrasa = f; } } } let logika = null; if(bestFrasa){ const kunci = [lower(bestFrasa.tujuan), lower(bestFrasa.keterangan), lower(bestFrasa.kondisi), lower(bestFrasa.frasa)]; for(const l of logikaRows){ const kond = lower(l.kondisi); if(kond && (kunci.some(k => k && (k.includes(kond) || kond.includes(k))) || q.includes(kond))){ logika = l; break; } } if(!logika){ for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } } else { for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } }
+  let bestFrasa = null; let bestScore = -999; for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && q.includes(fr)){ const s = (parseInt(f.score) || 0) + modScore; if(s > bestScore){ bestScore = s; bestFrasa = f; } } } let logika = null; if(bestFrasa){ const kunci = [lower(bestFrasa.tujuan), lower(bestFrasa.keterangan), lower(bestFrasa.kondisi), lower(bestFrasa.frasa)]; for(const l of logikaRows){ const kond = lower(l.kondisi); if(kond && (kunci.some(k => k && (k.includes(kond) || kond.includes(k))) || q.includes(kond))){ logika = l; break; } } if(!logika){ for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } } } else { for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } }
   if(!bestFrasa && !logika){ await saveHistory(userText, FALLBACK, "umum"); return FALLBACK; }
   if(!logika){ await saveHistory(userText, FALLBACK, safeStr(bestFrasa.tujuan)); return FALLBACK; }
   let parts = []; if(logika.saran) parts.push(safeStr(logika.saran)); if(logika.pengikut) parts.push(safeStr(logika.pengikut)); if(logika.umpan) parts.push(safeStr(logika.umpan)); else if(logika.echo_tanya) parts.push(safeStr(logika.echo_tanya)); let reply = parts.join(", ").replace(/\s+/g," ").trim(); if(reply && !/[.!?]$/.test(reply)) reply += "."; if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1); if(!reply) reply = FALLBACK; await saveHistory(userText, reply, safeStr(logika.kondisi)); return reply;
 }
 function jamNow(){ const d = new Date(); let h = d.getHours(); let m = d.getMinutes(); if(h < 10) h = "0" + h; if(m < 10) m = "0" + m; return h + ":" + m; }
 function addMsg(text, cls){ const chat = document.getElementById("chat"); const div = document.createElement("div"); div.className = "msg " + cls; div.textContent = text; const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm); chat.appendChild(div); chat.scrollTop = chat.scrollHeight; }
-let lagiKirim = false;
+// MODE TEKS: user teks -> Mona teks
 async function kirim(){
-  if(lagiKirim) return;
+  stopNgomong();
   const inp = document.getElementById("input");
   const text = inp.value.trim(); if(!text) return;
-  lagiKirim = true;
-  try{ stopNgomong(); }catch(e){}
-  addMsg(text, "user"); inp.value = ""; inp.focus();
-  try{
-    const reply = await botReply(text);
-    addMsg(reply, "bot");
-  }catch(e){
-    addMsg("Hmm, yang itu belum ada di dataku.", "bot");
-  }
-  lagiKirim = false;
+  addMsg(text, "user"); inp.value = "";
+  const reply = await botReply(text);
+  addMsg(reply, "bot");
 }
-window.kirim = kirim;
-document.getElementById("sendBtn").addEventListener("click", kirim);
-document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
-document.getElementById("micBtn").addEventListener("click", toggleVN);
-document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
-cekKoneksiDB();
+document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter") kirim(); });
 </script>
 </body>
 </html>

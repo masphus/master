@@ -51,7 +51,7 @@
 <body>
 <div id="header">
   <div id="avatar">M</div>
-  <div id="headText"><div id="headName">Mona</div><div id="headStatus">menyambungkan... 0/38</div></div>
+  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">menyambungkan... 0/38</div></div>
   <div id="headDot"></div>
 </div>
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
@@ -63,12 +63,13 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// ===== V16 - KODE CEK PERSIS AUDIT, TANPA TIMEOUT, TANPA AKAL-AKALAN =====
+// ===== V17 - HAPUS exec_sql POST. CUMA GET, KAYAK TES 1 YANG 200 =====
+// Akar masalah V9-V16: cek pertama pake POST /rpc/exec_sql.
+// Dari GitHub Pages, POST itu gak pernah balik -> stuck 0/38 selamanya.
+// GET ke /rest/v1/{tabel} itu yang terbukti 200 di tes.html kamu (TES 1 & TES 3).
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const SUPABASE_KEY = KEY;
-// Persis kayak audit: header dibikin BARU tiap fetch, bukan dipake ulang
 function headerAktif(){
   let h = { "Content-Type":"application/json" };
   h['apikey'] = KEY;
@@ -83,7 +84,6 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// 38 tabel beneran dari screenshot audit kamu
 const SEMUA_TABEL_BENER = ["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","gaya_mona","gejala","history","jadwal_reminder","kamus_medis","kamus_ramalam","kandungan_pantangan","kata_lexicon","kode_langkah","langkah","lexicon_butuh","lexicon_darurat","lexicon_serius","logika_kondisi","modifiers","nomor_darurat","obat","obat_alias","obat_gejala","obat_interaksi","obat_kandungan","obat_pantangan","obat_pantangan_kode","opsi_lexicon","pantangan_kode","pengguna_pantangan","pola_lexicon","pola_rakit","racun","racun_alias","rangkaian_rakit","rekomendasi","typo_lexicon","umpan_ajakan"];
 let dbTotal = 38, dbOkCount = 0, dbGagalList = [], dbLog = [];
 function tulisLog(s){
@@ -95,7 +95,6 @@ function updateStatusUI(){
   const dot = document.getElementById("headDot");
   const st = document.getElementById("headStatus");
   if(!dot || !st) return;
-  // V16: GAK ADA lagi akal-akalan inti OK = hijau. Harus 38/38 beneran kayak audit.
   if(dbGagalList.length===0 && dbOkCount===dbTotal && dbTotal>0){
     dot.classList.add("ready"); st.classList.add("ready");
     st.textContent = "online • Black & Gold Edition • " + dbTotal + "/" + dbTotal + " tabel";
@@ -105,21 +104,11 @@ function updateStatusUI(){
   }
 }
 async function cekKoneksiDB_Background(){
-  // 1. Daftar tabel via exec_sql persis audit
-  let daftar = SEMUA_TABEL_BENER;
-  try{
-    const q = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name";
-    const r = await fetch(URL_DB + "/rest/v1/rpc/exec_sql", { method:'POST', headers: headerAktif(), body: JSON.stringify({ q }) });
-    const d = await r.json();
-    if(Array.isArray(d) && d.length>0) daftar = d.map(x=>x.table_name).filter(Boolean);
-    tulisLog("exec_sql: HTTP " + r.status + " -> " + daftar.length + " tabel");
-  }catch(e){ tulisLog("exec_sql ERROR: " + e.message + " -> pake daftar 38 fallback"); daftar = SEMUA_TABEL_BENER; }
-  dbTotal = daftar.length; dbOkCount = 0; dbGagalList = [];
+  // GAK ADA lagi exec_sql POST. Langsung GET 38 tabel, satu-satu, persis TES 1.
+  dbTotal = SEMUA_TABEL_BENER.length; dbOkCount = 0; dbGagalList = [];
   updateStatusUI();
-  // 2. Cek satu-satu PERSIS kayak ambilTabelPenuh() di audit:
-  //    fetch(url + "?select=*&limit=1&offset=0", {headers: headerAktif()})
-  //    TANPA AbortController, TANPA timeout, TANPA select=id, TANPA filter user_id
-  for(const t of daftar){
+  tulisLog("Mulai cek GET 38 tabel, tanpa exec_sql...");
+  for(const t of SEMUA_TABEL_BENER){
     try{
       const r = await fetch(URL_DB + "/rest/v1/" + t + "?select=*&limit=1&offset=0", { headers: headerAktif() });
       if(!r.ok) throw new Error('HTTP '+r.status);
@@ -338,7 +327,6 @@ function addVNMona(teks){
   chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
 }
 
-// getDB juga dibikin persis audit: header baru tiap fetch, tanpa timeout
 async function getDB(table, q){ try{ const res = await fetch(SUPABASE_URL + table + q, {headers: headerAktif()}); const d = await res.json(); return Array.isArray(d) ? d : []; }catch(e){ return []; } }
 async function loadHistory(){ try{ const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200", {headers: headerAktif()}); const d = await res.json(); if(Array.isArray(d)) return d; return []; }catch(e){ try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; } } }
 async function saveHistory(pesanUser, jawabanBot, topik){

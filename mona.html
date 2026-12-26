@@ -67,8 +67,7 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// ===== PATCH V4 FIX - RAMALAN (cuma bagian ini yang diubah) =====
-// Kalimat tawaran dikunci persis kata kamu. Jangan diubah-ubah lagi.
+// ===== PATCH V5 FINAL - RAMALAN =====
 const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
 let ramalanState = null;
 let tungguTanggalLahir = false;
@@ -89,6 +88,8 @@ function cekPemicuRamalan(qRaw){
     { kata:"hoki", bagian:"untung" },
     { kata:"nasib", bagian:"rekam" },
     { kata:"mimpi", bagian:"paham" },
+    { kata:"feeling", bagian:"sifat" },
+    { kata:"firasat", bagian:"paham" },
     { kata:"shio", bagian:"shio" },
     { kata:"weton", bagian:"weton" },
   ];
@@ -166,7 +167,7 @@ async function bacaSemuaSekaligus(tgl, bln, thn, gender){
     + "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
   return out;
 }
-// ===== PATCH V4 FIX SELESAI =====
+// ===== PATCH V5 SELESAI =====
 
 let monaVoice = null;
 function cariSuaraMona(){
@@ -281,7 +282,6 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
-  // ===== V4 FIX: TUNGGU GENDER (kalau Kua 5) - pertanyaan kedua =====
   if(tungguGender && tanggalSimpan){
     const g = q.includes("cewek") || q.includes("wanita") || q.includes("perempuan") ? "cewek" : q.includes("cowok") || q.includes("pria") || q.includes("laki") ? "cowok" : "";
     if(g){
@@ -294,7 +294,6 @@ async function botReply(userText){
       return "Kamu cewek atau cowok?";
     }
   }
-  // ===== V4 FIX: TUNGGU TANGGAL LAHIR - masukin tanggal = udah setuju =====
   if(tungguTanggalLahir){
     const parsed = parseTanggalLahir(userText);
     if(parsed){
@@ -315,14 +314,12 @@ async function botReply(userText){
       return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
     }
   }
-  // ===== V4: UDAH MAU -> TANYA TANGGAL =====
   if(ramalanState && isSetujuRamalan(userText)){
     tungguTanggalLahir = true;
     const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
     await saveHistory(userText, r, "ramalan_tanya_tanggal");
     return r;
   }
-  // ===== V4: PEMICU -> NAWARIN PAKE KALIMAT KUNCI =====
   const pemicu = cekPemicuRamalan(userText);
   if(pemicu && !ramalanState && !tungguTanggalLahir && !tungguGender){
     if(!q.includes("ingetin") && !q.includes("ingatkan") && !q.includes("bangunin") && !q.includes("yuk") && !q.includes("ayo") && !q.includes("kondangan")){
@@ -332,7 +329,6 @@ async function botReply(userText){
       return out;
     }
   }
-  // ===== LOGIKA LAMA, GAK DIUBAH =====
   if(["history","histori","riwayat","lihat chat","tampilkan chat","percakapan sebelumnya","chat sebelumnya"].some(k => q.includes(k))){ await saveHistory(userText, FALLBACK, "minta_history"); return FALLBACK; }
   const [frasaRows, kataRows, logikaRows, modRows, history] = await Promise.all([ getDB("frasa_lexicon", "?select=*&limit=500"), getDB("kata_lexicon", "?select=*&limit=1500"), getDB("logika_kondisi", "?select=*&limit=50"), getDB("modifiers", "?select=*&limit=50"), loadHistory() ]);
   let modScore = 0; for(const m of modRows){ const kataMod = lower(m.kata); if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){ const n = parseInt(safeStr(m.efek).replace("+","")) || 0; modScore += safeStr(m.efek).startsWith("-") ? -Math.abs(n) : n; } }

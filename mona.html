@@ -61,10 +61,9 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// V27 - LAMPU BALIK + IMPROVISASI BALIK. Cek 38 tabel TETEP DIHAPUS.
-// Lampu: merah = belum nyambung, ijo = udah ready. Cek-nya cuma 1x pas baca history, bukan 38x.
-// Improvisasi: kalau kata gak ketemu persis di DB, JANGAN langsung FALLBACK. Rakit dari kata_lexicon + pola_rakit + rangkaian_rakit + gaya_mona.
-// Cuma 1 template: disclaimer ramalan pertama kali.
+// V28 - FIX IMPROVISASI. V27 nyembur kode mentah "Buka,lawan,?lembutkan sapa,tanya_cara" karena ngambil kolom pola/rangkaian/gaya yang isinya kode internal, bukan kalimat.
+// V28: kalimat yang tampil CUMA dari kolom yang emang buat ditampilin: saran, pengikut, umpan, echo_tanya, frasa. Kode internal TIDAK PERNAH ditampilin.
+// Lampu: merah = belum nyambung, ijo = ready. Cek 38 tetep dihapus. Template cuma 1 disclaimer. History mentok 200.
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
@@ -81,24 +80,14 @@ const HISTORY_KEY = "bot_history_200";
 const PROFIL_KEY = "mona_profil_ramalam";
 function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
-
-// SATU-SATUNYA TEMPLATE: disclaimer biar user ngerti ramalan cuma hiburan.
 const TAWAR_RAMALAM = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-
-// ===== LAMPU: merah = belum nyambung, ijo = udah ready. Cek ringan 1x, bukan 38x =====
 function setLampuReady(isReady){
   const dot = document.getElementById("headDot");
   const st = document.getElementById("headStatus");
   if(!dot || !st) return;
-  if(isReady){
-    dot.classList.add("ready"); st.classList.add("ready");
-    st.textContent = "online • Black & Gold Edition";
-  } else {
-    dot.classList.remove("ready"); st.classList.remove("ready");
-    st.textContent = "menyambungkan...";
-  }
+  if(isReady){ dot.classList.add("ready"); st.classList.add("ready"); st.textContent = "online • Black & Gold Edition"; }
+  else { dot.classList.remove("ready"); st.classList.remove("ready"); st.textContent = "menyambungkan..."; }
 }
-
 let profilUser = null;
 let historyCache = [];
 let historySudahDimuat = false;
@@ -145,19 +134,10 @@ async function muatHistoryDanProfil(){
     historyCache = rows;
     historySudahDimuat = true;
     const pHist = profilDariHistory(rows);
-    if(pHist){
-      profilUser = pHist;
-      try{ localStorage.setItem(PROFIL_KEY, JSON.stringify(pHist)); }catch(e){}
-    }
-    // Berhasil baca history dari Supabase = nyambung = lampu ijo
+    if(pHist){ profilUser = pHist; try{ localStorage.setItem(PROFIL_KEY, JSON.stringify(pHist)); }catch(e){} }
     setLampuReady(true);
-  }catch(e){
-    // Gagal baca = belum nyambung = lampu tetep merah
-    setLampuReady(false);
-  }
+  }catch(e){ setLampuReady(false); }
 }
-
-// ===== RAMALAM - pake M, isi dari DB =====
 let ramalamState = null;
 let tungguTanggalLahir = false;
 let tungguGender = false;
@@ -252,71 +232,80 @@ async function bacaSemuaDariDB(tgl, bln, thn, gender){
   out += "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
   return out;
 }
-
-// ===== IMPROVISASI - kalau kata gak ketemu persis di DB, JANGAN langsung FALLBACK =====
-// Logika kemaren kamu: ambil kata yang ketemu di kata_lexicon + typo_lexicon,
-// terus rakit pake pola_rakit + rangkaian_rakit, gayanya pake gaya_mona.
-// Jadi Mona tetep nyambung, bukan nyerah "Hmm belum ada di dataku".
-async function improvisasiDariDB(qRaw, q){
-  try{
-    const kataRows = await getDB("kata_lexicon", "?select=*&limit=1500");
-    const typoRows = await getDB("typo_lexicon", "?select=*&limit=500");
-    const polaRows = await getDB("pola_rakit", "?select=*&limit=100");
-    const rangkaianRows = await getDB("rangkaian_rakit", "?select=*&limit=100");
-    const gayaRows = await getDB("gaya_mona", "?select=*&limit=50");
-    const opsiRows = await getDB("opsi_lexicon", "?select=*&limit=100");
-    // 1. Cek typo dulu: kalau user typo, betulin pake typo_lexicon
-    let qBetul = q;
-    for(const t of typoRows){
-      const salah = lower(t.salah);
-      const benar = lower(t.benar);
-      if(salah && benar && qBetul.includes(salah)) qBetul = qBetul.replace(salah, benar);
+// ===== IMPROVISASI V28 - AMAN. Gak pernah nampilin kode internal =====
+// Cara: cari frasa yang kata-katanya paling mirip (overlap kata), terus pake logika_kondisi-nya.
+// Kalimat yang tampil CUMA saran + pengikut + umpan / echo_tanya. TIDAK PERNAH pola / rangkaian / gaya / opsi mentah.
+// Kalau ada karakter aneh kayak koma / underscore / "?" nyangkut dari DB, dibuang, jangan ditampilin.
+function bersihinKalimatDB(teks){
+  let t = safeStr(teks).trim();
+  if(!t) return "";
+  // Kalau isinya kayak kode: ada underscore, atau koma beruntun, atau cuma kata kode pendek -> anggap bukan kalimat, buang
+  if(t.includes("_") || t.includes("tanya_cara") || /^Buka,/.test(t)) return "";
+  if(t.length < 3) return "";
+  return t;
+}
+function rakitDariLogika(L){
+  let parts = [];
+  const saran = bersihinKalimatDB(L.saran);
+  const pengikut = bersihinKalimatDB(L.pengikut);
+  const umpan = bersihinKalimatDB(L.umpan);
+  const echo = bersihinKalimatDB(L.echo_tanya);
+  if(saran) parts.push(saran);
+  if(pengikut) parts.push(pengikut);
+  if(umpan) parts.push(umpan);
+  else if(echo) parts.push(echo);
+  let reply = parts.join(", ").replace(/\s+/g," ").trim();
+  if(reply && !/[.!?]$/.test(reply)) reply += ".";
+  if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+  return reply;
+}
+async function improvisasiAman(q, frasaRows, logikaRows, modRows){
+  // 1. Hitung overlap kata: "tentu saja sama aku karena aku yang mengajak" -> cari frasa yang kata-katanya nyangkut
+  const kataUser = q.split(/[^a-z0-9]+/).filter(function(w){ return w.length >= 3; });
+  if(kataUser.length === 0) return "";
+  let modScore = 0;
+  for(const m of modRows){
+    const kataMod = lower(m.kata);
+    if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){
+      const n = parseInt(safeStr(m.efek).replace("+","")) || 0;
+      if(safeStr(m.efek).startsWith("-")) modScore = modScore - Math.abs(n);
+      else modScore = modScore + n;
     }
-    // 2. Cari kata yang ketemu di kata_lexicon
-    const ketemu = [];
-    for(const k of kataRows){
-      const kataK = lower(k.kata);
-      if(kataK && qBetul.includes(kataK)){
-        ketemu.push(k);
-      }
+  }
+  let bestFrasa = null;
+  let bestHit = 0;
+  let bestScore = -999;
+  for(const f of frasaRows){
+    const fr = lower(f.frasa);
+    if(!fr) continue;
+    // Jangan pernah pake frasa yang isinya kode
+    if(fr.includes("_") || fr.includes(",")) continue;
+    let hit = 0;
+    for(const w of kataUser){ if(fr.includes(w)) hit++; }
+    if(hit === 0) continue;
+    const s = (parseInt(f.score) || 0) + modScore + hit * 10;
+    if(hit > bestHit || (hit === bestHit && s > bestScore)){ bestHit = hit; bestScore = s; bestFrasa = f; }
+  }
+  if(!bestFrasa) return "";
+  // 2. Cari logika yang kondisinya nyambung sama frasa terbaik itu, atau kondisi yang kata-katanya nyangkut di chat user
+  let logika = null;
+  for(const l of logikaRows){
+    const kond = lower(l.kondisi);
+    if(kond && (lower(bestFrasa.frasa).includes(kond) || q.includes(kond))){ logika = l; break; }
+  }
+  if(!logika){
+    // Kalau gak ada logika yang nyambung, cari logika yang kondisinya ada di frasa itu
+    for(const l of logikaRows){
+      const kond = lower(l.kondisi);
+      if(kond && kataUser.some(function(w){ return kond.includes(w) || w.includes(kond); })){ logika = l; break; }
     }
-    if(ketemu.length === 0) return "";
-    // 3. Ambil pola rakit pertama yang cocok, atau pola default dari rangkaian_rakit
-    let pola = "";
-    if(polaRows.length > 0){
-      // Cari pola yang fungsi-nya cocok sama kata yang ketemu
-      for(const p of polaRows){
-        const f = lower(p.fungsi);
-        for(const k of ketemu){ if(f && f === lower(k.fungsi)){ pola = safeStr(p.pola); break; } }
-        if(pola) break;
-      }
-      if(!pola) pola = safeStr(polaRows[0].pola);
-    }
-    let rangkaian = "";
-    if(rangkaianRows.length > 0) rangkaian = safeStr(rangkaianRows[0].rangkaian || rangkaianRows[0].isi || rangkaianRows[0].pola);
-    let gaya = "";
-    if(gayaRows.length > 0) gaya = safeStr(gayaRows[0].gaya || gayaRows[0].isi || gayaRows[0].frasa);
-    // 4. Rakit: gaya + kata ketemu + pola / rangkaian, semua dari DB, bukan karangan
-    const kataKetemuTeks = ketemu.slice(0,2).map(function(k){ return safeStr(k.kata); }).join(" ");
-    let hasil = "";
-    if(gaya) hasil += gaya + " ";
-    if(pola) hasil += pola.replace("{kata}", kataKetemuTeks).replace("{kegiatan}", kataKetemuTeks) + " ";
-    if(rangkaian) hasil += rangkaian.replace("{kata}", kataKetemuTeks) + " ";
-    if(!hasil) hasil = kataKetemuTeks;
-    // 5. Tambah opsi dari opsi_lexicon kalau ada, biar ada pertanyaan lanjutan
-    let opsi = "";
-    if(opsiRows.length > 0){
-      for(const o of opsiRows){
-        const oTeks = safeStr(o.opsi || o.isi || o.frasa);
-        if(oTeks){ opsi = oTeks; break; }
-      }
-    }
-    hasil = hasil.trim();
-    if(opsi) hasil += ", " + opsi;
-    if(hasil && !/[.!?]$/.test(hasil)) hasil += ".";
-    if(hasil) hasil = hasil.charAt(0).toUpperCase() + hasil.slice(1);
-    return hasil;
-  }catch(e){ return ""; }
+  }
+  if(!logika) return "";
+  const hasil = rakitDariLogika(logika);
+  if(!hasil) return "";
+  // 3. Safety terakhir: kalau hasilnya masih kayak kode, buang
+  if(hasil.includes("_") || hasil.includes("Buka,") || hasil.includes("tanya_cara")) return "";
+  return hasil;
 }
 
 let monaVoice = null;
@@ -535,7 +524,6 @@ async function botReply(userText){
     }
   }
   const frasaRows = await getDB("frasa_lexicon", "?select=*&limit=500");
-  const kataRows = await getDB("kata_lexicon", "?select=*&limit=1500");
   const logikaRows = await getDB("logika_kondisi", "?select=*&limit=50");
   const modRows = await getDB("modifiers", "?select=*&limit=50");
   let modScore = 0;
@@ -547,39 +535,32 @@ async function botReply(userText){
       else modScore = modScore + n;
     }
   }
+  // 1. Ketemu persis -> pake logika dari DB
   let bestFrasa = null;
   let bestScore = -999;
   for(const f of frasaRows){
     const fr = lower(f.frasa);
-    if(fr && q.includes(fr)){
+    if(fr && !fr.includes("_") && q.includes(fr)){
       const s = (parseInt(f.score) || 0) + modScore;
       if(s > bestScore){ bestScore = s; bestFrasa = f; }
     }
   }
   let logika = null;
   for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } }
-  // Ketemu persis di DB -> pake saran + pengikut + umpan dari DB
   if(bestFrasa && logika){
-    let parts = [];
-    if(logika.saran) parts.push(safeStr(logika.saran));
-    if(logika.pengikut) parts.push(safeStr(logika.pengikut));
-    if(logika.umpan) parts.push(safeStr(logika.umpan));
-    else if(logika.echo_tanya) parts.push(safeStr(logika.echo_tanya));
-    let reply = parts.join(", ").replace(/\s+/g," ").trim();
-    if(reply && !/[.!?]$/.test(reply)) reply += ".";
-    if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
-    if(!reply) reply = FALLBACK;
-    await saveHistory(userText, reply, safeStr(logika.kondisi));
-    return reply;
+    const reply = rakitDariLogika(logika);
+    if(reply){
+      await saveHistory(userText, reply, safeStr(logika.kondisi));
+      return reply;
+    }
   }
-  // Gak ketemu persis -> IMPROVISASI dari kata_lexicon + pola_rakit + rangkaian_rakit + gaya_mona
-  // Ini logika kemaren kamu. Bukan langsung FALLBACK.
-  const hasilImprov = await improvisasiDariDB(userText, q);
+  // 2. Gak ketemu persis -> IMPROVISASI AMAN (overlap kata, kalimat dari saran/pengikut/umpan doang)
+  const hasilImprov = await improvisasiAman(q, frasaRows, logikaRows, modRows);
   if(hasilImprov){
     await saveHistory(userText, hasilImprov, "improvisasi");
     return hasilImprov;
   }
-  // Bener-bener gak ada bahannya di DB sama sekali -> baru FALLBACK
+  // 3. Bener-bener gak ada bahannya -> baru FALLBACK
   await saveHistory(userText, FALLBACK, "umum");
   return FALLBACK;
 }

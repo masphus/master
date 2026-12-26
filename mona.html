@@ -67,9 +67,13 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// ===== PATCH V3 - RAMALAN: MAU -> TANYA TANGGAL LAHIR -> BACA SEMUA SEKALIGUS =====
+// ===== PATCH V4 FIX - RAMALAN (cuma bagian ini yang diubah) =====
+// Kalimat tawaran dikunci persis kata kamu. Jangan diubah-ubah lagi.
+const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
 let ramalanState = null;
 let tungguTanggalLahir = false;
+let tungguGender = false;
+let tanggalSimpan = null;
 function normalFeng(q){ return q.replace(/feng\s*sui|feng\s*shui|fengsui|fengshui/gi, "fengshui"); }
 function cekPemicuRamalan(qRaw){
   const q = " " + normalFeng(lower(qRaw)) + " ";
@@ -78,6 +82,8 @@ function cekPemicuRamalan(qRaw){
     { kata:"watak", bagian:"watak" },
     { kata:"zodiak", bagian:"zodiak" },
     { kata:"fengshui", bagian:"fengshui" },
+    { kata:"posisi", bagian:"fengshui" },
+    { kata:"rumah", bagian:"fengshui" },
     { kata:"jodoh", bagian:"cinta" },
     { kata:"rezeki", bagian:"rezeki" },
     { kata:"hoki", bagian:"untung" },
@@ -99,9 +105,24 @@ function isSetujuRamalan(qRaw){
   const x = lower(qRaw);
   return ["mau","gas","boleh","iya","coba","liatin","ramal"].some(w=>x.includes(w)) && x.length < 30;
 }
-function isTanggalLahir(q){
-  return /(\d{1,2})[\s\/\-]+(\d{1,2}|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)[\s\/\-]+(\d{4})/i.test(q);
+function parseTanggalLahir(qRaw){
+  const q = lower(qRaw);
+  const bulanMap = {januari:1, jan:1, februari:2, feb:2, maret:3, mar:3, april:4, apr:4, mei:5, juni:6, jun:6, juli:7, jul:7, agustus:8, agu:8, agt:8, september:9, sep:9, sept:9, oktober:10, okt:10, november:11, nov:11, desember:12, des:12};
+  let m = q.match(/(\d{1,2})[\s\/\-.]+(\d{1,2})[\s\/\-.]+(\d{2,4})/);
+  if(m){
+    let tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
+    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
+    if(tgl>=1 && tgl<=31 && bln>=1 && bln<=12 && thn>=1900 && thn<=2100) return {tgl, bln, thn};
+  }
+  m = q.match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);
+  if(m && bulanMap[m[2]]){
+    let tgl = parseInt(m[1]), bln = bulanMap[m[2]], thn = parseInt(m[3]);
+    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
+    if(tgl>=1 && tgl<=31 && thn>=1900 && thn<=2100) return {tgl, bln, thn};
+  }
+  return null;
 }
+function isTanggalLahir(qRaw){ return parseTanggalLahir(qRaw) !== null; }
 function getRamalanDari(rows, bagian, kunci){
   if(!rows || !kunci) return "";
   let r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci)));
@@ -112,14 +133,40 @@ function hitungShio(tahun){
   const list = ["Tikus","Kerbau","Harimau","Kelinci","Naga","Ular","Kuda","Kambing","Monyet","Ayam","Anjing","Babi"];
   return list[(tahun - 4) % 12];
 }
-function hitungKua(tahun){
+function hitungKuaMentah(tahun){
   let s = String(tahun).split("").reduce((a,b)=>a+parseInt(b),0);
   while(s > 9) s = String(s).split("").reduce((a,b)=>a+parseInt(b),0);
   let kua = 11 - s;
-  if(kua === 5) kua = 2;
+  if(kua === 10) kua = 1;
+  if(kua === 0) kua = 9;
   return kua;
 }
-// ===== PATCH V3 SELESAI =====
+async function bacaSemuaSekaligus(tgl, bln, thn, gender){
+  const ramalanRows = await getDB("kamus_ramalam", "?select=*&limit=500");
+  const shio = hitungShio(thn);
+  let kua = hitungKuaMentah(thn);
+  if(kua === 5){
+    if(gender === "cewek" || gender === "wanita" || gender === "perempuan") kua = 8;
+    else kua = 2;
+  }
+  const elemenMap = {1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
+  const elemen = elemenMap[kua] || "Kayu";
+  const watakKunci = elemen + " Besar";
+  const ambil = (bagian, kunci) => getRamalanDari(ramalanRows, bagian, kunci);
+  const out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n"
+    + "SHIO: " + ambil("shio", shio) + "\n\n"
+    + "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n"
+    + "WATAK: " + ambil("watak", watakKunci) + "\n\n"
+    + "SIFAT: " + ambil("sifat", watakKunci) + "\n\n"
+    + "REZEKI: " + ambil("rezeki", watakKunci) + "\n\n"
+    + "KARIER: " + ambil("karier", watakKunci) + "\n\n"
+    + "CINTA: " + ambil("cinta", watakKunci) + "\n\n"
+    + "SEHAT: " + ambil("sehat", watakKunci) + "\n\n"
+    + "FENG SHUI - Kua " + kua + ": " + ambil("fengshui", String(kua)) + "\n\n"
+    + "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
+  return out;
+}
+// ===== PATCH V4 FIX SELESAI =====
 
 let monaVoice = null;
 function cariSuaraMona(){
@@ -234,56 +281,58 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
-  // ===== V3: KALAU LAGI NUNGGU TANGGAL LAHIR =====
-  if(tungguTanggalLahir && isTanggalLahir(userText)){
-    tungguTanggalLahir = false;
-    const m = userText.match(/(\d{1,2})[\s\/\-]+(\d{1,2})[\s\/\-]+(\d{4})/);
-    const tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
-    const ramalanRows = await getDB("kamus_ramalam", "?select=*&limit=500");
-    const shio = hitungShio(thn);
-    const kua = hitungKua(thn);
-    const elemenMap = {1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
-    const elemen = elemenMap[kua] || "Kayu";
-    const watakKunci = elemen + " Besar";
-    const ambil = (bagian, kunci) => getRamalanDari(ramalanRows, bagian, kunci);
-    const out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n"
-      + "SHIO: " + ambil("shio", shio) + "\n\n"
-      + "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n"
-      + "WATAK: " + ambil("watak", watakKunci) + "\n\n"
-      + "SIFAT: " + ambil("sifat", watakKunci) + "\n\n"
-      + "REZEKI: " + ambil("rezeki", watakKunci) + "\n\n"
-      + "KARIER: " + ambil("karier", watakKunci) + "\n\n"
-      + "CINTA: " + ambil("cinta", watakKunci) + "\n\n"
-      + "SEHAT: " + ambil("sehat", watakKunci) + "\n\n"
-      + "FENG SHUI - Kua " + kua + ": " + ambil("fengshui", String(kua)) + "\n\n"
-      + "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
-    ramalanState = null;
-    await saveHistory(userText, out, "ramalan_all");
-    return out;
+  // ===== V4 FIX: TUNGGU GENDER (kalau Kua 5) - pertanyaan kedua =====
+  if(tungguGender && tanggalSimpan){
+    const g = q.includes("cewek") || q.includes("wanita") || q.includes("perempuan") ? "cewek" : q.includes("cowok") || q.includes("pria") || q.includes("laki") ? "cowok" : "";
+    if(g){
+      tungguGender = false;
+      const out = await bacaSemuaSekaligus(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
+      tanggalSimpan = null; ramalanState = null;
+      await saveHistory(userText, out, "ramalan_all");
+      return out;
+    } else {
+      return "Kamu cewek atau cowok?";
+    }
   }
-  // ===== V3: KALAU UDAH MAU -> TANYA TANGGAL LAHIR =====
+  // ===== V4 FIX: TUNGGU TANGGAL LAHIR - masukin tanggal = udah setuju =====
+  if(tungguTanggalLahir){
+    const parsed = parseTanggalLahir(userText);
+    if(parsed){
+      tungguTanggalLahir = false;
+      const kuaMentah = hitungKuaMentah(parsed.thn);
+      if(kuaMentah === 5){
+        tanggalSimpan = parsed;
+        tungguGender = true;
+        const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
+        await saveHistory(userText, r, "ramalan_tanya_gender");
+        return r;
+      }
+      const out = await bacaSemuaSekaligus(parsed.tgl, parsed.bln, parsed.thn, "cowok");
+      ramalanState = null;
+      await saveHistory(userText, out, "ramalan_all");
+      return out;
+    } else {
+      return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
+    }
+  }
+  // ===== V4: UDAH MAU -> TANYA TANGGAL =====
   if(ramalanState && isSetujuRamalan(userText)){
     tungguTanggalLahir = true;
-    const r = "Oke, tanggal bulan tahun lahir kamu berapa? Contoh 12 08 1995, biar aku bacain semua sekaligus.";
+    const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
     await saveHistory(userText, r, "ramalan_tanya_tanggal");
     return r;
   }
-  // ===== V3: PEMICU RAMALAN -> NAWARIN DULU =====
+  // ===== V4: PEMICU -> NAWARIN PAKE KALIMAT KUNCI =====
   const pemicu = cekPemicuRamalan(userText);
-  if(pemicu && !ramalanState && !tungguTanggalLahir){
+  if(pemicu && !ramalanState && !tungguTanggalLahir && !tungguGender){
     if(!q.includes("ingetin") && !q.includes("ingatkan") && !q.includes("bangunin") && !q.includes("yuk") && !q.includes("ayo") && !q.includes("kondangan")){
-      let empati = "Wajar banget kalau kepikiran soal itu. ";
-      if(pemicu.kata==="fengshui") empati = "Oh soal feng shui rumah ya? Wajar banget kalau kepikiran soal itu. ";
-      if(pemicu.kata==="zodiak") empati = "Oh zodiak kamu ya? Pantesan. ";
-      if(pemicu.kata==="sifat") empati = "Wajar banget kalau kepikiran soal itu, kadang kita pengen ngerti kenapa kita kayak gitu. ";
-      const label = pemicu.kata==="fengshui" ? "feng shui" : pemicu.kata;
       ramalanState = pemicu;
-      const out = empati + "Mau aku liatin dari sisi " + label + "-nya gak?";
+      const out = TAWAR_RAMAL;
       await saveHistory(userText, out, "ramalan_tawar_" + pemicu.kata);
       return out;
     }
   }
-  // ===== LOGIKA LAMA DI BAWAH, GAK DIUBAH =====
+  // ===== LOGIKA LAMA, GAK DIUBAH =====
   if(["history","histori","riwayat","lihat chat","tampilkan chat","percakapan sebelumnya","chat sebelumnya"].some(k => q.includes(k))){ await saveHistory(userText, FALLBACK, "minta_history"); return FALLBACK; }
   const [frasaRows, kataRows, logikaRows, modRows, history] = await Promise.all([ getDB("frasa_lexicon", "?select=*&limit=500"), getDB("kata_lexicon", "?select=*&limit=1500"), getDB("logika_kondisi", "?select=*&limit=50"), getDB("modifiers", "?select=*&limit=50"), loadHistory() ]);
   let modScore = 0; for(const m of modRows){ const kataMod = lower(m.kata); if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){ const n = parseInt(safeStr(m.efek).replace("+","")) || 0; modScore += safeStr(m.efek).startsWith("-") ? -Math.abs(n) : n; } }

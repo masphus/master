@@ -67,11 +67,63 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// === SUARA MONA - TTS BAWAN BROWSER, RINGAN ===
+// ===== PATCH V3 - RAMALAN: MAU -> TANYA TANGGAL LAHIR -> BACA SEMUA SEKALIGUS =====
+let ramalanState = null;
+let tungguTanggalLahir = false;
+function normalFeng(q){ return q.replace(/feng\s*sui|feng\s*shui|fengsui|fengshui/gi, "fengshui"); }
+function cekPemicuRamalan(qRaw){
+  const q = " " + normalFeng(lower(qRaw)) + " ";
+  const map = [
+    { kata:"sifat", bagian:"sifat" },
+    { kata:"watak", bagian:"watak" },
+    { kata:"zodiak", bagian:"zodiak" },
+    { kata:"fengshui", bagian:"fengshui" },
+    { kata:"jodoh", bagian:"cinta" },
+    { kata:"rezeki", bagian:"rezeki" },
+    { kata:"hoki", bagian:"untung" },
+    { kata:"nasib", bagian:"rekam" },
+    { kata:"mimpi", bagian:"paham" },
+    { kata:"shio", bagian:"shio" },
+    { kata:"weton", bagian:"weton" },
+  ];
+  let ketemu = null;
+  for(const p of map){ if(q.includes(p.kata)){ ketemu = p; break; } }
+  if(!ketemu) return null;
+  if(q.includes("obat") || q.includes("dosis") || q.includes("kandungan") || q.includes("sakit") || q.includes("sesak") || q.includes("darurat") || q.includes("pusing") || q.includes("ngantuk")) return null;
+  if(ketemu.kata==="sifat" && q.includes("obat")) return null;
+  const isDiri = q.includes("aku") || q.includes("saya") || q.includes("gue") || q.includes("rumah") || q.includes("kamar") || q.includes("ku ");
+  if(!isDiri) return null;
+  return ketemu;
+}
+function isSetujuRamalan(qRaw){
+  const x = lower(qRaw);
+  return ["mau","gas","boleh","iya","coba","liatin","ramal"].some(w=>x.includes(w)) && x.length < 30;
+}
+function isTanggalLahir(q){
+  return /(\d{1,2})[\s\/\-]+(\d{1,2}|januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)[\s\/\-]+(\d{4})/i.test(q);
+}
+function getRamalanDari(rows, bagian, kunci){
+  if(!rows || !kunci) return "";
+  let r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci)));
+  if(!r) r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci).includes(lower(String(kunci))));
+  return r ? safeStr(r.isi) : "";
+}
+function hitungShio(tahun){
+  const list = ["Tikus","Kerbau","Harimau","Kelinci","Naga","Ular","Kuda","Kambing","Monyet","Ayam","Anjing","Babi"];
+  return list[(tahun - 4) % 12];
+}
+function hitungKua(tahun){
+  let s = String(tahun).split("").reduce((a,b)=>a+parseInt(b),0);
+  while(s > 9) s = String(s).split("").reduce((a,b)=>a+parseInt(b),0);
+  let kua = 11 - s;
+  if(kua === 5) kua = 2;
+  return kua;
+}
+// ===== PATCH V3 SELESAI =====
+
 let monaVoice = null;
 function cariSuaraMona(){
   const vs = speechSynthesis.getVoices();
-  // Cari suara Indonesia cewek dulu, kalau gak ada pake id-ID apa aja
   monaVoice = vs.find(v => v.lang === "id-ID" && /female|women|google indonesia/i.test(v.name)) ||
               vs.find(v => v.lang === "id-ID") ||
               vs.find(v => v.lang.startsWith("id")) || null;
@@ -88,7 +140,6 @@ function ngomongMona(teks){
 }
 function stopNgomong(){ try{ speechSynthesis.cancel(); }catch(e){} }
 
-// === VN USER + BALASAN MONA NGIKUTIN MODE ===
 let mediaRecorder = null, audioChunks = [], audioStream = null, recognition = null, vnOn = false, vnStart = 0, vnTeks = "";
 async function toggleVN(){
   if(vnOn){ stopVN(); return; }
@@ -104,12 +155,9 @@ async function toggleVN(){
       const blob = new Blob(audioChunks, { type: "audio/webm" });
       const url = URL.createObjectURL(blob);
       const dur = Math.max(1, Math.round((Date.now() - vnStart) / 1000));
-      // 1. Tampilkan VN user, teks disembunyiin
       addVNUser(url, dur);
-      // 2. Teks tersembunyi kirim ke Mona
       const teksKirim = vnTeks.trim() || "VN suara";
       const reply = await botReply(teksKirim);
-      // 3. MODE SUARA: Mona balas VN juga, auto play, tanpa teks
       addVNMona(reply);
       ngomongMona(reply);
       if(audioStream){ audioStream.getTracks().forEach(t => t.stop()); audioStream = null; }
@@ -161,13 +209,11 @@ function addVNUser(url, dur){
   chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
 }
 function addVNMona(teks){
-  // Bubble VN Mona: tanpa teks, bisa diputer ulang, auto play pas muncul
   const chat = document.getElementById("chat");
   const div = document.createElement("div"); div.className = "msg bot";
   const row = document.createElement("div"); row.className = "vnRow";
   const btn = document.createElement("button"); btn.className = "vnPlay botPlay"; btn.textContent = "▶";
   btn.onclick = () => { stopNgomong(); ngomongMona(teks); btn.textContent = "⏸"; setTimeout(()=> btn.textContent = "▶", teks.length * 60); };
-  // Estimasi durasi dari panjang teks
   const estDur = Math.max(2, Math.round(teks.length / 12));
   const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(estDur);
   row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
@@ -188,6 +234,56 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
+  // ===== V3: KALAU LAGI NUNGGU TANGGAL LAHIR =====
+  if(tungguTanggalLahir && isTanggalLahir(userText)){
+    tungguTanggalLahir = false;
+    const m = userText.match(/(\d{1,2})[\s\/\-]+(\d{1,2})[\s\/\-]+(\d{4})/);
+    const tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
+    const ramalanRows = await getDB("kamus_ramalam", "?select=*&limit=500");
+    const shio = hitungShio(thn);
+    const kua = hitungKua(thn);
+    const elemenMap = {1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
+    const elemen = elemenMap[kua] || "Kayu";
+    const watakKunci = elemen + " Besar";
+    const ambil = (bagian, kunci) => getRamalanDari(ramalanRows, bagian, kunci);
+    const out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n"
+      + "SHIO: " + ambil("shio", shio) + "\n\n"
+      + "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n"
+      + "WATAK: " + ambil("watak", watakKunci) + "\n\n"
+      + "SIFAT: " + ambil("sifat", watakKunci) + "\n\n"
+      + "REZEKI: " + ambil("rezeki", watakKunci) + "\n\n"
+      + "KARIER: " + ambil("karier", watakKunci) + "\n\n"
+      + "CINTA: " + ambil("cinta", watakKunci) + "\n\n"
+      + "SEHAT: " + ambil("sehat", watakKunci) + "\n\n"
+      + "FENG SHUI - Kua " + kua + ": " + ambil("fengshui", String(kua)) + "\n\n"
+      + "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
+    ramalanState = null;
+    await saveHistory(userText, out, "ramalan_all");
+    return out;
+  }
+  // ===== V3: KALAU UDAH MAU -> TANYA TANGGAL LAHIR =====
+  if(ramalanState && isSetujuRamalan(userText)){
+    tungguTanggalLahir = true;
+    const r = "Oke, tanggal bulan tahun lahir kamu berapa? Contoh 12 08 1995, biar aku bacain semua sekaligus.";
+    await saveHistory(userText, r, "ramalan_tanya_tanggal");
+    return r;
+  }
+  // ===== V3: PEMICU RAMALAN -> NAWARIN DULU =====
+  const pemicu = cekPemicuRamalan(userText);
+  if(pemicu && !ramalanState && !tungguTanggalLahir){
+    if(!q.includes("ingetin") && !q.includes("ingatkan") && !q.includes("bangunin") && !q.includes("yuk") && !q.includes("ayo") && !q.includes("kondangan")){
+      let empati = "Wajar banget kalau kepikiran soal itu. ";
+      if(pemicu.kata==="fengshui") empati = "Oh soal feng shui rumah ya? Wajar banget kalau kepikiran soal itu. ";
+      if(pemicu.kata==="zodiak") empati = "Oh zodiak kamu ya? Pantesan. ";
+      if(pemicu.kata==="sifat") empati = "Wajar banget kalau kepikiran soal itu, kadang kita pengen ngerti kenapa kita kayak gitu. ";
+      const label = pemicu.kata==="fengshui" ? "feng shui" : pemicu.kata;
+      ramalanState = pemicu;
+      const out = empati + "Mau aku liatin dari sisi " + label + "-nya gak?";
+      await saveHistory(userText, out, "ramalan_tawar_" + pemicu.kata);
+      return out;
+    }
+  }
+  // ===== LOGIKA LAMA DI BAWAH, GAK DIUBAH =====
   if(["history","histori","riwayat","lihat chat","tampilkan chat","percakapan sebelumnya","chat sebelumnya"].some(k => q.includes(k))){ await saveHistory(userText, FALLBACK, "minta_history"); return FALLBACK; }
   const [frasaRows, kataRows, logikaRows, modRows, history] = await Promise.all([ getDB("frasa_lexicon", "?select=*&limit=500"), getDB("kata_lexicon", "?select=*&limit=1500"), getDB("logika_kondisi", "?select=*&limit=50"), getDB("modifiers", "?select=*&limit=50"), loadHistory() ]);
   let modScore = 0; for(const m of modRows){ const kataMod = lower(m.kata); if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){ const n = parseInt(safeStr(m.efek).replace("+","")) || 0; modScore += safeStr(m.efek).startsWith("-") ? -Math.abs(n) : n; } }
@@ -217,14 +313,13 @@ async function botReply(userText){
   if(adaAjakan){ let kegiatanAjakan = ""; for(const k of kataRows){ const kataK = lower(k.kata); if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){ kegiatanAjakan = kataK; break; } } const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan) === "ajakan"); let frasaAjakan = ""; if(frasaAjakanRows.length){ frasaAjakan = safeStr(frasaAjakanRows[Math.floor(Math.random() * frasaAjakanRows.length)].frasa); } if(!frasaAjakan){ await saveHistory(userText, FALLBACK, "ajakan"); return FALLBACK; } if(!kegiatanAjakan){ let reply = frasaAjakan + ", mau ajak kemana ini tujuannya dan jam berapa enaknya berangkat?"; await saveHistory(userText, reply, "ajakan"); return reply; } let tempat = ""; for(const k of kataRows){ const kataK = lower(k.kata); const ketK = lower(k.keterangan) + " " + lower(k.kondisi) + " " + lower(k.fungsi) + " " + lower(k.tujuan || ""); if(kataK && lower(k.fungsi) === "tempat" && ketK.includes(kegiatanAjakan)){ tempat = kataK; break; } } if(!tempat){ for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && lower(f.tujuan).includes(kegiatanAjakan)){ if(fr.includes("cafe")){ tempat = "cafe"; break; } if(fr.includes("warung")){ tempat = "warung"; break; } } } } let reply = ""; if(tempat) reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya?"; else reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat?"; await saveHistory(userText, reply, "ajakan"); return reply; }
   if(adaKondangan){ const L = logikaMap["kondangan"]; let reply = ""; if(L && L.saran && L.umpan) reply = safeStr(L.saran) + ", " + safeStr(L.umpan); else { reply = FALLBACK; await saveHistory(userText, reply, "kondangan"); return reply; } reply = reply.replace(/\s+/g," ").trim(); if(reply && !/[.!?]$/.test(reply)) reply += "?"; if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, "kondangan"); return reply; }
   if(adaCurhat){ const LCurhat = logikaMap["curhat"]; let reply = ""; if(LCurhat && LCurhat.saran) reply = safeStr(LCurhat.saran) + ", " + (LCurhat.umpan ? safeStr(LCurhat.umpan) : "kamu mau cerita apa?"); else if(kondisiKetemu.length >= 1) reply = "Ceritain aja apa yang bikin " + kondisiKetemu[0] + ", kamu mau cerita dari awal atau dari yang paling bikin kepikiran dulu? " + EMOJI["bingung"]; else reply = FALLBACK; await saveHistory(userText, reply, "curhat"); return reply; }
-  let bestFrasa = null; let bestScore = -999; for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && q.includes(fr)){ const s = (parseInt(f.score) || 0) + modScore; if(s > bestScore){ bestScore = s; bestFrasa = f; } } } let logika = null; if(bestFrasa){ const kunci = [lower(bestFrasa.tujuan), lower(bestFrasa.keterangan), lower(bestFrasa.kondisi), lower(bestFrasa.frasa)]; for(const l of logikaRows){ const kond = lower(l.kondisi); if(kond && (kunci.some(k => k && (k.includes(kond) || kond.includes(k))) || q.includes(kond))){ logika = l; break; } } if(!logika){ for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } } } else { for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } }
+  let bestFrasa = null; let bestScore = -999; for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && q.includes(fr)){ const s = (parseInt(f.score) || 0) + modScore; if(s > bestScore){ bestScore = s; bestFrasa = f; } } } let logika = null; if(bestFrasa){ const kunci = [lower(bestFrasa.tujuan), lower(bestFrasa.keterangan), lower(bestFrasa.kondisi), lower(bestFrasa.frasa)]; for(const l of logikaRows){ const kond = lower(l.kondisi); if(kond && (kunci.some(k => k && (k.includes(kond) || kond.includes(k))) || q.includes(kond))){ logika = l; break; } } if(!logika){ for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } } else { for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } }
   if(!bestFrasa && !logika){ await saveHistory(userText, FALLBACK, "umum"); return FALLBACK; }
   if(!logika){ await saveHistory(userText, FALLBACK, safeStr(bestFrasa.tujuan)); return FALLBACK; }
   let parts = []; if(logika.saran) parts.push(safeStr(logika.saran)); if(logika.pengikut) parts.push(safeStr(logika.pengikut)); if(logika.umpan) parts.push(safeStr(logika.umpan)); else if(logika.echo_tanya) parts.push(safeStr(logika.echo_tanya)); let reply = parts.join(", ").replace(/\s+/g," ").trim(); if(reply && !/[.!?]$/.test(reply)) reply += "."; if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1); if(!reply) reply = FALLBACK; await saveHistory(userText, reply, safeStr(logika.kondisi)); return reply;
 }
 function jamNow(){ const d = new Date(); let h = d.getHours(); let m = d.getMinutes(); if(h < 10) h = "0" + h; if(m < 10) m = "0" + m; return h + ":" + m; }
 function addMsg(text, cls){ const chat = document.getElementById("chat"); const div = document.createElement("div"); div.className = "msg " + cls; div.textContent = text; const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm); chat.appendChild(div); chat.scrollTop = chat.scrollHeight; }
-// MODE TEKS: user teks -> Mona teks
 async function kirim(){
   stopNgomong();
   const inp = document.getElementById("input");

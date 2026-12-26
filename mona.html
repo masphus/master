@@ -43,7 +43,7 @@
   #sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4);touch-action:manipulation}
   #sendBtn:active{transform:scale(.92)}
   #micInfo{text-align:center;color:#b8a86a;font-size:11px;padding:0 0 6px;background:#0a0a0a;max-width:520px;width:100%;margin:0 auto;display:none}
-  #debugLog{max-width:520px;width:100%;margin:0 auto;background:#1a1405;color:#f5e08a;font-size:11px;padding:8px 10px;max-height:120px;overflow-y:auto;border-top:2px solid #d4af37;display:block;white-space:pre-wrap;word-break:break-word}
+  #debugLog{max-width:520px;width:100%;margin:0 auto;background:#1a1405;color:#f5e08a;font-size:11px;padding:8px 10px;max-height:110px;overflow-y:auto;border-top:2px solid #d4af37;display:block;white-space:pre-wrap;word-break:break-word}
   #chat::-webkit-scrollbar{width:5px}
   #chat::-webkit-scrollbar-thumb{background:#d4af37;border-radius:20px}
 </style>
@@ -55,7 +55,7 @@
   <div id="headDot"></div>
 </div>
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
-<div id="debugLog">DEBUG V18: SCRIPT BELUM JALAN - kalau tulisan ini gak berubah sama sekali, berarti yang kebuka masih file lama / cache GitHub, bukan V18 ini.</div>
+<div id="debugLog">DEBUG V21: SCRIPT BELUM JALAN - kalau tulisan ini gak berubah, berarti file lama / cache.</div>
 <div id="micInfo">🎤 Merekam VN... ngomong aja, pencet ⏹️ kalau udah</div>
 <div id="form">
   <button type="button" id="micBtn">🎤</button>
@@ -63,10 +63,13 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// V18: debugLog MUNCUL DARI AWAL, bukan display:none kayak V17
+// V21 - DIBANGUN DARI V20 YANG UDAH TERBUKTI 38/38
+// Kode cek di bawah ini PERSIS kayak V20, gak ditambah exec_sql, gak ditambah timeout.
+document.getElementById("debugLog").textContent = "V21 SCRIPT JALAN ✅ - mulai cek GET 38 tabel...";
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const TABEL_RAMALAM = "kamus_ramalam";
 function headerAktif(){
   let h = { "Content-Type":"application/json" };
   h['apikey'] = KEY;
@@ -79,9 +82,9 @@ const HISTORY_LIMIT = 200;
 const HISTORY_KEY = "bot_history_200";
 function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
-const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
+const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬" };
 
-const SEMUA_TABEL_BENER = ["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","gaya_mona","gejala","history","jadwal_reminder","kamus_medis","kamus_ramalam","kandungan_pantangan","kata_lexicon","kode_langkah","langkah","lexicon_butuh","lexicon_darurat","lexicon_serius","logika_kondisi","modifiers","nomor_darurat","obat","obat_alias","obat_gejala","obat_interaksi","obat_kandungan","obat_pantangan","obat_pantangan_kode","opsi_lexicon","pantangan_kode","pengguna_pantangan","pola_lexicon","pola_rakit","racun","racun_alias","rangkaian_rakit","rekomendasi","typo_lexicon","umpan_ajakan"];
+const DAFTAR = ["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","gaya_mona","gejala","history","jadwal_reminder","kamus_medis","kamus_ramalam","kandungan_pantangan","kata_lexicon","kode_langkah","langkah","lexicon_butuh","lexicon_darurat","lexicon_serius","logika_kondisi","modifiers","nomor_darurat","obat","obat_alias","obat_gejala","obat_interaksi","obat_kandungan","obat_pantangan","obat_pantangan_kode","opsi_lexicon","pantangan_kode","pengguna_pantangan","pola_lexicon","pola_rakit","racun","racun_alias","rangkaian_rakit","rekomendasi","typo_lexicon","umpan_ajakan"];
 let dbTotal = 38, dbOkCount = 0, dbGagalList = [], dbLog = [];
 function tulisLog(s){
   dbLog.push(s);
@@ -101,18 +104,18 @@ function updateStatusUI(){
   }
 }
 async function cekKoneksiDB_Background(){
-  tulisLog("V18 SCRIPT JALAN ✅ - mulai cek GET 38 tabel, tanpa exec_sql POST...");
-  dbTotal = SEMUA_TABEL_BENER.length; dbOkCount = 0; dbGagalList = [];
+  tulisLog("V21 SCRIPT JALAN ✅ - mulai cek GET 38 tabel, tanpa exec_sql...");
+  dbTotal = DAFTAR.length; dbOkCount = 0; dbGagalList = [];
   updateStatusUI();
-  for(const t of SEMUA_TABEL_BENER){
+  for(const t of DAFTAR){
     try{
       const r = await fetch(URL_DB + "/rest/v1/" + t + "?select=*&limit=1&offset=0", { headers: headerAktif() });
-      if(!r.ok) throw new Error('HTTP '+r.status);
+      if(!r.ok) throw new Error("HTTP " + r.status);
       const dd = await r.json();
       if(Array.isArray(dd)){ dbOkCount++; tulisLog(t + ": " + r.status + " ✅"); }
-      else { dbGagalList.push(t + ":" + r.status); tulisLog(t + ": bukan array ❌"); }
+      else { dbGagalList.push(t); tulisLog(t + ": bukan array ❌"); }
     }catch(e){
-      dbGagalList.push(t + ":" + e.message);
+      dbGagalList.push(t);
       tulisLog(t + ": " + e.message + " ❌");
     }
     updateStatusUI();
@@ -120,43 +123,29 @@ async function cekKoneksiDB_Background(){
   tulisLog("SELESAI: " + dbOkCount + "/" + dbTotal + " | gagal: " + (dbGagalList.join(", ") || "tidak ada"));
 }
 
-const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-let ramalanState = null;
+// ===== RAMALAM - pake M =====
+const TAWAR_RAMALAM = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
+let ramalamState = null;
 let tungguTanggalLahir = false;
 let tungguGender = false;
 let tanggalSimpan = null;
 function normalFeng(q){ return q.replace(/feng\s*sui|feng\s*shui|fengsui|fengshui/gi, "fengshui"); }
-function cekPemicuRamalan(qRaw){
+function cekPemicuRamalam(qRaw){
   const q = " " + normalFeng(lower(qRaw)) + " ";
-  const map = [
-    { kata:"sifat", bagian:"sifat" },
-    { kata:"watak", bagian:"watak" },
-    { kata:"zodiak", bagian:"zodiak" },
-    { kata:"fengshui", bagian:"fengshui" },
-    { kata:"posisi", bagian:"fengshui" },
-    { kata:"rumah", bagian:"fengshui" },
-    { kata:"jodoh", bagian:"cinta" },
-    { kata:"rezeki", bagian:"rezeki" },
-    { kata:"hoki", bagian:"untung" },
-    { kata:"nasib", bagian:"rekam" },
-    { kata:"mimpi", bagian:"paham" },
-    { kata:"feeling", bagian:"sifat" },
-    { kata:"firasat", bagian:"paham" },
-    { kata:"shio", bagian:"shio" },
-    { kata:"weton", bagian:"weton" },
-  ];
+  const map = ["sifat","watak","zodiak","fengshui","posisi","rumah","jodoh","rezeki","hoki","nasib","mimpi","feeling","firasat","shio","weton"];
   let ketemu = null;
-  for(const p of map){ if(q.includes(p.kata)){ ketemu = p; break; } }
+  for(const kata of map){ if(q.includes(kata)){ ketemu = kata; break; } }
   if(!ketemu) return null;
   if(q.includes("obat") || q.includes("dosis") || q.includes("kandungan") || q.includes("sakit") || q.includes("sesak") || q.includes("darurat") || q.includes("pusing") || q.includes("ngantuk")) return null;
-  if(ketemu.kata==="sifat" && q.includes("obat")) return null;
   const isDiri = q.includes("aku") || q.includes("saya") || q.includes("gue") || q.includes("rumah") || q.includes("kamar") || q.includes("ku ");
   if(!isDiri) return null;
   return ketemu;
 }
-function isSetujuRamalan(qRaw){
+function isSetujuRamalam(qRaw){
   const x = lower(qRaw);
-  return ["mau","gas","boleh","iya","coba","liatin","ramal"].some(w=>x.includes(w)) && x.length < 30;
+  const list = ["mau","gas","boleh","iya","coba","liatin","ramal"];
+  for(const w of list){ if(x.includes(w) && x.length < 30) return true; }
+  return false;
 }
 function parseTanggalLahir(qRaw){
   const q = lower(qRaw);
@@ -165,20 +154,21 @@ function parseTanggalLahir(qRaw){
   if(m){
     let tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
     if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && bln>=1 && bln<=12 && thn>=1900 && thn<=2100) return {tgl, bln, thn};
+    if(tgl>=1 && tgl<=31 && bln>=1 && bln<=12 && thn>=1900 && thn<=2100) return {tgl: tgl, bln: bln, thn: thn};
   }
   m = q.match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);
   if(m && bulanMap[m[2]]){
     let tgl = parseInt(m[1]), bln = bulanMap[m[2]], thn = parseInt(m[3]);
     if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && thn>=1900 && thn<=2100) return {tgl, bln, thn};
+    if(tgl>=1 && tgl<=31 && thn>=1900 && thn<=2100) return {tgl: tgl, bln: bln, thn: thn};
   }
   return null;
 }
-function getRamalanDari(rows, bagian, kunci){
+function getRamalamDari(rows, bagian, kunci){
   if(!rows || !kunci) return "";
-  let r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci)));
-  if(!r) r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci).includes(lower(String(kunci))));
+  let r = null;
+  for(const x of rows){ if(lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci))){ r = x; break; } }
+  if(!r){ for(const x of rows){ if(lower(x.bagian)===lower(bagian) && lower(x.kunci).includes(lower(String(kunci)))){ r = x; break; } } }
   return r ? safeStr(r.isi) : "";
 }
 function hitungShio(tahun){
@@ -194,7 +184,7 @@ function hitungKuaMentah(tahun){
   return kua;
 }
 async function bacaSemuaSekaligus(tgl, bln, thn, gender){
-  const ramalanRows = await getDB("kamus_ramalam", "?select=*&limit=500");
+  const ramalamRows = await getDB(TABEL_RAMALAM, "?select=*&limit=500");
   const shio = hitungShio(thn);
   let kua = hitungKuaMentah(thn);
   if(kua === 5){
@@ -204,27 +194,28 @@ async function bacaSemuaSekaligus(tgl, bln, thn, gender){
   const elemenMap = {1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
   const elemen = elemenMap[kua] || "Kayu";
   const watakKunci = elemen + " Besar";
-  const ambil = (bagian, kunci) => getRamalanDari(ramalanRows, bagian, kunci);
-  const out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n"
-    + "SHIO: " + ambil("shio", shio) + "\n\n"
-    + "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n"
-    + "WATAK: " + ambil("watak", watakKunci) + "\n\n"
-    + "SIFAT: " + ambil("sifat", watakKunci) + "\n\n"
-    + "REZEKI: " + ambil("rezeki", watakKunci) + "\n\n"
-    + "KARIER: " + ambil("karier", watakKunci) + "\n\n"
-    + "CINTA: " + ambil("cinta", watakKunci) + "\n\n"
-    + "SEHAT: " + ambil("sehat", watakKunci) + "\n\n"
-    + "FENG SHUI - Kua " + kua + ": " + ambil("fengshui", String(kua)) + "\n\n"
-    + "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
+  const ambil = function(bagian, kunci){ return getRamalamDari(ramalamRows, bagian, kunci); };
+  let out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n";
+  out += "SHIO: " + ambil("shio", shio) + "\n\n";
+  out += "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n";
+  out += "WATAK: " + ambil("watak", watakKunci) + "\n\n";
+  out += "SIFAT: " + ambil("sifat", watakKunci) + "\n\n";
+  out += "REZEKI: " + ambil("rezeki", watakKunci) + "\n\n";
+  out += "KARIER: " + ambil("karier", watakKunci) + "\n\n";
+  out += "CINTA: " + ambil("cinta", watakKunci) + "\n\n";
+  out += "SEHAT: " + ambil("sehat", watakKunci) + "\n\n";
+  out += "FENG SHUI - Kua " + kua + ": " + ambil("fengshui", String(kua)) + "\n\n";
+  out += "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
   return out;
 }
 
 let monaVoice = null;
 function cariSuaraMona(){
   const vs = speechSynthesis.getVoices();
-  monaVoice = vs.find(v => v.lang === "id-ID" && /female|women|google indonesia/i.test(v.name)) ||
-              vs.find(v => v.lang === "id-ID") ||
-              vs.find(v => v.lang.startsWith("id")) || null;
+  monaVoice = null;
+  for(const v of vs){
+    if(v.lang === "id-ID"){ monaVoice = v; break; }
+  }
 }
 speechSynthesis.onvoiceschanged = cariSuaraMona;
 cariSuaraMona();
@@ -248,8 +239,8 @@ async function toggleVN(){
     audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
     audioChunks = []; vnTeks = "";
     mediaRecorder = new MediaRecorder(audioStream);
-    mediaRecorder.ondataavailable = e => { if(e.data.size > 0) audioChunks.push(e.data); };
-    mediaRecorder.onstop = async () => {
+    mediaRecorder.ondataavailable = function(e){ if(e.data.size > 0) audioChunks.push(e.data); };
+    mediaRecorder.onstop = async function(){
       const blob = new Blob(audioChunks, { type: "audio/webm" });
       const url = URL.createObjectURL(blob);
       const dur = Math.max(1, Math.round((Date.now() - vnStart) / 1000));
@@ -258,13 +249,13 @@ async function toggleVN(){
       const reply = await botReply(teksKirim);
       addVNMona(reply);
       ngomongMona(reply);
-      if(audioStream){ audioStream.getTracks().forEach(t => t.stop()); audioStream = null; }
+      if(audioStream){ audioStream.getTracks().forEach(function(t){ t.stop(); }); audioStream = null; }
     };
     mediaRecorder.start();
     if(SR){
       recognition = new SR(); recognition.lang = "id-ID"; recognition.interimResults = false; recognition.continuous = true;
-      recognition.onresult = e => { for(let i = 0; i < e.results.length; i++){ if(e.results[i].isFinal) vnTeks += " " + e.results[i][0].transcript; } };
-      recognition.onerror = () => {};
+      recognition.onresult = function(e){ for(let i = 0; i < e.results.length; i++){ if(e.results[i].isFinal) vnTeks += " " + e.results[i][0].transcript; } };
+      recognition.onerror = function(){};
       try{ recognition.start(); }catch(e){}
     }
     vnOn = true; vnStart = Date.now();
@@ -298,8 +289,8 @@ function addVNUser(url, dur){
   const row = document.createElement("div"); row.className = "vnRow";
   const btn = document.createElement("button"); btn.className = "vnPlay"; btn.textContent = "▶";
   const audio = new Audio(url);
-  btn.onclick = () => { stopNgomong(); if(audio.paused){ audio.play(); btn.textContent = "⏸"; } else { audio.pause(); btn.textContent = "▶"; } };
-  audio.onended = () => { btn.textContent = "▶"; };
+  btn.onclick = function(){ stopNgomong(); if(audio.paused){ audio.play(); btn.textContent = "⏸"; } else { audio.pause(); btn.textContent = "▶"; } };
+  audio.onended = function(){ btn.textContent = "▶"; };
   const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(dur);
   row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
   div.appendChild(row);
@@ -311,7 +302,7 @@ function addVNMona(teks){
   const div = document.createElement("div"); div.className = "msg bot";
   const row = document.createElement("div"); row.className = "vnRow";
   const btn = document.createElement("button"); btn.className = "vnPlay botPlay"; btn.textContent = "▶";
-  btn.onclick = () => { stopNgomong(); ngomongMona(teks); btn.textContent = "⏸"; setTimeout(()=> btn.textContent = "▶", teks.length * 60); };
+  btn.onclick = function(){ stopNgomong(); ngomongMona(teks); btn.textContent = "⏸"; setTimeout(function(){ btn.textContent = "▶"; }, teks.length * 60); };
   const estDur = Math.max(2, Math.round(teks.length / 12));
   const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(estDur);
   row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
@@ -322,23 +313,55 @@ function addVNMona(teks){
   chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
 }
 
-async function getDB(table, q){ try{ const res = await fetch(SUPABASE_URL + table + q, {headers: headerAktif()}); const d = await res.json(); return Array.isArray(d) ? d : []; }catch(e){ return []; } }
-async function loadHistory(){ try{ const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200", {headers: headerAktif()}); const d = await res.json(); if(Array.isArray(d)) return d; return []; }catch(e){ try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; } } }
+async function getDB(table, q){
+  try{
+    const res = await fetch(SUPABASE_URL + table + q, {headers: headerAktif()});
+    const d = await res.json();
+    return Array.isArray(d) ? d : [];
+  }catch(e){ return []; }
+}
+async function loadHistory(){
+  try{
+    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200", {headers: headerAktif()});
+    const d = await res.json();
+    if(Array.isArray(d)) return d;
+    return [];
+  }catch(e){
+    try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; }
+  }
+}
 async function saveHistory(pesanUser, jawabanBot, topik){
   const row = { user_id: USER_ID, waktu: new Date().toISOString(), pesan_user: safeStr(pesanUser), jawaban_bot: safeStr(jawabanBot), topik: safeStr(topik), kegiatan_terakhir: safeStr(topik), sifat_user: "", kode_darurat: "", obat_disebut: "", penutup_dipake: "" };
-  try{ let local = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); if(!Array.isArray(local)) local = []; local.push(row); if(local.length > HISTORY_LIMIT) local = local.slice(-HISTORY_LIMIT); localStorage.setItem(HISTORY_KEY, JSON.stringify(local)); }catch(e){}
-  try{ const post = await fetch(SUPABASE_URL + "history", {method: "POST", headers: headerAktif(), body: JSON.stringify(row)}); if(!post.ok) return; const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,waktu&order=waktu.asc", {headers: headerAktif()}); const all = await res.json(); if(Array.isArray(all) && all.length > HISTORY_LIMIT){ const hapus = all.slice(0, all.length - HISTORY_LIMIT); for(const d of hapus){ try{ await fetch(SUPABASE_URL + "history?id=eq." + d.id, {method: "DELETE", headers: headerAktif()}); }catch(e){} } } }catch(e){}
+  try{
+    let local = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    if(!Array.isArray(local)) local = [];
+    local.push(row);
+    if(local.length > HISTORY_LIMIT) local = local.slice(-HISTORY_LIMIT);
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(local));
+  }catch(e){}
+  try{
+    const post = await fetch(SUPABASE_URL + "history", {method: "POST", headers: headerAktif(), body: JSON.stringify(row)});
+    if(!post.ok) return;
+    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,waktu&order=waktu.asc", {headers: headerAktif()});
+    const all = await res.json();
+    if(Array.isArray(all) && all.length > HISTORY_LIMIT){
+      const hapus = all.slice(0, all.length - HISTORY_LIMIT);
+      for(const d of hapus){ try{ await fetch(SUPABASE_URL + "history?id=eq." + d.id, {method: "DELETE", headers: headerAktif()}); }catch(e){} }
+    }
+  }catch(e){}
 }
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
   if(tungguGender && tanggalSimpan){
-    const g = q.includes("cewek") || q.includes("wanita") || q.includes("perempuan") ? "cewek" : q.includes("cowok") || q.includes("pria") || q.includes("laki") ? "cowok" : "";
+    let g = "";
+    if(q.includes("cewek") || q.includes("wanita") || q.includes("perempuan")) g = "cewek";
+    else if(q.includes("cowok") || q.includes("pria") || q.includes("laki")) g = "cowok";
     if(g){
       tungguGender = false;
       const out = await bacaSemuaSekaligus(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
-      tanggalSimpan = null; ramalanState = null;
-      await saveHistory(userText, out, "ramalan_all");
+      tanggalSimpan = null; ramalamState = null;
+      await saveHistory(userText, out, "ramalam_all");
       return out;
     } else { return "Kamu cewek atau cowok?"; }
   }
@@ -350,76 +373,269 @@ async function botReply(userText){
       if(kuaMentah === 5){
         tanggalSimpan = parsed; tungguGender = true;
         const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
-        await saveHistory(userText, r, "ramalan_tanya_gender");
+        await saveHistory(userText, r, "ramalam_tanya_gender");
         return r;
       }
       const out = await bacaSemuaSekaligus(parsed.tgl, parsed.bln, parsed.thn, "cowok");
-      ramalanState = null;
-      await saveHistory(userText, out, "ramalan_all");
+      ramalamState = null;
+      await saveHistory(userText, out, "ramalam_all");
       return out;
     } else { return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya."; }
   }
-  if(ramalanState && isSetujuRamalan(userText)){
+  if(ramalamState && isSetujuRamalam(userText)){
     tungguTanggalLahir = true;
     const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-    await saveHistory(userText, r, "ramalan_tanya_tanggal");
+    await saveHistory(userText, r, "ramalam_tanya_tanggal");
     return r;
   }
-  const pemicu = cekPemicuRamalan(userText);
-  if(pemicu && !ramalanState && !tungguTanggalLahir && !tungguGender){
+  const pemicu = cekPemicuRamalam(userText);
+  if(pemicu && !ramalamState && !tungguTanggalLahir && !tungguGender){
     if(!q.includes("ingetin") && !q.includes("ingatkan") && !q.includes("bangunin") && !q.includes("yuk") && !q.includes("ayo") && !q.includes("kondangan")){
-      ramalanState = pemicu;
-      const out = TAWAR_RAMAL;
-      await saveHistory(userText, out, "ramalan_tawar_" + pemicu.kata);
+      ramalamState = pemicu;
+      const out = TAWAR_RAMALAM;
+      await saveHistory(userText, out, "ramalam_tawar_" + pemicu);
       return out;
     }
   }
-  if(["history","histori","riwayat","lihat chat","tampilkan chat","percakapan sebelumnya","chat sebelumnya"].some(k => q.includes(k))){ await saveHistory(userText, FALLBACK, "minta_history"); return FALLBACK; }
-  const [frasaRows, kataRows, logikaRows, modRows, history] = await Promise.all([ getDB("frasa_lexicon", "?select=*&limit=500"), getDB("kata_lexicon", "?select=*&limit=1500"), getDB("logika_kondisi", "?select=*&limit=50"), getDB("modifiers", "?select=*&limit=50"), loadHistory() ]);
-  let modScore = 0; for(const m of modRows){ const kataMod = lower(m.kata); if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){ const n = parseInt(safeStr(m.efek).replace("+","")) || 0; modScore += safeStr(m.efek).startsWith("-") ? -Math.abs(n) : n; } }
-  const logikaMap = {}; for(const l of logikaRows){ logikaMap[lower(l.kondisi)] = l; }
-  let kegiatanBot = ""; for(const k of kataRows){ if(lower(k.fungsi) === "aktivitas" && lower(k.kata)){ kegiatanBot = lower(k.kata); break; } }
-  function saranDari(kond){ const L = logikaMap[kond]; if(!L) return ""; let parts = []; if(L.saran) parts.push(safeStr(L.saran)); if(L.pengikut) parts.push(safeStr(L.pengikut)); return parts.join(" ").replace(/\s+/g," ").trim(); }
-  function cariJam(teks){ const qq = lower(teks); for(const kata of ["jam", "pukul"]){ if(qq.includes(kata)){ const idx = qq.indexOf(kata); const potong = qq.slice(idx, idx + 20).trim(); const parts = potong.split(/\s+/); if(parts.length >= 2){ let jam = parts[0] + " " + parts[1]; if(parts.length >= 3 && ["pagi","siang","sore","malam","wib"].includes(parts[2])) jam += " " + parts[2]; return jam; } } } return ""; }
+  if(q.includes("semangat")){
+    const r = "Semangat ya " + EMOJI["semangat"];
+    await saveHistory(userText, r, "semangat");
+    return r;
+  }
+  if(q.includes("curiga")){
+    const r = "Hmm, curiga kenapa? " + EMOJI["curiga"];
+    await saveHistory(userText, r, "curiga");
+    return r;
+  }
+  const frasaRows = await getDB("frasa_lexicon", "?select=*&limit=500");
+  const kataRows = await getDB("kata_lexicon", "?select=*&limit=1500");
+  const logikaRows = await getDB("logika_kondisi", "?select=*&limit=50");
+  const modRows = await getDB("modifiers", "?select=*&limit=50");
+  await loadHistory();
+  let modScore = 0;
+  for(const m of modRows){
+    const kataMod = lower(m.kata);
+    if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){
+      const n = parseInt(safeStr(m.efek).replace("+","")) || 0;
+      if(safeStr(m.efek).startsWith("-")) modScore = modScore - Math.abs(n);
+      else modScore = modScore + n;
+    }
+  }
+  const logikaMap = {};
+  for(const l of logikaRows){ logikaMap[lower(l.kondisi)] = l; }
+  let kegiatanBot = "";
+  for(const k of kataRows){ if(lower(k.fungsi) === "aktivitas" && lower(k.kata)){ kegiatanBot = lower(k.kata); break; } }
+  function saranDari(kond){
+    const L = logikaMap[kond];
+    if(!L) return "";
+    let parts = [];
+    if(L.saran) parts.push(safeStr(L.saran));
+    if(L.pengikut) parts.push(safeStr(L.pengikut));
+    return parts.join(" ").replace(/\s+/g," ").trim();
+  }
+  function cariJam(teks){
+    const qq = lower(teks);
+    const kataList = ["jam", "pukul"];
+    for(const kata of kataList){
+      if(qq.includes(kata)){
+        const idx = qq.indexOf(kata);
+        const potong = qq.slice(idx, idx + 20).trim();
+        const parts = potong.split(/\s+/);
+        if(parts.length >= 2){
+          let jam = parts[0] + " " + parts[1];
+          if(parts.length >= 3){
+            const w = parts[2];
+            if(w==="pagi"||w==="siang"||w==="sore"||w==="malam"||w==="wib") jam += " " + w;
+          }
+          return jam;
+        }
+      }
+    }
+    return "";
+  }
   const adaIngetin = q.includes("ingetin") || q.includes("ingatkan");
-  if(adaIngetin){ const jam = cariJam(q); const adaKondanganIngetin = q.includes("kondangan"); let kegiatanIngetin = ""; for(const k of kataRows){ const kataK = lower(k.kata); if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){ kegiatanIngetin = kataK; break; } } let umpanSpesifik = ""; if(adaKondanganIngetin) umpanSpesifik = "undangan apa tuh?"; else if(kegiatanIngetin === "ngopi") umpanSpesifik = "ngopi di mana?"; else if(kegiatanIngetin === "jalan") umpanSpesifik = "jalan kemana?"; else if(kegiatanIngetin === "makan") umpanSpesifik = "makan di mana?"; else if(kegiatanIngetin === "nongkrong") umpanSpesifik = "nongkrong di mana?"; else if(kegiatanIngetin) umpanSpesifik = "buat " + kegiatanIngetin + " apa tuh?"; let reply = ""; if(adaKondanganIngetin){ if(jam) reply = "Siap, aku ingetin " + jam + " buat kondangan, " + umpanSpesifik; else reply = "Siap, aku ingetin buat kondangan, " + umpanSpesifik + " Oh iya, jam berapa diingetinnya?"; await saveHistory(userText, reply, "ingetin+kondangan"); return reply; } if(kegiatanIngetin){ if(jam) reply = "Siap, aku ingetin " + jam + " buat " + kegiatanIngetin + ", " + umpanSpesifik; else reply = "Siap, aku ingetin buat " + kegiatanIngetin + ", " + umpanSpesifik + " Oh iya, jam berapa diingetinnya?"; await saveHistory(userText, reply, "ingetin+" + kegiatanIngetin); return reply; } if(jam) reply = "Siap, aku ingetin " + jam + ", buat apa diingetinnya?"; else reply = "Siap, aku ingetin, kamu mau diingetin jam berapa dan buat apa?"; await saveHistory(userText, reply, "ingetin"); return reply; }
-  if(q.includes("bangunin")){ const jam = cariJam(q); let reply = ""; if(jam) reply = "Siap, aku bangunin " + jam + "."; else reply = "Siap, aku bangunin, kamu mau dibangunin jam berapa?"; await saveHistory(userText, reply, "bangunin"); return reply; }
-  if(q.includes("semangat")){ let r = "Semangat ya " + EMOJI["semangat"]; await saveHistory(userText, r, "semangat"); return r; }
-  if(q.includes("curiga")){ let r = "Hmm, curiga kenapa? " + EMOJI["curiga"]; await saveHistory(userText, r, "curiga"); return r; }
-  if(q.includes("jangan diteruskan") || q.includes("jangan dilanjut") || q.includes("stop dulu")){ let r = "Oke, gak diterusin " + EMOJI["stop"]; await saveHistory(userText, r, "stop"); return r; }
-  const WAJIB_BERES_DULU = ["capek", "ngantuk", "pusing", "mager", "sakit"];
-  const kondisiKetemu = []; for(const kond in logikaMap){ if(kond && kond !== "panggilan" && kond !== "kondangan" && q.includes(kond)){ kondisiKetemu.push(kond); } }
-  const adaKondangan = q.includes("kondangan"); const adaAjakan = q.includes("yuk") || q.includes("ayo") || q.includes("gas") || q.includes("gaskeun") || q.includes("letsgo") || q.includes("let's go"); const adaCurhat = q.includes("curhat") || q.includes("cerita") || q.includes("ceritain");
-  if(kondisiKetemu.length >= 1 && adaKondangan && !adaAjakan && !adaCurhat){ const kond1 = kondisiKetemu[0]; const saran1 = saranDari(kond1); const LKon = logikaMap["kondangan"]; const saranKon = LKon ? (safeStr(LKon.saran) + (LKon.pengikut ? " " + safeStr(LKon.pengikut) : "")) : ""; if(saran1 && saranKon){ let reply = saran1 + ", terus " + saranKon.charAt(0).toLowerCase() + saranKon.slice(1); reply += ", kamu mau " + kond1 + " dulu atau langsung siap-siap kondangan?"; reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, kond1 + "+kondangan"); return reply; } }
-  if(kondisiKetemu.length >= 1 && adaCurhat){ const kond1 = kondisiKetemu[0]; const saran1 = saranDari(kond1); let saranCurhat = ""; const LCurhat = logikaMap["curhat"]; if(LCurhat && LCurhat.saran) saranCurhat = safeStr(LCurhat.saran) + (LCurhat.pengikut ? " " + safeStr(LCurhat.pengikut) : ""); else saranCurhat = "ceritain aja apa yang bikin " + kond1; if(saran1){ const pakaiSetelahItu = WAJIB_BERES_DULU.includes(kond1); const penyambung = pakaiSetelahItu ? "setelah itu" : "terus"; let emojiSaran = ""; if(kond1 === "capek") emojiSaran = " " + EMOJI["segar"]; else if(kond1 === "ngantuk") emojiSaran = " " + EMOJI["segar"]; let reply = saran1 + emojiSaran + ", " + penyambung + " " + saranCurhat.charAt(0).toLowerCase() + saranCurhat.slice(1); if(pakaiSetelahItu) reply += ", kamu mau cerita sekarang atau setelah istirahat? " + EMOJI["bingung"]; else reply += ", kamu mau cerita dulu atau langsung lanjut? " + EMOJI["bingung"]; reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, kond1 + "+curhat"); return reply; } }
-  if(kondisiKetemu.length >= 1 && adaAjakan){ const kond1 = kondisiKetemu[0]; const saran1 = saranDari(kond1); let kegiatanAjakan = ""; for(const k of kataRows){ const kataK = lower(k.kata); if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){ kegiatanAjakan = kataK; break; } } const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan) === "ajakan"); let frasaAjakan = ""; if(frasaAjakanRows.length){ frasaAjakan = safeStr(frasaAjakanRows[Math.floor(Math.random() * frasaAjakanRows.length)].frasa); } if(saran1 && frasaAjakan && kegiatanAjakan){ const pakaiSetelahItu = WAJIB_BERES_DULU.includes(kond1); const penyambung = pakaiSetelahItu ? "setelah itu" : "terus"; let tempat = ""; for(const k of kataRows){ const kataK = lower(k.kata); const ketK = lower(k.keterangan) + " " + lower(k.kondisi) + " " + lower(k.fungsi) + " " + lower(k.tujuan || ""); if(kataK && lower(k.fungsi) === "tempat" && ketK.includes(kegiatanAjakan)){ tempat = kataK; break; } } let ajakanPart = ""; if(tempat) ajakanPart = frasaAjakan + " kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya"; else ajakanPart = frasaAjakan + " kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat"; let emojiSaran = ""; if(kond1 === "capek") emojiSaran = " " + EMOJI["segar"]; let reply = saran1 + emojiSaran + ", " + penyambung + " " + ajakanPart.charAt(0).toLowerCase() + ajakanPart.slice(1) + ", kamu mau cerita dulu di rumah atau cerita sambil " + kegiatanAjakan + "? " + EMOJI["bingung"]; reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, kond1 + "+ajakan"); return reply; } }
-  if(q.includes("aku lagi") || q.includes("aku lg")){ for(const kond in logikaMap){ if(kond && q.includes(kond) && kond !== "panggilan" && kond !== "kondangan"){ const L = logikaMap[kond]; let parts = []; if(L.saran) parts.push(safeStr(L.saran)); if(L.pengikut) parts.push(safeStr(L.pengikut)); let emojiSaran = ""; if(kond === "capek") emojiSaran = " " + EMOJI["segar"]; else if(kond === "ngantuk") emojiSaran = " " + EMOJI["segar"]; else if(kond === "senang") emojiSaran = " " + EMOJI["senang"]; else if(kond === "marah") emojiSaran = " " + EMOJI["marah"]; else if(kond === "takut") emojiSaran = " " + EMOJI["takut"]; else if(kond === "kaget") emojiSaran = " " + EMOJI["kaget"]; else if(kond === "malu") emojiSaran = " " + EMOJI["malu"]; if(L.umpan) parts.push(safeStr(L.umpan)); else if(L.echo_tanya) parts.push(safeStr(L.echo_tanya)); let reply = parts.join(", ").replace(/\s+/g," ").trim(); if(emojiSaran && L.saran){ reply = reply.replace(safeStr(L.saran), safeStr(L.saran) + emojiSaran); } if((kond === "galau" || kond === "sedih") && reply.includes("?") && !reply.includes(EMOJI["bingung"])){ reply = reply.replace(/\?$/, " " + EMOJI["bingung"]); } if(reply && !/[.!?🤔]$/.test(reply)) reply += "."; if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, kond); return reply || FALLBACK; } } if(q.includes("aku lagi")){ await saveHistory(userText, FALLBACK, "umum"); return FALLBACK; } }
-  const isMona = q.includes("mona"); const isKamu = q.includes("kamu"); const isTanyaAktivitas = q.includes("lagi ngapain") || q.includes("lagi apa") || q.includes("ngapain"); const logikaPanggilan = logikaMap["panggilan"]; let panggilanHmm = "Hmm"; let panggilanPengikut = "ada apa ya"; if(logikaPanggilan){ if(logikaPanggilan.saran) panggilanHmm = safeStr(logikaPanggilan.saran); if(logikaPanggilan.pengikut) panggilanPengikut = safeStr(logikaPanggilan.pengikut); }
-  if(isMona && !isTanyaAktivitas && !isKamu && (q.trim() === "mona" || q.trim() === "mona?" || q.includes("halo mona"))){ let reply = panggilanHmm + ", " + panggilanPengikut + "?"; await saveHistory(userText, reply, "panggilan"); return reply; }
-  if(isMona && isTanyaAktivitas){ if(!kegiatanBot){ await saveHistory(userText, FALLBACK, "panggilan"); return FALLBACK; } let reply = panggilanHmm + ", " + panggilanPengikut + "? Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?"; await saveHistory(userText, reply, "panggilan"); return reply; }
-  if(isKamu && !isMona && isTanyaAktivitas){ if(!kegiatanBot){ await saveHistory(userText, FALLBACK, "panggilan"); return FALLBACK; } let reply = "Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?"; reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, "panggilan"); return reply; }
-  if(isKamu && !isMona && !isTanyaAktivitas && (q.trim() === "kamu" || q.trim() === "kamu?")){ await saveHistory(userText, "Iya?", "panggilan"); return "Iya?"; }
-  if(isKamu && !isMona && q.includes("kamu lagi")){ if(!kegiatanBot){ await saveHistory(userText, FALLBACK, "panggilan"); return FALLBACK; } if(q.includes("kenyang")){ let reply = "Oh, iya, aku lagi kenyang abis " + kegiatanBot + ", kamu lagi kenyang juga?"; await saveHistory(userText, reply, "panggilan"); return reply; } for(const kond in logikaMap){ if(kond && q.includes(kond) && kond !== "panggilan"){ let reply = "Oh, enggak, aku lagi " + kegiatanBot + ", kamu lagi " + kond + " ya?"; reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, "panggilan"); return reply; } } }
-  if(adaAjakan){ let kegiatanAjakan = ""; for(const k of kataRows){ const kataK = lower(k.kata); if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){ kegiatanAjakan = kataK; break; } } const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan) === "ajakan"); let frasaAjakan = ""; if(frasaAjakanRows.length){ frasaAjakan = safeStr(frasaAjakanRows[Math.floor(Math.random() * frasaAjakanRows.length)].frasa); } if(!frasaAjakan){ await saveHistory(userText, FALLBACK, "ajakan"); return FALLBACK; } if(!kegiatanAjakan){ let reply = frasaAjakan + ", mau ajak kemana ini tujuannya dan jam berapa enaknya berangkat?"; await saveHistory(userText, reply, "ajakan"); return reply; } let tempat = ""; for(const k of kataRows){ const kataK = lower(k.kata); const ketK = lower(k.keterangan) + " " + lower(k.kondisi) + " " + lower(k.fungsi) + " " + lower(k.tujuan || ""); if(kataK && lower(k.fungsi) === "tempat" && ketK.includes(kegiatanAjakan)){ tempat = kataK; break; } } if(!tempat){ for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && lower(f.tujuan).includes(kegiatanAjakan)){ if(fr.includes("cafe")){ tempat = "cafe"; break; } if(fr.includes("warung")){ tempat = "warung"; break; } } } } let reply = ""; if(tempat) reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya?"; else reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat?"; await saveHistory(userText, reply, "ajakan"); return reply; }
-  if(adaKondangan){ const L = logikaMap["kondangan"]; let reply = ""; if(L && L.saran && L.umpan) reply = safeStr(L.saran) + ", " + safeStr(L.umpan); else { reply = FALLBACK; await saveHistory(userText, reply, "kondangan"); return reply; } reply = reply.replace(/\s+/g," ").trim(); if(reply && !/[.!?]$/.test(reply)) reply += "?"; if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1); await saveHistory(userText, reply, "kondangan"); return reply; }
-  if(adaCurhat){ const LCurhat = logikaMap["curhat"]; let reply = ""; if(LCurhat && LCurhat.saran) reply = safeStr(LCurhat.saran) + ", " + (LCurhat.umpan ? safeStr(LCurhat.umpan) : "kamu mau cerita apa?"); else if(kondisiKetemu.length >= 1) reply = "Ceritain aja apa yang bikin " + kondisiKetemu[0] + ", kamu mau cerita dari awal atau dari yang paling bikin kepikiran dulu? " + EMOJI["bingung"]; else reply = FALLBACK; await saveHistory(userText, reply, "curhat"); return reply; }
-  let bestFrasa = null; let bestScore = -999; for(const f of frasaRows){ const fr = lower(f.frasa); if(fr && q.includes(fr)){ const s = (parseInt(f.score) || 0) + modScore; if(s > bestScore){ bestScore = s; bestFrasa = f; } } } let logika = null; if(bestFrasa){ const kunci = [lower(bestFrasa.tujuan), lower(bestFrasa.keterangan), lower(bestFrasa.kondisi), lower(bestFrasa.frasa)]; for(const l of logikaRows){ const kond = lower(l.kondisi); if(kond && (kunci.some(k => k && (k.includes(kond) || kond.includes(k))) || q.includes(kond))){ logika = l; break; } } if(!logika){ for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } } else { for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } } }
+  if(adaIngetin){
+    const jam = cariJam(q);
+    let reply = "";
+    if(jam) reply = "Siap, aku ingetin " + jam + ", buat apa diingetinnya?";
+    else reply = "Siap, aku ingetin, kamu mau diingetin jam berapa dan buat apa?";
+    await saveHistory(userText, reply, "ingetin");
+    return reply;
+  }
+  if(q.includes("bangunin")){
+    const jam = cariJam(q);
+    let reply = "";
+    if(jam) reply = "Siap, aku bangunin " + jam + ".";
+    else reply = "Siap, aku bangunin, kamu mau dibangunin jam berapa?";
+    await saveHistory(userText, reply, "bangunin");
+    return reply;
+  }
+  const kondisiKetemu = [];
+  for(const kond in logikaMap){
+    if(kond && kond !== "panggilan" && kond !== "kondangan" && q.includes(kond)){ kondisiKetemu.push(kond); }
+  }
+  const adaKondangan = q.includes("kondangan");
+  const adaAjakan = q.includes("yuk") || q.includes("ayo") || q.includes("gas") || q.includes("gaskeun") || q.includes("letsgo");
+  const adaCurhat = q.includes("curhat") || q.includes("cerita") || q.includes("ceritain");
+  if(kondisiKetemu.length >= 1 && adaKondangan && !adaAjakan && !adaCurhat){
+    const kond1 = kondisiKetemu[0];
+    const saran1 = saranDari(kond1);
+    const LKon = logikaMap["kondangan"];
+    let saranKon = "";
+    if(LKon) saranKon = safeStr(LKon.saran) + (LKon.pengikut ? " " + safeStr(LKon.pengikut) : "");
+    if(saran1 && saranKon){
+      let reply = saran1 + ", terus " + saranKon.charAt(0).toLowerCase() + saranKon.slice(1);
+      reply += ", kamu mau " + kond1 + " dulu atau langsung siap-siap kondangan?";
+      reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+      await saveHistory(userText, reply, kond1 + "+kondangan");
+      return reply;
+    }
+  }
+  if(kondisiKetemu.length >= 1 && adaCurhat){
+    const kond1 = kondisiKetemu[0];
+    const saran1 = saranDari(kond1);
+    if(saran1){
+      let reply = saran1 + ", terus ceritain aja apa yang bikin " + kond1 + ", kamu mau cerita sekarang atau setelah istirahat? " + EMOJI["bingung"];
+      reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+      await saveHistory(userText, reply, kond1 + "+curhat");
+      return reply;
+    }
+  }
+  if(q.includes("aku lagi") || q.includes("aku lg")){
+    for(const kond in logikaMap){
+      if(kond && q.includes(kond) && kond !== "panggilan" && kond !== "kondangan"){
+        const L = logikaMap[kond];
+        let parts = [];
+        if(L.saran) parts.push(safeStr(L.saran));
+        if(L.pengikut) parts.push(safeStr(L.pengikut));
+        if(L.umpan) parts.push(safeStr(L.umpan));
+        else if(L.echo_tanya) parts.push(safeStr(L.echo_tanya));
+        let reply = parts.join(", ").replace(/\s+/g," ").trim();
+        if(reply && !/[.!?]$/.test(reply)) reply += ".";
+        if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+        await saveHistory(userText, reply, kond);
+        return reply || FALLBACK;
+      }
+    }
+  }
+  const isMona = q.includes("mona");
+  const isKamu = q.includes("kamu");
+  const isTanyaAktivitas = q.includes("lagi ngapain") || q.includes("lagi apa") || q.includes("ngapain");
+  if(isMona && isTanyaAktivitas && kegiatanBot){
+    const reply = "Hmm, ada apa ya? Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?";
+    await saveHistory(userText, reply, "panggilan");
+    return reply;
+  }
+  if(isMona && !isTanyaAktivitas && !isKamu){
+    const reply = "Hmm, ada apa ya?";
+    await saveHistory(userText, reply, "panggilan");
+    return reply;
+  }
+  if(isKamu && !isMona && isTanyaAktivitas && kegiatanBot){
+    let reply = "Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?";
+    reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+    await saveHistory(userText, reply, "panggilan");
+    return reply;
+  }
+  if(adaAjakan){
+    let kegiatanAjakan = "";
+    for(const k of kataRows){
+      const kataK = lower(k.kata);
+      if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){ kegiatanAjakan = kataK; break; }
+    }
+    let frasaAjakan = "";
+    for(const f of frasaRows){ if(lower(f.tujuan) === "ajakan"){ frasaAjakan = safeStr(f.frasa); break; } }
+    if(!frasaAjakan){ await saveHistory(userText, FALLBACK, "ajakan"); return FALLBACK; }
+    let reply = "";
+    if(!kegiatanAjakan) reply = frasaAjakan + ", mau ajak kemana ini tujuannya dan jam berapa enaknya berangkat?";
+    else reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat?";
+    await saveHistory(userText, reply, "ajakan");
+    return reply;
+  }
+  if(adaKondangan){
+    const L = logikaMap["kondangan"];
+    let reply = "";
+    if(L && L.saran && L.umpan) reply = safeStr(L.saran) + ", " + safeStr(L.umpan);
+    else reply = FALLBACK;
+    reply = reply.replace(/\s+/g," ").trim();
+    if(reply && !/[.!?]$/.test(reply)) reply += "?";
+    if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+    await saveHistory(userText, reply, "kondangan");
+    return reply;
+  }
+  if(adaCurhat){
+    const LCurhat = logikaMap["curhat"];
+    let reply = "";
+    if(LCurhat && LCurhat.saran) reply = safeStr(LCurhat.saran) + ", " + (LCurhat.umpan ? safeStr(LCurhat.umpan) : "kamu mau cerita apa?");
+    else reply = FALLBACK;
+    await saveHistory(userText, reply, "curhat");
+    return reply;
+  }
+  let bestFrasa = null;
+  let bestScore = -999;
+  for(const f of frasaRows){
+    const fr = lower(f.frasa);
+    if(fr && q.includes(fr)){
+      const s = (parseInt(f.score) || 0) + modScore;
+      if(s > bestScore){ bestScore = s; bestFrasa = f; }
+    }
+  }
+  let logika = null;
+  if(bestFrasa){
+    for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } }
+  } else {
+    for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } }
+  }
   if(!bestFrasa && !logika){ await saveHistory(userText, FALLBACK, "umum"); return FALLBACK; }
-  if(!logika){ await saveHistory(userText, FALLBACK, safeStr(bestFrasa.tujuan)); return FALLBACK; }
-  let parts = []; if(logika.saran) parts.push(safeStr(logika.saran)); if(logika.pengikut) parts.push(safeStr(logika.pengikut)); if(logika.umpan) parts.push(safeStr(logika.umpan)); else if(logika.echo_tanya) parts.push(safeStr(logika.echo_tanya)); let reply = parts.join(", ").replace(/\s+/g," ").trim(); if(reply && !/[.!?]$/.test(reply)) reply += "."; if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1); if(!reply) reply = FALLBACK; await saveHistory(userText, reply, safeStr(logika.kondisi)); return reply;
+  if(!logika){ await saveHistory(userText, FALLBACK, "umum"); return FALLBACK; }
+  let parts = [];
+  if(logika.saran) parts.push(safeStr(logika.saran));
+  if(logika.pengikut) parts.push(safeStr(logika.pengikut));
+  if(logika.umpan) parts.push(safeStr(logika.umpan));
+  else if(logika.echo_tanya) parts.push(safeStr(logika.echo_tanya));
+  let reply = parts.join(", ").replace(/\s+/g," ").trim();
+  if(reply && !/[.!?]$/.test(reply)) reply += ".";
+  if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+  if(!reply) reply = FALLBACK;
+  await saveHistory(userText, reply, safeStr(logika.kondisi));
+  return reply;
 }
-function jamNow(){ const d = new Date(); let h = d.getHours(); let m = d.getMinutes(); if(h < 10) h = "0" + h; if(m < 10) m = "0" + m; return h + ":" + m; }
-function addMsg(text, cls){ const chat = document.getElementById("chat"); const div = document.createElement("div"); div.className = "msg " + cls; div.textContent = text; const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm); chat.appendChild(div); chat.scrollTop = chat.scrollHeight; }
+function jamNow(){
+  const d = new Date();
+  let h = d.getHours();
+  let m = d.getMinutes();
+  if(h < 10) h = "0" + h;
+  if(m < 10) m = "0" + m;
+  return h + ":" + m;
+}
+function addMsg(text, cls){
+  const chat = document.getElementById("chat");
+  const div = document.createElement("div");
+  div.className = "msg " + cls;
+  div.textContent = text;
+  const sm = document.createElement("small");
+  sm.textContent = jamNow() + " ✓✓";
+  div.appendChild(sm);
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+}
 let lagiKirim = false;
 async function kirim(){
   if(lagiKirim) return;
   const inp = document.getElementById("input");
-  const text = inp.value.trim(); if(!text) return;
+  const text = inp.value.trim();
+  if(!text) return;
   lagiKirim = true;
   try{ stopNgomong(); }catch(e){}
-  addMsg(text, "user"); inp.value = ""; inp.focus();
-  try{ const reply = await botReply(text); addMsg(reply, "bot"); }
-  catch(e){ addMsg("Hmm, yang itu belum ada di dataku.", "bot"); }
+  addMsg(text, "user");
+  inp.value = "";
+  inp.focus();
+  try{
+    const reply = await botReply(text);
+    addMsg(reply, "bot");
+  }catch(e){
+    addMsg("Hmm, yang itu belum ada di dataku.", "bot");
+  }
   lagiKirim = false;
 }
 window.kirim = kirim;
@@ -427,7 +643,7 @@ window.toggleVN = toggleVN;
 document.getElementById("sendBtn").addEventListener("click", kirim);
 document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
 document.getElementById("micBtn").addEventListener("click", toggleVN);
-document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
+document.getElementById("input").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
 cekKoneksiDB_Background();
 </script>
 </body>

@@ -15,7 +15,6 @@ body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--
 button{border:0;border-radius:12px;font-weight:800;cursor:pointer}
 .btn-run{flex:1;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:16px;min-width:120px}
 .btn-copyall{padding:14px;background:#141005;color:var(--gold2);border:1px solid var(--gold);font-size:14px}
-/* SAKLAR + LAMPU */
 .saklar-row{display:flex;gap:8px;margin-top:10px;flex-wrap:nowrap}
 .saklar{flex:1;min-width:0;padding:10px 6px 9px;background:#141005;border:1px solid var(--line);border-radius:14px;color:#fff;text-align:center;cursor:pointer}
 .saklar .nama{display:block;font-size:13px;letter-spacing:1px;font-weight:800}
@@ -47,6 +46,7 @@ table{border-collapse:collapse;width:max-content;min-width:100%;font-size:13px}
 th{position:sticky;top:0;background:var(--card2);color:var(--gold2);text-align:left;padding:10px;border-bottom:2px solid var(--line);white-space:nowrap}
 td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width:340px;white-space:pre-wrap;word-break:break-word}
 .btn-copy{width:100%;padding:14px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;margin-bottom:12px}
+.btn-lihat{padding:6px 10px;background:#141005;color:var(--gold2);border:1px solid var(--gold);border-radius:8px;font-size:12px;margin-left:8px}
 @media(max-width:760px){.layout{flex-direction:column}#sidebar{width:100%;flex:none;position:static;max-height:none;display:flex;flex-wrap:wrap;gap:6px;border-right:0}#sidebar button{width:auto}#main{width:100%}}
 </style>
 </head>
@@ -74,7 +74,7 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
       <span class="status-row"><span class="txt-status">ON</span><span class="lampu"></span></span>
     </button>
   </div>
-  <input id="cari" placeholder="🔍 Cari di tabel yang lagi dibuka...">
+  <input id="cari" placeholder="🔍 Cari di SEMUA tabel + SEMUA kolom... (mis: Gas keun, cafe, batik)">
 </div>
 
 <div class="layout">
@@ -157,7 +157,7 @@ async function run(){
   const total=Object.values(DB).reduce((a,b)=>a+b.length,0);
   document.getElementById('status').textContent=`${Object.keys(DB).length} tabel, ${total} baris | Grant:${SAKLAR.grant?'ON':'OFF'} Anon:${SAKLAR.anon?'ON':'OFF'} RLS:${SAKLAR.rls?'ON':'OFF'}`+(gagal.length?' | gagal: '+gagal.join(', '):'');
   renderSidebar();
-  main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Semua dari database terbaru. Klik nama tabelnya.</p>`+(gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
+  main.innerHTML=`<p class="ok">✅ ${Object.keys(DB).length} tabel, ${total} baris. Semua dari database terbaru. Klik nama tabelnya, atau langsung cari di kolom atas (nyari di semua tabel).</p>`+(gagal.length?`<p class="err">Gagal: ${esc(gagal.join(', '))}</p>`:'');
   document.getElementById('btn').disabled=false;
 }
 
@@ -212,18 +212,44 @@ document.getElementById('btnCopyAll').onclick=e=>{
   if(!Object.keys(DB).length) return alert('RUN dulu');
   salin(TABEL.filter(t=>t in DB).map(teksTabel).join('\n\n'),e.target,'Semua tabel kesalin');
 };
+
+// === CARI GLOBAL: SEMUA TABEL + SEMUA KOLOM ===
 document.getElementById('cari').addEventListener('input',e=>{
   const q=e.target.value.toLowerCase().trim();
   document.getElementById('hasilCari')?.remove();
-  if(!q||!AKTIF) return;
-  const hasil=[];
-  (DB[AKTIF]||[]).forEach(row=>{
-    const kena=Object.entries(row).filter(([,v])=>String(v??'').toLowerCase().includes(q));
-    if(kena.length) hasil.push(kena.map(([k,v])=>k+'='+v).join(' · '));
-  });
+  if(!q) return;
+  if(!Object.keys(DB).length){
+    const div=document.createElement('div');
+    div.id='hasilCari'; div.className='card'; div.style.border='2px solid #d4af37';
+    div.innerHTML=`<h3>🔍 "${esc(q)}"</h3><p class="warn">RUN dulu biar datanya ke-load.</p>`;
+    document.getElementById('main').prepend(div);
+    return;
+  }
+  let totalKetemu=0;
+  let htmlPerTabel='';
+  for(const t of TABEL.filter(t=>t in DB)){
+    const rows=DB[t]||[];
+    const kenaRows=[];
+    for(const row of rows){
+      const kenaKolom=Object.entries(row).filter(([,v])=>String(v??'').toLowerCase().includes(q));
+      if(kenaKolom.length) kenaRows.push({row, kenaKolom});
+    }
+    if(!kenaRows.length) continue;
+    totalKetemu+=kenaRows.length;
+    const preview=kenaRows.slice(0,50).map(({row, kenaKolom})=>{
+      const semuaKolom=Object.entries(row).map(([k,v])=>`${k}=${v}`).join(' · ');
+      const kenaStr=kenaKolom.map(([k,v])=>`<b>${esc(k)}</b>=${esc(v)}`).join(' · ');
+      return `<p style="font-size:12px;line-height:1.5;margin:6px 0">✅ Kena di: ${kenaStr}<br><span style="opacity:.7">${esc(semuaKolom)}</span></p>`;
+    }).join('');
+    htmlPerTabel+=`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><h3 style="margin:0">📦 ${esc(t)} — ${kenaRows.length} ketemu <button class="btn-lihat" onclick="pilihTabel('${t}')">Lihat tabel</button></h3>${preview}${kenaRows.length>50?`<p style="opacity:.7;font-size:12px">... + ${kenaRows.length-50} lagi di tabel ${esc(t)}</p>`:''}</div>`;
+  }
   const div=document.createElement('div');
   div.id='hasilCari'; div.className='card'; div.style.border='2px solid #d4af37';
-  div.innerHTML=`<h3>🔍 "${esc(q)}" di ${esc(AKTIF)} — ${hasil.length} ketemu</h3><pre>${esc(hasil.slice(0,100).join('\n'))}</pre>`;
+  if(!totalKetemu){
+    div.innerHTML=`<h3>🔍 "${esc(q)}" — 0 ketemu</h3><p class="warn">Gak ketemu di semua tabel + semua kolom. Coba kata lain, mis: Gas, cafe, batik, kondangan.</p>`;
+  } else {
+    div.innerHTML=`<h3>🔍 "${esc(q)}" — ${totalKetemu} ketemu di semua tabel</h3>${htmlPerTabel}`;
+  }
   document.getElementById('main').prepend(div);
 });
 </script>

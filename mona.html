@@ -82,15 +82,16 @@ async function botReply(userText){
     }
   }
 
-  // 0. CEK SUBJEK DULU: 'aku lagi' vs 'kamu lagi'
-  // 'aku lagi capek' = user cerita -> saran buat user
-  // 'kamu lagi capek ya?' = tanya kondisi bot -> jawab kondisi bot, BUKAN saran
   const logikaMap = {};
   for(const l of logikaRows){ logikaMap[lower(l.kondisi)] = l; }
 
-  // Helper: cari kegiatan bot dari kata_lexicon fungsi=aktivitas
-  const kegiatanRow = kataRows.find(k => lower(k.fungsi) === "aktivitas" && lower(k.kata));
-  const kegiatanBot = kegiatanRow ? lower(kegiatanRow.kata) : "ngemil";
+  // Kegiatan bot dari DB, bukan default hardcode. Kalau DB kosong -> fallback, jangan ngarang.
+  let kegiatanBot = "";
+  for(const k of kataRows){
+    if(lower(k.fungsi) === "aktivitas" && lower(k.kata)){
+      kegiatanBot = lower(k.kata); break;
+    }
+  }
 
   // 1. 'aku lagi [kondisi]' -> saran buat user, dari logika_kondisi
   if(q.includes("aku lagi") || q.includes("aku lg")){
@@ -109,35 +110,38 @@ async function botReply(userText){
         return reply || FALLBACK;
       }
     }
-    // 'aku lagi' tapi kondisi tidak ada di logika -> fallback, jangan balik ke Hmm
     if(q.includes("aku lagi")){
       await saveHistory(userText, FALLBACK, "umum");
       return FALLBACK;
     }
   }
 
-  // 2. PANGGILAN: bedain 'Mona' vs 'kamu'
-  // 'Mona' = panggil nama -> perlu 'Hmm, ada apa ya?' dulu
-  // 'kamu' = langsung -> tanpa 'Hmm', langsung jawab
+  // 2. PANGGILAN: bedain 'Mona' vs 'kamu', saran/pengikut dari logika_kondisi panggilan
   const isMona = q.includes("mona");
   const isKamu = q.includes("kamu");
   const isTanyaAktivitas = q.includes("lagi ngapain") || q.includes("lagi apa") || q.includes("ngapain");
   const logikaPanggilan = logikaMap["panggilan"];
+  // Saran Hmm + pengikut ada apa ya dari DB, bukan hardcode kalau bisa
+  let panggilanHmm = "Hmm";
+  let panggilanPengikut = "ada apa ya";
+  if(logikaPanggilan){
+    if(logikaPanggilan.saran) panggilanHmm = safeStr(logikaPanggilan.saran);
+    if(logikaPanggilan.pengikut) panggilanPengikut = safeStr(logikaPanggilan.pengikut);
+  }
 
   if(isMona && !isTanyaAktivitas && !isKamu && (q.trim() === "mona" || q.trim() === "mona?" || q.includes("halo mona"))){
-    let reply = "Hmm, ada apa ya?";
+    let reply = panggilanHmm + ", " + panggilanPengikut + "?";
     await saveHistory(userText, reply, "panggilan");
     return reply;
   }
   if(isMona && isTanyaAktivitas){
-    // Hmm, ada apa ya? Oh aku lagi [kegiatan], kamu lagi ngapain?
-    // 'kamu lagi ngapain' itu KALIMAT, dirangkai dari kata 'kamu' + frasa 'lagi ngapain', bukan frasa yang disimpan
-    let reply = "Hmm, ada apa ya? Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?";
+    if(!kegiatanBot){ await saveHistory(userText, FALLBACK, "panggilan"); return FALLBACK; }
+    let reply = panggilanHmm + ", " + panggilanPengikut + "? Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?";
     await saveHistory(userText, reply, "panggilan");
     return reply;
   }
   if(isKamu && !isMona && isTanyaAktivitas){
-    // Langsung jawab, tanpa Hmm
+    if(!kegiatanBot){ await saveHistory(userText, FALLBACK, "panggilan"); return FALLBACK; }
     let reply = "Oh aku lagi " + kegiatanBot + ", kamu lagi ngapain?";
     reply = reply.charAt(0).toUpperCase() + reply.slice(1);
     await saveHistory(userText, reply, "panggilan");
@@ -147,16 +151,13 @@ async function botReply(userText){
     await saveHistory(userText, "Iya?", "panggilan");
     return "Iya?";
   }
-  // 'kamu lagi [kondisi] ya?' -> tanya kondisi bot, bukan saran buat user
   if(isKamu && !isMona && q.includes("kamu lagi")){
-    // Bot jawab kondisi bot sendiri: lagi ngemil, jadi enggak capek / enggak ngantuk
-    // Kalau ditanya kenyang, bot jawab iya karena abis ngemil
+    if(!kegiatanBot){ await saveHistory(userText, FALLBACK, "panggilan"); return FALLBACK; }
     if(q.includes("kenyang")){
-      let reply = "Oh, iya, aku lagi kenyang abis ngemil, kamu lagi kenyang juga?";
+      let reply = "Oh, iya, aku lagi kenyang abis " + kegiatanBot + ", kamu lagi kenyang juga?";
       await saveHistory(userText, reply, "panggilan");
       return reply;
     }
-    // Untuk capek / ngantuk / dll yang bot tidak rasakan, jawab enggak + kegiatan bot + umpan balik
     for(const kond in logikaMap){
       if(kond && q.includes(kond) && kond !== "panggilan"){
         let reply = "Oh, enggak, aku lagi " + kegiatanBot + ", kamu lagi " + kond + " ya?";
@@ -167,41 +168,51 @@ async function botReply(userText){
     }
   }
 
-  // 3. AJAKAN: frasa ajakan + echo + umpan tempat + waktu
-  // Frasa ajakan dari DB: Gas keun, Let's go, Ok siap, Laksanakan, Siapa takut, Dicopy cuy
-  // Karena ajakan ambigu -> umpan tanya tempat + waktu
-  // Tujuan pasti (ngopi -> cafe) -> 'di cafe mana, jam berapa jadinya?'
-  // Tujuan ambigu (jalan) -> 'kemana ini tujuannya dan jam berapa enaknya berangkat?'
+  // 3. AJAKAN: 100% DARI DB, TANPA TEMPLATE
+  // Frasa ajakan dari frasa_lexicon tujuan=ajakan (Gas keun, Let's go, dll udah ada di sana)
+  // Tempat dari kata_lexicon / frasa_lexicon (cafe, warung udah ada di DB)
   const isAjakan = q.includes("yuk") || q.includes("ayo") || q.includes("gas") || q.includes("gaskeun") || q.includes("letsgo") || q.includes("let's go");
   if(isAjakan){
-    // Cari kegiatan yang diajakin
     let kegiatanAjakan = "";
     for(const k of kataRows){
       const kataK = lower(k.kata);
-      if(kataK && q.includes(kataK) && (lower(k.fungsi) === "aktivitas" || lower(k.fungsi) === "aktivitas" || kataK === "ngopi" || kataK === "jalan" || kataK === "nongkrong" || kataK === "makan" || kataK === "main" || kataK === "ngemil")){
+      if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){
         kegiatanAjakan = kataK; break;
       }
     }
-    // Frasa ajakan: ambil dari frasa_lexicon yang tujuan ajakan, atau pakai 'Gas keun' sebagai default dari DB
-    const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan).includes("ajakan") || lower(f.frasa).includes("gas") || lower(f.frasa).includes("let's go"));
-    // Pilih frasa ajakan pertama yang ada, bebas mana saja, asal dari DB
-    let frasaAjakan = "Gas keun";
+    const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan) === "ajakan");
+    let frasaAjakan = "";
     if(frasaAjakanRows.length){
-      // Cari yang paling cocok: kalau user bilang 'yuk ngopi' -> 'Let's go', kalau 'yuk jalan' -> 'Gas keun'
-      if(q.includes("ngopi")) frasaAjakan = "Let's go";
-      else if(q.includes("nongkrong")) frasaAjakan = "Ok siap";
-      else if(q.includes("makan")) frasaAjakan = "Siapa takut";
-      else if(q.includes("main")) frasaAjakan = "Dicopy cuy";
-      else frasaAjakan = "Gas keun";
+      frasaAjakan = safeStr(frasaAjakanRows[Math.floor(Math.random() * frasaAjakanRows.length)].frasa);
+    }
+    if(!frasaAjakan){
+      await saveHistory(userText, FALLBACK, "ajakan");
+      return FALLBACK;
     }
     if(!kegiatanAjakan){
       let reply = frasaAjakan + ", mau ajak kemana ini tujuannya dan jam berapa enaknya berangkat?";
       await saveHistory(userText, reply, "ajakan");
       return reply;
     }
-    // Mapping tempat pasti: ngopi -> cafe, nongkrong -> cafe, makan -> warung. Jalan / main / ngemil -> ambigu.
-    const tempatPasti = { "ngopi": "cafe", "nongkrong": "cafe", "makan": "warung" };
-    const tempat = tempatPasti[kegiatanAjakan];
+    let tempat = "";
+    for(const k of kataRows){
+      const kataK = lower(k.kata);
+      const ketK = lower(k.keterangan) + " " + lower(k.kondisi) + " " + lower(k.fungsi) + " " + lower(k.tujuan || "");
+      if(kataK && lower(k.fungsi) === "tempat"){
+        if(ketK.includes(kegiatanAjakan)){
+          tempat = kataK; break;
+        }
+      }
+    }
+    if(!tempat){
+      for(const f of frasaRows){
+        const fr = lower(f.frasa);
+        if(fr && lower(f.tujuan).includes(kegiatanAjakan)){
+          if(fr.includes("cafe")){ tempat = "cafe"; break; }
+          if(fr.includes("warung")){ tempat = "warung"; break; }
+        }
+      }
+    }
     let reply = "";
     if(tempat){
       reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya?";
@@ -212,20 +223,15 @@ async function botReply(userText){
     return reply;
   }
 
-  // 4. KONDANGAN BARU: saran umum + umpan pilihan
-  // Lama (SALAH): 'Pakai dulu batik atau kemeja yang rapi, batik atau kemeja?'
-  // Baru (BENER): 'Pakai pakaian yang rapi agar terlihat sopan dan elegan, kamu mau pakai batik atau kemeja?'
-  // Saran = umum (pakaian rapi, sopan, elegan), Umpan = pilihan spesifik (batik atau kemeja)
+  // 4. KONDANGAN: saran umum + umpan pilihan, dari logika_kondisi
+  // Saran di DB: 'Pakai pakaian yang rapi agar terlihat sopan dan elegan'
+  // Umpan di DB: 'kamu mau pakai batik atau kemeja?'
   if(q.includes("kondangan")){
     const L = logikaMap["kondangan"];
     let reply = "";
     if(L && L.saran && L.umpan){
-      // Saran dan umpan dari logika_kondisi kondisi='kondangan', bukan hardcode di script
-      // Saran di DB harusnya: 'Pakai pakaian yang rapi agar terlihat sopan dan elegan'
-      // Umpan di DB harusnya: 'kamu mau pakai batik atau kemeja?'
       reply = safeStr(L.saran) + ", " + safeStr(L.umpan);
     } else {
-      // Fallback kalau logika kondangan belum masuk DB, jangan ngarang batik di saran
       reply = FALLBACK;
       await saveHistory(userText, reply, "kondangan");
       return reply;

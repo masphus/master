@@ -31,6 +31,32 @@ const HISTORY_KEY = "bot_history_200";
 function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 
+// === EMOJI - SIMPAN DI SCRIPT, BUKAN DI DB ===
+// Aturan: cuma buat yang sifat emosi aja, yang lain tanpa emoji.
+// Emoji ngikutin hasil / maksud, bukan masalahnya.
+// 1 emosi = 1 emoji, jangan numpuk.
+const EMOJI = {
+  "semangat": "💪",
+  "curiga": "🤨",
+  "stop": "🤚",
+  "senang": "😊",
+  "kaget": "😮",
+  "malu": "🙈",
+  "takut": "😨",
+  "marah": "😤",
+  "tenang": "😌",
+  "segar": "✨",
+  "bingung": "🤔",
+  "curhat": "💬",
+  // sedih / galau / lega -> saran TANPA emoji, umpan boleh 🤔
+  "sedih": "",
+  "galau": "",
+  "lega": ""
+};
+function emojiFor(kond){
+  return EMOJI[lower(kond)] || "";
+}
+
 async function getDB(table, q){
   try{ const res = await fetch(SUPABASE_URL + table + q, {headers}); const d = await res.json(); return Array.isArray(d) ? d : []; }
   catch(e){ return []; }
@@ -85,7 +111,6 @@ async function botReply(userText){
   const logikaMap = {};
   for(const l of logikaRows){ logikaMap[lower(l.kondisi)] = l; }
 
-  // Kegiatan bot dari DB, bukan default hardcode. Kalau DB kosong -> fallback, jangan ngarang.
   let kegiatanBot = "";
   for(const k of kataRows){
     if(lower(k.fungsi) === "aktivitas" && lower(k.kata)){
@@ -93,7 +118,179 @@ async function botReply(userText){
     }
   }
 
-  // 1. 'aku lagi [kondisi]' -> saran buat user, dari logika_kondisi
+  function saranDari(kond){
+    const L = logikaMap[kond];
+    if(!L) return "";
+    let parts = [];
+    if(L.saran) parts.push(safeStr(L.saran));
+    if(L.pengikut) parts.push(safeStr(L.pengikut));
+    return parts.join(" ").replace(/\s+/g," ").trim();
+  }
+
+  function cariJam(teks){
+    const qq = lower(teks);
+    for(const kata of ["jam", "pukul"]){
+      if(qq.includes(kata)){
+        const idx = qq.indexOf(kata);
+        const potong = qq.slice(idx, idx + 20).trim();
+        const parts = potong.split(/\s+/);
+        if(parts.length >= 2){
+          let jam = parts[0] + " " + parts[1];
+          if(parts.length >= 3 && ["pagi","siang","sore","malam","wib"].includes(parts[2])) jam += " " + parts[2];
+          return jam;
+        }
+      }
+    }
+    return "";
+  }
+
+  // === 0A. INGATIN - echo jam, umpan spesifik ===
+  const adaIngetin = q.includes("ingetin") || q.includes("ingatkan");
+  if(adaIngetin){
+    const jam = cariJam(q);
+    const adaKondanganIngetin = q.includes("kondangan");
+    let kegiatanIngetin = "";
+    for(const k of kataRows){
+      const kataK = lower(k.kata);
+      if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){
+        kegiatanIngetin = kataK; break;
+      }
+    }
+    let umpanSpesifik = "";
+    if(adaKondanganIngetin) umpanSpesifik = "undangan apa tuh?";
+    else if(kegiatanIngetin === "ngopi") umpanSpesifik = "ngopi di mana?";
+    else if(kegiatanIngetin === "jalan") umpanSpesifik = "jalan kemana?";
+    else if(kegiatanIngetin === "makan") umpanSpesifik = "makan di mana?";
+    else if(kegiatanIngetin === "nongkrong") umpanSpesifik = "nongkrong di mana?";
+    else if(kegiatanIngetin) umpanSpesifik = "buat " + kegiatanIngetin + " apa tuh?";
+    let reply = "";
+    // Ingetin itu permintaan, bukan emosi -> TANPA emoji
+    if(adaKondanganIngetin){
+      if(jam) reply = "Siap, aku ingetin " + jam + " buat kondangan, " + umpanSpesifik;
+      else reply = "Siap, aku ingetin buat kondangan, " + umpanSpesifik + " Oh iya, jam berapa diingetinnya?";
+      await saveHistory(userText, reply, "ingetin+kondangan");
+      return reply;
+    }
+    if(kegiatanIngetin){
+      if(jam) reply = "Siap, aku ingetin " + jam + " buat " + kegiatanIngetin + ", " + umpanSpesifik;
+      else reply = "Siap, aku ingetin buat " + kegiatanIngetin + ", " + umpanSpesifik + " Oh iya, jam berapa diingetinnya?";
+      await saveHistory(userText, reply, "ingetin+" + kegiatanIngetin);
+      return reply;
+    }
+    if(jam) reply = "Siap, aku ingetin " + jam + ", buat apa diingetinnya?";
+    else reply = "Siap, aku ingetin, kamu mau diingetin jam berapa dan buat apa?";
+    await saveHistory(userText, reply, "ingetin");
+    return reply;
+  }
+
+  // === 0B. BANGUNIN ===
+  if(q.includes("bangunin")){
+    const jam = cariJam(q);
+    let reply = "";
+    if(jam) reply = "Siap, aku bangunin " + jam + ".";
+    else reply = "Siap, aku bangunin, kamu mau dibangunin jam berapa?";
+    await saveHistory(userText, reply, "bangunin");
+    return reply;
+  }
+
+  // === 0C. EMOSI LANGSUNG: semangat, curiga, stop, dll ===
+  // Ini dibaca dari kata user, emoji dari EMOJI di script
+  if(q.includes("semangat")){ let r = "Semangat ya " + EMOJI["semangat"]; await saveHistory(userText, r, "semangat"); return r; }
+  if(q.includes("curiga")){ let r = "Hmm, curiga kenapa? " + EMOJI["curiga"]; await saveHistory(userText, r, "curiga"); return r; }
+  if(q.includes("jangan diteruskan") || q.includes("jangan dilanjut") || q.includes("stop dulu")){ let r = "Oke, gak diterusin " + EMOJI["stop"]; await saveHistory(userText, r, "stop"); return r; }
+
+  // === 0D. DUA NIAT DICEK DULU ===
+  // terus = urutan bebas. setelah itu = wajib beres dulu.
+  const WAJIB_BERES_DULU = ["capek", "ngantuk", "pusing", "mager", "sakit"];
+  const kondisiKetemu = [];
+  for(const kond in logikaMap){
+    if(kond && kond !== "panggilan" && kond !== "kondangan" && q.includes(kond)){
+      kondisiKetemu.push(kond);
+    }
+  }
+  const adaKondangan = q.includes("kondangan");
+  const adaAjakan = q.includes("yuk") || q.includes("ayo") || q.includes("gas") || q.includes("gaskeun") || q.includes("letsgo") || q.includes("let's go");
+  const adaCurhat = q.includes("curhat") || q.includes("cerita") || q.includes("ceritain");
+
+  if(kondisiKetemu.length >= 1 && adaKondangan && !adaAjakan && !adaCurhat){
+    const kond1 = kondisiKetemu[0];
+    const saran1 = saranDari(kond1);
+    const LKon = logikaMap["kondangan"];
+    const saranKon = LKon ? (safeStr(LKon.saran) + (LKon.pengikut ? " " + safeStr(LKon.pengikut) : "")) : "";
+    if(saran1 && saranKon){
+      let reply = saran1 + ", terus " + saranKon.charAt(0).toLowerCase() + saranKon.slice(1);
+      reply += ", kamu mau " + kond1 + " dulu atau langsung siap-siap kondangan?";
+      reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+      await saveHistory(userText, reply, kond1 + "+kondangan");
+      return reply;
+    }
+  }
+
+  if(kondisiKetemu.length >= 1 && adaCurhat){
+    const kond1 = kondisiKetemu[0];
+    const saran1 = saranDari(kond1);
+    let saranCurhat = "";
+    const LCurhat = logikaMap["curhat"];
+    if(LCurhat && LCurhat.saran) saranCurhat = safeStr(LCurhat.saran) + (LCurhat.pengikut ? " " + safeStr(LCurhat.pengikut) : "");
+    else saranCurhat = "ceritain aja apa yang bikin " + kond1;
+    if(saran1){
+      const pakaiSetelahItu = WAJIB_BERES_DULU.includes(kond1);
+      const penyambung = pakaiSetelahItu ? "setelah itu" : "terus";
+      // Emoji: capek -> segar ✨, bukan 😴. Sedih/galau -> saran tanpa emoji.
+      let emojiSaran = "";
+      if(kond1 === "capek") emojiSaran = " " + EMOJI["segar"];
+      else if(kond1 === "sedih") emojiSaran = "";
+      else if(kond1 === "galau") emojiSaran = "";
+      else if(kond1 === "ngantuk") emojiSaran = " " + EMOJI["segar"];
+      let reply = saran1 + emojiSaran + ", " + penyambung + " " + saranCurhat.charAt(0).toLowerCase() + saranCurhat.slice(1);
+      if(pakaiSetelahItu) reply += ", kamu mau cerita sekarang atau setelah istirahat? " + EMOJI["bingung"];
+      else reply += ", kamu mau cerita dulu atau langsung lanjut? " + EMOJI["bingung"];
+      reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+      await saveHistory(userText, reply, kond1 + "+curhat");
+      return reply;
+    }
+  }
+
+  if(kondisiKetemu.length >= 1 && adaAjakan){
+    const kond1 = kondisiKetemu[0];
+    const saran1 = saranDari(kond1);
+    let kegiatanAjakan = "";
+    for(const k of kataRows){
+      const kataK = lower(k.kata);
+      if(kataK && q.includes(kataK) && lower(k.fungsi) === "aktivitas"){
+        kegiatanAjakan = kataK; break;
+      }
+    }
+    const frasaAjakanRows = frasaRows.filter(f => lower(f.tujuan) === "ajakan");
+    let frasaAjakan = "";
+    if(frasaAjakanRows.length){
+      frasaAjakan = safeStr(frasaAjakanRows[Math.floor(Math.random() * frasaAjakanRows.length)].frasa);
+    }
+    if(saran1 && frasaAjakan && kegiatanAjakan){
+      const pakaiSetelahItu = WAJIB_BERES_DULU.includes(kond1);
+      const penyambung = pakaiSetelahItu ? "setelah itu" : "terus";
+      let tempat = "";
+      for(const k of kataRows){
+        const kataK = lower(k.kata);
+        const ketK = lower(k.keterangan) + " " + lower(k.kondisi) + " " + lower(k.fungsi) + " " + lower(k.tujuan || "");
+        if(kataK && lower(k.fungsi) === "tempat" && ketK.includes(kegiatanAjakan)){
+          tempat = kataK; break;
+        }
+      }
+      let ajakanPart = "";
+      if(tempat) ajakanPart = frasaAjakan + " kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya";
+      else ajakanPart = frasaAjakan + " kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat";
+      // Ajakan bukan emosi -> tanpa emoji di ajakannya, emoji cuma di saran emosi kalau ada
+      let emojiSaran = "";
+      if(kond1 === "capek") emojiSaran = " " + EMOJI["segar"];
+      let reply = saran1 + emojiSaran + ", " + penyambung + " " + ajakanPart.charAt(0).toLowerCase() + ajakanPart.slice(1) + ", kamu mau cerita dulu di rumah atau cerita sambil " + kegiatanAjakan + "? " + EMOJI["bingung"];
+      reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+      await saveHistory(userText, reply, kond1 + "+ajakan");
+      return reply;
+    }
+  }
+
+  // 1. 'aku lagi [kondisi]' 1 niat
   if(q.includes("aku lagi") || q.includes("aku lg")){
     for(const kond in logikaMap){
       if(kond && q.includes(kond) && kond !== "panggilan" && kond !== "kondangan"){
@@ -101,10 +298,30 @@ async function botReply(userText){
         let parts = [];
         if(L.saran) parts.push(safeStr(L.saran));
         if(L.pengikut) parts.push(safeStr(L.pengikut));
+        // Emoji cuma buat emosi, ngikutin hasil, bukan masalah
+        // capek -> segar ✨, sedih/galau -> tanpa emoji di saran
+        let emojiSaran = "";
+        if(kond === "capek") emojiSaran = " " + EMOJI["segar"];
+        else if(kond === "ngantuk") emojiSaran = " " + EMOJI["segar"];
+        else if(kond === "sedih") emojiSaran = "";
+        else if(kond === "galau") emojiSaran = "";
+        else if(kond === "senang") emojiSaran = " " + EMOJI["senang"];
+        else if(kond === "marah") emojiSaran = " " + EMOJI["marah"];
+        else if(kond === "takut") emojiSaran = " " + EMOJI["takut"];
+        else if(kond === "kaget") emojiSaran = " " + EMOJI["kaget"];
+        else if(kond === "malu") emojiSaran = " " + EMOJI["malu"];
         if(L.umpan) parts.push(safeStr(L.umpan));
         else if(L.echo_tanya) parts.push(safeStr(L.echo_tanya));
         let reply = parts.join(", ").replace(/\s+/g," ").trim();
-        if(reply && !/[.!?]$/.test(reply)) reply += ".";
+        // Tempel emoji di akhir saran (sebelum umpan) kalau ada, jangan di semua kalimat
+        if(emojiSaran && L.saran){
+          reply = reply.replace(safeStr(L.saran), safeStr(L.saran) + emojiSaran);
+        }
+        // Kalau umpan itu pilihan (ada "atau" / "?"), tambahin 🤔 di akhir kalau kondisinya galau/sedih/curhat
+        if((kond === "galau" || kond === "sedih") && reply.includes("?") && !reply.includes(EMOJI["bingung"])){
+          reply = reply.replace(/\?$/, " " + EMOJI["bingung"]);
+        }
+        if(reply && !/[.!?🤔]$/.test(reply)) reply += ".";
         if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
         await saveHistory(userText, reply, kond);
         return reply || FALLBACK;
@@ -116,19 +333,17 @@ async function botReply(userText){
     }
   }
 
-  // 2. PANGGILAN: bedain 'Mona' vs 'kamu', saran/pengikut dari logika_kondisi panggilan
+  // 2. PANGGILAN - tanpa emoji, bukan emosi
   const isMona = q.includes("mona");
   const isKamu = q.includes("kamu");
   const isTanyaAktivitas = q.includes("lagi ngapain") || q.includes("lagi apa") || q.includes("ngapain");
   const logikaPanggilan = logikaMap["panggilan"];
-  // Saran Hmm + pengikut ada apa ya dari DB, bukan hardcode kalau bisa
   let panggilanHmm = "Hmm";
   let panggilanPengikut = "ada apa ya";
   if(logikaPanggilan){
     if(logikaPanggilan.saran) panggilanHmm = safeStr(logikaPanggilan.saran);
     if(logikaPanggilan.pengikut) panggilanPengikut = safeStr(logikaPanggilan.pengikut);
   }
-
   if(isMona && !isTanyaAktivitas && !isKamu && (q.trim() === "mona" || q.trim() === "mona?" || q.includes("halo mona"))){
     let reply = panggilanHmm + ", " + panggilanPengikut + "?";
     await saveHistory(userText, reply, "panggilan");
@@ -168,11 +383,8 @@ async function botReply(userText){
     }
   }
 
-  // 3. AJAKAN: 100% DARI DB, TANPA TEMPLATE
-  // Frasa ajakan dari frasa_lexicon tujuan=ajakan (Gas keun, Let's go, dll udah ada di sana)
-  // Tempat dari kata_lexicon / frasa_lexicon (cafe, warung udah ada di DB)
-  const isAjakan = q.includes("yuk") || q.includes("ayo") || q.includes("gas") || q.includes("gaskeun") || q.includes("letsgo") || q.includes("let's go");
-  if(isAjakan){
+  // 3. AJAKAN 1 NIAT - tanpa emoji, bukan emosi
+  if(adaAjakan){
     let kegiatanAjakan = "";
     for(const k of kataRows){
       const kataK = lower(k.kata);
@@ -198,10 +410,8 @@ async function botReply(userText){
     for(const k of kataRows){
       const kataK = lower(k.kata);
       const ketK = lower(k.keterangan) + " " + lower(k.kondisi) + " " + lower(k.fungsi) + " " + lower(k.tujuan || "");
-      if(kataK && lower(k.fungsi) === "tempat"){
-        if(ketK.includes(kegiatanAjakan)){
-          tempat = kataK; break;
-        }
+      if(kataK && lower(k.fungsi) === "tempat" && ketK.includes(kegiatanAjakan)){
+        tempat = kataK; break;
       }
     }
     if(!tempat){
@@ -214,28 +424,18 @@ async function botReply(userText){
       }
     }
     let reply = "";
-    if(tempat){
-      reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya?";
-    } else {
-      reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat?";
-    }
+    if(tempat) reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " di " + tempat + " mana, jam berapa jadinya?";
+    else reply = frasaAjakan + ", kita mau " + kegiatanAjakan + " kemana ini tujuannya dan jam berapa enaknya berangkat?";
     await saveHistory(userText, reply, "ajakan");
     return reply;
   }
 
-  // 4. KONDANGAN: saran umum + umpan pilihan, dari logika_kondisi
-  // Saran di DB: 'Pakai pakaian yang rapi agar terlihat sopan dan elegan'
-  // Umpan di DB: 'kamu mau pakai batik atau kemeja?'
-  if(q.includes("kondangan")){
+  // 4. KONDANGAN 1 NIAT - tanpa emoji, bukan emosi
+  if(adaKondangan){
     const L = logikaMap["kondangan"];
     let reply = "";
-    if(L && L.saran && L.umpan){
-      reply = safeStr(L.saran) + ", " + safeStr(L.umpan);
-    } else {
-      reply = FALLBACK;
-      await saveHistory(userText, reply, "kondangan");
-      return reply;
-    }
+    if(L && L.saran && L.umpan) reply = safeStr(L.saran) + ", " + safeStr(L.umpan);
+    else { reply = FALLBACK; await saveHistory(userText, reply, "kondangan"); return reply; }
     reply = reply.replace(/\s+/g," ").trim();
     if(reply && !/[.!?]$/.test(reply)) reply += "?";
     if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
@@ -243,7 +443,18 @@ async function botReply(userText){
     return reply;
   }
 
-  // 5. Cari frasa (frasa doang, bukan kalimat) + logika kondisi lain
+  // 5. CURHAT 1 NIAT
+  if(adaCurhat){
+    const LCurhat = logikaMap["curhat"];
+    let reply = "";
+    if(LCurhat && LCurhat.saran) reply = safeStr(LCurhat.saran) + ", " + (LCurhat.umpan ? safeStr(LCurhat.umpan) : "kamu mau cerita apa?");
+    else if(kondisiKetemu.length >= 1) reply = "Ceritain aja apa yang bikin " + kondisiKetemu[0] + ", kamu mau cerita dari awal atau dari yang paling bikin kepikiran dulu? " + EMOJI["bingung"];
+    else reply = FALLBACK;
+    await saveHistory(userText, reply, "curhat");
+    return reply;
+  }
+
+  // 6. Frasa + logika lain
   let bestFrasa = null;
   let bestScore = -999;
   for(const f of frasaRows){

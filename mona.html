@@ -43,7 +43,7 @@
   #sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4);touch-action:manipulation}
   #sendBtn:active{transform:scale(.92)}
   #micInfo{text-align:center;color:#b8a86a;font-size:11px;padding:0 0 6px;background:#0a0a0a;max-width:520px;width:100%;margin:0 auto;display:none}
-  #debugLog{max-width:520px;width:100%;margin:0 auto;background:#0a0a0a;color:#b8a86a;font-size:11px;padding:6px 10px;max-height:90px;overflow-y:auto;border-top:1px solid rgba(212,175,55,.2);display:none;white-space:pre-wrap;word-break:break-word}
+  #debugLog{max-width:520px;width:100%;margin:0 auto;background:#1a1405;color:#f5e08a;font-size:11px;padding:8px 10px;max-height:120px;overflow-y:auto;border-top:2px solid #d4af37;display:block;white-space:pre-wrap;word-break:break-word}
   #chat::-webkit-scrollbar{width:5px}
   #chat::-webkit-scrollbar-thumb{background:#d4af37;border-radius:20px}
 </style>
@@ -55,7 +55,7 @@
   <div id="headDot"></div>
 </div>
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
-<div id="debugLog"></div>
+<div id="debugLog">DEBUG V18: SCRIPT BELUM JALAN - kalau tulisan ini gak berubah sama sekali, berarti yang kebuka masih file lama / cache GitHub, bukan V18 ini.</div>
 <div id="micInfo">🎤 Merekam VN... ngomong aja, pencet ⏹️ kalau udah</div>
 <div id="form">
   <button type="button" id="micBtn">🎤</button>
@@ -63,10 +63,7 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// ===== V17 - HAPUS exec_sql POST. CUMA GET, KAYAK TES 1 YANG 200 =====
-// Akar masalah V9-V16: cek pertama pake POST /rpc/exec_sql.
-// Dari GitHub Pages, POST itu gak pernah balik -> stuck 0/38 selamanya.
-// GET ke /rest/v1/{tabel} itu yang terbukti 200 di tes.html kamu (TES 1 & TES 3).
+// V18: debugLog MUNCUL DARI AWAL, bukan display:none kayak V17
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
@@ -89,7 +86,7 @@ let dbTotal = 38, dbOkCount = 0, dbGagalList = [], dbLog = [];
 function tulisLog(s){
   dbLog.push(s);
   const el = document.getElementById("debugLog");
-  if(el){ el.style.display="block"; el.textContent = dbLog.slice(-12).join("\n"); }
+  if(el){ el.textContent = dbLog.slice(-15).join("\n"); }
 }
 function updateStatusUI(){
   const dot = document.getElementById("headDot");
@@ -104,10 +101,9 @@ function updateStatusUI(){
   }
 }
 async function cekKoneksiDB_Background(){
-  // GAK ADA lagi exec_sql POST. Langsung GET 38 tabel, satu-satu, persis TES 1.
+  tulisLog("V18 SCRIPT JALAN ✅ - mulai cek GET 38 tabel, tanpa exec_sql POST...");
   dbTotal = SEMUA_TABEL_BENER.length; dbOkCount = 0; dbGagalList = [];
   updateStatusUI();
-  tulisLog("Mulai cek GET 38 tabel, tanpa exec_sql...");
   for(const t of SEMUA_TABEL_BENER){
     try{
       const r = await fetch(URL_DB + "/rest/v1/" + t + "?select=*&limit=1&offset=0", { headers: headerAktif() });
@@ -124,7 +120,6 @@ async function cekKoneksiDB_Background(){
   tulisLog("SELESAI: " + dbOkCount + "/" + dbTotal + " | gagal: " + (dbGagalList.join(", ") || "tidak ada"));
 }
 
-// ===== RAMALAN =====
 const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
 let ramalanState = null;
 let tungguTanggalLahir = false;

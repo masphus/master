@@ -1,42 +1,57 @@
 <!DOCTYPE html>
-<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>TES KONEKSI</title>
-<style>body{background:#000;color:#fff;font-family:sans-serif;padding:14px}pre{background:#111;padding:10px;border:1px solid #d4af37;border-radius:10px;white-space:pre-wrap;word-break:break-word;font-size:12px}button{padding:12px 18px;background:#d4af37;border:0;border-radius:10px;font-weight:800}</style>
-</head><body>
-<h3>TES KONEKSI MONA</h3>
-<button onclick="tes()">▶ JALANKAN TES</button>
-<pre id="out">Belum dites. Pencet tombol di atas.</pre>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TES V20 - CEK DOANG</title>
+<style>
+body{background:#000;color:#fff;font-family:sans-serif;padding:14px}
+#status{font-size:16px;color:#f87171}
+#status.ok{color:#4ade80}
+#log{background:#1a1405;color:#f5e08a;font-size:12px;padding:10px;border:1px solid #d4af37;border-radius:10px;white-space:pre-wrap;word-break:break-word;max-height:70vh;overflow:auto}
+</style>
+</head>
+<body>
+<h3>TES V20 - CUMA CEK 38 TABEL</h3>
+<div id="status">menyambungkan... 0/38</div>
+<pre id="log">SCRIPT BELUM JALAN - kalau tulisan ini gak berubah, berarti script error / file lama.</pre>
 <script>
-const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
-const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
-const log=(s)=>{ document.getElementById('out').textContent += '\n' + s; };
-async function tes(){
-  document.getElementById('out').textContent='Mulai tes...';
-  // TES 1: fetch 1 tabel langsung, cara file lama kamu yang nyambung
-  try{
-    log('\n--- TES 1: kata_lexicon langsung ---');
-    const r1 = await fetch(URL_DB+'/rest/v1/kata_lexicon?select=*&limit=1',{headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'}});
-    log('Status HTTP: '+r1.status);
-    const d1 = await r1.json();
-    log('Balikan array? '+(Array.isArray(d1)?'YA':'BUKAN - '+JSON.stringify(d1).slice(0,300)));
-    if(Array.isArray(d1)) log('Jumlah sample: '+d1.length);
-  }catch(e){ log('TES 1 ERROR: '+e.message); }
-  // TES 2: exec_sql kayak file audit
-  try{
-    log('\n--- TES 2: exec_sql (cara audit) ---');
-    const q="SELECT table_name FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE' ORDER BY table_name";
-    const r2 = await fetch(URL_DB+'/rest/v1/rpc/exec_sql',{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify({q})});
-    log('Status HTTP: '+r2.status);
-    const d2 = await r2.json();
-    log('Balikan: '+JSON.stringify(d2).slice(0,500));
-  }catch(e){ log('TES 2 ERROR: '+e.message); }
-  // TES 3: history pake filter user_id
-  try{
-    log('\n--- TES 3: history + filter user_id ---');
-    const r3 = await fetch(URL_DB+'/rest/v1/history?user_id=eq.user_p6rigssh&select=id&limit=1',{headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'}});
-    log('Status HTTP: '+r3.status);
-    const d3 = await r3.json();
-    log('Balikan: '+JSON.stringify(d3).slice(0,300));
-  }catch(e){ log('TES 3 ERROR: '+e.message); }
-  log('\n--- SELESAI ---');
+// V20 - PALING KECIL, GAK ADA BOT, GAK ADA VN, GAK ADA RAMALAM
+// Kalau yang ini aja gak jalan, berarti file di GitHub-nya yang gak ke-upload.
+document.getElementById("log").textContent = "V20 SCRIPT JALAN ✅ - mulai cek GET...";
+const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
+const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+function headerAktif(){
+  let h = { "Content-Type":"application/json" };
+  h['apikey'] = KEY;
+  h['Authorization'] = 'Bearer '+KEY;
+  return h;
 }
-</script></body></html>
+const DAFTAR = ["alergi","aturan_kontrol","aturan_sifat","frasa_lexicon","gaya_mona","gejala","history","jadwal_reminder","kamus_medis","kamus_ramalam","kandungan_pantangan","kata_lexicon","kode_langkah","langkah","lexicon_butuh","lexicon_darurat","lexicon_serius","logika_kondisi","modifiers","nomor_darurat","obat","obat_alias","obat_gejala","obat_interaksi","obat_kandungan","obat_pantangan","obat_pantangan_kode","opsi_lexicon","pantangan_kode","pengguna_pantangan","pola_lexicon","pola_rakit","racun","racun_alias","rangkaian_rakit","rekomendasi","typo_lexicon","umpan_ajakan"];
+let ok = 0, gagal = [];
+function tulis(s){
+  const el = document.getElementById("log");
+  el.textContent += "\n" + s;
+}
+async function cek(){
+  for(const t of DAFTAR){
+    try{
+      const r = await fetch(URL_DB + "/rest/v1/" + t + "?select=*&limit=1&offset=0", { headers: headerAktif() });
+      if(!r.ok) throw new Error("HTTP " + r.status);
+      const d = await r.json();
+      if(Array.isArray(d)){ ok++; tulis(t + ": " + r.status + " ✅"); }
+      else { gagal.push(t); tulis(t + ": bukan array ❌"); }
+    }catch(e){ gagal.push(t); tulis(t + ": " + e.message + " ❌"); }
+    document.getElementById("status").textContent = "menyambungkan... " + ok + "/" + DAFTAR.length + (gagal.length ? " (" + gagal.slice(0,2).join(",") + " gagal)" : "");
+  }
+  if(gagal.length===0 && ok===DAFTAR.length){
+    const st = document.getElementById("status");
+    st.className = "ok";
+    st.textContent = "online • " + ok + "/" + DAFTAR.length + " tabel";
+  }
+  tulis("SELESAI: " + ok + "/" + DAFTAR.length + " | gagal: " + (gagal.join(", ") || "tidak ada"));
+}
+cek();
+</script>
+</body>
+</html>

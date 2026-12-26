@@ -71,96 +71,55 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// ===== STATUS KONEKSI 39 TABEL - V10 FIX 0/39 =====
-// Penyebab 0/39 di V9: Promise.all 39 sekaligus, 1 fetch nyangkut -> semua stuck.
-// Fix V10: cek SATU-SATU + timeout 4 detik per tabel + update live per tabel.
-let dbReady = false;
-let dbCoreReady = false;
-let dbTotal = 39;
+// ===== STATUS 39 TABEL - V11 NON-BLOCKING =====
+// Belajar dari V9/V10: JANGAN block chat. Status cuma indikator background.
+// File lama kamu langsung nyambung karena fetch baru jalan pas kirim chat. V11 balik ke cara itu.
 let dbOkCount = 0;
 let dbGagalList = [];
-let dbTerakhirDicek = "";
-const SEMUA_TABEL = [
-  "activities","agenda_terjadwal","app_memory","aroma_terapi","aroma_terapi_user",
-  "bot_jawaban","cara_berhenti","chat_history","chat_log","dialog_perilaku",
-  "foto_profil","frasa_lexicon","habit_tracker","history","jadwal_user",
-  "kamus_ramalam","kata_lexicon","kode_darurat","koleksi_kata","logika_kondisi",
-  "makanan_favorit","medis_darurat","miskonsepsi","modifiers","obat_minum",
-  "obat_sakit","pesan_santai","pola_perilaku","profil","profil_user",
-  "riwayat_perilaku","rutinitas","suara_profil","system_prompts","tabel_baru",
-  "tes","user_profiles","user_settings","pengingat"
-];
-const TABEL_INTI = ["kamus_ramalam","frasa_lexicon","kata_lexicon","logika_kondisi","modifiers","history"];
+const DB_TOTAL = 39;
+const SEMUA_TABEL = ["activities","agenda_terjadwal","app_memory","aroma_terapi","aroma_terapi_user","bot_jawaban","cara_berhenti","chat_history","chat_log","dialog_perilaku","foto_profil","frasa_lexicon","habit_tracker","history","jadwal_user","kamus_ramalam","kata_lexicon","kode_darurat","koleksi_kata","logika_kondisi","makanan_favorit","medis_darurat","miskonsepsi","modifiers","obat_minum","obat_sakit","pesan_santai","pola_perilaku","profil","profil_user","riwayat_perilaku","rutinitas","suara_profil","system_prompts","tabel_baru","tes","user_profiles","user_settings","pengingat"];
 const TABEL_PAKE_USER_ID = ["history","chat_history","chat_log","jadwal_user","agenda_terjadwal","habit_tracker","obat_minum","profil_user","user_profiles","user_settings","pengingat","aroma_terapi_user","foto_profil","suara_profil"];
-function setStatusMenyambungkan(pesan){
+function updateStatusUI(){
   const dot = document.getElementById("headDot");
   const st = document.getElementById("headStatus");
-  if(dot) dot.classList.remove("ready");
-  if(st){ st.classList.remove("ready"); st.textContent = pesan; }
+  if(!dot || !st) return;
+  if(dbGagalList.length===0 && dbOkCount===DB_TOTAL){
+    dot.classList.add("ready"); st.classList.add("ready");
+    st.textContent = "online • Black & Gold Edition • " + DB_TOTAL + "/" + DB_TOTAL + " tabel";
+  } else {
+    dot.classList.remove("ready"); st.classList.remove("ready");
+    st.textContent = "menyambungkan... " + dbOkCount + "/" + DB_TOTAL + (dbGagalList.length ? " (" + dbGagalList.slice(0,2).join(", ") + " gagal)" : "");
+  }
 }
-function setStatusReady(){
-  dbReady = true;
-  const dot = document.getElementById("headDot");
-  const st = document.getElementById("headStatus");
-  if(dot) dot.classList.add("ready");
-  if(st){ st.classList.add("ready"); st.textContent = "online • Black & Gold Edition • " + dbTotal + "/" + dbTotal + " tabel"; }
-}
-// Fetch dengan timeout, biar 1 tabel yang nyangkut gak bikin 39-nya stuck
 async function fetchTimeout(url, ms){
   const ctrl = new AbortController();
-  const timer = setTimeout(()=>ctrl.abort(), ms);
-  try{
-    const res = await fetch(url, {headers, signal: ctrl.signal});
-    clearTimeout(timer);
-    return res;
-  }catch(e){ clearTimeout(timer); throw e; }
+  const t = setTimeout(()=>ctrl.abort(), ms);
+  try{ const r = await fetch(url, {headers, signal: ctrl.signal}); clearTimeout(t); return r; }
+  catch(e){ clearTimeout(t); throw e; }
 }
 async function cekSatuTabel(nama){
   try{
     let q = "?select=*&limit=1";
     if(TABEL_PAKE_USER_ID.includes(nama)) q = "?user_id=eq." + USER_ID + "&select=id&limit=1";
-    if(nama==="profil" || nama==="system_prompts" || nama==="tabel_baru" || nama==="tes") q = "?select=*&limit=1";
     const res = await fetchTimeout(SUPABASE_URL + nama + q, 4000);
     if(!res.ok) return false;
     const d = await res.json();
     return Array.isArray(d);
   }catch(e){ return false; }
 }
-async function cekKoneksiDB(){
-  dbReady = false; dbCoreReady = false; dbOkCount = 0; dbGagalList = [];
-  // Cek satu-satu, update live tiap tabel selesai
-  for(let i=0;i<SEMUA_TABEL.length;i++){
-    const nama = SEMUA_TABEL[i];
-    dbTerakhirDicek = nama;
-    setStatusMenyambungkan("menyambungkan... " + dbOkCount + "/" + dbTotal + " • cek " + nama);
+async function cekKoneksiDB_Background(){
+  // Jalan di belakang, SATU-SATU, gak pernah block kirim()
+  dbOkCount = 0; dbGagalList = [];
+  updateStatusUI();
+  for(const nama of SEMUA_TABEL){
     const ok = await cekSatuTabel(nama);
-    if(ok) dbOkCount++; else dbGagalList.push(nama);
-    // Kalau 6 tabel inti udah ok, chat boleh jalan walau tabel lain masih dicek
-    const intiOk = TABEL_INTI.every(t=> !dbGagalList.includes(t) && SEMUA_TABEL.indexOf(t) <= i);
-    if(intiOk) dbCoreReady = true;
+    if(ok) dbOkCount++; else if(!dbGagalList.includes(nama)) dbGagalList.push(nama);
+    updateStatusUI();
   }
-  if(dbGagalList.length===0){
-    setStatusReady();
-    return true;
-  }
-  // Kalau inti ok tapi ada tabel lain gagal, tetep kasih tau tapi jangan kunci chat
-  if(dbCoreReady){
-    // Coba lagi cuma yang gagal, 1x lagi, biar gak loop terus
-    const gagalLama = [...dbGagalList];
-    dbGagalList = [];
-    for(const nama of gagalLama){
-      setStatusMenyambungkan("menyambungkan ulang... " + dbOkCount + "/" + dbTotal + " • cek ulang " + nama);
-      const ok = await cekSatuTabel(nama);
-      if(ok) dbOkCount++; else dbGagalList.push(nama);
-    }
-    if(dbGagalList.length===0){ setStatusReady(); return true; }
-  }
-  setStatusMenyambungkan("menyambungkan... " + dbOkCount + "/" + dbTotal + " (" + dbGagalList.slice(0,3).join(", ") + (dbGagalList.length>3 ? " +"+(dbGagalList.length-3)+" lagi" : "") + " gagal)");
-  setTimeout(cekKoneksiDB, 5000);
-  return false;
+  // Selesai 1 putaran, diam. Gak loop terus-terusan kayak V9/V10.
 }
 
-// ===== PATCH V5 FINAL - RAMALAN =====
+// ===== RAMALAN - feeling + firasat, perasaan TIDAK disentuh =====
 const TAWAR_RAMAL = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
 let ramalanState = null;
 let tungguTanggalLahir = false;
@@ -216,7 +175,6 @@ function parseTanggalLahir(qRaw){
   }
   return null;
 }
-function isTanggalLahir(qRaw){ return parseTanggalLahir(qRaw) !== null; }
 function getRamalanDari(rows, bagian, kunci){
   if(!rows || !kunci) return "";
   let r = rows.find(x=> lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci)));
@@ -261,6 +219,7 @@ async function bacaSemuaSekaligus(tgl, bln, thn, gender){
   return out;
 }
 
+// === SUARA MONA - TTS BAWAN BROWSER, RINGAN ===
 let monaVoice = null;
 function cariSuaraMona(){
   const vs = speechSynthesis.getVoices();
@@ -280,6 +239,7 @@ function ngomongMona(teks){
 }
 function stopNgomong(){ try{ speechSynthesis.cancel(); }catch(e){} }
 
+// === VN USER + BALASAN MONA NGIKUTIN MODE ===
 let mediaRecorder = null, audioChunks = [], audioStream = null, recognition = null, vnOn = false, vnStart = 0, vnTeks = "";
 async function toggleVN(){
   if(vnOn){ stopVN(); return; }
@@ -374,9 +334,7 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
-  if(!dbReady && !dbCoreReady){
-    return "Tunggu bentar ya, aku masih menyambungkan ke Database... 🔴 " + dbOkCount + "/" + dbTotal + " tabel, terakhir cek: " + dbTerakhirDicek + ", gagal: " + dbGagalList.slice(0,3).join(", ");
-  }
+  // V11: GAK ADA lagi cek dbReady yang nge-block. Sama kayak file lama kamu, langsung fetch pas chat.
   if(tungguGender && tanggalSimpan){
     const g = q.includes("cewek") || q.includes("wanita") || q.includes("perempuan") ? "cewek" : q.includes("cowok") || q.includes("pria") || q.includes("laki") ? "cowok" : "";
     if(g){
@@ -385,9 +343,7 @@ async function botReply(userText){
       tanggalSimpan = null; ramalanState = null;
       await saveHistory(userText, out, "ramalan_all");
       return out;
-    } else {
-      return "Kamu cewek atau cowok?";
-    }
+    } else { return "Kamu cewek atau cowok?"; }
   }
   if(tungguTanggalLahir){
     const parsed = parseTanggalLahir(userText);
@@ -395,8 +351,7 @@ async function botReply(userText){
       tungguTanggalLahir = false;
       const kuaMentah = hitungKuaMentah(parsed.thn);
       if(kuaMentah === 5){
-        tanggalSimpan = parsed;
-        tungguGender = true;
+        tanggalSimpan = parsed; tungguGender = true;
         const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
         await saveHistory(userText, r, "ramalan_tanya_gender");
         return r;
@@ -405,9 +360,7 @@ async function botReply(userText){
       ramalanState = null;
       await saveHistory(userText, out, "ramalan_all");
       return out;
-    } else {
-      return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
-    }
+    } else { return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya."; }
   }
   if(ramalanState && isSetujuRamalan(userText)){
     tungguTanggalLahir = true;
@@ -468,20 +421,18 @@ async function kirim(){
   lagiKirim = true;
   try{ stopNgomong(); }catch(e){}
   addMsg(text, "user"); inp.value = ""; inp.focus();
-  try{
-    const reply = await botReply(text);
-    addMsg(reply, "bot");
-  }catch(e){
-    addMsg("Hmm, yang itu belum ada di dataku.", "bot");
-  }
+  try{ const reply = await botReply(text); addMsg(reply, "bot"); }
+  catch(e){ addMsg("Hmm, yang itu belum ada di dataku.", "bot"); }
   lagiKirim = false;
 }
 window.kirim = kirim;
+window.toggleVN = toggleVN;
 document.getElementById("sendBtn").addEventListener("click", kirim);
 document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
 document.getElementById("micBtn").addEventListener("click", toggleVN);
 document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
-cekKoneksiDB();
+// Status jalan di background, gak block chat - kayak file lama kamu
+cekKoneksiDB_Background();
 </script>
 </body>
 </html>

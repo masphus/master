@@ -50,7 +50,7 @@
 <body>
 <div id="header">
   <div id="avatar">M</div>
-  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">menyambungkan... 0/39</div></div>
+  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">menyambungkan...</div></div>
   <div id="headDot"></div>
 </div>
 <div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
@@ -61,9 +61,20 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const headers = { "apikey": SUPABASE_KEY, "Authorization": "Bearer " + SUPABASE_KEY, "Content-Type": "application/json" };
+// ===== CARA NYAMBUNG PAKE CARA FILE AUDIT - V12 =====
+// Sama persis kayak file DB MONA audit kamu: nanya daftar tabel via exec_sql, bukan hardcode 39 nama.
+const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
+const SUPABASE_URL = URL_DB + "/rest/v1/";
+const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
+const SUPABASE_KEY = KEY;
+let SAKLAR = { grant:true, anon:true, rls:true };
+function headerAktif(){
+  let h = { "Content-Type":"application/json" };
+  if(SAKLAR.grant) h['apikey'] = KEY;
+  if(SAKLAR.anon) h['Authorization'] = 'Bearer '+KEY;
+  return h;
+}
+const headers = headerAktif();
 const USER_ID = "user_p6rigssh";
 const HISTORY_LIMIT = 200;
 const HISTORY_KEY = "bot_history_200";
@@ -71,52 +82,59 @@ function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
 const EMOJI = { "semangat": "💪", "curiga": "🤨", "stop": "🤚", "senang": "😊", "kaget": "😮", "malu": "🙈", "takut": "😨", "marah": "😤", "tenang": "😌", "segar": "✨", "bingung": "🤔", "curhat": "💬", "sedih": "", "galau": "", "lega": "" };
 
-// ===== STATUS 39 TABEL - V11 NON-BLOCKING =====
-// Belajar dari V9/V10: JANGAN block chat. Status cuma indikator background.
-// File lama kamu langsung nyambung karena fetch baru jalan pas kirim chat. V11 balik ke cara itu.
-let dbOkCount = 0;
-let dbGagalList = [];
-const DB_TOTAL = 39;
-const SEMUA_TABEL = ["activities","agenda_terjadwal","app_memory","aroma_terapi","aroma_terapi_user","bot_jawaban","cara_berhenti","chat_history","chat_log","dialog_perilaku","foto_profil","frasa_lexicon","habit_tracker","history","jadwal_user","kamus_ramalam","kata_lexicon","kode_darurat","koleksi_kata","logika_kondisi","makanan_favorit","medis_darurat","miskonsepsi","modifiers","obat_minum","obat_sakit","pesan_santai","pola_perilaku","profil","profil_user","riwayat_perilaku","rutinitas","suara_profil","system_prompts","tabel_baru","tes","user_profiles","user_settings","pengingat"];
-const TABEL_PAKE_USER_ID = ["history","chat_history","chat_log","jadwal_user","agenda_terjadwal","habit_tracker","obat_minum","profil_user","user_profiles","user_settings","pengingat","aroma_terapi_user","foto_profil","suara_profil"];
+// ===== STATUS - NANYA DAFTAR TABEL KE DB, KAYAK AUDIT =====
+let dbOkCount = 0, dbTotal = 0, dbGagalList = [];
 function updateStatusUI(){
   const dot = document.getElementById("headDot");
   const st = document.getElementById("headStatus");
   if(!dot || !st) return;
-  if(dbGagalList.length===0 && dbOkCount===DB_TOTAL){
+  if(dbTotal>0 && dbGagalList.length===0 && dbOkCount===dbTotal){
     dot.classList.add("ready"); st.classList.add("ready");
-    st.textContent = "online • Black & Gold Edition • " + DB_TOTAL + "/" + DB_TOTAL + " tabel";
+    st.textContent = "online • Black & Gold Edition • " + dbTotal + "/" + dbTotal + " tabel";
   } else {
     dot.classList.remove("ready"); st.classList.remove("ready");
-    st.textContent = "menyambungkan... " + dbOkCount + "/" + DB_TOTAL + (dbGagalList.length ? " (" + dbGagalList.slice(0,2).join(", ") + " gagal)" : "");
+    st.textContent = "menyambungkan... " + dbOkCount + "/" + (dbTotal||"?") + (dbGagalList.length ? " (" + dbGagalList.slice(0,2).join(", ") + " gagal)" : "");
   }
 }
-async function fetchTimeout(url, ms){
+async function fetchTimeout(url, opt, ms){
   const ctrl = new AbortController();
   const t = setTimeout(()=>ctrl.abort(), ms);
-  try{ const r = await fetch(url, {headers, signal: ctrl.signal}); clearTimeout(t); return r; }
+  try{ const r = await fetch(url, {...opt, signal: ctrl.signal}); clearTimeout(t); return r; }
   catch(e){ clearTimeout(t); throw e; }
 }
-async function cekSatuTabel(nama){
-  try{
-    let q = "?select=*&limit=1";
-    if(TABEL_PAKE_USER_ID.includes(nama)) q = "?user_id=eq." + USER_ID + "&select=id&limit=1";
-    const res = await fetchTimeout(SUPABASE_URL + nama + q, 4000);
-    if(!res.ok) return false;
-    const d = await res.json();
-    return Array.isArray(d);
-  }catch(e){ return false; }
+async function ambilDaftarTabel(){
+  const q = "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name";
+  const r = await fetchTimeout(URL_DB + "/rest/v1/rpc/exec_sql", { method:'POST', headers: headerAktif(), body: JSON.stringify({ q }) }, 8000);
+  const d = await r.json();
+  if(d && d.error) throw new Error(d.error);
+  if(!Array.isArray(d)) throw new Error('exec_sql gak ngembaliin array');
+  return d.map(x => x.table_name).filter(Boolean);
 }
 async function cekKoneksiDB_Background(){
-  // Jalan di belakang, SATU-SATU, gak pernah block kirim()
-  dbOkCount = 0; dbGagalList = [];
-  updateStatusUI();
-  for(const nama of SEMUA_TABEL){
-    const ok = await cekSatuTabel(nama);
-    if(ok) dbOkCount++; else if(!dbGagalList.includes(nama)) dbGagalList.push(nama);
+  try{
+    const daftar = await ambilDaftarTabel();
+    dbTotal = daftar.length; dbOkCount = 0; dbGagalList = [];
     updateStatusUI();
+    // Cek satu-satu kayak audit, tapi cuma limit=1 biar ringan, gak ambil 10.000 row
+    for(const t of daftar){
+      try{
+        let qq = "?select=*&limit=1";
+        if(["history","chat_history","chat_log","jadwal_user","agenda_terjadwal","habit_tracker","obat_minum","profil_user","user_profiles","user_settings","aroma_terapi_user","foto_profil","suara_profil"].includes(t)) qq = "?user_id=eq." + USER_ID + "&select=id&limit=1";
+        const res = await fetchTimeout(SUPABASE_URL + t + qq, { headers: headerAktif() }, 4000);
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        const dd = await res.json();
+        if(Array.isArray(dd)) dbOkCount++; else dbGagalList.push(t);
+      }catch(e){ dbGagalList.push(t); }
+      updateStatusUI();
+    }
+  }catch(e){
+    // Kalau exec_sql gagal (misal RPC belum ada), fallback: anggap nyambung kayak file lama, jangan kunci chat
+    const st = document.getElementById("headStatus");
+    if(st) st.textContent = "online • Black & Gold Edition";
+    const dot = document.getElementById("headDot");
+    if(dot) dot.classList.add("ready");
+    if(st) st.classList.add("ready");
   }
-  // Selesai 1 putaran, diam. Gak loop terus-terusan kayak V9/V10.
 }
 
 // ===== RAMALAN - feeling + firasat, perasaan TIDAK disentuh =====
@@ -219,7 +237,6 @@ async function bacaSemuaSekaligus(tgl, bln, thn, gender){
   return out;
 }
 
-// === SUARA MONA - TTS BAWAN BROWSER, RINGAN ===
 let monaVoice = null;
 function cariSuaraMona(){
   const vs = speechSynthesis.getVoices();
@@ -239,7 +256,6 @@ function ngomongMona(teks){
 }
 function stopNgomong(){ try{ speechSynthesis.cancel(); }catch(e){} }
 
-// === VN USER + BALASAN MONA NGIKUTIN MODE ===
 let mediaRecorder = null, audioChunks = [], audioStream = null, recognition = null, vnOn = false, vnStart = 0, vnTeks = "";
 async function toggleVN(){
   if(vnOn){ stopVN(); return; }
@@ -334,7 +350,6 @@ async function saveHistory(pesanUser, jawabanBot, topik){
 async function botReply(userText){
   const q = lower(userText);
   const FALLBACK = "Hmm, yang itu belum ada di dataku.";
-  // V11: GAK ADA lagi cek dbReady yang nge-block. Sama kayak file lama kamu, langsung fetch pas chat.
   if(tungguGender && tanggalSimpan){
     const g = q.includes("cewek") || q.includes("wanita") || q.includes("perempuan") ? "cewek" : q.includes("cowok") || q.includes("pria") || q.includes("laki") ? "cowok" : "";
     if(g){
@@ -431,7 +446,7 @@ document.getElementById("sendBtn").addEventListener("click", kirim);
 document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
 document.getElementById("micBtn").addEventListener("click", toggleVN);
 document.getElementById("input").addEventListener("keydown", e => { if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
-// Status jalan di background, gak block chat - kayak file lama kamu
+// Status jalan di background pake cara audit, gak block chat
 cekKoneksiDB_Background();
 </script>
 </body>

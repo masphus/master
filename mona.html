@@ -61,68 +61,49 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// V31 - FRASA ITU SATU KESATUAN, GAK BOLEH DIPECAH.
-// SALAH V30: "selamat pagi" dipecah jadi "selamat"=sapaan + "pagi"=waktu. SALAH.
-// BENER: "selamat pagi" = 1 frasa utuh, maknanya sapaan pagi. "tentu saja" = 1 frasa utuh, maknanya kepastian. "sama aku" = 1 frasa utuh, maknanya personal.
-// Cara: urutin frasa dari yang paling panjang dulu, cek utuh pake includes(frasa), kalau ketemu, ambil maknanya, JANGAN dipecah lagi. Terus gabungin makna frasa-frasa itu + topik terakhir history -> cari logika_kondisi.
-// Kalimat tampil cuma dari saran/pengikut/umpan/echo_tanya. Kode internal TIDAK PERNAH ditampilin.
-// Lampu: merah = belum nyambung, ijo = ready. Cek 38 dihapus. Template cuma 1 disclaimer. History mentok 200.
+// V34 - LOGIKA RAKIT: frasa utuh dulu, jangan dipotong jadi kata.
+// Bahan semua dari frasa_lexicon + kata_lexicon. Script cuma perintah merakit.
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const TABEL_RAMALAM = "kamus_ramalam";
-function headerAktif(){
-  let h = { "Content-Type":"application/json" };
-  h['apikey'] = KEY;
-  h['Authorization'] = 'Bearer '+KEY;
-  return h;
-}
+function headerAktif(){ let h={"Content-Type":"application/json"}; h['apikey']=KEY; h['Authorization']='Bearer '+KEY; return h; }
 const USER_ID = "user_p6rigssh";
 const HISTORY_LIMIT = 200;
 const HISTORY_KEY = "bot_history_200";
 const PROFIL_KEY = "mona_profil_ramalam";
 function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
 function lower(s){ return safeStr(s).toLowerCase(); }
+function kapital(s){ s=safeStr(s).trim(); return s ? s.charAt(0).toUpperCase()+s.slice(1) : ""; }
+function sapaWaktu(){
+  const j = new Date().getHours();
+  if(j >= 18 || j < 4) return "malam";
+  if(j < 11) return "pagi";
+  if(j < 15) return "siang";
+  return "sore";
+}
 const TAWAR_RAMALAM = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
 function setLampuReady(isReady){
-  const dot = document.getElementById("headDot");
-  const st = document.getElementById("headStatus");
-  if(!dot || !st) return;
-  if(isReady){ dot.classList.add("ready"); st.classList.add("ready"); st.textContent = "online • Black & Gold Edition"; }
-  else { dot.classList.remove("ready"); st.classList.remove("ready"); st.textContent = "menyambungkan..."; }
+  const dot=document.getElementById("headDot"), st=document.getElementById("headStatus");
+  if(!dot||!st) return;
+  if(isReady){ dot.classList.add("ready"); st.classList.add("ready"); st.textContent="online • Black & Gold Edition"; }
+  else{ dot.classList.remove("ready"); st.classList.remove("ready"); st.textContent="menyambungkan..."; }
 }
-let profilUser = null;
-let historyCache = [];
-let historySudahDimuat = false;
-function loadProfilLocal(){
-  try{
-    const p = JSON.parse(localStorage.getItem(PROFIL_KEY) || "null");
-    if(p && p.tgl && p.bln && p.thn && p.gender) return p;
-    return null;
-  }catch(e){ return null; }
-}
-function saveProfil(p){
-  profilUser = p;
-  try{ localStorage.setItem(PROFIL_KEY, JSON.stringify(p)); }catch(e){}
-}
+let profilUser=null, historyCache=[], historySudahDimuat=false;
+function loadProfilLocal(){ try{ const p=JSON.parse(localStorage.getItem(PROFIL_KEY)||"null"); if(p&&p.tgl&&p.bln&&p.thn&&p.gender) return p; return null; }catch(e){ return null; } }
+function saveProfil(p){ profilUser=p; try{ localStorage.setItem(PROFIL_KEY,JSON.stringify(p)); }catch(e){} }
 function profilDariHistory(rows){
-  if(!rows || rows.length === 0) return null;
-  for(let i = rows.length - 1; i >= 0; i--){
-    const row = rows[i];
-    const topik = lower(row.topik);
-    const jawab = safeStr(row.jawaban_bot);
-    if(topik.includes("ramalam_all")){
-      const m = jawab.match(/lahir\s+(\d{1,2})\s+(\d{1,2})\s+(\d{4})/);
+  if(!rows||rows.length===0) return null;
+  for(let i=rows.length-1;i>=0;i--){
+    if(lower(rows[i].topik).includes("ramalam_all")){
+      const m=safeStr(rows[i].jawaban_bot).match(/lahir\s+(\d{1,2})\s+(\d{1,2})\s+(\d{4})/);
       if(m){
-        const tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
-        let gender = "";
-        for(let j = i - 1; j >= 0 && j >= i - 5; j--){
-          const pesan = lower(rows[j].pesan_user);
-          if(pesan.includes("cewek") || pesan.includes("wanita") || pesan.includes("perempuan")){ gender = "cewek"; break; }
-          if(pesan.includes("cowok") || pesan.includes("pria") || pesan.includes("laki")){ gender = "cowok"; break; }
-        }
-        if(!gender) gender = "cewek";
-        return hitungProfilDari(tgl, bln, thn, gender);
+        let gender="";
+        for(let j=i-1;j>=0&&j>=i-5;j--){ const pesan=lower(rows[j].pesan_user);
+          if(pesan.includes("cewek")||pesan.includes("wanita")||pesan.includes("perempuan")){gender="cewek";break;}
+          if(pesan.includes("cowok")||pesan.includes("pria")||pesan.includes("laki")){gender="cowok";break;} }
+        if(!gender) gender="cewek";
+        return hitungProfilDari(parseInt(m[1]),parseInt(m[2]),parseInt(m[3]),gender);
       }
     }
   }
@@ -130,500 +111,440 @@ function profilDariHistory(rows){
 }
 async function muatHistoryDanProfil(){
   setLampuReady(false);
-  const pLocal = loadProfilLocal();
-  if(pLocal) profilUser = pLocal;
+  const pLocal=loadProfilLocal(); if(pLocal) profilUser=pLocal;
   try{
-    const rows = await loadHistory();
-    historyCache = rows;
-    historySudahDimuat = true;
-    const pHist = profilDariHistory(rows);
-    if(pHist){ profilUser = pHist; try{ localStorage.setItem(PROFIL_KEY, JSON.stringify(pHist)); }catch(e){} }
+    historyCache=await loadHistory(); historySudahDimuat=true;
+    const pHist=profilDariHistory(historyCache);
+    if(pHist){ profilUser=pHist; try{localStorage.setItem(PROFIL_KEY,JSON.stringify(pHist));}catch(e){} }
     setLampuReady(true);
   }catch(e){ setLampuReady(false); }
 }
-function topikTerakhirDariHistory(){
-  if(!historyCache || historyCache.length === 0) return "";
-  for(let i = historyCache.length - 1; i >= 0; i--){
-    const t = lower(historyCache[i].topik);
-    if(!t || t === "umum" || t === "improvisasi") continue;
-    return t;
-  }
-  return "";
-}
-let ramalamState = null;
-let tungguTanggalLahir = false;
-let tungguGender = false;
-let tanggalSimpan = null;
-function normalFeng(q){ return q.replace(/feng\s*sui|feng\s*shui|fengsui|fengshui/gi, "fengshui"); }
+let ramalamState=null, tungguTanggalLahir=false, tungguGender=false, tanggalSimpan=null;
+function normalFeng(q){ return q.replace(/feng\s*sui|feng\s*shui|fengsui|fengshui/gi,"fengshui"); }
 function cekPemicuRamalam(qRaw){
-  const q = " " + normalFeng(lower(qRaw)) + " ";
-  const map = ["sifat","watak","zodiak","fengshui","posisi","rumah","jodoh","rezeki","hoki","nasib","mimpi","feeling","firasat","shio","weton","karier","karir","sehat","cinta"];
-  let ketemu = null;
-  for(const kata of map){ if(q.includes(kata)){ ketemu = kata; break; } }
+  const q=" "+normalFeng(lower(qRaw))+" ";
+  const map=["sifat","watak","zodiak","fengshui","posisi","rumah","jodoh","rezeki","hoki","nasib","mimpi","feeling","firasat","shio","weton","karier","karir","sehat","cinta"];
+  let ketemu=null;
+  for(const kata of map){ if(q.includes(kata)){ketemu=kata;break;} }
   if(!ketemu) return null;
-  if(q.includes("obat") || q.includes("dosis") || q.includes("kandungan") || q.includes("sakit") || q.includes("sesak") || q.includes("darurat") || q.includes("pusing") || q.includes("ngantuk")) return null;
-  const isDiri = q.includes("aku") || q.includes("saya") || q.includes("gue") || q.includes("rumah") || q.includes("kamar") || q.includes("ku ") || q.includes("lalu") || q.includes("terus") || q.includes("jodohku") || q.includes("rezekiku");
+  if(q.includes("obat")||q.includes("dosis")||q.includes("kandungan")||q.includes("sakit")||q.includes("sesak")||q.includes("darurat")||q.includes("pusing")||q.includes("ngantuk")) return null;
+  const isDiri=q.includes("aku")||q.includes("saya")||q.includes("gue")||q.includes("rumah")||q.includes("kamar")||q.includes("ku ")||q.includes("lalu")||q.includes("terus")||q.includes("jodohku")||q.includes("rezekiku");
   if(!isDiri) return null;
   return ketemu;
 }
 function parseTanggalLahir(qRaw){
-  const q = lower(qRaw);
-  const bulanMap = {januari:1, jan:1, februari:2, feb:2, maret:3, mar:3, april:4, apr:4, mei:5, juni:6, jun:6, juli:7, jul:7, agustus:8, agu:8, agt:8, september:9, sep:9, sept:9, oktober:10, okt:10, november:11, nov:11, desember:12, des:12};
-  let m = q.match(/(\d{1,2})[\s\/\-.]+(\d{1,2})[\s\/\-.]+(\d{2,4})/);
-  if(m){
-    let tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
-    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && bln>=1 && bln<=12 && thn>=1900 && thn<=2100) return {tgl: tgl, bln: bln, thn: thn};
-  }
-  m = q.match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);
-  if(m && bulanMap[m[2]]){
-    let tgl = parseInt(m[1]), bln = bulanMap[m[2]], thn = parseInt(m[3]);
-    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && thn>=1900 && thn<=2100) return {tgl: tgl, bln: bln, thn: thn};
-  }
+  const q=lower(qRaw);
+  const bulanMap={januari:1,jan:1,februari:2,feb:2,maret:3,mar:3,april:4,apr:4,mei:5,juni:6,jun:6,juli:7,jul:7,agustus:8,agu:8,agt:8,september:9,sep:9,sept:9,oktober:10,okt:10,november:11,nov:11,desember:12,des:12};
+  let m=q.match(/(\d{1,2})[\s\/\-.]+(\d{1,2})[\s\/\-.]+(\d{2,4})/);
+  if(m){ let tgl=parseInt(m[1]),bln=parseInt(m[2]),thn=parseInt(m[3]);
+    if(thn<100) thn=thn<=26?2000+thn:1900+thn;
+    if(tgl>=1&&tgl<=31&&bln>=1&&bln<=12&&thn>=1900&&thn<=2100) return {tgl:tgl,bln:bln,thn:thn}; }
+  m=q.match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);
+  if(m&&bulanMap[m[2]]){ let tgl=parseInt(m[1]),bln=bulanMap[m[2]],thn=parseInt(m[3]);
+    if(thn<100) thn=thn<=26?2000+thn:1900+thn;
+    if(tgl>=1&&tgl<=31&&thn>=1900&&thn<=2100) return {tgl:tgl,bln:bln,thn:thn}; }
   return null;
 }
-function getRamalamDari(rows, bagian, kunci){
-  if(!rows || !kunci) return "";
-  let r = null;
-  for(const x of rows){ if(lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci))){ r = x; break; } }
-  if(!r){ for(const x of rows){ if(lower(x.bagian)===lower(bagian) && lower(x.kunci).includes(lower(String(kunci)))){ r = x; break; } } }
-  return r ? safeStr(r.isi) : "";
+function getRamalamDari(rows,bagian,kunci){
+  if(!rows||!kunci) return "";
+  let r=null;
+  for(const x of rows){ if(lower(x.bagian)===lower(bagian)&&lower(x.kunci)===lower(String(kunci))){r=x;break;} }
+  if(!r){ for(const x of rows){ if(lower(x.bagian)===lower(bagian)&&lower(x.kunci).includes(lower(String(kunci)))){r=x;break;} } }
+  return r?safeStr(r.isi):"";
 }
-function hitungShio(tahun){
-  const list = ["Tikus","Kerbau","Harimau","Kelinci","Naga","Ular","Kuda","Kambing","Monyet","Ayam","Anjing","Babi"];
-  return list[(tahun - 4) % 12];
-}
+function hitungShio(tahun){ const list=["Tikus","Kerbau","Harimau","Kelinci","Naga","Ular","Kuda","Kambing","Monyet","Ayam","Anjing","Babi"]; return list[(tahun-4)%12]; }
 function hitungKuaMentah(tahun){
-  let s = String(tahun).split("").reduce((a,b)=>a+parseInt(b),0);
-  while(s > 9) s = String(s).split("").reduce((a,b)=>a+parseInt(b),0);
-  let kua = 11 - s;
-  if(kua === 10) kua = 1;
-  if(kua === 0) kua = 9;
-  return kua;
+  let s=String(tahun).split("").reduce((a,b)=>a+parseInt(b),0);
+  while(s>9) s=String(s).split("").reduce((a,b)=>a+parseInt(b),0);
+  let kua=11-s; if(kua===10)kua=1; if(kua===0)kua=9; return kua;
 }
-function hitungProfilDari(tgl, bln, thn, gender){
-  const shio = hitungShio(thn);
-  let kua = hitungKuaMentah(thn);
-  if(kua === 5){
-    if(gender === "cewek" || gender === "wanita" || gender === "perempuan") kua = 8;
-    else kua = 2;
-  }
-  const elemenMap = {1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
-  const elemen = elemenMap[kua] || "Kayu";
-  const watakKunci = elemen + " Besar";
-  return {tgl: tgl, bln: bln, thn: thn, gender: gender, shio: shio, kua: kua, elemen: elemen, watakKunci: watakKunci};
+function hitungProfilDari(tgl,bln,thn,gender){
+  const shio=hitungShio(thn); let kua=hitungKuaMentah(thn);
+  if(kua===5) kua=(gender==="cewek"||gender==="wanita"||gender==="perempuan")?8:2;
+  const elemenMap={1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
+  const elemen=elemenMap[kua]||"Kayu";
+  return {tgl:tgl,bln:bln,thn:thn,gender:gender,shio:shio,kua:kua,elemen:elemen,watakKunci:elemen+" Besar"};
 }
-async function bacaSatuBagianDariDB(profil, bagianLabel){
-  const rows = await getDB(TABEL_RAMALAM, "?select=*&limit=500");
-  const ambil = function(bagian, kunci){ return getRamalamDari(rows, bagian, kunci); };
-  if(bagianLabel === "jodoh" || bagianLabel === "cinta") return ambil("cinta", profil.watakKunci);
-  if(bagianLabel === "rezeki") return ambil("rezeki", profil.watakKunci);
-  if(bagianLabel === "karier" || bagianLabel === "karir") return ambil("karier", profil.watakKunci);
-  if(bagianLabel === "sehat") return ambil("sehat", profil.watakKunci);
-  if(bagianLabel === "sifat") return ambil("sifat", profil.watakKunci);
-  if(bagianLabel === "watak") return ambil("watak", profil.watakKunci);
-  if(bagianLabel === "fengshui" || bagianLabel === "posisi" || bagianLabel === "rumah") return ambil("fengshui", String(profil.kua));
-  if(bagianLabel === "shio") return ambil("shio", profil.shio);
-  return ambil(bagianLabel, profil.watakKunci);
+async function bacaSatuBagianDariDB(profil,bagianLabel){
+  const rows=await getDB(TABEL_RAMALAM,"?select=*&limit=500");
+  const ambil=function(bagian,kunci){ return getRamalamDari(rows,bagian,kunci); };
+  if(bagianLabel==="jodoh"||bagianLabel==="cinta") return ambil("cinta",profil.watakKunci);
+  if(bagianLabel==="rezeki") return ambil("rezeki",profil.watakKunci);
+  if(bagianLabel==="karier"||bagianLabel==="karir") return ambil("karier",profil.watakKunci);
+  if(bagianLabel==="sehat") return ambil("sehat",profil.watakKunci);
+  if(bagianLabel==="sifat") return ambil("sifat",profil.watakKunci);
+  if(bagianLabel==="watak") return ambil("watak",profil.watakKunci);
+  if(bagianLabel==="fengshui"||bagianLabel==="posisi"||bagianLabel==="rumah") return ambil("fengshui",String(profil.kua));
+  if(bagianLabel==="shio") return ambil("shio",profil.shio);
+  return ambil(bagianLabel,profil.watakKunci);
 }
-async function bacaSemuaDariDB(tgl, bln, thn, gender){
-  const profil = hitungProfilDari(tgl, bln, thn, gender);
-  const rows = await getDB(TABEL_RAMALAM, "?select=*&limit=500");
-  const ambil = function(bagian, kunci){ return getRamalamDari(rows, bagian, kunci); };
-  let out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n";
-  out += "SHIO: " + ambil("shio", profil.shio) + "\n\n";
-  out += "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n";
-  out += "WATAK: " + ambil("watak", profil.watakKunci) + "\n\n";
-  out += "SIFAT: " + ambil("sifat", profil.watakKunci) + "\n\n";
-  out += "REZEKI: " + ambil("rezeki", profil.watakKunci) + "\n\n";
-  out += "KARIER: " + ambil("karier", profil.watakKunci) + "\n\n";
-  out += "CINTA: " + ambil("cinta", profil.watakKunci) + "\n\n";
-  out += "SEHAT: " + ambil("sehat", profil.watakKunci) + "\n\n";
-  out += "FENG SHUI - Kua " + profil.kua + ": " + ambil("fengshui", String(profil.kua)) + "\n\n";
-  out += "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
+async function bacaSemuaDariDB(tgl,bln,thn,gender){
+  const profil=hitungProfilDari(tgl,bln,thn,gender);
+  const rows=await getDB(TABEL_RAMALAM,"?select=*&limit=500");
+  const ambil=function(bagian,kunci){ return getRamalamDari(rows,bagian,kunci); };
+  let out="Oke, lahir "+tgl+" "+bln+" "+thn+", ini bacaan kamu sekaligus ya:\n\n";
+  out+="SHIO: "+ambil("shio",profil.shio)+"\n\n";
+  out+="BULAN LAHIR: "+ambil("bulan",String(bln))+"\n\n";
+  out+="WATAK: "+ambil("watak",profil.watakKunci)+"\n\n";
+  out+="SIFAT: "+ambil("sifat",profil.watakKunci)+"\n\n";
+  out+="REZEKI: "+ambil("rezeki",profil.watakKunci)+"\n\n";
+  out+="KARIER: "+ambil("karier",profil.watakKunci)+"\n\n";
+  out+="CINTA: "+ambil("cinta",profil.watakKunci)+"\n\n";
+  out+="SEHAT: "+ambil("sehat",profil.watakKunci)+"\n\n";
+  out+="FENG SHUI - Kua "+profil.kua+": "+ambil("fengshui",String(profil.kua))+"\n\n";
+  out+="Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
   return out;
 }
-// ===== LOGIKA FRASA UTUH - GAK DIPECAH =====
-// "selamat pagi" dicek sebagai "selamat pagi", bukan "selamat" + "pagi".
-// "tentu saja" dicek sebagai "tentu saja", bukan "tentu" + "saja".
-// "sama aku" dicek sebagai "sama aku", bukan "sama" + "aku".
-// Urutin frasa dari yang PALING PANJANG dulu, biar "selamat pagi" keduluan dibanding "selamat" doang, dan "tentu saja sama aku" ketemu 2 frasa utuh, bukan kepecah.
-function cariFrasaUtuh(q, frasaRows){
-  const frasaUrut = frasaRows.slice().sort(function(a,b){ return lower(b.frasa).length - lower(a.frasa).length; });
-  const ketemu = [];
-  let sisa = " " + q + " ";
-  for(const f of frasaUrut){
-    const fr = lower(f.frasa).trim();
-    if(!fr || fr.length < 2) continue;
-    if(fr.includes("_") || fr.includes(",")) continue;
-    // Cek utuh: frasa harus ada di chat sebagai satu kesatuan
-    if((" " + q + " ").includes(" " + fr + " ") || q === fr || q.startsWith(fr + " ") || q.endsWith(" " + fr)){
+// ===== PERINTAH MERAKIT DARI DATABASE =====
+// 1. Frasa utuh dulu, terpanjang menang. Kata di dalam frasa TIDAK dipecah.
+function cariFrasaUtuh(q,frasaRows){
+  const urut=frasaRows.slice().sort(function(a,b){ return lower(b.frasa).length-lower(a.frasa).length; });
+  const ketemu=[]; let sisa=" "+q+" ";
+  for(const f of urut){
+    const fr=lower(f.frasa).trim();
+    if(!fr||fr.length<2||fr.includes("_")||fr.includes(",")) continue;
+    if(sisa.includes(" "+fr+" ")){
       ketemu.push(f);
-      // Tandai udah kepake, biar frasa yang lebih pendek di dalemnya gak kehitung 2x. Contoh: "selamat pagi" udah ketemu, "selamat" doang jangan dihitung lagi.
-      sisa = sisa.replace(" " + fr + " ", " ");
+      sisa=sisa.replace(" "+fr+" ","  ");
     }
   }
   return ketemu;
 }
-function maknaDariFrasa(frasaRow){
-  // Makna frasa diambil dari kolom di frasa_lexicon itu sendiri: fungsi / kategori / kondisi, BUKAN dari mecah kata.
-  // Kalau di DB kamu frasa "selamat pagi" punya fungsi "sapaan", ya maknanya sapaan. Kalau "tentu saja" fungsinya "kepastian", ya maknanya kepastian.
-  const teks = lower(frasaRow.frasa);
-  const fungsi = lower(frasaRow.fungsi || frasaRow.kategori || frasaRow.kondisi || "");
-  const gabung = teks + " " + fungsi;
-  const makna = { sapaan:false, kepastian:false, personal:false, ajakan:false, tanya:false, penolakan:false, persetujuan:false, topik:"" };
-  if(gabung.includes("sapa") || gabung.includes("salam") || teks === "selamat pagi" || teks === "selamat siang" || teks === "selamat sore" || teks === "selamat malam" || teks === "halo" || teks === "hai") makna.sapaan = true;
-  if(gabung.includes("pasti") || gabung.includes("yakin") || teks === "tentu saja" || teks === "tentu") makna.kepastian = true;
-  if(gabung.includes("personal") || teks === "sama aku" || teks === "sama kamu" || teks === "bareng aku") makna.personal = true;
-  if(gabung.includes("ajak")) makna.ajakan = true;
-  if(gabung.includes("tanya")) makna.tanya = true;
-  if(gabung.includes("tolak") || gabung.includes("tidak")) makna.penolakan = true;
-  if(gabung.includes("setuju") || teks === "iya" || teks === "boleh" || teks === "mau") makna.persetujuan = true;
-  // Topik dari frasa utuh itu sendiri, bukan dari kata pecahan
-  const topikList = ["pacar","pacaran","cinta","jodoh","kondangan","nikah","kerja","makan","ngopi","jalan","capek","sakit","ramal","rezeki","karier","sehat","sifat","watak","rumah"];
-  for(const t of topikList){ if(teks.includes(t)){ makna.topik = t; break; } }
-  return makna;
+// Ambil bahan frasa berdasarkan tujuan. mode: skor = score tertinggi, pendek = frasa terpendek, pertama = id terkecil
+function ambilFrasa(frasaRows,tujuan,mode){
+  const grup=frasaRows.filter(function(f){ return lower(f.tujuan)===tujuan; });
+  if(grup.length===0) return "";
+  if(mode==="skor") grup.sort(function(a,b){ return (b.score||0)-(a.score||0); });
+  else if(mode==="pendek") grup.sort(function(a,b){ return lower(a.frasa).length-lower(b.frasa).length; });
+  else grup.sort(function(a,b){ return (a.id||0)-(b.id||0); });
+  return lower(grup[0].frasa).trim();
 }
-function gabungMakna(listMakna){
-  const g = { sapaan:false, kepastian:false, personal:false, ajakan:false, tanya:false, penolakan:false, persetujuan:false, topik:"" };
-  for(const m of listMakna){
-    if(m.sapaan) g.sapaan = true;
-    if(m.kepastian) g.kepastian = true;
-    if(m.personal) g.personal = true;
-    if(m.ajakan) g.ajakan = true;
-    if(m.tanya) g.tanya = true;
-    if(m.penolakan) g.penolakan = true;
-    if(m.persetujuan) g.persetujuan = true;
-    if(m.topik && !g.topik) g.topik = m.topik;
-  }
-  return g;
+// Ambil bahan kata berdasarkan nama kata di kata_lexicon
+function ambilKata(kataRows,nama){
+  for(const k of kataRows){ if(lower(k.kata)===nama) return lower(k.kata).trim(); }
+  return "";
 }
-function skorLogikaUntukMakna(L, maknaGabung, topikTerakhir){
-  const kond = lower(L.kondisi);
-  if(!kond) return -999;
-  let skor = 0;
-  if(maknaGabung.sapaan && (kond.includes("sapa") || kond.includes("salam") || kond.includes("pagi") || kond.includes("siang") || kond.includes("sore") || kond.includes("malam"))) skor += 60;
-  if(maknaGabung.kepastian && (kond.includes("pasti") || kond.includes("yakin") || kond.includes("setuju") || kond.includes("ajakan") || kond.includes("pacar") || kond.includes("cinta"))) skor += 30;
-  if(maknaGabung.personal && (kond.includes("personal") || kond.includes("pacar") || kond.includes("cinta") || kond.includes("ajakan"))) skor += 20;
-  if(maknaGabung.ajakan && (kond.includes("ajak") || kond.includes("pacar") || kond.includes("kondangan"))) skor += 30;
-  if(maknaGabung.tanya && kond.includes("tanya")) skor += 15;
-  if(maknaGabung.penolakan && (kond.includes("tolak") || kond.includes("tidak"))) skor += 30;
-  if(maknaGabung.persetujuan && (kond.includes("setuju") || kond.includes("ajak") || kond.includes("pacar"))) skor += 25;
-  if(maknaGabung.topik && kond.includes(maknaGabung.topik)) skor += 40;
-  if(topikTerakhir && (topikTerakhir.includes(kond) || kond.includes(topikTerakhir))) skor += 25;
-  if(topikTerakhir.includes("pacar") && (kond.includes("pacar") || kond.includes("cinta") || kond.includes("ajakan"))) skor += 25;
-  return skor;
-}
-function bersihinKalimatDB(teks){
-  let t = safeStr(teks).trim();
-  if(!t) return "";
-  if(t.includes("_") || t.includes("tanya_cara") || /^Buka,/.test(t)) return "";
-  if(t.length < 3) return "";
-  return t;
-}
-function rakitDariLogika(L){
-  let parts = [];
-  const saran = bersihinKalimatDB(L.saran);
-  const pengikut = bersihinKalimatDB(L.pengikut);
-  const umpan = bersihinKalimatDB(L.umpan);
-  const echo = bersihinKalimatDB(L.echo_tanya);
-  if(saran) parts.push(saran);
-  if(pengikut) parts.push(pengikut);
-  if(umpan) parts.push(umpan);
-  else if(echo) parts.push(echo);
-  let reply = parts.join(", ").replace(/\s+/g," ").trim();
-  if(reply && !/[.!?]$/.test(reply)) reply += ".";
-  if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
+// Rumus ajakan frasa: penegas + tanya_tujuan + aksi berangkat + tanya_jam
+function rakitAjakanFrasa(frasaRows){
+  const penegas=ambilFrasa(frasaRows,"ajakan.penegas","pertama");
+  const tanyaTujuan=ambilFrasa(frasaRows,"tanya_tujuan","skor");
+  const tanyaJam=ambilFrasa(frasaRows,"tanya_jam","pendek");
+  const berangkat=ambilFrasa(frasaRows,"ajakan.penegas","pertama")==="berangkat"?"berangkat":
+    (frasaRows.filter(function(f){return lower(f.frasa)==="berangkat";}).length?"berangkat":"");
+  let reply="";
+  if(penegas&&tanyaTujuan) reply+=kapital(penegas)+", "+tanyaTujuan+"?";
+  if(berangkat&&tanyaJam) reply+=(reply?" ":"")+kapital(berangkat)+" "+tanyaJam+"?";
   return reply;
 }
-
-let monaVoice = null;
-function cariSuaraMona(){
-  const vs = speechSynthesis.getVoices();
-  monaVoice = null;
-  for(const v of vs){ if(v.lang === "id-ID"){ monaVoice = v; break; } }
+// Rumus kata tunggal jalan: kata_kerja + polesan dulu + penyambung biar + sifat segar, aksi + tanya_jam
+function rakitKataJalan(frasaRows,kataRows){
+  const jalan=ambilKata(kataRows,"jalan"), dulu=ambilKata(kataRows,"dulu"),
+        biar=ambilKata(kataRows,"biar"), segar=ambilKata(kataRows,"segar");
+  const tanyaJam=ambilFrasa(frasaRows,"tanya_jam","pendek");
+  const berangkat=frasaRows.filter(function(f){return lower(f.frasa)==="berangkat";}).length?"berangkat":"";
+  let reply="";
+  if(jalan&&dulu&&biar&&segar) reply+=kapital(jalan)+" "+dulu+" "+biar+" "+segar;
+  if(berangkat&&tanyaJam) reply+=(reply?", ":"")+kapital(berangkat)+" "+tanyaJam+"?";
+  else if(reply) reply+=".";
+  return reply;
 }
-speechSynthesis.onvoiceschanged = cariSuaraMona;
-cariSuaraMona();
+// Rumus ajakan null: penegas yuk + personal kamu + tanya_saran enaknya + tanya_cara gimana + polesan nih,
+// personal aku + kata_kerja bawa + tanya_benda apa + polesan aja
+function rakitAjakanNull(kataRows){
+  const yuk=ambilKata(kataRows,"yuk"), kamu=ambilKata(kataRows,"kamu"),
+        enaknya=ambilKata(kataRows,"enaknya"), gimana=ambilKata(kataRows,"gimana"),
+        nih=ambilKata(kataRows,"nih"), aku=ambilKata(kataRows,"aku"),
+        bawa=ambilKata(kataRows,"bawa"), apa=ambilKata(kataRows,"apa"),
+        aja=ambilKata(kataRows,"aja");
+  const bagian=[yuk,kamu,enaknya,gimana,nih].filter(Boolean).join(" ");
+  const bagian2=[aku,bawa,apa,aja].filter(Boolean).join(" ");
+  if(!bagian||!bagian2) return "";
+  return kapital(bagian)+", "+bagian2+"?";
+}
+// Rumus umum null: ragu hmm + tanya_cara gimana + polesan nih
+function rakitUmumNull(kataRows){
+  const hmm=ambilKata(kataRows,"hmm"), gimana=ambilKata(kataRows,"gimana"), nih=ambilKata(kataRows,"nih");
+  const bagian=[hmm,gimana,nih].filter(Boolean).join(" ");
+  return bagian?kapital(bagian)+"?":"";
+}
+let monaVoice=null;
+function cariSuaraMona(){ const vs=speechSynthesis.getVoices(); monaVoice=null; for(const v of vs){ if(v.lang==="id-ID"){monaVoice=v;break;} } }
+speechSynthesis.onvoiceschanged=cariSuaraMona; cariSuaraMona();
 function ngomongMona(teks){
   if(!("speechSynthesis" in window)) return;
   speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(teks);
-  u.lang = "id-ID"; u.rate = 1; u.pitch = 1.15;
-  if(monaVoice) u.voice = monaVoice;
+  const u=new SpeechSynthesisUtterance(teks);
+  u.lang="id-ID"; u.rate=1; u.pitch=1.15;
+  if(monaVoice)u.voice=monaVoice;
   speechSynthesis.speak(u);
 }
-function stopNgomong(){ try{ speechSynthesis.cancel(); }catch(e){} }
-
-let mediaRecorder = null, audioChunks = [], audioStream = null, recognition = null, vnOn = false, vnStart = 0, vnTeks = "";
+function stopNgomong(){ try{speechSynthesis.cancel();}catch(e){} }
+let mediaRecorder=null,audioChunks=[],audioStream=null,recognition=null,vnOn=false,vnStart=0,vnTeks="";
 async function toggleVN(){
-  if(vnOn){ stopVN(); return; }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ alert("Mic belum support di browser ini. Coba di Chrome Android ya."); return; }
+  if(vnOn){stopVN();return;}
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert("Mic belum support di browser ini. Coba di Chrome Android ya.");return;}
   try{
     stopNgomong();
-    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    audioChunks = []; vnTeks = "";
-    mediaRecorder = new MediaRecorder(audioStream);
-    mediaRecorder.ondataavailable = function(e){ if(e.data.size > 0) audioChunks.push(e.data); };
-    mediaRecorder.onstop = async function(){
-      const blob = new Blob(audioChunks, { type: "audio/webm" });
-      const url = URL.createObjectURL(blob);
-      const dur = Math.max(1, Math.round((Date.now() - vnStart) / 1000));
-      addVNUser(url, dur);
-      const teksKirim = vnTeks.trim() || "VN suara";
-      const reply = await botReply(teksKirim);
-      addVNMona(reply);
-      ngomongMona(reply);
-      if(audioStream){ audioStream.getTracks().forEach(function(t){ t.stop(); }); audioStream = null; }
+    audioStream=await navigator.mediaDevices.getUserMedia({audio:true});
+    audioChunks=[];vnTeks="";
+    mediaRecorder=new MediaRecorder(audioStream);
+    mediaRecorder.ondataavailable=function(e){if(e.data.size>0)audioChunks.push(e.data);};
+    mediaRecorder.onstop=async function(){
+      const blob=new Blob(audioChunks,{type:"audio/webm"});
+      const url=URL.createObjectURL(blob);
+      const dur=Math.max(1,Math.round((Date.now()-vnStart)/1000));
+      addVNUser(url,dur);
+      const teksKirim=vnTeks.trim()||"VN suara";
+      const reply=await botReply(teksKirim);
+      addVNMona(reply); ngomongMona(reply);
+      if(audioStream){audioStream.getTracks().forEach(function(t){t.stop();});audioStream=null;}
     };
     mediaRecorder.start();
     if(SR){
-      recognition = new SR(); recognition.lang = "id-ID"; recognition.interimResults = false; recognition.continuous = true;
-      recognition.onresult = function(e){ for(let i = 0; i < e.results.length; i++){ if(e.results[i].isFinal) vnTeks += " " + e.results[i][0].transcript; } };
-      recognition.onerror = function(){};
-      try{ recognition.start(); }catch(e){}
+      recognition=new SR();recognition.lang="id-ID";recognition.interimResults=false;recognition.continuous=true;
+      recognition.onresult=function(e){for(let i=0;i<e.results.length;i++){if(e.results[i].isFinal)vnTeks+=" "+e.results[i][0].transcript;}};
+      recognition.onerror=function(){};
+      try{recognition.start();}catch(e){}
     }
-    vnOn = true; vnStart = Date.now();
+    vnOn=true;vnStart=Date.now();
     document.getElementById("micBtn").classList.add("on");
-    document.getElementById("micBtn").textContent = "⏹️";
-    document.getElementById("micInfo").style.display = "block";
-  }catch(e){ alert("Mic belum diizinin. Izinin dulu ya."); stopVNUI(); }
+    document.getElementById("micBtn").textContent="⏹️";
+    document.getElementById("micInfo").style.display="block";
+  }catch(e){alert("Mic belum diizinin. Izinin dulu ya.");stopVNUI();}
 }
 function stopVN(){
-  if(!vnOn) return;
-  vnOn = false;
-  try{ if(recognition) recognition.stop(); }catch(e){}
-  try{ if(mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop(); }catch(e){}
+  if(!vnOn)return; vnOn=false;
+  try{if(recognition)recognition.stop();}catch(e){}
+  try{if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();}catch(e){}
   stopVNUI();
 }
 function stopVNUI(){
-  vnOn = false;
+  vnOn=false;
   document.getElementById("micBtn").classList.remove("on");
-  document.getElementById("micBtn").textContent = "🎤";
-  document.getElementById("micInfo").style.display = "none";
+  document.getElementById("micBtn").textContent="🎤";
+  document.getElementById("micInfo").style.display="none";
 }
 function waveEl(){
-  const wave = document.createElement("div"); wave.className = "vnWave";
-  for(let i = 0; i < 22; i++){ const bar = document.createElement("i"); bar.style.height = (6 + Math.random() * 18) + "px"; wave.appendChild(bar); }
+  const wave=document.createElement("div");wave.className="vnWave";
+  for(let i=0;i<22;i++){const bar=document.createElement("i");bar.style.height=(6+Math.random()*18)+"px";wave.appendChild(bar);}
   return wave;
 }
-function durText(dur){ const m = Math.floor(dur / 60); const s = dur % 60; return m > 0 ? m + ":" + (s < 10 ? "0" + s : s) : "0:" + (s < 10 ? "0" + s : s); }
-function addVNUser(url, dur){
-  const chat = document.getElementById("chat");
-  const div = document.createElement("div"); div.className = "msg user";
-  const row = document.createElement("div"); row.className = "vnRow";
-  const btn = document.createElement("button"); btn.className = "vnPlay"; btn.textContent = "▶";
-  const audio = new Audio(url);
-  btn.onclick = function(){ stopNgomong(); if(audio.paused){ audio.play(); btn.textContent = "⏸"; } else { audio.pause(); btn.textContent = "▶"; } };
-  audio.onended = function(){ btn.textContent = "▶"; };
-  const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(dur);
-  row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
+function durText(dur){const m=Math.floor(dur/60),s=dur%60;return m>0?m+":"+(s<10?"0"+s:s):"0:"+(s<10?"0"+s:s);}
+function addVNUser(url,dur){
+  const chat=document.getElementById("chat");
+  const div=document.createElement("div");div.className="msg user";
+  const row=document.createElement("div");row.className="vnRow";
+  const btn=document.createElement("button");btn.className="vnPlay";btn.textContent="▶";
+  const audio=new Audio(url);
+  btn.onclick=function(){stopNgomong();if(audio.paused){audio.play();btn.textContent="⏸";}else{audio.pause();btn.textContent="▶";}};
+  audio.onended=function(){btn.textContent="▶";};
+  const d=document.createElement("span");d.className="vnDur";d.textContent=durText(dur);
+  row.appendChild(btn);row.appendChild(waveEl());row.appendChild(d);
   div.appendChild(row);
-  const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm);
-  chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
+  const sm=document.createElement("small");sm.textContent=jamNow()+" ✓✓";div.appendChild(sm);
+  chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
 }
 function addVNMona(teks){
-  const chat = document.getElementById("chat");
-  const div = document.createElement("div"); div.className = "msg bot";
-  const row = document.createElement("div"); row.className = "vnRow";
-  const btn = document.createElement("button"); btn.className = "vnPlay botPlay"; btn.textContent = "▶";
-  btn.onclick = function(){ stopNgomong(); ngomongMona(teks); btn.textContent = "⏸"; setTimeout(function(){ btn.textContent = "▶"; }, teks.length * 60); };
-  const estDur = Math.max(2, Math.round(teks.length / 12));
-  const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(estDur);
-  row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
+  const chat=document.getElementById("chat");
+  const div=document.createElement("div");div.className="msg bot";
+  const row=document.createElement("div");row.className="vnRow";
+  const btn=document.createElement("button");btn.className="vnPlay botPlay";btn.textContent="▶";
+  btn.onclick=function(){stopNgomong();ngomongMona(teks);btn.textContent="⏸";setTimeout(function(){btn.textContent="▶";},teks.length*60);};
+  const estDur=Math.max(2,Math.round(teks.length/12));
+  const d=document.createElement("span");d.className="vnDur";d.textContent=durText(estDur);
+  row.appendChild(btn);row.appendChild(waveEl());row.appendChild(d);
   div.appendChild(row);
-  const lbl = document.createElement("div"); lbl.className = "vnLabel"; lbl.textContent = "🔊 Pesan suara Mona • pencet ▶ buat puter lagi";
+  const lbl=document.createElement("div");lbl.className="vnLabel";lbl.textContent="🔊 Pesan suara Mona • pencet ▶ buat puter lagi";
   div.appendChild(lbl);
-  const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm);
-  chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
+  const sm=document.createElement("small");sm.textContent=jamNow()+" ✓✓";div.appendChild(sm);
+  chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
 }
-
-async function getDB(table, q){
+async function getDB(table,q){
   try{
-    const res = await fetch(SUPABASE_URL + table + q, {headers: headerAktif()});
-    const d = await res.json();
-    if(Array.isArray(d)){ setLampuReady(true); return d; }
+    const res=await fetch(SUPABASE_URL+table+q,{headers:headerAktif()});
+    const d=await res.json();
+    if(Array.isArray(d)){setLampuReady(true);return d;}
     return [];
-  }catch(e){ setLampuReady(false); return []; }
+  }catch(e){setLampuReady(false);return [];}
 }
 async function loadHistory(){
   try{
-    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200", {headers: headerAktif()});
-    const d = await res.json();
-    if(Array.isArray(d)){ setLampuReady(true); return d; }
+    const res=await fetch(SUPABASE_URL+"history?user_id=eq."+USER_ID+"&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200",{headers:headerAktif()});
+    const d=await res.json();
+    if(Array.isArray(d)){setLampuReady(true);return d;}
     return [];
   }catch(e){
     setLampuReady(false);
-    try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; }
+    try{const l=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(l)?l:[];}catch(e2){return [];}
   }
 }
-async function saveHistory(pesanUser, jawabanBot, topik){
-  const row = { user_id: USER_ID, waktu: new Date().toISOString(), pesan_user: safeStr(pesanUser), jawaban_bot: safeStr(jawabanBot), topik: safeStr(topik), kegiatan_terakhir: safeStr(topik), sifat_user: "", kode_darurat: "", obat_disebut: "", penutup_dipake: "" };
+async function saveHistory(pesanUser,jawabanBot,topik){
+  const row={user_id:USER_ID,waktu:new Date().toISOString(),pesan_user:safeStr(pesanUser),jawaban_bot:safeStr(jawabanBot),topik:safeStr(topik),kegiatan_terakhir:safeStr(topik),sifat_user:"",kode_darurat:"",obat_disebut:"",penutup_dipake:""};
   historyCache.push(row);
-  if(historyCache.length > HISTORY_LIMIT) historyCache = historyCache.slice(-HISTORY_LIMIT);
+  if(historyCache.length>HISTORY_LIMIT)historyCache=historyCache.slice(-HISTORY_LIMIT);
   try{
-    let local = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    if(!Array.isArray(local)) local = [];
+    let local=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");
+    if(!Array.isArray(local))local=[];
     local.push(row);
-    if(local.length > HISTORY_LIMIT) local = local.slice(-HISTORY_LIMIT);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(local));
+    if(local.length>HISTORY_LIMIT)local=local.slice(-HISTORY_LIMIT);
+    localStorage.setItem(HISTORY_KEY,JSON.stringify(local));
   }catch(e){}
   try{
-    const post = await fetch(SUPABASE_URL + "history", {method: "POST", headers: headerAktif(), body: JSON.stringify(row)});
-    if(!post.ok) return;
-    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,waktu&order=waktu.asc", {headers: headerAktif()});
-    const all = await res.json();
-    if(Array.isArray(all) && all.length > HISTORY_LIMIT){
-      const hapus = all.slice(0, all.length - HISTORY_LIMIT);
-      for(const d of hapus){ try{ await fetch(SUPABASE_URL + "history?id=eq." + d.id, {method: "DELETE", headers: headerAktif()}); }catch(e){} }
+    const post=await fetch(SUPABASE_URL+"history",{method:"POST",headers:headerAktif(),body:JSON.stringify(row)});
+    if(!post.ok)return;
+    const res=await fetch(SUPABASE_URL+"history?user_id=eq."+USER_ID+"&select=id,waktu&order=waktu.asc",{headers:headerAktif()});
+    const all=await res.json();
+    if(Array.isArray(all)&&all.length>HISTORY_LIMIT){
+      const hapus=all.slice(0,all.length-HISTORY_LIMIT);
+      for(const d of hapus){try{await fetch(SUPABASE_URL+"history?id=eq."+d.id,{method:"DELETE",headers:headerAktif()});}catch(e){}}
     }
   }catch(e){}
 }
 async function botReply(userText){
-  const q = lower(userText);
-  const FALLBACK = "Hmm, yang itu belum ada di dataku.";
-  if(!historySudahDimuat){ await muatHistoryDanProfil(); }
-  if(tungguGender && tanggalSimpan){
-    let g = "";
-    if(q.includes("cewek") || q.includes("wanita") || q.includes("perempuan")) g = "cewek";
-    else if(q.includes("cowok") || q.includes("pria") || q.includes("laki")) g = "cowok";
+  const q=lower(userText).trim();
+  if(!historySudahDimuat){await muatHistoryDanProfil();}
+  if(tungguGender&&tanggalSimpan){
+    let g="";
+    if(q.includes("cewek")||q.includes("wanita")||q.includes("perempuan"))g="cewek";
+    else if(q.includes("cowok")||q.includes("pria")||q.includes("laki"))g="cowok";
     if(g){
-      tungguGender = false;
-      const profilBaru = hitungProfilDari(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
-      saveProfil(profilBaru);
-      const out = await bacaSemuaDariDB(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
-      tanggalSimpan = null; ramalamState = null; tungguTanggalLahir = false;
-      await saveHistory(userText, out, "ramalam_all");
+      tungguGender=false;
+      saveProfil(hitungProfilDari(tanggalSimpan.tgl,tanggalSimpan.bln,tanggalSimpan.thn,g));
+      const out=await bacaSemuaDariDB(tanggalSimpan.tgl,tanggalSimpan.bln,tanggalSimpan.thn,g);
+      tanggalSimpan=null;ramalamState=null;tungguTanggalLahir=false;
+      await saveHistory(userText,out,"ramalam_all");
       return out;
-    } else { return "Kamu cewek atau cowok?"; }
+    }else{return "Kamu cewek atau cowok?";}
   }
-  if(tungguTanggalLahir || ramalamState){
-    const parsed = parseTanggalLahir(userText);
+  if(tungguTanggalLahir||ramalamState){
+    const parsed=parseTanggalLahir(userText);
     if(parsed){
-      tanggalSimpan = parsed;
-      tungguTanggalLahir = false;
-      tungguGender = true;
-      const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
-      await saveHistory(userText, r, "ramalam_tanya_gender");
+      tanggalSimpan=parsed;tungguTanggalLahir=false;tungguGender=true;
+      const r="Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
+      await saveHistory(userText,r,"ramalam_tanya_gender");
       return r;
     }
-    if(ramalamState && q.length < 30 && (q.includes("mau") || q.includes("gas") || q.includes("boleh") || q.includes("iya") || q.includes("coba") || q.includes("liatin") || q.includes("ramal")) && !tungguTanggalLahir){
-      tungguTanggalLahir = true;
-      const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-      await saveHistory(userText, r, "ramalam_tanya_tanggal");
+    if(ramalamState&&q.length<30&&(q.includes("mau")||q.includes("gas")||q.includes("boleh")||q.includes("iya")||q.includes("coba")||q.includes("liatin")||q.includes("ramal"))&&!tungguTanggalLahir){
+      tungguTanggalLahir=true;
+      const r="Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
+      await saveHistory(userText,r,"ramalam_tanya_tanggal");
       return r;
     }
-    if(tungguTanggalLahir){
-      return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
-    }
+    if(tungguTanggalLahir) return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
   }
-  if(profilUser && !tungguGender && !tungguTanggalLahir){
-    const isLanjutan = q.includes("lalu") || q.includes("terus") || q.includes("jodohku") || q.includes("rezekiku") || q.includes("karierku") || q.includes("karirku") || q.includes("sehatku") || q.includes("sifatku") || q.includes("lanjut") || q.includes("yang lain");
-    if(isLanjutan || cekPemicuRamalam(userText)){
-      let bagian = "";
-      if(q.includes("jodoh") || q.includes("cinta")) bagian = "jodoh";
-      else if(q.includes("rezeki") || q.includes("hoki")) bagian = "rezeki";
-      else if(q.includes("karier") || q.includes("karir")) bagian = "karier";
-      else if(q.includes("sehat")) bagian = "sehat";
-      else if(q.includes("sifat")) bagian = "sifat";
-      else if(q.includes("watak")) bagian = "watak";
-      else if(q.includes("fengshui") || q.includes("posisi") || q.includes("rumah")) bagian = "fengshui";
-      else if(q.includes("shio")) bagian = "shio";
+  if(profilUser&&!tungguGender&&!tungguTanggalLahir){
+    const isLanjutan=q.includes("lalu")||q.includes("terus")||q.includes("jodohku")||q.includes("rezekiku")||q.includes("karierku")||q.includes("karirku")||q.includes("sehatku")||q.includes("sifatku")||q.includes("lanjut")||q.includes("yang lain");
+    if(isLanjutan||cekPemicuRamalam(userText)){
+      let bagian="";
+      if(q.includes("jodoh")||q.includes("cinta"))bagian="jodoh";
+      else if(q.includes("rezeki")||q.includes("hoki"))bagian="rezeki";
+      else if(q.includes("karier")||q.includes("karir"))bagian="karier";
+      else if(q.includes("sehat"))bagian="sehat";
+      else if(q.includes("sifat"))bagian="sifat";
+      else if(q.includes("watak"))bagian="watak";
+      else if(q.includes("fengshui")||q.includes("posisi")||q.includes("rumah"))bagian="fengshui";
+      else if(q.includes("shio"))bagian="shio";
       if(bagian){
-        const isi = await bacaSatuBagianDariDB(profilUser, bagian);
-        const out = isi;
-        await saveHistory(userText, out, "ramalam_lanjutan_" + bagian);
-        return out;
+        const isi=await bacaSatuBagianDariDB(profilUser,bagian);
+        await saveHistory(userText,isi,"ramalam_lanjutan_"+bagian);
+        return isi;
       }
       if(q.includes("ramal")){
-        const out = "Mau dilanjutin yang mana? Jodoh, rezeki, karier, sehat, atau fengshui?";
-        await saveHistory(userText, out, "ramalam_tanya_lanjutan");
+        const out="Mau dilanjutin yang mana? Jodoh, rezeki, karier, sehat, atau fengshui?";
+        await saveHistory(userText,out,"ramalam_tanya_lanjutan");
         return out;
       }
     }
   }
-  const pemicu = cekPemicuRamalam(userText);
-  if(pemicu && !ramalamState && !tungguTanggalLahir && !tungguGender){
-    if(!q.includes("ingetin") && !q.includes("ingatkan") && !q.includes("bangunin") && !q.includes("yuk") && !q.includes("ayo") && !q.includes("kondangan")){
-      ramalamState = pemicu;
-      const out = TAWAR_RAMALAM;
-      await saveHistory(userText, out, "ramalam_tawar_" + pemicu);
-      return out;
+  const pemicu=cekPemicuRamalam(userText);
+  if(pemicu&&!ramalamState&&!tungguTanggalLahir&&!tungguGender){
+    if(!q.includes("ingetin")&&!q.includes("ingatkan")&&!q.includes("bangunin")&&!q.includes("yuk")&&!q.includes("ayo")&&!q.includes("kondangan")){
+      ramalamState=pemicu;
+      await saveHistory(userText,TAWAR_RAMALAM,"ramalam_tawar_"+pemicu);
+      return TAWAR_RAMALAM;
     }
   }
-  // ===== CHAT BIASA: LOGIKA FRASA UTUH, GAK DIPECAH =====
-  const frasaRows = await getDB("frasa_lexicon", "?select=*&limit=500");
-  const logikaRows = await getDB("logika_kondisi", "?select=*&limit=50");
-  const modRows = await getDB("modifiers", "?select=*&limit=50");
-  // 1. Cari frasa UTUH yang ada di chat, dari yang paling panjang dulu
-  const frasaKetemu = cariFrasaUtuh(q, frasaRows);
-  // 2. Ambil makna tiap frasa utuh itu, terus gabungin
-  const listMakna = frasaKetemu.map(function(f){ return maknaDariFrasa(f); });
-  const maknaGabung = gabungMakna(listMakna);
-  const topikTerakhir = topikTerakhirDariHistory();
-  // 3. Skor logika_kondisi dari gabungan makna frasa utuh + topik terakhir, bukan dari frasa persis kalimat
-  let bestLogika = null;
-  let bestSkor = 0;
-  for(const L of logikaRows){
-    const s = skorLogikaUntukMakna(L, maknaGabung, topikTerakhir);
-    if(s > bestSkor){ bestSkor = s; bestLogika = L; }
+  // ===== CHAT BIASA: perintah ambil bahan dari Database, lalu rakit =====
+  const frasaRows=await getDB("frasa_lexicon","?select=*&limit=500");
+  const kataRows=await getDB("kata_lexicon","?select=*&limit=2000");
+  const frasaKetemu=cariFrasaUtuh(q,frasaRows);
+  const adaAjakan=/\byuk\b/.test(q)||/\bayo\b/.test(q);
+  // Sapaan frasa utuh: balas sapaan waktu sekarang, bahan dari kata_lexicon
+  const frasaSapaan=frasaKetemu.filter(function(f){ return lower(f.tujuan).indexOf("sapaan_")===0; })[0];
+  if(frasaSapaan){
+    const selamat=ambilKata(kataRows,"selamat"), waktu=ambilKata(kataRows,sapaWaktu());
+    const reply=kapital([selamat,waktu].filter(Boolean).join(" "))+".";
+    await saveHistory(userText,reply,"sapaan_"+sapaWaktu());
+    return reply;
   }
-  if(bestLogika && bestSkor >= 20){
-    const reply = rakitDariLogika(bestLogika);
-    if(reply && !reply.includes("_")){
-      await saveHistory(userText, reply, safeStr(bestLogika.kondisi));
+  // Frasa ajakan ketemu utuh (misal jalan jalan): penegas + tanya_tujuan + berangkat + tanya_jam
+  const frasaAjakan=frasaKetemu.filter(function(f){
+    return lower(f.jenis)==="kerja"&&(lower(f.tujuan)==="jalan"||lower(f.tujuan)==="ajakan_iseng"||lower(f.tujuan)==="ngopi");
+  })[0];
+  if(frasaAjakan&&(adaAjakan||frasaKetemu.length===1)){
+    const reply=rakitAjakanFrasa(frasaRows);
+    if(reply){
+      await saveHistory(userText,reply,lower(frasaAjakan.tujuan));
       return reply;
     }
   }
-  await saveHistory(userText, FALLBACK, "umum");
-  return FALLBACK;
+  // Kata tunggal jalan, frasa gak ketemu: kata_kerja + dulu + biar + segar
+  if(frasaKetemu.length===0&&/\bjalan\b/.test(q)){
+    const reply=rakitKataJalan(frasaRows,kataRows);
+    if(reply){
+      await saveHistory(userText,reply,"jalan_kata");
+      return reply;
+    }
+  }
+  // Ajakan tapi konsepnya null: personal + kata_kerja + tanya + polesan
+  if(adaAjakan){
+    const reply=rakitAjakanNull(kataRows);
+    await saveHistory(userText,reply,"ajakan_null");
+    return reply;
+  }
+  // Umum null
+  const replyNull=rakitUmumNull(kataRows);
+  await saveHistory(userText,replyNull,"umum_null");
+  return replyNull;
 }
 function jamNow(){
-  const d = new Date();
-  let h = d.getHours();
-  let m = d.getMinutes();
-  if(h < 10) h = "0" + h;
-  if(m < 10) m = "0" + m;
-  return h + ":" + m;
+  const d=new Date();let h=d.getHours(),m=d.getMinutes();
+  if(h<10)h="0"+h; if(m<10)m="0"+m;
+  return h+":"+m;
 }
-function addMsg(text, cls){
-  const chat = document.getElementById("chat");
-  const div = document.createElement("div");
-  div.className = "msg " + cls;
-  div.textContent = text;
-  const sm = document.createElement("small");
-  sm.textContent = jamNow() + " ✓✓";
+function addMsg(text,cls){
+  const chat=document.getElementById("chat");
+  const div=document.createElement("div");
+  div.className="msg "+cls; div.textContent=text;
+  const sm=document.createElement("small");
+  sm.textContent=jamNow()+" ✓✓";
   div.appendChild(sm);
-  chat.appendChild(div);
-  chat.scrollTop = chat.scrollHeight;
+  chat.appendChild(div);chat.scrollTop=chat.scrollHeight;
 }
-let lagiKirim = false;
+let lagiKirim=false;
 async function kirim(){
-  if(lagiKirim) return;
-  const inp = document.getElementById("input");
-  const text = inp.value.trim();
-  if(!text) return;
-  lagiKirim = true;
-  try{ stopNgomong(); }catch(e){}
-  addMsg(text, "user");
-  inp.value = "";
-  inp.focus();
+  if(lagiKirim)return;
+  const inp=document.getElementById("input");
+  const text=inp.value.trim();
+  if(!text)return;
+  lagiKirim=true;
+  try{stopNgomong();}catch(e){}
+  addMsg(text,"user"); inp.value=""; inp.focus();
   try{
-    const reply = await botReply(text);
-    addMsg(reply, "bot");
+    const reply=await botReply(text);
+    addMsg(reply,"bot");
   }catch(e){
-    addMsg("Hmm, yang itu belum ada di dataku.", "bot");
+    const kataRows=await getDB("kata_lexicon","?select=*&limit=2000");
+    addMsg(rakitUmumNull(kataRows),"bot");
   }
-  lagiKirim = false;
+  lagiKirim=false;
 }
-window.kirim = kirim;
-window.toggleVN = toggleVN;
-document.getElementById("sendBtn").addEventListener("click", kirim);
-document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
-document.getElementById("micBtn").addEventListener("click", toggleVN);
-document.getElementById("input").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
+window.kirim=kirim; window.toggleVN=toggleVN;
+document.getElementById("sendBtn").addEventListener("click",kirim);
+document.getElementById("sendBtn").addEventListener("touchstart",function(e){e.preventDefault();kirim();},{passive:false});
+document.getElementById("micBtn").addEventListener("click",toggleVN);
+document.getElementById("input").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();kirim();}});
 muatHistoryDanProfil();
 </script>
 </body>

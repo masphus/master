@@ -20,7 +20,7 @@
   #chat{max-width:520px;width:100%;margin:0 auto;flex:1;overflow-y:auto;padding:16px 12px 12px;background:#0b0b0b;background-image:radial-gradient(rgba(212,175,55,.06) 1px,transparent 1px);background-size:22px 22px}
   .datePill{text-align:center;margin:6px 0 12px}
   .datePill span{background:rgba(212,175,55,.14);color:#d4af37;border:1px solid rgba(212,175,55,.25);font-size:11px;padding:5px 12px;border-radius:20px;letter-spacing:.4px}
-  .msg{padding:9px 10px 7px;border-radius:12px;margin:6px 0;max-width:82%;font-size:15px;line-height:1.45;position:relative;word-wrap:break-word;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+  .msg{padding:9px 10px 7px;border-radius:12px;margin:6px 0;max-width:82%;font-size:15px;line-height:1.45;position:relative;word-wrap:break-word;white-space:pre-line;box-shadow:0 1px 2px rgba(0,0,0,.4)}
   .msg small{display:block;text-align:right;font-size:10px;margin-top:4px;opacity:.65}
   .user{background:linear-gradient(135deg,#1e1a08,#2a2305);border:1px solid rgba(212,175,55,.45);color:#fff8dc;margin-left:auto;border-top-right-radius:3px}
   .user small{color:#d4af37}
@@ -61,8 +61,9 @@
   <button type="button" id="sendBtn">➤</button>
 </div>
 <script>
-// V34 - LOGIKA RAKIT: frasa utuh dulu, jangan dipotong jadi kata.
+// V35 - LOGIKA RAKIT: frasa utuh dulu, jangan dipotong jadi kata.
 // Bahan semua dari frasa_lexicon + kata_lexicon. Script cuma perintah merakit.
+// Ramalan: tiap sesi dipisah enter, tampil lewat white-space:pre-line.
 const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
 const SUPABASE_URL = URL_DB + "/rest/v1/";
 const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
@@ -183,20 +184,19 @@ async function bacaSemuaDariDB(tgl,bln,thn,gender){
   const rows=await getDB(TABEL_RAMALAM,"?select=*&limit=500");
   const ambil=function(bagian,kunci){ return getRamalamDari(rows,bagian,kunci); };
   let out="Oke, lahir "+tgl+" "+bln+" "+thn+", ini bacaan kamu sekaligus ya:\n\n";
-  out+="SHIO: "+ambil("shio",profil.shio)+"\n\n";
-  out+="BULAN LAHIR: "+ambil("bulan",String(bln))+"\n\n";
-  out+="WATAK: "+ambil("watak",profil.watakKunci)+"\n\n";
-  out+="SIFAT: "+ambil("sifat",profil.watakKunci)+"\n\n";
-  out+="REZEKI: "+ambil("rezeki",profil.watakKunci)+"\n\n";
-  out+="KARIER: "+ambil("karier",profil.watakKunci)+"\n\n";
-  out+="CINTA: "+ambil("cinta",profil.watakKunci)+"\n\n";
-  out+="SEHAT: "+ambil("sehat",profil.watakKunci)+"\n\n";
-  out+="FENG SHUI - Kua "+profil.kua+": "+ambil("fengshui",String(profil.kua))+"\n\n";
+  out+="SHIO:\n"+ambil("shio",profil.shio)+"\n\n";
+  out+="BULAN LAHIR:\n"+ambil("bulan",String(bln))+"\n\n";
+  out+="WATAK:\n"+ambil("watak",profil.watakKunci)+"\n\n";
+  out+="SIFAT:\n"+ambil("sifat",profil.watakKunci)+"\n\n";
+  out+="REZEKI:\n"+ambil("rezeki",profil.watakKunci)+"\n\n";
+  out+="KARIER:\n"+ambil("karier",profil.watakKunci)+"\n\n";
+  out+="CINTA:\n"+ambil("cinta",profil.watakKunci)+"\n\n";
+  out+="SEHAT:\n"+ambil("sehat",profil.watakKunci)+"\n\n";
+  out+="FENG SHUI - Kua "+profil.kua+":\n"+ambil("fengshui",String(profil.kua))+"\n\n";
   out+="Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
   return out;
 }
 // ===== PERINTAH MERAKIT DARI DATABASE =====
-// 1. Frasa utuh dulu, terpanjang menang. Kata di dalam frasa TIDAK dipecah.
 function cariFrasaUtuh(q,frasaRows){
   const urut=frasaRows.slice().sort(function(a,b){ return lower(b.frasa).length-lower(a.frasa).length; });
   const ketemu=[]; let sisa=" "+q+" ";
@@ -210,7 +210,6 @@ function cariFrasaUtuh(q,frasaRows){
   }
   return ketemu;
 }
-// Ambil bahan frasa berdasarkan tujuan. mode: skor = score tertinggi, pendek = frasa terpendek, pertama = id terkecil
 function ambilFrasa(frasaRows,tujuan,mode){
   const grup=frasaRows.filter(function(f){ return lower(f.tujuan)===tujuan; });
   if(grup.length===0) return "";
@@ -219,24 +218,20 @@ function ambilFrasa(frasaRows,tujuan,mode){
   else grup.sort(function(a,b){ return (a.id||0)-(b.id||0); });
   return lower(grup[0].frasa).trim();
 }
-// Ambil bahan kata berdasarkan nama kata di kata_lexicon
 function ambilKata(kataRows,nama){
   for(const k of kataRows){ if(lower(k.kata)===nama) return lower(k.kata).trim(); }
   return "";
 }
-// Rumus ajakan frasa: penegas + tanya_tujuan + aksi berangkat + tanya_jam
 function rakitAjakanFrasa(frasaRows){
   const penegas=ambilFrasa(frasaRows,"ajakan.penegas","pertama");
   const tanyaTujuan=ambilFrasa(frasaRows,"tanya_tujuan","skor");
   const tanyaJam=ambilFrasa(frasaRows,"tanya_jam","pendek");
-  const berangkat=ambilFrasa(frasaRows,"ajakan.penegas","pertama")==="berangkat"?"berangkat":
-    (frasaRows.filter(function(f){return lower(f.frasa)==="berangkat";}).length?"berangkat":"");
+  const berangkat=frasaRows.filter(function(f){return lower(f.frasa)==="berangkat";}).length?"berangkat":"";
   let reply="";
   if(penegas&&tanyaTujuan) reply+=kapital(penegas)+", "+tanyaTujuan+"?";
   if(berangkat&&tanyaJam) reply+=(reply?" ":"")+kapital(berangkat)+" "+tanyaJam+"?";
   return reply;
 }
-// Rumus kata tunggal jalan: kata_kerja + polesan dulu + penyambung biar + sifat segar, aksi + tanya_jam
 function rakitKataJalan(frasaRows,kataRows){
   const jalan=ambilKata(kataRows,"jalan"), dulu=ambilKata(kataRows,"dulu"),
         biar=ambilKata(kataRows,"biar"), segar=ambilKata(kataRows,"segar");
@@ -248,8 +243,6 @@ function rakitKataJalan(frasaRows,kataRows){
   else if(reply) reply+=".";
   return reply;
 }
-// Rumus ajakan null: penegas yuk + personal kamu + tanya_saran enaknya + tanya_cara gimana + polesan nih,
-// personal aku + kata_kerja bawa + tanya_benda apa + polesan aja
 function rakitAjakanNull(kataRows){
   const yuk=ambilKata(kataRows,"yuk"), kamu=ambilKata(kataRows,"kamu"),
         enaknya=ambilKata(kataRows,"enaknya"), gimana=ambilKata(kataRows,"gimana"),
@@ -261,7 +254,6 @@ function rakitAjakanNull(kataRows){
   if(!bagian||!bagian2) return "";
   return kapital(bagian)+", "+bagian2+"?";
 }
-// Rumus umum null: ragu hmm + tanya_cara gimana + polesan nih
 function rakitUmumNull(kataRows){
   const hmm=ambilKata(kataRows,"hmm"), gimana=ambilKata(kataRows,"gimana"), nih=ambilKata(kataRows,"nih");
   const bagian=[hmm,gimana,nih].filter(Boolean).join(" ");
@@ -465,12 +457,10 @@ async function botReply(userText){
       return TAWAR_RAMALAM;
     }
   }
-  // ===== CHAT BIASA: perintah ambil bahan dari Database, lalu rakit =====
   const frasaRows=await getDB("frasa_lexicon","?select=*&limit=500");
   const kataRows=await getDB("kata_lexicon","?select=*&limit=2000");
   const frasaKetemu=cariFrasaUtuh(q,frasaRows);
   const adaAjakan=/\byuk\b/.test(q)||/\bayo\b/.test(q);
-  // Sapaan frasa utuh: balas sapaan waktu sekarang, bahan dari kata_lexicon
   const frasaSapaan=frasaKetemu.filter(function(f){ return lower(f.tujuan).indexOf("sapaan_")===0; })[0];
   if(frasaSapaan){
     const selamat=ambilKata(kataRows,"selamat"), waktu=ambilKata(kataRows,sapaWaktu());
@@ -478,7 +468,6 @@ async function botReply(userText){
     await saveHistory(userText,reply,"sapaan_"+sapaWaktu());
     return reply;
   }
-  // Frasa ajakan ketemu utuh (misal jalan jalan): penegas + tanya_tujuan + berangkat + tanya_jam
   const frasaAjakan=frasaKetemu.filter(function(f){
     return lower(f.jenis)==="kerja"&&(lower(f.tujuan)==="jalan"||lower(f.tujuan)==="ajakan_iseng"||lower(f.tujuan)==="ngopi");
   })[0];
@@ -489,7 +478,6 @@ async function botReply(userText){
       return reply;
     }
   }
-  // Kata tunggal jalan, frasa gak ketemu: kata_kerja + dulu + biar + segar
   if(frasaKetemu.length===0&&/\bjalan\b/.test(q)){
     const reply=rakitKataJalan(frasaRows,kataRows);
     if(reply){
@@ -497,13 +485,11 @@ async function botReply(userText){
       return reply;
     }
   }
-  // Ajakan tapi konsepnya null: personal + kata_kerja + tanya + polesan
   if(adaAjakan){
     const reply=rakitAjakanNull(kataRows);
     await saveHistory(userText,reply,"ajakan_null");
     return reply;
   }
-  // Umum null
   const replyNull=rakitUmumNull(kataRows);
   await saveHistory(userText,replyNull,"umum_null");
   return replyNull;

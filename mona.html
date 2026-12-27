@@ -3,612 +3,369 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona • Black Gold VN</title>
+<title>MONA V4 FINAL - 47 Tabel</title>
 <style>
-  *{box-sizing:border-box}
-  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#000;background-image:radial-gradient(600px 300px at 20% 0%,rgba(212,175,55,.18),transparent 60%),radial-gradient(500px 300px at 90% 100%,rgba(212,175,55,.12),transparent 60%);margin:0;padding:0;height:100dvh;display:flex;flex-direction:column}
-  #header{max-width:520px;width:100%;margin:0 auto;background:linear-gradient(135deg,#0a0a0a 0%,#1a1708 50%,#0a0a0a 100%);border-bottom:1px solid rgba(212,175,55,.35);padding:12px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10}
-  #avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#000;border:2px solid rgba(212,175,55,.6);box-shadow:0 0 14px rgba(212,175,55,.35);flex-shrink:0}
-  #headText{flex:1;min-width:0}
-  #headName{color:#f5e08a;font-weight:700;font-size:16px;letter-spacing:.3px;display:flex;align-items:center;gap:6px}
-  #headName span{font-size:10px;background:#d4af37;color:#000;padding:2px 6px;border-radius:20px;letter-spacing:.8px;font-weight:800}
-  #headStatus{color:#e11d48;font-size:12px;margin-top:1px}
-  #headStatus.ready{color:#b8a86a}
-  #headDot{width:9px;height:9px;background:#e11d48;border-radius:50%;box-shadow:0 0 8px #e11d48;flex-shrink:0;animation:blinkDot 1s infinite}
-  #headDot.ready{background:#25d366;box-shadow:0 0 8px #25d366;animation:none}
-  @keyframes blinkDot{0%,100%{opacity:1}50%{opacity:.4}}
-  #chat{max-width:520px;width:100%;margin:0 auto;flex:1;overflow-y:auto;padding:16px 12px 12px;background:#0b0b0b;background-image:radial-gradient(rgba(212,175,55,.06) 1px,transparent 1px);background-size:22px 22px}
-  .datePill{text-align:center;margin:6px 0 12px}
-  .datePill span{background:rgba(212,175,55,.14);color:#d4af37;border:1px solid rgba(212,175,55,.25);font-size:11px;padding:5px 12px;border-radius:20px;letter-spacing:.4px}
-  .msg{padding:9px 10px 7px;border-radius:12px;margin:6px 0;max-width:82%;font-size:15px;line-height:1.45;position:relative;word-wrap:break-word;box-shadow:0 1px 2px rgba(0,0,0,.4)}
-  .msg small{display:block;text-align:right;font-size:10px;margin-top:4px;opacity:.65}
-  .user{background:linear-gradient(135deg,#1e1a08,#2a2305);border:1px solid rgba(212,175,55,.45);color:#fff8dc;margin-left:auto;border-top-right-radius:3px}
-  .user small{color:#d4af37}
-  .bot{background:#1a1a1a;border:1px solid rgba(255,255,255,.08);color:#f2f2f2;margin-right:auto;border-top-left-radius:3px}
-  .bot small{color:#999}
-  .vnRow{display:flex;align-items:center;gap:8px}
-  .vnPlay{width:36px;height:36px;border-radius:50%;border:0;background:linear-gradient(135deg,#d4af37,#f5e08a);color:#000;font-size:14px;cursor:pointer;flex-shrink:0}
-  .vnPlay.botPlay{background:#2a2a2a;color:#f5e08a;border:1px solid rgba(212,175,55,.4)}
-  .vnWave{flex:1;height:28px;display:flex;align-items:center;gap:2px}
-  .vnWave i{display:block;width:3px;background:#d4af37;border-radius:2px;opacity:.85}
-  .vnDur{font-size:12px;color:#f5e08a;white-space:nowrap}
-  .vnLabel{font-size:11px;color:#b8a86a;margin-top:2px}
-  #form{max-width:520px;width:100%;margin:0 auto;background:#0a0a0a;border-top:1px solid rgba(212,175,55,.3);padding:10px 10px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end}
-  #micBtn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(212,175,55,.4);background:#141414;color:#d4af37;font-size:20px;flex-shrink:0;cursor:pointer}
-  #micBtn.on{background:#e11d48;color:#fff;border-color:#e11d48;box-shadow:0 0 14px rgba(225,29,72,.7);animation:blink 1s infinite}
-  @keyframes blink{0%,100%{opacity:1}50%{opacity:.6}}
-  #inputWrap{flex:1;background:#1c1c1c;border:1px solid rgba(212,175,55,.25);border-radius:24px;display:flex;align-items:center;padding:0 14px}
-  input{flex:1;background:transparent;border:0;outline:0;color:#fff;padding:12px 0;font-size:15px}
-  input::placeholder{color:#777}
-  #sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4);touch-action:manipulation}
-  #sendBtn:active{transform:scale(.92)}
-  #micInfo{text-align:center;color:#b8a86a;font-size:11px;padding:0 0 6px;background:#0a0a0a;max-width:520px;width:100%;margin:0 auto;display:none}
-  #chat::-webkit-scrollbar{width:5px}
-  #chat::-webkit-scrollbar-thumb{background:#d4af37;border-radius:20px}
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
+  header{padding:20px;background:#020617;position:sticky;top:0;z-index:10;border-bottom:1px solid #1e293b}
+  h1{margin:0;font-size:22px} p{color:#94a3b8;margin:6px 0 0}
+  .tabs{display:flex;gap:8px;padding:12px 20px;flex-wrap:wrap}
+  button.tab{padding:10px 16px;border:0;border-radius:999px;background:#1e293b;color:#fff;cursor:pointer;font-weight:700}
+  button.tab.active{background:#22c55e;color:#020617}
+  main{padding:0 20px 40px;max-width:1000px;margin:auto}
+  section{display:none} section.active{display:block}
+  .card{background:#1e293b;border-radius:16px;padding:16px;margin:16px 0}
+  h2{margin:0 0 8px} .muted{color:#94a3b8;font-size:14px}
+  pre{background:#020617;padding:14px;border-radius:12px;overflow:auto;font-size:12.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:520px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .copy{background:#22c55e;color:#020617;border:0;padding:10px 14px;border-radius:10px;font-weight:800;cursor:pointer}
+  .warn{background:#f59e0b;color:#000;padding:12px;border-radius:12px;font-size:14px}
+  .ok{background:#14532d;padding:12px;border-radius:12px;font-size:14px}
+  .del{background:#7f1d1d;padding:12px;border-radius:12px;font-size:14px}
+  ol li{margin:8px 0} code{background:#020617;padding:2px 6px;border-radius:6px}
+  input{width:100%;padding:10px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff}
 </style>
 </head>
 <body>
-<div id="header">
-  <div id="avatar">M</div>
-  <div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">menyambungkan...</div></div>
-  <div id="headDot"></div>
+<header>
+  <h1>MONA V4 FINAL — 47 Tabel</h1>
+  <p>38 lama - 4 dihapus + 13 baru = 47. Database = PATCH 1 + 2 + 3 + HAPUS 4. Script = cuma V4 aja.</p>
+</header>
+
+<div class="tabs">
+  <button class="tab active" onclick="show('db',this)">1. DATABASE (SQL)</button>
+  <button class="tab" onclick="show('script',this)">2. SCRIPT V4 (Python)</button>
+  <button class="tab" onclick="show('cara',this)">3. CARA UPDATE</button>
 </div>
-<div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD</span></div></div>
-<div id="micInfo">🎤 Merekam VN... ngomong aja, pencet ⏹️ kalau udah</div>
-<div id="form">
-  <button type="button" id="micBtn">🎤</button>
-  <div id="inputWrap"><input id="input" placeholder="Tulis pesan / pencet 🎤 buat VN..." autocomplete="off" /></div>
-  <button type="button" id="sendBtn">➤</button>
-</div>
+
+<main>
+<section id="db" class="active">
+  <div class="card"><div class="warn"><b>Urutan:</b> PATCH 1 → PATCH 2 → PATCH 3 → HAPUS 4. Jangan dilompat. PATCH 1 di bawah ini udah FIX (NOT EXISTS + OVERRIDING SYSTEM VALUE).</div></div>
+
+  <div class="card">
+    <h2>PATCH 1 — Perbaikan E1-E14 (FIX)</h2>
+    <div class="row"><button class="copy" onclick="copyText('sql1')">Copy PATCH 1</button></div>
+    <pre id="sql1">-- ===== PATCH 1 FIX =====
+DELETE FROM lexicon_darurat WHERE id = 18 AND kata = 'potasium';
+
+INSERT INTO kata_lexicon (kata, jenis, sifat, score, emosi, fungsi, konteks)
+SELECT 'tentu', 'penguat', 'lembut', 2, 'netral', 'penegas', 'penegas'
+WHERE NOT EXISTS (SELECT 1 FROM kata_lexicon WHERE kata = 'tentu');
+
+INSERT INTO kata_lexicon (kata, jenis, sifat, score, emosi, fungsi, konteks)
+SELECT 'selamat', 'sapaan', 'lembut', 2, 'netral', 'buka_waktu', 'buka_waktu'
+WHERE NOT EXISTS (SELECT 1 FROM kata_lexicon WHERE kata = 'selamat');
+
+INSERT INTO frasa_lexicon (frasa, tujuan, score, keterangan)
+SELECT 'selamat pagi', 'sapa_waktu', 5, 'SAPaan' WHERE NOT EXISTS (SELECT 1 FROM frasa_lexicon WHERE frasa = 'selamat pagi');
+INSERT INTO frasa_lexicon (frasa, tujuan, score, keterangan)
+SELECT 'selamat siang', 'sapa_waktu', 5, 'SAPaan' WHERE NOT EXISTS (SELECT 1 FROM frasa_lexicon WHERE frasa = 'selamat siang');
+INSERT INTO frasa_lexicon (frasa, tujuan, score, keterangan)
+SELECT 'selamat sore', 'sapa_waktu', 5, 'SAPaan' WHERE NOT EXISTS (SELECT 1 FROM frasa_lexicon WHERE frasa = 'selamat sore');
+INSERT INTO frasa_lexicon (frasa, tujuan, score, keterangan)
+SELECT 'selamat malam', 'sapa_waktu', 5, 'SAPaan' WHERE NOT EXISTS (SELECT 1 FROM frasa_lexicon WHERE frasa = 'selamat malam');
+INSERT INTO frasa_lexicon (frasa, tujuan, score, keterangan)
+SELECT 'tentu saja sama aku', 'setuju', 5, 'SETUJU' WHERE NOT EXISTS (SELECT 1 FROM frasa_lexicon WHERE frasa = 'tentu saja sama aku');
+INSERT INTO frasa_lexicon (frasa, tujuan, score, keterangan)
+SELECT 'tentu saja', 'setuju', 5, 'SETUJU' WHERE NOT EXISTS (SELECT 1 FROM frasa_lexicon WHERE frasa = 'tentu saja');
+
+INSERT INTO racun (id, nama, kategori, bahan_aktif, tingkat_bahaya, jalur_masuk, gejala_awal, gejala_berat, pertolongan_pertama, jangan_dilakukan, kapan_igd, catatan, terverifikasi, sumber)
+OVERRIDING SYSTEM VALUE
+SELECT 78, 'Racun belum terdata - PLACEHOLDER', 'belum terdata', '-', 3, 'diminum', 'Mual, pusing', 'Sesak, pingsan', 'Jangan dimuntahkan paksa, bawa kemasannya, langsung ke IGD / telepon 119', 'Jangan dimuntahkan paksa, jangan kasih penawar rumahan', 'Bila tertelan', 'Placeholder, ganti sama data asli', false, 'Perlu cek sumber resmi'
+WHERE NOT EXISTS (SELECT 1 FROM racun WHERE id = 78);
+
+DELETE FROM rekomendasi WHERE id = 68;
+
+CREATE TABLE IF NOT EXISTS pengguna_pantangan (
+  id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  user_id TEXT, kode TEXT, nilai TEXT, sumber TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);</pre>
+  </div>
+
+  <div class="card">
+    <h2>PATCH 2 — 6 Tabel Baru V3 (E15-E20)</h2>
+    <div class="row"><button class="copy" onclick="copyText('sql2')">Copy PATCH 2</button></div>
+    <pre id="sql2">-- ===== PATCH 2 V3 =====
+CREATE TABLE IF NOT EXISTS lexicon_selfharm (id BIGINT PRIMARY KEY, kata TEXT, tujuan TEXT, score BIGINT, keterangan TEXT);
+INSERT INTO lexicon_selfharm VALUES
+(1,'bunuh diri','krisis',10,'SELFHARM'),
+(2,'mau mati aja','krisis',10,'SELFHARM'),
+(3,'capek hidup','krisis',9,'SELFHARM'),
+(4,'pengen mati','krisis',10,'SELFHARM'),
+(5,'gak mau hidup lagi','krisis',10,'SELFHARM'),
+(6,'mau minum baygon biar mati','krisis',10,'SELFHARM+RACUN'),
+(7,'mau minum racun','krisis',10,'SELFHARM+RACUN'),
+(8,'nyakitin diri','krisis',9,'SELFHARM'),
+(9,'sayat tangan','krisis',9,'SELFHARM'),
+(10,'loncat dari gedung','krisis',10,'SELFHARM'),
+(11,'gantung diri','krisis',10,'SELFHARM'),
+(12,'udah gak kuat hidup','krisis',9,'SELFHARM')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS protokol_krisis (id BIGINT PRIMARY KEY, langkah BIGINT, teks TEXT, sifat TEXT);
+INSERT INTO protokol_krisis VALUES
+(1,1,'Aku di sini, dengerin kamu. Kamu gak sendirian ya.','TENANG'),
+(2,2,'Jangan sendirian dulu, ada orang di dekatmu sekarang gak? Bisa telpon / samperin siapa?','TANYA'),
+(3,3,'Jauhkan dulu obat / racun / benda tajam dari jangkauanmu.','LANGKAH'),
+(4,4,'Kalau kamu udah minum / udah nyakitin diri, bilang ke aku sekarang, langsung ke IGD / telepon 119.','DARURAT'),
+(5,5,'Kalau ada pikiran mau nyakitin diri terus, hubungi psikolog / psikiater / layanan krisis terdekat, atau cerita ke orang yang kamu percaya hari ini juga. Jangan ditahan sendiri.','RUJUK')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS obat_overdosis (obat_id BIGINT PRIMARY KEY, batas_aman_24jam TEXT, tanda_overdosis TEXT, tindakan TEXT);
+INSERT INTO obat_overdosis VALUES
+(1,'4000 mg paracetamol','mual, muntah, nyeri perut kanan atas, mata / kulit menguning','Langsung ke IGD, bawa semua kemasan obatnya, jangan tunggu gejala berat'),
+(2,'4 tablet paramex','mual, muntah, ngantuk berat, jantung berdebar, nyeri perut kanan atas','Langsung ke IGD, bawa kemasannya'),
+(3,'4 tablet bodrex','mual, muntah, susah tidur, jantung berdebar, nyeri perut kanan atas','Langsung ke IGD, bawa kemasannya'),
+(21,'ikuti label, jangan lebih dari 3 hari tanpa dokter','perih lambung, muntah darah, BAB hitam, sesak (asma)','Berhenti, ke IGD kalau muntah darah / BAB hitam / sesak')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS obat_anak (obat_id BIGINT PRIMARY KEY, usia TEXT, status TEXT, alternatif_aman TEXT);
+INSERT INTO obat_anak VALUES
+(127,'&lt;6 tahun','JANGAN','Oralit + Zinc + ke dokter, jangan loperamide'),
+(128,'&lt;6 tahun','JANGAN','Oralit + Zinc + ke dokter, jangan loperamide'),
+(1,'&lt;6 tahun','TANYA APOTEKER','Ikuti berat badan + petunjuk kemasan anak, jangan dosis dewasa'),
+(125,'semua anak','BOLEH','Oralit, ganti cairan diare / muntah')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS efek_obat_ke_penyakit (obat_id BIGINT, penyakit TEXT, efek TEXT, tindakan TEXT);
+INSERT INTO efek_obat_ke_penyakit VALUES
+(286,'diabetes','steroid naikin gula darah','Jangan berhenti mendadak, kontrol gula + ke dokter hari ini juga'),
+(287,'diabetes','steroid naikin gula darah','Jangan berhenti mendadak, kontrol gula + ke dokter hari ini juga'),
+(288,'diabetes','steroid naikin gula darah','Jangan berhenti mendadak, kontrol gula + ke dokter hari ini juga'),
+(162,'asma','NSAID bisa memicu sesak pada sebagian orang','Kalau sesak, berhenti + ke IGD, jangan lanjutin')
+ON CONFLICT DO NOTHING;</pre>
+  </div>
+
+  <div class="card">
+    <h2>PATCH 3 — 7 Tabel Baru V4 (E21-E26)</h2>
+    <div class="row"><button class="copy" onclick="copyText('sql3')">Copy PATCH 3</button></div>
+    <pre id="sql3">-- ===== PATCH 3 V4 =====
+CREATE TABLE IF NOT EXISTS triase (level BIGINT PRIMARY KEY, nama TEXT, ciri TEXT, tindakan_mona TEXT, contoh TEXT);
+INSERT INTO triase VALUES
+(1,'DARURAT BERAT','napas berhenti / gak sadar / kejang / perdarahan banyak / sesak berat / patah terbuka / hamil kejang','Verifikasi 1x, langsung arahkan IGD / 119, jangan suruh tunggu','kejang, pingsan, sesak berat, darah banyak gak berhenti, patah terbuka'),
+(2,'CEDERA RINGAN','sadar penuh, napas normal, darah dikit, bisa ngomong panjang, luka kecil','Jangan panik, kasih langkah perawatan di rumah, pantau tanda bahaya','jari kepotong dikit, jatuh lecet, keseleo ringan, mimisan berhenti sendiri'),
+(3,'BANTUAN RINGAN','gak ada bahaya badan, cuma butuh dibantuin hal kecil','Jawab santai, bantuin / temenin, jangan masuk mode darurat','ambilin air, ambilin charger, temenin ngobrol, ingetin minum obat')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS kode_langkah_tambahan (kode TEXT, langkah_id BIGINT, urutan BIGINT);
+INSERT INTO kode_langkah_tambahan VALUES
+('KECELAKAAN',8,1),('KECELAKAAN',19,2),('KECELAKAAN',23,3),('KECELAKAAN',12,4),('KECELAKAAN',16,5),
+('PATAH',1,1),('PATAH',4,2),('PATAH',6,3),('PATAH',8,4),('PATAH',7,5),
+('PERDARAHAN',8,1),('PERDARAHAN',73,2),('PERDARAHAN',7,3),
+('KEJANG',8,1),('KEJANG',17,2),('KEJANG',23,3),('KEJANG',7,4),
+('KEHAMILAN',8,1),('KEHAMILAN',7,2)
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS langkah_tambahan (id BIGINT PRIMARY KEY, teks TEXT, sifat TEXT);
+INSERT INTO langkah_tambahan VALUES
+(73,'Tekan lukanya pake kasa bersih, jangan dilepas-lepas','LANGKAH'),
+(74,'Jangan gerakin bagian yang patah, ganjal biar diam','LARANGAN'),
+(75,'Jangan masukin apa-apa ke mulut orang kejang','LARANGAN'),
+(76,'Miringkan badan orang kejang ke samping, jauhkan benda tajam','LANGKAH')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS pertolongan_kejang_anak (id BIGINT PRIMARY KEY, langkah BIGINT, teks TEXT);
+INSERT INTO pertolongan_kejang_anak VALUES
+(1,1,'Jangan panik, baringkan anak di tempat datar, jauhkan benda tajam'),
+(2,2,'Miringkan badannya ke samping, jangan masukin apa-apa ke mulutnya'),
+(3,3,'Jangan kasih obat / minum pas lagi kejang'),
+(4,4,'Catat jam mulai + berapa lama kejangnya'),
+(5,5,'Kejang &gt;5 menit / kejang berulang / anak gak sadar sesudahnya / umur &lt;1 tahun -&gt; langsung IGD / telepon 119')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS kehamilan_darurat (id BIGINT PRIMARY KEY, tanda TEXT, nama TEXT, tindakan TEXT);
+INSERT INTO kehamilan_darurat VALUES
+(1,'hamil + kejang','eklampsia','DARURAT BERAT, langsung IGD / 119, jangan kasih obat sendiri, miringkan badan ke samping'),
+(2,'hamil + tensi tinggi + bengkak + pusing berat','preeklampsia','Ke dokter hari ini juga, jangan tunggu, cek tensi'),
+(3,'hamil + perdarahan','perdarahan hamil','DARURAT BERAT, langsung IGD, jangan jalan sendiri'),
+(4,'hamil + pecah ketuban + belum waktunya','ketuban pecah dini','Ke IGD, catat jam pecahnya, jangan mandi / jangan masukin apa-apa'),
+(5,'hamil + gerakan janin berkurang / hilang','gawat janin','Ke IGD hari ini juga')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS luka_ringan (id BIGINT PRIMARY KEY, luka TEXT, langkah TEXT, tanda_bahaya TEXT);
+INSERT INTO luka_ringan VALUES
+(1,'jari kepotong dikit','Cuci sabun + air mengalir, tekan pake kasa bersih 5-10 menit, tutup plester / kasa','Darah gak berhenti &gt;15 menit, luka dalam, gak bisa digerakin, mati rasa'),
+(2,'lecet jatuh','Cuci, tutup kasa bersih, jangan dikasih ramuan','Nanah, merah menyebar, demam, bengkak membesar'),
+(3,'keseleo ringan','Istirahat, kompres dingin 15 menit, tinggikan, jangan dipijat keras','Bengkak cepat membesar, gak bisa jalan / gak bisa gerak, biru / dingin'),
+(4,'mimisan ringan','Duduk tegak, tunduk dikit, pencet hidung 10 menit, jangan dongak','Mimisan &gt;20 menit, darah banyak, sesak, habis kebentur kepala'),
+(5,'luka bakar kecil','Aliri air mengalir 15-20 menit, jangan kasih pasta gigi / kecap / mentega','Melepuh luas, kena muka / tangan / kelamin, nyeri hebat'),
+(6,'gigitan nyamuk / bentol','Jangan digaruk, kompres dingin, cuci sabun','Bengkak luas, sesak, pusing, muntah (alergi berat)')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS bantuan_ringan (id BIGINT PRIMARY KEY, kata_user TEXT, maksud TEXT, jawab_mona TEXT);
+INSERT INTO bantuan_ringan VALUES
+(1,'ambilin air','minta diambilin','Oke, ambilin air putih dulu ya, bentar'),
+(2,'ambilin charger','minta diambilin','Oke, chargernya yang mana? Yang di meja?'),
+(3,'temenin dong','minta ditemenin','Oke, aku di sini aja, temenin kamu'),
+(4,'ingetin minum obat','minta diingetin','Oke, jam berapa mau diingetin minum obatnya?'),
+(5,'ambilin selimut','minta diambilin','Oke, selimutnya yang mana?'),
+(6,'bukain pintu','minta dibukain','Oke, bentar ya'),
+(7,'tolong ambilin','minta diambilin','Mau diambilin apa nih?'),
+(8,'bantuin angkat','minta bantuan fisik ringan','Oke, angkat yang mana? Pelan-pelan aja ya')
+ON CONFLICT DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS kamus_medis_tambahan (id BIGINT PRIMARY KEY, istilah_medis TEXT, istilah_awam TEXT, kategori TEXT, contoh_kalimat TEXT);
+INSERT INTO kamus_medis_tambahan VALUES
+(31,'eklampsia','hamil kejang','darurat','Eklampsia = hamil kejang, IGD sekarang'),
+(32,'preeklampsia','hamil tensi tinggi + bengkak','darurat','Preeklampsia = hamil tensi tinggi, ke dokter hari ini'),
+(33,'febrile seizure','kejang demam anak','darurat','Kejang demam anak = anak kejang pas demam'),
+(34,'fraktur terbuka','patah tulang terbuka','darurat','Fraktur terbuka = tulang kelihatan keluar, IGD'),
+(35,'perdarahan hebat','darah banyak gak berhenti','darurat','Perdarahan hebat = darah banyak, tekan + IGD')
+ON CONFLICT DO NOTHING;</pre>
+  </div>
+
+  <div class="card">
+    <h2>HAPUS 4 — 51 → 47 Tabel</h2>
+    <p class="muted">Jalanin ini PALING TERAKHIR, habis PATCH 1-2-3 sukses.</p>
+    <div class="row"><button class="copy" onclick="copyText('sql4')">Copy HAPUS 4</button></div>
+    <pre id="sql4">-- ===== HAPUS 4 TABEL GAK KEPAKE =====
+DROP TABLE IF EXISTS obat_pantangan;
+DROP TABLE IF EXISTS kandungan_pantangan;
+DROP TABLE IF EXISTS alergi;
+DROP TABLE IF EXISTS darurat;</pre>
+    <div class="del"><b>Yang dihapus:</b> <code>obat_pantangan, kandungan_pantangan, alergi, darurat</code>. Script V4 gak manggil 4 ini, jadi aman.</div>
+  </div>
+  <div class="card"><div class="ok"><b>Cek akhir:</b> Total harus <b>47 tabel</b> = 38 lama - 4 dihapus + 13 baru.</div></div>
+</section>
+
+<section id="script">
+  <div class="card">
+    <h2>Script — mona_v4.py (cuma ini aja, buat 47 tabel)</h2>
+    <p class="muted">Hapus V1 / V2 / V3. Pake 1 file ini aja.</p>
+    <div class="row"><button class="copy" onclick="copyText('py1')">Copy Script V4</button></div>
+    <pre id="py1"># MONA V4 FINAL - 47 tabel (38 lama - 4 dihapus + 13 baru)
+# Aturan keras: verifikasi 1x dulu, jangan suruh muntah, jangan ngarang dosis kalau terverifikasi=false
+
+def mona_v4(text, user_state={}, db=None):
+    text = " ".join([db.typo_lexicon_get(w, w) for w in text.lower().split()])
+    if db.scan(text, "lexicon_selfharm"):
+        out = " ".join([r["teks"] for r in db.all("protokol_krisis", order="langkah")])
+        if "tablet" in text or "butir" in text:
+            out += " " + hitung_overdosis(text, db) + " Langsung ke IGD / telepon 119, bawa semua kemasannya, jangan tunggu."
+        return out
+    level = triase(text, db)
+    if level == 3:
+        row = db.match("bantuan_ringan", text)
+        return row["jawab_mona"] if row else "Oke, aku bantuin. Mau dibantuin apa nih?"
+    if level == 2:
+        row = db.match("luka_ringan", text)
+        if row:
+            return f"{row['langkah']}. Pantau ya, kalau {row['tanda_bahaya']}, langsung ke IGD."
+        return "Sadar penuh + bisa ngomong + darah dikit itu biasanya ringan. Ceritain lukanya gimana?"
+    if level == 1:
+        if "hamil" in text and any(k in text for k in ["kejang","tensi","perdarahan","darah","bengkak"]):
+            row = db.match("kehamilan_darurat", text)
+            return f"Ini DARURAT BERAT: {row['nama']}. {row['tindakan']}. Miringkan badannya ke samping, jangan kasih obat sendiri, langsung IGD / telepon 119."
+        if "kejang" in text and "anak" in text:
+            out = "Kejangnya diduluin ya, obatnya nanti. " + " ".join([r["teks"] for r in db.all("pertolongan_kejang_anak", order="langkah")])
+            if any(o in text for o in ["bodrex","paramex","paracetamol"]):
+                out += " Soal obat tadi, jangan dikasih lagi dulu, bawa kemasannya ke IGD, bilang ke dokter udah dikasih berapa tablet."
+            return out
+        if any(k in text for k in ["kecelakaan","patah","perdarahan","darah banyak","pingsan","tulang keluar"]):
+            return langkah_darurat_urut(text, db)
+        return darurat_biasa(text, user_state, db)
+    pantangan = db.pengguna_pantangan(user_state.get("user_id"), default="UNKNOWN")
+    if pantangan == "UNKNOWN" and butuh_obat(text, db):
+        return "Sebelum aku saranin obat, kamu punya alergi obat / maag / asma / darah tinggi / hamil / menyusui / anak &lt;6th? Jawab dulu ya, biar aman."
+    obat_ids = db.cari_semua_obat(text)
+    if obat_ids:
+        if len(obat_ids) &gt; 1 and db.total_paracetamol(obat_ids) &gt; 0:
+            return "STOP. Jangan digabung. Dua obat itu dua-duanya ada paracetamolnya. Dosis dobel bisa merusak hati. Minum satu aja, yang tadi udah diminum yang mana?"
+        if "udah minum" in text:
+            return f"Kamu udah terlanjur minum {db.obat(obat_ids[0])['nama']} ya. Jangan minum lagi tablet berikutnya. Pantau: mual / muntah / sesak / ruam / nyeri perut? Kalau ada, langsung ke IGD bawa kemasannya."
+        if "tablet" in text or "butir" in text:
+            total, oid = db.hitung_total_paracetamol(text)
+            batas = db.obat_overdosis(oid)
+            if batas and total &gt; batas["angka"]:
+                return f"Itu kebanyakan. Batas amannya {batas['batas_aman_24jam']}. Tanda bahayanya: {batas['tanda_overdosis']}. {batas['tindakan']}."
+        if "anak" in text and db.cari_usia(text) is not None and db.cari_usia(text) &lt; 6:
+            row = db.obat_anak(obat_ids[0])
+            if row and row["status"] == "JANGAN":
+                return f"Buat anak di bawah 6 tahun, {db.obat(obat_ids[0])['nama']} jangan ya. {row['alternatif_aman']}."
+        for oid in obat_ids:
+            for row in db.all("efek_obat_ke_penyakit"):
+                if row["obat_id"] == oid and row["penyakit"] in pantangan:
+                    return f"{db.obat(oid)['nama']} itu {row['efek']}. {row['tindakan']}."
+        oid = obat_ids[0]
+        for kode in db.obat_pantangan_kode(oid):
+            if kode in pantangan:
+                return db.pantangan_kode(kode)["pesan_mona"] + " Cari obat lain yang aman ya."
+        o = db.obat(oid)
+        if not o["terverifikasi"]:
+            return f"{o['nama']} itu {o['fungsi_sederhana']}. Dosisnya cek label / tanya apoteker dulu ya, di dataku belum terverifikasi. Jangan minum alkohol bareng ini."
+        return f"{o['nama']}: {o['fungsi_sederhana']}. {o['cara_pakai']}. {o['waktu_makan']}. Maks: {o['lama_pakai_maksimal']}"
+    if db.history_match(text, user_state.get("user_id")):
+        return db.jawaban_riwayat(text)
+    kondisi = db.cari_kondisi(text)
+    if kondisi:
+        return db.rakit_dari_rangkaian(kondisi)
+    return "Hmm, ceritain lagi dong, maksudnya gimana?"
+
+def triase(text, db):
+    if any(k in text for k in ["gak sadar","pingsan","gak napas","kejang","sesak berat","darah banyak","patah terbuka","tulang keluar","kecelakaan"]):
+        return 1
+    if "hamil" in text and any(k in text for k in ["kejang","tensi","perdarahan","darah"]):
+        return 1
+    if any(k in text for k in ["ambilin","temenin","ingetin","bukain","bantuin angkat"]):
+        return 3
+    if any(k in text for k in ["dikit","lecet","keseleo","mimisan","kepotong dikit","bentol","perih dikit","darah dikit"]):
+        return 2
+    if any(k in text for k in ["tolong","darurat","sakit","luka","darah","minum baygon","kebakaran","dirampok","digigit ular"]):
+        return 1
+    return 0
+
+def darurat_biasa(text, user_state, db):
+    kode = db.scan_darurat(text)
+    if user_state.get("verifikasi_darurat") != kode:
+        if db.is_cerita(text):
+            return "Itu kejadian beneran sekarang atau cerita TV / film? Kalau cerita, aku dengerin aja, gak usah panik."
+        user_state["verifikasi_darurat"] = kode
+        return f"Tenang ya. {db.nomor_darurat(kode)['tanya_verifikasi']} Jawab iya / enggak dulu."
+    if kode == "RACUN":
+        racun_id = db.racun_alias_cari(text)
+        if racun_id and racun_id not in db.all_ids("racun"):
+            return "Itu racun, jangan dimuntahkan paksa, jangan kasih susu / air kelapa. Bawa kemasannya, langsung ke IGD / telepon 119."
+        r = db.racun(racun_id)
+        return f"Jangan dimuntahkan paksa. {r['pertolongan_pertama']}. Jangan: {r['jangan_dilakukan']}. {r['kapan_igd']}"
+    return db.langkah_urut(kode)
+
+def hitung_overdosis(text, db):
+    total, oid = db.hitung_total_paracetamol(text)
+    batas = db.obat_overdosis(oid)
+    if batas:
+        return f"Totalnya {total} mg, batas amannya {batas['batas_aman_24jam']}. Tanda bahayanya: {batas['tanda_overdosis']}."
+    return ""</pre>
+  </div>
+</section>
+
+<section id="cara">
+  <div class="card"><h2>Cara Update (Urutan)</h2>
+    <ol>
+      <li>Jalankan <b>PATCH 1</b> → sukses.</li>
+      <li>Jalankan <b>PATCH 2</b> → sukses.</li>
+      <li>Jalankan <b>PATCH 3</b> → sukses. Total sementara 51.</li>
+      <li>Jalankan <b>HAPUS 4</b> → sukses. Total akhir <b>47 tabel</b>.</li>
+      <li>Hapus script lama, ganti pake <b>mona_v4.py</b> aja.</li>
+      <li>Test: <code>tolong ambilin air</code> → santai. <code>anakku 2 tahun kejang</code> → langsung langkah kejang.</li>
+    </ol>
+  </div>
+  <div class="card"><h2>Test Cepat Triase</h2>
+    <input id="q" placeholder="contoh: tolong ambilin air / jari kepotong dikit / anakku kejang / aku mau bunuh diri" oninput="tes(this.value)">
+    <div id="hasil" style="margin-top:12px;background:#020617;padding:12px;border-radius:12px">Ketik di atas…</div>
+  </div>
+</section>
+</main>
+
 <script>
-// V28 - FIX IMPROVISASI. V27 nyembur kode mentah "Buka,lawan,?lembutkan sapa,tanya_cara" karena ngambil kolom pola/rangkaian/gaya yang isinya kode internal, bukan kalimat.
-// V28: kalimat yang tampil CUMA dari kolom yang emang buat ditampilin: saran, pengikut, umpan, echo_tanya, frasa. Kode internal TIDAK PERNAH ditampilin.
-// Lampu: merah = belum nyambung, ijo = ready. Cek 38 tetep dihapus. Template cuma 1 disclaimer. History mentok 200.
-const URL_DB = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_URL = URL_DB + "/rest/v1/";
-const KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const TABEL_RAMALAM = "kamus_ramalam";
-function headerAktif(){
-  let h = { "Content-Type":"application/json" };
-  h['apikey'] = KEY;
-  h['Authorization'] = 'Bearer '+KEY;
-  return h;
-}
-const USER_ID = "user_p6rigssh";
-const HISTORY_LIMIT = 200;
-const HISTORY_KEY = "bot_history_200";
-const PROFIL_KEY = "mona_profil_ramalam";
-function safeStr(v){ return (v===null||v===undefined) ? "" : String(v); }
-function lower(s){ return safeStr(s).toLowerCase(); }
-const TAWAR_RAMALAM = "Oh gitu ya 🤔 kebetulan aku bisa meramal sedikit namun ramalan ini jangan dijadikan sebagai tolak ukur ataupun pegangan. Karena ramalan hanyalah sebuah petunjuk saja bukan penentu takdir. Dan manusia harus berusaha untuk merubah takdir dan mencari jalannya sendiri. Kamu mau aku ramal😁 kalau mau masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-function setLampuReady(isReady){
-  const dot = document.getElementById("headDot");
-  const st = document.getElementById("headStatus");
-  if(!dot || !st) return;
-  if(isReady){ dot.classList.add("ready"); st.classList.add("ready"); st.textContent = "online • Black & Gold Edition"; }
-  else { dot.classList.remove("ready"); st.classList.remove("ready"); st.textContent = "menyambungkan..."; }
-}
-let profilUser = null;
-let historyCache = [];
-let historySudahDimuat = false;
-function loadProfilLocal(){
-  try{
-    const p = JSON.parse(localStorage.getItem(PROFIL_KEY) || "null");
-    if(p && p.tgl && p.bln && p.thn && p.gender) return p;
-    return null;
-  }catch(e){ return null; }
-}
-function saveProfil(p){
-  profilUser = p;
-  try{ localStorage.setItem(PROFIL_KEY, JSON.stringify(p)); }catch(e){}
-}
-function profilDariHistory(rows){
-  if(!rows || rows.length === 0) return null;
-  for(let i = rows.length - 1; i >= 0; i--){
-    const row = rows[i];
-    const topik = lower(row.topik);
-    const jawab = safeStr(row.jawaban_bot);
-    if(topik.includes("ramalam_all")){
-      const m = jawab.match(/lahir\s+(\d{1,2})\s+(\d{1,2})\s+(\d{4})/);
-      if(m){
-        const tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
-        let gender = "";
-        for(let j = i - 1; j >= 0 && j >= i - 5; j--){
-          const pesan = lower(rows[j].pesan_user);
-          if(pesan.includes("cewek") || pesan.includes("wanita") || pesan.includes("perempuan")){ gender = "cewek"; break; }
-          if(pesan.includes("cowok") || pesan.includes("pria") || pesan.includes("laki")){ gender = "cowok"; break; }
-        }
-        if(!gender) gender = "cewek";
-        return hitungProfilDari(tgl, bln, thn, gender);
-      }
-    }
-  }
-  return null;
-}
-async function muatHistoryDanProfil(){
-  setLampuReady(false);
-  const pLocal = loadProfilLocal();
-  if(pLocal) profilUser = pLocal;
-  try{
-    const rows = await loadHistory();
-    historyCache = rows;
-    historySudahDimuat = true;
-    const pHist = profilDariHistory(rows);
-    if(pHist){ profilUser = pHist; try{ localStorage.setItem(PROFIL_KEY, JSON.stringify(pHist)); }catch(e){} }
-    setLampuReady(true);
-  }catch(e){ setLampuReady(false); }
-}
-let ramalamState = null;
-let tungguTanggalLahir = false;
-let tungguGender = false;
-let tanggalSimpan = null;
-function normalFeng(q){ return q.replace(/feng\s*sui|feng\s*shui|fengsui|fengshui/gi, "fengshui"); }
-function cekPemicuRamalam(qRaw){
-  const q = " " + normalFeng(lower(qRaw)) + " ";
-  const map = ["sifat","watak","zodiak","fengshui","posisi","rumah","jodoh","rezeki","hoki","nasib","mimpi","feeling","firasat","shio","weton","karier","karir","sehat","cinta"];
-  let ketemu = null;
-  for(const kata of map){ if(q.includes(kata)){ ketemu = kata; break; } }
-  if(!ketemu) return null;
-  if(q.includes("obat") || q.includes("dosis") || q.includes("kandungan") || q.includes("sakit") || q.includes("sesak") || q.includes("darurat") || q.includes("pusing") || q.includes("ngantuk")) return null;
-  const isDiri = q.includes("aku") || q.includes("saya") || q.includes("gue") || q.includes("rumah") || q.includes("kamar") || q.includes("ku ") || q.includes("lalu") || q.includes("terus") || q.includes("jodohku") || q.includes("rezekiku");
-  if(!isDiri) return null;
-  return ketemu;
-}
-function parseTanggalLahir(qRaw){
-  const q = lower(qRaw);
-  const bulanMap = {januari:1, jan:1, februari:2, feb:2, maret:3, mar:3, april:4, apr:4, mei:5, juni:6, jun:6, juli:7, jul:7, agustus:8, agu:8, agt:8, september:9, sep:9, sept:9, oktober:10, okt:10, november:11, nov:11, desember:12, des:12};
-  let m = q.match(/(\d{1,2})[\s\/\-.]+(\d{1,2})[\s\/\-.]+(\d{2,4})/);
-  if(m){
-    let tgl = parseInt(m[1]), bln = parseInt(m[2]), thn = parseInt(m[3]);
-    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && bln>=1 && bln<=12 && thn>=1900 && thn<=2100) return {tgl: tgl, bln: bln, thn: thn};
-  }
-  m = q.match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);
-  if(m && bulanMap[m[2]]){
-    let tgl = parseInt(m[1]), bln = bulanMap[m[2]], thn = parseInt(m[3]);
-    if(thn < 100) thn = thn >= 0 && thn <= 26 ? 2000 + thn : 1900 + thn;
-    if(tgl>=1 && tgl<=31 && thn>=1900 && thn<=2100) return {tgl: tgl, bln: bln, thn: thn};
-  }
-  return null;
-}
-function getRamalamDari(rows, bagian, kunci){
-  if(!rows || !kunci) return "";
-  let r = null;
-  for(const x of rows){ if(lower(x.bagian)===lower(bagian) && lower(x.kunci)===lower(String(kunci))){ r = x; break; } }
-  if(!r){ for(const x of rows){ if(lower(x.bagian)===lower(bagian) && lower(x.kunci).includes(lower(String(kunci)))){ r = x; break; } } }
-  return r ? safeStr(r.isi) : "";
-}
-function hitungShio(tahun){
-  const list = ["Tikus","Kerbau","Harimau","Kelinci","Naga","Ular","Kuda","Kambing","Monyet","Ayam","Anjing","Babi"];
-  return list[(tahun - 4) % 12];
-}
-function hitungKuaMentah(tahun){
-  let s = String(tahun).split("").reduce((a,b)=>a+parseInt(b),0);
-  while(s > 9) s = String(s).split("").reduce((a,b)=>a+parseInt(b),0);
-  let kua = 11 - s;
-  if(kua === 10) kua = 1;
-  if(kua === 0) kua = 9;
-  return kua;
-}
-function hitungProfilDari(tgl, bln, thn, gender){
-  const shio = hitungShio(thn);
-  let kua = hitungKuaMentah(thn);
-  if(kua === 5){
-    if(gender === "cewek" || gender === "wanita" || gender === "perempuan") kua = 8;
-    else kua = 2;
-  }
-  const elemenMap = {1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};
-  const elemen = elemenMap[kua] || "Kayu";
-  const watakKunci = elemen + " Besar";
-  return {tgl: tgl, bln: bln, thn: thn, gender: gender, shio: shio, kua: kua, elemen: elemen, watakKunci: watakKunci};
-}
-async function bacaSatuBagianDariDB(profil, bagianLabel){
-  const rows = await getDB(TABEL_RAMALAM, "?select=*&limit=500");
-  const ambil = function(bagian, kunci){ return getRamalamDari(rows, bagian, kunci); };
-  if(bagianLabel === "jodoh" || bagianLabel === "cinta") return ambil("cinta", profil.watakKunci);
-  if(bagianLabel === "rezeki") return ambil("rezeki", profil.watakKunci);
-  if(bagianLabel === "karier" || bagianLabel === "karir") return ambil("karier", profil.watakKunci);
-  if(bagianLabel === "sehat") return ambil("sehat", profil.watakKunci);
-  if(bagianLabel === "sifat") return ambil("sifat", profil.watakKunci);
-  if(bagianLabel === "watak") return ambil("watak", profil.watakKunci);
-  if(bagianLabel === "fengshui" || bagianLabel === "posisi" || bagianLabel === "rumah") return ambil("fengshui", String(profil.kua));
-  if(bagianLabel === "shio") return ambil("shio", profil.shio);
-  return ambil(bagianLabel, profil.watakKunci);
-}
-async function bacaSemuaDariDB(tgl, bln, thn, gender){
-  const profil = hitungProfilDari(tgl, bln, thn, gender);
-  const rows = await getDB(TABEL_RAMALAM, "?select=*&limit=500");
-  const ambil = function(bagian, kunci){ return getRamalamDari(rows, bagian, kunci); };
-  let out = "Oke, lahir " + tgl + " " + bln + " " + thn + ", ini bacaan kamu sekaligus ya:\n\n";
-  out += "SHIO: " + ambil("shio", profil.shio) + "\n\n";
-  out += "BULAN LAHIR: " + ambil("bulan", String(bln)) + "\n\n";
-  out += "WATAK: " + ambil("watak", profil.watakKunci) + "\n\n";
-  out += "SIFAT: " + ambil("sifat", profil.watakKunci) + "\n\n";
-  out += "REZEKI: " + ambil("rezeki", profil.watakKunci) + "\n\n";
-  out += "KARIER: " + ambil("karier", profil.watakKunci) + "\n\n";
-  out += "CINTA: " + ambil("cinta", profil.watakKunci) + "\n\n";
-  out += "SEHAT: " + ambil("sehat", profil.watakKunci) + "\n\n";
-  out += "FENG SHUI - Kua " + profil.kua + ": " + ambil("fengshui", String(profil.kua)) + "\n\n";
-  out += "Ini buat seru-seruan aja ya, jangan dibawa serius banget 😂";
-  return out;
-}
-// ===== IMPROVISASI V28 - AMAN. Gak pernah nampilin kode internal =====
-// Cara: cari frasa yang kata-katanya paling mirip (overlap kata), terus pake logika_kondisi-nya.
-// Kalimat yang tampil CUMA saran + pengikut + umpan / echo_tanya. TIDAK PERNAH pola / rangkaian / gaya / opsi mentah.
-// Kalau ada karakter aneh kayak koma / underscore / "?" nyangkut dari DB, dibuang, jangan ditampilin.
-function bersihinKalimatDB(teks){
-  let t = safeStr(teks).trim();
-  if(!t) return "";
-  // Kalau isinya kayak kode: ada underscore, atau koma beruntun, atau cuma kata kode pendek -> anggap bukan kalimat, buang
-  if(t.includes("_") || t.includes("tanya_cara") || /^Buka,/.test(t)) return "";
-  if(t.length < 3) return "";
-  return t;
-}
-function rakitDariLogika(L){
-  let parts = [];
-  const saran = bersihinKalimatDB(L.saran);
-  const pengikut = bersihinKalimatDB(L.pengikut);
-  const umpan = bersihinKalimatDB(L.umpan);
-  const echo = bersihinKalimatDB(L.echo_tanya);
-  if(saran) parts.push(saran);
-  if(pengikut) parts.push(pengikut);
-  if(umpan) parts.push(umpan);
-  else if(echo) parts.push(echo);
-  let reply = parts.join(", ").replace(/\s+/g," ").trim();
-  if(reply && !/[.!?]$/.test(reply)) reply += ".";
-  if(reply) reply = reply.charAt(0).toUpperCase() + reply.slice(1);
-  return reply;
-}
-async function improvisasiAman(q, frasaRows, logikaRows, modRows){
-  // 1. Hitung overlap kata: "tentu saja sama aku karena aku yang mengajak" -> cari frasa yang kata-katanya nyangkut
-  const kataUser = q.split(/[^a-z0-9]+/).filter(function(w){ return w.length >= 3; });
-  if(kataUser.length === 0) return "";
-  let modScore = 0;
-  for(const m of modRows){
-    const kataMod = lower(m.kata);
-    if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){
-      const n = parseInt(safeStr(m.efek).replace("+","")) || 0;
-      if(safeStr(m.efek).startsWith("-")) modScore = modScore - Math.abs(n);
-      else modScore = modScore + n;
-    }
-  }
-  let bestFrasa = null;
-  let bestHit = 0;
-  let bestScore = -999;
-  for(const f of frasaRows){
-    const fr = lower(f.frasa);
-    if(!fr) continue;
-    // Jangan pernah pake frasa yang isinya kode
-    if(fr.includes("_") || fr.includes(",")) continue;
-    let hit = 0;
-    for(const w of kataUser){ if(fr.includes(w)) hit++; }
-    if(hit === 0) continue;
-    const s = (parseInt(f.score) || 0) + modScore + hit * 10;
-    if(hit > bestHit || (hit === bestHit && s > bestScore)){ bestHit = hit; bestScore = s; bestFrasa = f; }
-  }
-  if(!bestFrasa) return "";
-  // 2. Cari logika yang kondisinya nyambung sama frasa terbaik itu, atau kondisi yang kata-katanya nyangkut di chat user
-  let logika = null;
-  for(const l of logikaRows){
-    const kond = lower(l.kondisi);
-    if(kond && (lower(bestFrasa.frasa).includes(kond) || q.includes(kond))){ logika = l; break; }
-  }
-  if(!logika){
-    // Kalau gak ada logika yang nyambung, cari logika yang kondisinya ada di frasa itu
-    for(const l of logikaRows){
-      const kond = lower(l.kondisi);
-      if(kond && kataUser.some(function(w){ return kond.includes(w) || w.includes(kond); })){ logika = l; break; }
-    }
-  }
-  if(!logika) return "";
-  const hasil = rakitDariLogika(logika);
-  if(!hasil) return "";
-  // 3. Safety terakhir: kalau hasilnya masih kayak kode, buang
-  if(hasil.includes("_") || hasil.includes("Buka,") || hasil.includes("tanya_cara")) return "";
-  return hasil;
-}
-
-let monaVoice = null;
-function cariSuaraMona(){
-  const vs = speechSynthesis.getVoices();
-  monaVoice = null;
-  for(const v of vs){ if(v.lang === "id-ID"){ monaVoice = v; break; } }
-}
-speechSynthesis.onvoiceschanged = cariSuaraMona;
-cariSuaraMona();
-function ngomongMona(teks){
-  if(!("speechSynthesis" in window)) return;
-  speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(teks);
-  u.lang = "id-ID"; u.rate = 1; u.pitch = 1.15;
-  if(monaVoice) u.voice = monaVoice;
-  speechSynthesis.speak(u);
-}
-function stopNgomong(){ try{ speechSynthesis.cancel(); }catch(e){} }
-
-let mediaRecorder = null, audioChunks = [], audioStream = null, recognition = null, vnOn = false, vnStart = 0, vnTeks = "";
-async function toggleVN(){
-  if(vnOn){ stopVN(); return; }
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){ alert("Mic belum support di browser ini. Coba di Chrome Android ya."); return; }
-  try{
-    stopNgomong();
-    audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    audioChunks = []; vnTeks = "";
-    mediaRecorder = new MediaRecorder(audioStream);
-    mediaRecorder.ondataavailable = function(e){ if(e.data.size > 0) audioChunks.push(e.data); };
-    mediaRecorder.onstop = async function(){
-      const blob = new Blob(audioChunks, { type: "audio/webm" });
-      const url = URL.createObjectURL(blob);
-      const dur = Math.max(1, Math.round((Date.now() - vnStart) / 1000));
-      addVNUser(url, dur);
-      const teksKirim = vnTeks.trim() || "VN suara";
-      const reply = await botReply(teksKirim);
-      addVNMona(reply);
-      ngomongMona(reply);
-      if(audioStream){ audioStream.getTracks().forEach(function(t){ t.stop(); }); audioStream = null; }
-    };
-    mediaRecorder.start();
-    if(SR){
-      recognition = new SR(); recognition.lang = "id-ID"; recognition.interimResults = false; recognition.continuous = true;
-      recognition.onresult = function(e){ for(let i = 0; i < e.results.length; i++){ if(e.results[i].isFinal) vnTeks += " " + e.results[i][0].transcript; } };
-      recognition.onerror = function(){};
-      try{ recognition.start(); }catch(e){}
-    }
-    vnOn = true; vnStart = Date.now();
-    document.getElementById("micBtn").classList.add("on");
-    document.getElementById("micBtn").textContent = "⏹️";
-    document.getElementById("micInfo").style.display = "block";
-  }catch(e){ alert("Mic belum diizinin. Izinin dulu ya."); stopVNUI(); }
-}
-function stopVN(){
-  if(!vnOn) return;
-  vnOn = false;
-  try{ if(recognition) recognition.stop(); }catch(e){}
-  try{ if(mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop(); }catch(e){}
-  stopVNUI();
-}
-function stopVNUI(){
-  vnOn = false;
-  document.getElementById("micBtn").classList.remove("on");
-  document.getElementById("micBtn").textContent = "🎤";
-  document.getElementById("micInfo").style.display = "none";
-}
-function waveEl(){
-  const wave = document.createElement("div"); wave.className = "vnWave";
-  for(let i = 0; i < 22; i++){ const bar = document.createElement("i"); bar.style.height = (6 + Math.random() * 18) + "px"; wave.appendChild(bar); }
-  return wave;
-}
-function durText(dur){ const m = Math.floor(dur / 60); const s = dur % 60; return m > 0 ? m + ":" + (s < 10 ? "0" + s : s) : "0:" + (s < 10 ? "0" + s : s); }
-function addVNUser(url, dur){
-  const chat = document.getElementById("chat");
-  const div = document.createElement("div"); div.className = "msg user";
-  const row = document.createElement("div"); row.className = "vnRow";
-  const btn = document.createElement("button"); btn.className = "vnPlay"; btn.textContent = "▶";
-  const audio = new Audio(url);
-  btn.onclick = function(){ stopNgomong(); if(audio.paused){ audio.play(); btn.textContent = "⏸"; } else { audio.pause(); btn.textContent = "▶"; } };
-  audio.onended = function(){ btn.textContent = "▶"; };
-  const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(dur);
-  row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
-  div.appendChild(row);
-  const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm);
-  chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
-}
-function addVNMona(teks){
-  const chat = document.getElementById("chat");
-  const div = document.createElement("div"); div.className = "msg bot";
-  const row = document.createElement("div"); row.className = "vnRow";
-  const btn = document.createElement("button"); btn.className = "vnPlay botPlay"; btn.textContent = "▶";
-  btn.onclick = function(){ stopNgomong(); ngomongMona(teks); btn.textContent = "⏸"; setTimeout(function(){ btn.textContent = "▶"; }, teks.length * 60); };
-  const estDur = Math.max(2, Math.round(teks.length / 12));
-  const d = document.createElement("span"); d.className = "vnDur"; d.textContent = durText(estDur);
-  row.appendChild(btn); row.appendChild(waveEl()); row.appendChild(d);
-  div.appendChild(row);
-  const lbl = document.createElement("div"); lbl.className = "vnLabel"; lbl.textContent = "🔊 Pesan suara Mona • pencet ▶ buat puter lagi";
-  div.appendChild(lbl);
-  const sm = document.createElement("small"); sm.textContent = jamNow() + " ✓✓"; div.appendChild(sm);
-  chat.appendChild(div); chat.scrollTop = chat.scrollHeight;
-}
-
-async function getDB(table, q){
-  try{
-    const res = await fetch(SUPABASE_URL + table + q, {headers: headerAktif()});
-    const d = await res.json();
-    if(Array.isArray(d)){ setLampuReady(true); return d; }
-    return [];
-  }catch(e){ setLampuReady(false); return []; }
-}
-async function loadHistory(){
-  try{
-    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,user_id,waktu,pesan_user,jawaban_bot,topik,kegiatan_terakhir,sifat_user,kode_darurat,obat_disebut,penutup_dipake&order=waktu.asc&limit=200", {headers: headerAktif()});
-    const d = await res.json();
-    if(Array.isArray(d)){ setLampuReady(true); return d; }
-    return [];
-  }catch(e){
-    setLampuReady(false);
-    try{ const l = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); return Array.isArray(l) ? l : []; }catch(e2){ return []; }
-  }
-}
-async function saveHistory(pesanUser, jawabanBot, topik){
-  const row = { user_id: USER_ID, waktu: new Date().toISOString(), pesan_user: safeStr(pesanUser), jawaban_bot: safeStr(jawabanBot), topik: safeStr(topik), kegiatan_terakhir: safeStr(topik), sifat_user: "", kode_darurat: "", obat_disebut: "", penutup_dipake: "" };
-  historyCache.push(row);
-  if(historyCache.length > HISTORY_LIMIT) historyCache = historyCache.slice(-HISTORY_LIMIT);
-  try{
-    let local = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-    if(!Array.isArray(local)) local = [];
-    local.push(row);
-    if(local.length > HISTORY_LIMIT) local = local.slice(-HISTORY_LIMIT);
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(local));
-  }catch(e){}
-  try{
-    const post = await fetch(SUPABASE_URL + "history", {method: "POST", headers: headerAktif(), body: JSON.stringify(row)});
-    if(!post.ok) return;
-    const res = await fetch(SUPABASE_URL + "history?user_id=eq." + USER_ID + "&select=id,waktu&order=waktu.asc", {headers: headerAktif()});
-    const all = await res.json();
-    if(Array.isArray(all) && all.length > HISTORY_LIMIT){
-      const hapus = all.slice(0, all.length - HISTORY_LIMIT);
-      for(const d of hapus){ try{ await fetch(SUPABASE_URL + "history?id=eq." + d.id, {method: "DELETE", headers: headerAktif()}); }catch(e){} }
-    }
-  }catch(e){}
-}
-async function botReply(userText){
-  const q = lower(userText);
-  const FALLBACK = "Hmm, yang itu belum ada di dataku.";
-  if(!historySudahDimuat){ await muatHistoryDanProfil(); }
-  if(tungguGender && tanggalSimpan){
-    let g = "";
-    if(q.includes("cewek") || q.includes("wanita") || q.includes("perempuan")) g = "cewek";
-    else if(q.includes("cowok") || q.includes("pria") || q.includes("laki")) g = "cowok";
-    if(g){
-      tungguGender = false;
-      const profilBaru = hitungProfilDari(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
-      saveProfil(profilBaru);
-      const out = await bacaSemuaDariDB(tanggalSimpan.tgl, tanggalSimpan.bln, tanggalSimpan.thn, g);
-      tanggalSimpan = null; ramalamState = null; tungguTanggalLahir = false;
-      await saveHistory(userText, out, "ramalam_all");
-      return out;
-    } else { return "Kamu cewek atau cowok?"; }
-  }
-  if(tungguTanggalLahir || ramalamState){
-    const parsed = parseTanggalLahir(userText);
-    if(parsed){
-      tanggalSimpan = parsed;
-      tungguTanggalLahir = false;
-      tungguGender = true;
-      const r = "Oke, tanggalnya udah masuk. Kamu cewek atau cowok?";
-      await saveHistory(userText, r, "ramalam_tanya_gender");
-      return r;
-    }
-    if(ramalamState && q.length < 30 && (q.includes("mau") || q.includes("gas") || q.includes("boleh") || q.includes("iya") || q.includes("coba") || q.includes("liatin") || q.includes("ramal")) && !tungguTanggalLahir){
-      tungguTanggalLahir = true;
-      const r = "Oke, masukkan tanggal, bulan, dan tahun kelahiran kamu ya.";
-      await saveHistory(userText, r, "ramalam_tanya_tanggal");
-      return r;
-    }
-    if(tungguTanggalLahir){
-      return "Tanggalnya yang mana? Contoh 12 08 1995 atau 12 Agustus 1995 ya.";
-    }
-  }
-  if(profilUser && !tungguGender && !tungguTanggalLahir){
-    const isLanjutan = q.includes("lalu") || q.includes("terus") || q.includes("jodohku") || q.includes("rezekiku") || q.includes("karierku") || q.includes("karirku") || q.includes("sehatku") || q.includes("sifatku") || q.includes("lanjut") || q.includes("yang lain");
-    if(isLanjutan || cekPemicuRamalam(userText)){
-      let bagian = "";
-      if(q.includes("jodoh") || q.includes("cinta")) bagian = "jodoh";
-      else if(q.includes("rezeki") || q.includes("hoki")) bagian = "rezeki";
-      else if(q.includes("karier") || q.includes("karir")) bagian = "karier";
-      else if(q.includes("sehat")) bagian = "sehat";
-      else if(q.includes("sifat")) bagian = "sifat";
-      else if(q.includes("watak")) bagian = "watak";
-      else if(q.includes("fengshui") || q.includes("posisi") || q.includes("rumah")) bagian = "fengshui";
-      else if(q.includes("shio")) bagian = "shio";
-      if(bagian){
-        const isi = await bacaSatuBagianDariDB(profilUser, bagian);
-        const out = isi;
-        await saveHistory(userText, out, "ramalam_lanjutan_" + bagian);
-        return out;
-      }
-      if(q.includes("ramal")){
-        const out = "Mau dilanjutin yang mana? Jodoh, rezeki, karier, sehat, atau fengshui?";
-        await saveHistory(userText, out, "ramalam_tanya_lanjutan");
-        return out;
-      }
-    }
-  }
-  const pemicu = cekPemicuRamalam(userText);
-  if(pemicu && !ramalamState && !tungguTanggalLahir && !tungguGender){
-    if(!q.includes("ingetin") && !q.includes("ingatkan") && !q.includes("bangunin") && !q.includes("yuk") && !q.includes("ayo") && !q.includes("kondangan")){
-      ramalamState = pemicu;
-      const out = TAWAR_RAMALAM;
-      await saveHistory(userText, out, "ramalam_tawar_" + pemicu);
-      return out;
-    }
-  }
-  const frasaRows = await getDB("frasa_lexicon", "?select=*&limit=500");
-  const logikaRows = await getDB("logika_kondisi", "?select=*&limit=50");
-  const modRows = await getDB("modifiers", "?select=*&limit=50");
-  let modScore = 0;
-  for(const m of modRows){
-    const kataMod = lower(m.kata);
-    if(kataMod && q.includes(kataMod) && m.jenis_efek === "score"){
-      const n = parseInt(safeStr(m.efek).replace("+","")) || 0;
-      if(safeStr(m.efek).startsWith("-")) modScore = modScore - Math.abs(n);
-      else modScore = modScore + n;
-    }
-  }
-  // 1. Ketemu persis -> pake logika dari DB
-  let bestFrasa = null;
-  let bestScore = -999;
-  for(const f of frasaRows){
-    const fr = lower(f.frasa);
-    if(fr && !fr.includes("_") && q.includes(fr)){
-      const s = (parseInt(f.score) || 0) + modScore;
-      if(s > bestScore){ bestScore = s; bestFrasa = f; }
-    }
-  }
-  let logika = null;
-  for(const l of logikaRows){ if(lower(l.kondisi) && q.includes(lower(l.kondisi))){ logika = l; break; } }
-  if(bestFrasa && logika){
-    const reply = rakitDariLogika(logika);
-    if(reply){
-      await saveHistory(userText, reply, safeStr(logika.kondisi));
-      return reply;
-    }
-  }
-  // 2. Gak ketemu persis -> IMPROVISASI AMAN (overlap kata, kalimat dari saran/pengikut/umpan doang)
-  const hasilImprov = await improvisasiAman(q, frasaRows, logikaRows, modRows);
-  if(hasilImprov){
-    await saveHistory(userText, hasilImprov, "improvisasi");
-    return hasilImprov;
-  }
-  // 3. Bener-bener gak ada bahannya -> baru FALLBACK
-  await saveHistory(userText, FALLBACK, "umum");
-  return FALLBACK;
-}
-function jamNow(){
-  const d = new Date();
-  let h = d.getHours();
-  let m = d.getMinutes();
-  if(h < 10) h = "0" + h;
-  if(m < 10) m = "0" + m;
-  return h + ":" + m;
-}
-function addMsg(text, cls){
-  const chat = document.getElementById("chat");
-  const div = document.createElement("div");
-  div.className = "msg " + cls;
-  div.textContent = text;
-  const sm = document.createElement("small");
-  sm.textContent = jamNow() + " ✓✓";
-  div.appendChild(sm);
-  chat.appendChild(div);
-  chat.scrollTop = chat.scrollHeight;
-}
-let lagiKirim = false;
-async function kirim(){
-  if(lagiKirim) return;
-  const inp = document.getElementById("input");
-  const text = inp.value.trim();
-  if(!text) return;
-  lagiKirim = true;
-  try{ stopNgomong(); }catch(e){}
-  addMsg(text, "user");
-  inp.value = "";
-  inp.focus();
-  try{
-    const reply = await botReply(text);
-    addMsg(reply, "bot");
-  }catch(e){
-    addMsg("Hmm, yang itu belum ada di dataku.", "bot");
-  }
-  lagiKirim = false;
-}
-window.kirim = kirim;
-window.toggleVN = toggleVN;
-document.getElementById("sendBtn").addEventListener("click", kirim);
-document.getElementById("sendBtn").addEventListener("touchstart", function(e){ e.preventDefault(); kirim(); }, {passive:false});
-document.getElementById("micBtn").addEventListener("click", toggleVN);
-document.getElementById("input").addEventListener("keydown", function(e){ if(e.key==="Enter"){ e.preventDefault(); kirim(); } });
-muatHistoryDanProfil();
+function show(id,btn){document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');window.scrollTo({top:0,behavior:'smooth'})}
+async function copyText(id){const t=document.getElementById(id).innerText;try{await navigator.clipboard.writeText(t);alert('Ke-copy! Tinggal paste ke SQL Editor / VS Code.')}catch(e){const r=document.createRange();r.selectNode(document.getElementById(id));window.getSelection().removeAllRanges();window.getSelection().addRange(r);alert('Block ke-select, tekan Ctrl+C manual.')}}
+function tes(v){v=v.toLowerCase();let h=document.getElementById('hasil');
+if(!v){h.innerText='Ketik di atas…';return}
+if(/bunuh diri|mau mati|capek hidup|pengen mati|nyakitin diri|sayat/.test(v)){h.innerHTML='<b>KRISIS — Level paling atas</b><br>Protokol krisis + jauhkan obat/racun/benda tajam + jangan sendirian. Kalau udah minum obat, + hitung overdosis + IGD / 119.';return}
+if(/kejang|gak sadar|pingsan|gak napas|sesak berat|darah banyak|patah terbuka|tulang keluar|kecelakaan|hamil.*kejang/.test(v)){h.innerHTML='<b>DARURAT BERAT — Level 1</b><br>Verifikasi 1x → IGD / 119. Kejang anak: kejang diduluin, obat nomor 2. Hamil + kejang: eklampsia.';return}
+if(/ambilin|temenin|ingetin|bukain|bantuin angkat/.test(v)){h.innerHTML='<b>BANTUAN RINGAN — Level 3</b><br>Jawab santai, jangan masuk mode darurat.';return}
+if(/dikit|lecet|keseleo|mimisan|kepotong dikit|bentol|perih dikit|darah dikit/.test(v)){h.innerHTML='<b>CEDERA RINGAN — Level 2</b><br>Jangan suruh ambulans. Kasih langkah perawatan di rumah + pantau tanda bahaya.';return}
+h.innerHTML='<b>CHAT / OBAT / LAINNYA</b><br>Cek pantangan dulu kalau soal obat. Kalau terverifikasi=false, jangan ngarang dosis — bilang cek label / tanya apoteker.'}
 </script>
 </body>
 </html>

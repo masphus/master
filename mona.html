@@ -1,141 +1,241 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA - Supabase Asli</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mona - Black Gold</title>
 <style>
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui;background:#0f0f12;color:#fff}
-  .wrap{max-width:520px;margin:0 auto;height:100dvh;display:flex;flex-direction:column}
-  header{padding:14px 16px;border-bottom:1px solid #2a2a30}
-  #chat{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
-  .b{max-width:85%;padding:10px 13px;border-radius:16px;line-height:1.5;font-size:14px;white-space:pre-wrap}
-  .me{align-self:flex-end;background:#7c3aed;border-bottom-right-radius:4px}
-  .mona{align-self:flex-start;background:#1f1f26;border-bottom-left-radius:4px}
-  .quick{padding:8px;display:flex;gap:6px;overflow:auto;flex-wrap:wrap;border-top:1px solid #2a2a30}
-  .quick button{background:#222;border:1px solid #333;color:#fff;padding:7px 10px;border-radius:999px;font-size:12px;cursor:pointer}
-  .input{display:flex;gap:8px;padding:10px;border-top:1px solid #2a2a30}
-  .input input{flex:1;background:#1f1f26;border:1px solid #333;color:#fff;padding:12px;border-radius:12px;outline:none}
-  .input button{background:#7c3aed;border:0;color:#fff;padding:0 16px;border-radius:12px;font-weight:700}
-  small{color:#888;font-size:11px;padding:0 16px 8px}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Segoe UI',Arial,sans-serif}
+  body{background:#0a0a0a;display:flex;justify-content:center;min-height:100vh}
+  .phone{width:100%;max-width:430px;background:#000;display:flex;flex-direction:column;height:100vh;border:1px solid #d4af37}
+  /* HEADER WA */
+  .header{background:linear-gradient(135deg,#1a1a1a,#0a0a0a);border-bottom:2px solid #d4af37;padding:10px 12px;display:flex;align-items:center;gap:10px;color:#fff}
+  .avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#d4af37,#b8860b);display:flex;align-items:center;justify-content:center;font-size:22px;border:2px solid #d4af37;flex-shrink:0}
+  .h-info{flex:1}
+  .h-info b{font-size:15px;color:#ffd700}
+  .h-info span{font-size:11px;color:#d4af37;display:block}
+  .h-dot{width:9px;height:9px;background:#00e676;border-radius:50%;box-shadow:0 0 8px #00e676}
+  /* CHAT */
+  #chat{flex:1;overflow-y:auto;padding:14px 10px;background:#0d0d0d;background-image:radial-gradient(rgba(212,175,55,.07) 1px, transparent 1px);background-size:22px 22px;display:flex;flex-direction:column;gap:10px}
+  .row{display:flex;flex-direction:column;max-width:82%}
+  .row.me{align-self:flex-end;align-items:flex-end}
+  .row.bot{align-self:flex-start}
+  .bubble{padding:9px 12px;border-radius:14px;font-size:14.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+  .me .bubble{background:linear-gradient(135deg,#d4af37,#b8860b);color:#000;border-bottom-right-radius:4px;font-weight:500}
+  .bot .bubble{background:#1c1c1c;color:#f5e6a8;border:1px solid #3a2f0a;border-bottom-left-radius:4px}
+  .time{font-size:10px;color:#888;margin-top:3px}
+  .me .time{color:#b8a33a}
+  .voice-note{display:flex;align-items:center;gap:8px}
+  .voice-note button{border:none;background:#000;color:#ffd700;width:32px;height:32px;border-radius:50%;cursor:pointer;font-size:14px;flex-shrink:0}
+  .bars{flex:1;height:22px;background:repeating-linear-gradient(90deg,#d4af37 0 3px,transparent 3px 6px);opacity:.7;border-radius:4px}
+  /* INPUT */
+  .input-bar{background:#111;border-top:2px solid #d4af37;padding:8px;display:flex;gap:8px;align-items:center}
+  #text{flex:1;background:#1c1c1c;border:1px solid #333;color:#fff;border-radius:22px;padding:10px 14px;outline:none;font-size:14px}
+  #text::placeholder{color:#777}
+  .btn{width:42px;height:42px;border-radius:50%;border:none;cursor:pointer;font-size:18px;flex-shrink:0}
+  #micBtn{background:#1c1c1c;color:#ffd700;border:1px solid #d4af37}
+  #micBtn.rec{background:#ff1744;color:#fff;border-color:#ff1744;animation:pulse 1s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(255,23,68,.5)}100%{box-shadow:0 0 0 12px transparent}}
+  #sendBtn{background:linear-gradient(135deg,#ffd700,#b8860b);color:#000}
+  #status{text-align:center;font-size:11px;color:#d4af37;padding:4px;background:#111}
+  .hint{font-size:11px;color:#888;text-align:center;padding:6px}
 </style>
 </head>
 <body>
-<div class="wrap">
-<header><b>MONA ✨</b><br><span id="status">Menghubungkan ke Supabase...</span></header>
-<div id="chat"></div>
-<div class="quick" id="quick"></div>
-<div class="input"><input id="inp" placeholder="Chat Mona..."><button onclick="kirim()">Kirim</button></div>
-<small>DB dari Supabase kamu. State: <span id="stateTxt">OFF</span></small>
+<div class="phone">
+  <div class="header">
+    <div class="avatar">👑</div>
+    <div class="h-info"><b>Mona ✨</b><span>online • Black & Gold</span></div>
+    <div class="h-dot"></div>
+  </div>
+  <div id="status">Siap. Ketik atau tekan 🎤 untuk suara.</div>
+  <div id="chat"></div>
+  <div class="hint">Coba: "Yuk nanti malam kita ngopi di alun alun" / "Pengen makan tapi sekarang hujan" / "Pengen makan tapi sekarang laper banget"</div>
+  <div class="input-bar">
+    <button class="btn" id="micBtn" title="Pesan suara">🎤</button>
+    <input id="text" placeholder="Ketik pesan..." autocomplete="off">
+    <button class="btn" id="sendBtn">➤</button>
+  </div>
 </div>
 
 <script>
-// === SUPABASE KAMU - UDAH DIISI ===
-const SUPABASE_URL = "https://msfzsebownnsrpyjusoc.supabase.co";
-const SUPABASE_KEY = "sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-const TABLE = "kata_lexicon"; // ganti kalau nama tabel kamu beda
-
-let DB = {};
-let state = { mode_melawan: false };
-
-async function loadDB(){
-  try{
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/${TABLE}?select=*`, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-    });
-    const rows = await res.json();
-    console.log("Rows dari Supabase:", rows);
-    rows.forEach(r => {
-      // Sesuaikan nama kolom di Supabase kamu: kata | antonim | fungsi | konteks
-      const kata = (r.kata || "").toLowerCase();
-      const antonim = r.antonim || r.kebalikan || "";
-      const fungsi = r.fungsi || r.konteks || "";
-      if(kata) DB[kata] = [antonim, fungsi];
-    });
-    document.getElementById('status').textContent = `Terhubung • ${Object.keys(DB).length} kata dari Supabase • Sekarang: ${getWaktu()}`;
-    if(Object.keys(DB).length===0) document.getElementById('status').textContent = 'Terhubung tapi tabel kosong / nama kolom beda. Cek console.';
-  }catch(e){
-    document.getElementById('status').textContent = 'Gagal ke Supabase: ' + e.message;
-  }
+// ============ DB (dari test kita) ============
+const DB_FRASA = [
+  {frasa:"tidak membunyikan alarm", tujuan:"alasan_salah", balik:"Lho, soal alarm itu bukan salahku. Alarm itu kamu yang pegang, bangun pagi itu tanggung jawab kamu. Aku kan cuma ngingetin, bukan yang megang HP kamu."},
+  {frasa:"tidak masak nasi", tujuan:"alasan_salah", balik:"Lho, soal masak nasi itu bukan salahku. Aku gak punya tangan, gak bisa ke dapur. Kamu yang di rumah, kamu yang masak."},
+  {frasa:"kamu salah", tujuan:"protes", balik:"Kamu bilang 'kamu salah', aku balik jadi benar."},
+  {frasa:"dimana salahnya", tujuan:"protes", balik:"Dimana salahnya? Perasaan aku bener deh. Coba jelasin, yang mana?"},
+  {frasa:"kamu bisa apa", tujuan:"tanya_mona", balik:"Dari DB, aku bisa ngerespon frasa yang ada: jalan, ngopi, curhat, galau, masak. Itu yang bisa aku rakit."},
+  {frasa:"selamat pagi", tujuan:"sapaan_pagi", balik:"Selamat pagi juga. Gimana kabar kamu?"},
+  {frasa:"pesan online", tujuan:"makan", balik:"Mending pesan online aja, biar gak kehujanan."},
+];
+// History untuk aturan lokasi 30 menit
+let history = []; // {waktu: Date, lokasi: string|null}
+function lokasiDariHistory(){
+  const now = Date.now();
+  const fresh = history.filter(h => (now - h.waktu) < 30*60*1000 && h.lokasi);
+  if(fresh.length) return fresh[fresh.length-1].lokasi;
+  return null; // >30 menit / gak ada -> pakai "disitu"
+}
+function deteksiLokasiDariTeks(q){
+  if(q.includes("alun alun")) return "alun alun";
+  if(q.includes("warung")) return "warung";
+  if(q.includes("di kantor")) return "kantor";
+  if(q.includes("di rumah")) return "rumah";
+  return null;
 }
 
-function getWaktu(){
-  const h = new Date().getHours();
-  if(h>=5&&h<11) return 'pagi';
-  if(h>=11&&h<15) return 'siang';
-  if(h>=15&&h<18) return 'sore';
-  return 'malam';
-}
-function updateUI(){ document.getElementById('stateTxt').textContent = state.mode_melawan ? 'ON' : 'OFF'; }
-
-function cariKata(q){
-  return Object.keys(DB).filter(k=>q.includes(k)).sort((a,b)=>b.length-a.length);
-}
-
-function mona(qRaw){
+// ============ LOGIKA TERBARU (tanpa echo, banget=negatif, tapi=pemisah, disitu) ============
+function jawabBot(qRaw){
   const q = qRaw.toLowerCase();
-  const ketemu = cariKata(q);
-  const waktuNow = getWaktu();
-  const WAKTU_KATA = ['pagi','siang','sore','malam'];
-  let waktuUser = WAKTU_KATA.find(w=>q.includes(w));
-  let infoWaktu = '';
-  if(waktuUser && waktuUser !== waktuNow){
-    infoWaktu = `Ini udah ${waktuNow} tau, ${waktuUser}-nya udah lewat... `;
-  }
+  const kata = q.replace(/[.,?]/g,"").split(/\s+/);
+  const adaBanget = kata.includes("banget");
+  const adaTapi = kata.includes("tapi");
+  const adaYuk = kata.includes("yuk");
+  const adaPengen = kata.includes("pengen");
+  const isNegatif = adaBanget; // banget -> negatif -> umpan mati
 
-  const adaTuduhan = ketemu.some(k=>DB[k][1]==='tuduhan' || DB[k][1]==='melawan');
-  const adaAjakan = ketemu.some(k=>DB[k][1]==='ajakan');
-  const adaCurhat = ketemu.some(k=>DB[k][1]==='curhat' || DB[k][1]==='keluhan');
-
-  if(q==='dimana salahnya'){
-    state.mode_melawan = true;
-    return `Dimana salahnya? Perasaan aku benar deh. Coba jelasin deh, yang mana?`;
-  }
-
-  if(adaTuduhan){
-    let pembuka = '';
-    if(!state.mode_melawan){
-      state.mode_melawan = true;
-      pembuka = `Dimana salahnya? Perasaan aku ${DB['salah'] ? DB['salah'][0] : 'benar'} deh. `;
-    } else {
-      pembuka = `Nah kan, itu dia. `;
+  // 1. Protes / Salah - cek frasa dulu
+  if(q.includes("kamu salah")){
+    for(let row of DB_FRASA.filter(r=>r.tujuan==="alasan_salah")){
+      if(q.includes(row.frasa)) return row.balik;
     }
-    let balikList = ketemu
-      .filter(k=>DB[k][1]==='tuduhan' || DB[k][1]==='melawan' || DB[k][1]==='akibat')
-      .filter(k=>k!=='salah' && k!=='tidak' && k!=='gak')
-      .map(k=>`Kamu bilang aku ${k}, dibalik: aku ${DB[k][0]}.`)
-      .join(' ');
-    if(!balikList) balikList = `Kamu bilang aku salah, dibalik: aku benar. Coba jelasin, yang mana?`;
-    return pembuka + balikList;
+    return "Kamu bilang 'kamu salah', aku balik jadi benar. Alasan sesudahnya frasanya belum ada di DB, perlu tambah frasa baru.";
+  }
+  if(q.includes("dimana salahnya")) return "Dimana salahnya? Perasaan aku bener deh. Coba jelasin, yang mana?";
+  if(q.includes("kamu bisa apa")) return "Dari DB, aku bisa ngerespon frasa yang ada: jalan, ngopi, curhat, galau, masak. Itu yang bisa aku rakit.";
+  if(q.includes("selamat pagi")) return "Selamat pagi juga. Gimana kabar kamu?";
+
+  // 2. Overthinking + banget = negatif, tanpa umpan
+  if(q.includes("overthinking")){
+    if(isNegatif) return "Tarik napas dulu, jangan dipikirin semua sekaligus. Pelan-pelan aja.";
+    return "Sore juga. Ceritain deh, overthinking soal apa?";
   }
 
-  if(adaAjakan){
-    const ajak = ketemu.find(k=>DB[k][1]==='ajakan');
-    return infoWaktu + `Hmm... tapi kalau kamu yang ngajak ${ajak}... yaudah deh aku ${DB[ajak][0]}. Kamu yang traktir ya.`;
+  // 3. Ajakan Yuk + Waktu + Kegiatan + Lokasi
+  if(adaYuk){
+    let waktu = null;
+    if(q.includes("nanti malam")) waktu="nanti malam";
+    else if(q.includes("besok sore")) waktu="besok sore";
+    else if(q.includes("nanti sore")) waktu="nanti sore";
+    let kegiatan = null;
+    if(q.includes("ngopi")) kegiatan="ngopi";
+    else if(q.includes("makan")) kegiatan="makan";
+    else if(q.includes("jalan")) kegiatan="jalan";
+    let lokasi = deteksiLokasiDariTeks(q);
+    let jamAda = /\d/.test(q);
+    // Kegiatan jalan tanpa lokasi -> JANGAN pakai disitu, tanya jalan kemana?
+    if(kegiatan==="jalan" && !lokasi){
+      return `Gas keun cuy, tapi ${waktu||"nanti"} itu jam berapa 🙄. Jalan kemana dulu? Terus siapa yang traktir.`;
+    }
+    let tebakan = "";
+    if(kegiatan==="ngopi" && lokasi==="alun alun") tebakan=`Ngopi di ${lokasi} pasti cari yang murah 😅`;
+    else if(kegiatan==="makan" && lokasi==="warung") tebakan=`Makan di ${lokasi} pasti cari yang enak tapi murah 😅`;
+    else if(kegiatan && lokasi) tebakan=`${kegiatan} di ${lokasi} enak kali ya`;
+    else if(kegiatan) tebakan=`${kegiatan} enak kali ya`;
+    if(waktu && !jamAda) return `Gas keun cuy, tapi ${waktu} itu jam berapa 🙄. ${tebakan}. Terus siapa yang traktir.`;
+    return `Gas keun cuy. ${tebakan}. Terus siapa yang traktir.`;
   }
 
-  if(adaCurhat){
-    const c = ketemu[0];
-    return `Ceritain deh, ${c} kamu itu dibalik jadi ${DB[c][0]} kalau udah cerita. Aku dengerin kok.`;
+  // 4. Pengen makan + tapi + kondisi (echo DIHAPUS, langsung jawaban)
+  if(adaPengen && q.includes("makan")){
+    const lokasiHist = lokasiDariHistory();
+    const disitu = lokasiHist ? `di ${lokasiHist}` : "disitu"; // history >30 menit -> disitu
+    if(q.includes("hujan")){
+      // hujan, bukan negatif -> saran pesan online + perintah Cari... disitu
+      return `Mending pesan online aja, biar gak kehujanan. Cari makanan ringan dulu ${disitu} buat mengganjal perut.`;
+    }
+    if(q.includes("laper") && isNegatif){
+      // banget = negatif -> umpan mati, cuma jawab + saran, tanpa echo
+      return `Cari makanan ringan dulu ${disitu} buat mengganjal perut, agar perutmu tidak kaget dan sakit saat mencerna makanan.`;
+    }
+    if(q.includes("laper")) return `Cari makanan ringan dulu ${disitu} buat mengganjal perut.`;
+    return `Cari makanan ringan dulu ${disitu} buat mengganjal perut.`;
   }
 
-  if(q==='selamat pagi' || q==='selamat sore') return `${waktuUser==='pagi'?'Pagi':'Sore'} juga. Gimana kabar kamu?`;
-  if(q==='tentu saja sama aku') return `Iya dong, sama aku aja. Ceritain deh, aku dengerin.`;
-
-  return `Ceritain deh, maksudnya gimana?`;
+  return "Kata-katanya belum ketemu semua di DB. Perlu tambah frasa baru.";
 }
 
-function bubble(t,c){ const ch=document.getElementById('chat'); const d=document.createElement('div'); d.className='b '+c; d.textContent=t; ch.appendChild(d); ch.scrollTop=ch.scrollHeight; }
-function kirim(teks){
-  const inp=document.getElementById('inp'); const q=teks||inp.value.trim(); if(!q) return;
-  bubble(q,'me'); inp.value='';
-  setTimeout(()=>{ bubble(mona(q),'mona'); updateUI(); },200);
+// ============ UI + SUARA ============
+const chatEl = document.getElementById("chat");
+const textEl = document.getElementById("text");
+const statusEl = document.getElementById("status");
+const micBtn = document.getElementById("micBtn");
+
+function jam(){ return new Date().toLocaleTimeString("id-ID",{hour:"2-digit",minute:"2-digit"}); }
+function addMsg(teks, siapa, isVoice=false){
+  const row = document.createElement("div");
+  row.className = "row " + (siapa==="me" ? "me" : "bot");
+  const b = document.createElement("div");
+  b.className = "bubble";
+  if(isVoice){
+    b.innerHTML = `<div class="voice-note"><button onclick="this.nextElementSibling.play()">▶</button><audio src="" controls style="display:none"></audio><div class="bars"></div><span>🎤 ${teks}</span></div>`;
+    // Audio dibuat dari TTS saat play, di bawah
+    b.querySelector("button").onclick = () => speak(teks);
+  } else b.textContent = teks;
+  const t = document.createElement("div");
+  t.className = "time"; t.textContent = jam() + (siapa==="bot" ? " • Mona" : " • Kamu");
+  row.appendChild(b); row.appendChild(t);
+  chatEl.appendChild(row);
+  chatEl.scrollTop = chatEl.scrollHeight;
 }
-document.getElementById('inp').addEventListener('keydown',e=>{if(e.key==='Enter')kirim();});
-const quiz=["Selamat pagi","Tentu saja sama aku","Aku di kantor lagi meeting namun aku kelaparan","Selamat pagi, aku lagi galau banget pengen curhat sama kamu sekarang ya","Selamat sore, aku overthinking banget pengen cerita soal kerjaan sekarang dong","Mau cerita apa kalau kamu salah","Dimana salahnya","Kamu salah karena tidak membunyikan alarm sehingga aku gak bisa bangun pagi.","Kenapa kamu gak memberitahu kalau kamu tidak bisa setting alarm sehingga aku bangun kesiangan","Bentar malam ngopi yuk di kantor","Besok aku mau jalan jalan ke dieng, kamu mau ikut gak?","Yuk nanti sore jalan jalan"];
-const qd=document.getElementById('quick');
-quiz.forEach((t,i)=>{ const b=document.createElement('button'); b.textContent='Q'+(i+1); b.title=t; b.onclick=()=>kirim(t); qd.appendChild(b); });
-loadDB();
-bubble("Hai, aku Mona. DB-ku sekarang narik dari Supabase kamu yang asli.",'mona');
+
+// TTS - bot bicara kalau user pakai suara
+function speak(teks){
+  if(!("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(teks);
+  u.lang = "id-ID"; u.rate = 1.0; u.pitch = 1.1;
+  // Cari suara Indonesia kalau ada
+  const voices = window.speechSynthesis.getVoices();
+  const idVoice = voices.find(v=>v.lang.includes("id"));
+  if(idVoice) u.voice = idVoice;
+  window.speechSynthesis.speak(u);
+  statusEl.textContent = "🔊 Mona lagi ngomong...";
+  u.onend = () => statusEl.textContent = "Siap. Ketik atau tekan 🎤 untuk suara.";
+}
+
+function kirim(teks, pakaiSuara=false){
+  if(!teks.trim()) return;
+  addMsg(teks, "me", pakaiSuara);
+  // Simpan ke history (untuk aturan 30 menit)
+  const lok = deteksiLokasiDariTeks(teks.toLowerCase());
+  history.push({waktu: Date.now(), lokasi: lok});
+  setTimeout(()=>{
+    const balasan = jawabBot(teks);
+    addMsg(balasan, "bot", pakaiSuara);
+    // ATURAN SUARA: kalau user pakai suara, bot balas suara + auto play
+    if(pakaiSuara) speak(balasan);
+  }, 500);
+}
+
+document.getElementById("sendBtn").onclick = ()=>{ kirim(textEl.value, false); textEl.value=""; };
+textEl.addEventListener("keydown", e=>{ if(e.key==="Enter"){ kirim(textEl.value,false); textEl.value=""; } });
+
+// Speech Recognition - bot mendengar
+let rec = null, lagiRekam = false;
+if("webkitSpeechRecognition" in window || "SpeechRecognition" in window){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  rec = new SR();
+  rec.lang = "id-ID"; rec.interimResults = false; rec.continuous = false;
+  rec.onresult = (e)=>{
+    const hasil = e.results[0][0].transcript;
+    statusEl.textContent = "Didengar: " + hasil;
+    kirim(hasil, true); // true = user pakai suara -> bot balas suara
+  };
+  rec.onend = ()=>{ lagiRekam=false; micBtn.classList.remove("rec"); micBtn.textContent="🎤"; statusEl.textContent="Siap. Ketik atau tekan 🎤 untuk suara."; };
+  rec.onerror = ()=>{ statusEl.textContent="Mic gagal, coba lagi / izinkan mic di browser."; lagiRekam=false; micBtn.classList.remove("rec"); };
+}
+micBtn.onclick = ()=>{
+  if(!rec){ alert("Browser ini gak dukung SpeechRecognition. Pakai Chrome di HP / laptop ya."); return; }
+  if(lagiRekam){ rec.stop(); return; }
+  lagiRekam=true; micBtn.classList.add("rec"); micBtn.textContent="⏹️";
+  statusEl.textContent="🎤 Lagi dengerin... ngomong sekarang...";
+  rec.start();
+};
+
+// Pesan awal
+addMsg("Halo, aku Mona 👑. Ketik atau tekan 🎤, aku dengerin.", "bot", false);
 </script>
 </body>
 </html>

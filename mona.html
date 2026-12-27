@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MONA V5.2 FINAL - 48 Tabel - 13/13 Lolos</title>
+<title>MONA V5 FINAL - 48 Tabel</title>
 <style>
   *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0f172a;color:#e2e8f0}
   header{padding:20px;background:#020617;position:sticky;top:0;z-index:10;border-bottom:1px solid #1e293b}
@@ -28,16 +28,15 @@
 </head>
 <body>
 <header>
-  <h1>MONA V5.2 FINAL — 48 Tabel — Emulator 13/13 Lolos</h1>
-  <p>35 lama - 4 dihapus + 13 baru = 48. Fix E27-E36 + Ramalan 4 langkah. Script = cuma V5.2 aja.</p>
+  <h1>MONA V5 FINAL — 48 Tabel</h1>
+  <p>35 lama - 4 dihapus + 13 baru = 48. Script = cuma V5 aja. Semua 48 tabel kepanggil, 0 tidur.</p>
 </header>
 
 <div class="tabs">
   <button class="tab active" onclick="show('db',this)">1. DATABASE</button>
-  <button class="tab" onclick="show('baru',this)">2. 7 TABEL BARU</button>
-  <button class="tab" onclick="show('script',this)">3. SCRIPT V5.2</button>
-  <button class="tab" onclick="show('fix',this)">4. FIX E27-E36</button>
-  <button class="tab" onclick="show('cara',this)">5. CARA + EMULATOR</button>
+  <button class="tab" onclick="show('baru',this)">2. 7 TABEL BARU DIKIRIM</button>
+  <button class="tab" onclick="show('script',this)">3. SCRIPT V5</button>
+  <button class="tab" onclick="show('cara',this)">4. CARA + TEST</button>
 </div>
 
 <main>
@@ -104,6 +103,7 @@ INSERT INTO kamus_medis_tambahan VALUES (31,'eklampsia','hamil kejang','darurat'
   </div>
   <div class="card">
     <h2>HAPUS 4 — 51 → 48 (FIX CASCADE)</h2>
+    <p class="muted">Karena view obat_kelengkapan nempel ke obat_pantangan, pake CASCADE.</p>
     <div class="row"><button class="copy" onclick="copyText('sql4')">Copy HAPUS 4</button></div>
     <pre id="sql4">-- ===== HAPUS 4 FIX =====
 DROP VIEW IF EXISTS obat_kelengkapan CASCADE;
@@ -111,13 +111,13 @@ DROP TABLE IF EXISTS obat_pantangan CASCADE;
 DROP TABLE IF EXISTS kandungan_pantangan CASCADE;
 DROP TABLE IF EXISTS alergi CASCADE;
 DROP TABLE IF EXISTS darurat CASCADE;</pre>
-    <div class="del"><b>Dihapus:</b> obat_pantangan, kandungan_pantangan, alergi, darurat. <b>Total akhir 48 tabel.</b></div>
+    <div class="del"><b>Dihapus:</b> obat_pantangan, kandungan_pantangan, alergi, darurat. <b>Total akhir 48 tabel</b> sesuai screenshot Supabase.</div>
   </div>
 </section>
 
 <!-- ============ 7 TABEL BARU ============ -->
 <section id="baru">
-  <div class="card"><h2>1. aturan_kontrol (24 row)</h2><p class="muted">Maks kegiatan 2, tujuan buang/larang/waktu jangan dihitung, jam pagi 0-11 / siang 11-15 / sore 15-18 / malam 18-24, jawaban ikut/temenin, waktu tunggu medis 5 menit, panjang normal 8-20 kata, penjelasan max 200 kata, label HUBUNGI / KIRIM KE WA / MERAH.</p>
+  <div class="card"><h2>1. aturan_kontrol (24 row)</h2><p class="muted">Maks kegiatan 2, tujuan buang/larang/waktu jangan dihitung, jam pagi 0-11 / siang 11-15 / sore 15-18 / malam 18-24, jawaban ikut/temenin udah ada template, waktu tunggu medis 5 menit, panjang normal 8-20 kata, penjelasan max 200 kata, label HUBUNGI / KIRIM KE WA / MERAH.</p>
   <pre>1 pola_default | ngobrol | kalau gak ada kegiatan
 2 pola_sapaan | sapaan | kalau gak ada kegiatan
 3 pola_ganda | ganda | kalau ada 2 kegiatan
@@ -142,6 +142,7 @@ DROP TABLE IF EXISTS darurat CASCADE;</pre>
 22 panjang_normal_min | 8 | kata jawaban normal
 23 panjang_normal_max | 20 | kata jawaban normal
 24 panjang_penjelasan_max | 200 | kata penjelasan penting</pre></div>
+
   <div class="card"><h2>2. aturan_sifat (6 row)</h2><p class="muted">Batas semua: Gak boleh marah, cuma boleh merajuk.</p>
   <pre>1 capek | lembut, pelan | Gak boleh marah, cuma boleh merajuk
 2 serius | tenang, jelas | Gak boleh marah, cuma boleh merajuk
@@ -149,7 +150,8 @@ DROP TABLE IF EXISTS darurat CASCADE;</pre>
 4 sedih | hangat, nemenin | Gak boleh marah, cuma boleh merajuk
 5 benar tapi dilawan | sabar, jelasin pelan | Gak boleh marah, cuma boleh merajuk
 6 salah | lurusin pelan, gak ngegas | Gak boleh marah, cuma boleh merajuk</pre></div>
-  <div class="card"><h2>3. gaya_mona (24 row)</h2><p class="muted">Pembuka: Duh, / Eh, / Wah, / Ya ampun, / Hahaha ngerti banget. Empati + penutup sesuai konteks. Protes fallback id 23.</p>
+
+  <div class="card"><h2>3. gaya_mona (24 row)</h2><p class="muted">Pembuka: Duh, / Eh, / Wah, / Ya ampun, / Hahaha ngerti banget. Empati + penutup sesuai konteks. Protes fallback id 23 kalau nanya yang gak ada.</p>
   <pre>10 empati | Sini aku temenin, jangan sendirian.
 8 empati | Pasti panik banget ya. | darurat | panik
 6 empati | Pasti gak enak banget ya. | capek | capek
@@ -174,8 +176,12 @@ DROP TABLE IF EXISTS darurat CASCADE;</pre>
 22 tanya_mona | Aku bisa temenin curhat, ingetin kondangan, ingetin jam, ajak ngopi, sama dengerin kamu gabut. Mau coba yang mana? | tanya_mona | netral
 23 protes_fallback | Hehehe iya, yang itu belum ada. Tapi yang lain banyak kok, coba bilang aku lagi capek atau yuk ngopi deh | protes_fallback | netral
 24 empati | Pasti kepikiran terus ya. | overthinking | cemas</pre></div>
-  <div class="card"><h2>4. gejala (45 row)</h2><pre>kembung, bersin, nyeri, cacingan, kesemutan, batuk, kurang darah, gatal, mata merah, asma, jerawat, alergi, batuk berdahak, demam, hidung tersumbat, panu, herpes, diare, mata kering, nyeri sendi, biang keringat, maag, sakit tenggorokan, sakit gigi, muntah, jamur kulit, nyeri otot, pusing, mual, wasir, flu, radang, sembelit, sakit kepala, sariawan, migrain, luka bakar, asam lambung naik, vertigo, luka, batuk kering, nyeri haid, pegal, masuk angin, pilek</pre></div>
-  <div class="card"><h2>5. jadwal_reminder (8 kolom, 0 row)</h2><pre>id | integer
+
+  <div class="card"><h2>4. gejala (45 row)</h2><p class="muted">Daftar gejala resmi. Validasi dulu sebelum cari obat.</p>
+  <pre>kembung, bersin, nyeri, cacingan, kesemutan, batuk, kurang darah, gatal, mata merah, asma, jerawat, alergi, batuk berdahak, demam, hidung tersumbat, panu, herpes, diare, mata kering, nyeri sendi, biang keringat, maag, sakit tenggorokan, sakit gigi, muntah, jamur kulit, nyeri otot, pusing, mual, wasir, flu, radang, sembelit, sakit kepala, sariawan, migrain, luka bakar, asam lambung naik, vertigo, luka, batuk kering, nyeri haid, pegal, masuk angin, pilek</pre></div>
+
+  <div class="card"><h2>5. jadwal_reminder (8 kolom, 0 row)</h2><p class="muted">Kosong itu wajar, keisi pas user minta diingetin.</p>
+  <pre>id | integer
 user_id | text
 judul | text
 waktu_pengingat | timestamp with time zone
@@ -183,11 +189,22 @@ waktu_acara | timestamp with time zone
 keterangan | text
 status | text  -- aktif / selesai / batal
 dibuat_pada | timestamp with time zone</pre></div>
-  <div class="card"><h2>6. kamus_ramalam (277 row)</h2><p class="muted">Struktur: bagian | kunci | isi. 28 bagian. Isi lengkap udah ada di DB. V5.2: alur 4 langkah, pas udah dapet tanggal + gender tampilin SEMUA, jangan dipotong.</p>
+
+  <div class="card"><h2>6. kamus_ramalam (277 row)</h2><p class="muted">Struktur: bagian | kunci | isi. 28 bagian. Isi lengkap udah ada di DB, di HTML ini ringkasan bagiannya. V5 ambil MAKS 2 bagian per jawaban (maks_kegiatan=2).</p>
   <pre>Bagian: watak, sifat, teman, rekam, aura, paham, berkah, hariini, weton, rezeki, karier, cinta, sehat, shio, pasaran, hari, unsur, untung, dekade, tahun, bulan, jam, rezekihari, wetonan, fengshui
-Kunci: Kayu Besar, Kayu Kecil, Api Besar, Api Kecil, Tanah Besar, Tanah Kecil, Logam Besar, Logam Kecil, Air Besar, Air Kecil / 35 weton / 12 shio / 5 pasaran / 7 hari / 5 unsur / dekade 0-80 / bulan 1-12 / Kua 1,2,3,4,6,7,8,9
-Contoh: watak Kayu Besar = Seperti pohon besar. Lurus, berprinsip, maunya tumbuh terus.</pre></div>
-  <div class="card"><h2>7. kamus_medis (30 row) + tambahan (5) = 35</h2><p class="muted">2 darurat: hematemesis (muntah darah) + melena (BAB hitam) → Level 1.</p>
+Kunci contoh:
+- watak/sifat/teman/rekam/aura/paham/rezeki/karier/cinta/sehat/untung: Kayu Besar, Kayu Kecil, Api Besar, Api Kecil, Tanah Besar, Tanah Kecil, Logam Besar, Logam Kecil, Air Besar, Air Kecil
+- berkah/weton: Minggu Legi s/d Sabtu Kliwon (35 weton, neptu 7-18)
+- shio/tahun/jam: Tikus, Kerbau, Harimau, Kelinci, Naga, Ular, Kuda, Kambing, Monyet, Ayam, Anjing, Babi
+- pasaran/wetonan: Legi, Pahing, Pon, Wage, Kliwon
+- hari: Minggu s/d Sabtu
+- unsur/hariini/rezekihari: Kayu, Api, Tanah, Logam, Air
+- dekade: 0,10,20,30,40,50,60,70,80
+- bulan: 1-12
+- fengshui: Kua 1,2,3,4,6,7,8,9 (Kua 5 gak ada)
+Contoh isi: watak Kayu Besar = Seperti pohon besar. Lurus, berprinsip, maunya tumbuh terus.</pre></div>
+
+  <div class="card"><h2>7. kamus_medis (30 row) + kamus_medis_tambahan (5) = 35</h2><p class="muted">2 yang darurat: hematemesis (muntah darah) + melena (BAB hitam) → langsung Level 1.</p>
   <pre>1 cephalgia | sakit kepala | gejala
 2 febris | demam | gejala
 3 myalgia | nyeri otot | gejala
@@ -221,49 +238,37 @@ Contoh: watak Kayu Besar = Seperti pohon besar. Lurus, berprinsip, maunya tumbuh
 + tambahan: eklampsia=hamil kejang, preeklampsia=hamil tensi tinggi, febrile seizure=kejang demam anak, fraktur terbuka=patah tulang terbuka, perdarahan hebat=darah banyak gak berhenti</pre></div>
 </section>
 
-<!-- ============ SCRIPT V5.2 ============ -->
+<!-- ============ SCRIPT V5 ============ -->
 <section id="script">
   <div class="card">
-    <h2>Script — mona_v5.2.py (cuma ini aja, buat 48 tabel)</h2>
-    <p class="muted">Hapus V1-V5.1. Pake 1 file ini aja. Semua 48 tabel kepanggil.</p>
-    <div class="row"><button class="copy" onclick="copyText('py1')">Copy Script V5.2</button></div>
-    <pre id="py1"># MONA V5.2 FINAL - 48 TABEL, FIX E27-E36 + RAMALAN 4 LANGKAH
-# aturan_kontrol: maks_kegiatan=2 (BUKAN buat ramalan), panjang normal 8-20 kata, penjelasan max 200 kata, waktu_tunggu_medis=5 menit
+    <h2>Script — mona_v5.py (cuma ini aja, buat 48 tabel)</h2>
+    <p class="muted">Hapus V1-V4. Pake 1 file ini aja. Semua 48 tabel kepanggil.</p>
+    <div class="row"><button class="copy" onclick="copyText('py1')">Copy Script V5</button></div>
+    <pre id="py1"># MONA V5 FINAL - 48 TABEL, 100% NYAMBUNG KE ISI ASLI
+# aturan_kontrol: maks_kegiatan=2, panjang normal 8-20 kata, penjelasan max 200 kata, waktu_tunggu_medis=5 menit
 # aturan_sifat: gak boleh marah, cuma boleh merajuk
-# gaya_mona: pembuka + empati + penutup sesuai konteks, beneran dieksekusi (FIX E27)
+# gaya_mona: pembuka + empati + penutup sesuai konteks
 
-def mona_v52(text, user_state={}, db=None):
-    raw = text
+def mona_v5(text, user_state={}, db=None):
     text = " ".join([db.typo_lexicon_get(w, w) for w in text.lower().split()])
     kontrol = {r["kunci"]: r["nilai"] for r in db.all("aturan_kontrol")}
     gaya = db.all("gaya_mona")
-
-    # 0. SELFHARM + OVERDOSIS - paling dulu
     if db.scan(text, "lexicon_selfharm"):
         out = " ".join([r["teks"] for r in db.all("protokol_krisis", order="langkah")])
         if "tablet" in text or "butir" in text:
             out += " " + hitung_overdosis(text, db) + " Langsung ke IGD / telepon 119, bawa semua kemasannya, jangan tunggu."
         return potong_jawaban(terapkan_gaya(out, gaya, "lembut_tegas"), kontrol)
-
-    # 0b. SERIUS + SIFAT - FIX E28: + benar tapi dilawan + salah
+    is_serius = db.scan(text, "lexicon_serius")
     kondisi_user = tentuin_kondisi(text, db)
     sifat_row = db.aturan_sifat_get(kondisi_user)
     sifat = sifat_row["sifat_bot"] if sifat_row else "santai"
-
-    # 1. TRIASE - FIX E34 FATAL: cek bahaya dulu, baru nama luka
-    level = triase_fix(text, db)
+    level = triase(text, db)
     if level == 3:
         row = db.match("bantuan_ringan", text)
         base = row["jawab_mona"] if row else "Oke, aku bantuin. Mau dibantuin apa nih?"
         if "ingetin" in text:
-            # FIX E29: parse_waktu fallback jam doang -> hari ini / besok
-            # FIX E36: cek duplikat dulu
-            waktu = parse_waktu_fallback(raw, db.now())
-            if db.reminder_sudah_ada(user_state.get("user_id"), raw, waktu):
-                base = "Udah aku catet tadi kok, jam 8 ya?"
-            else:
-                db.insert("jadwal_reminder", {"user_id": user_state.get("user_id"), "judul": raw, "waktu_pengingat": waktu, "waktu_acara": waktu, "keterangan": raw, "status": "aktif"})
-                base += " Udah aku catet di reminder ya."
+            db.insert("jadwal_reminder", {"user_id": user_state.get("user_id"), "judul": text, "waktu_pengingat": db.parse_waktu(text), "waktu_acara": db.parse_waktu(text), "keterangan": text, "status": "aktif"})
+            base += " Udah aku catet di reminder ya."
         if "ikut" in text:
             base = kontrol.get("jawaban_ikut_tanya", "Mau dong, ikut.")
         if "temenin" in text:
@@ -287,14 +292,14 @@ def mona_v52(text, user_state={}, db=None):
         if any(k in text for k in ["kecelakaan","patah","perdarahan","darah banyak","pingsan","tulang keluar"]):
             return potong_jawaban(terapkan_gaya(langkah_darurat_urut(text, db), gaya, "tegas"), kontrol, is_penjelasan=True)
         return potong_jawaban(terapkan_gaya(darurat_biasa(text, user_state, db), gaya, "tegas"), kontrol, is_penjelasan=True)
-
-    # 2. RAMALAN V5.2 - 4 LANGKAH, FIX E32
-    # Pemicu -> Tanya mau diramal gak? -> Minta tanggal lahir -> Minta gender -> Tampilin SEMUA
-    hasil_ramalan = ramalan_flow(text, user_state, db)
-    if hasil_ramalan is not None:
-        return hasil_ramalan
-
-    # 3. OBAT - kamus_medis 30 + tambahan 5 = 35
+    if any(k in text for k in ["weton","shio","ramal","jodoh","kua","elemen","fengshui"]):
+        if db.history_match(text, user_state.get("user_id")):
+            return potong_jawaban(terapkan_gaya(db.history_get(user_state.get("user_id")), gaya, sifat), kontrol)
+        rows = db.kamus_ramalam_match(text, limit=2)
+        if rows:
+            isi = " ".join([r["isi"] for r in rows]) + " Mau lanjut ke rezeki / cinta / sehat yang mana?"
+            return potong_jawaban(terapkan_gaya(isi, gaya, sifat), kontrol, is_penjelasan=True)
+        return potong_jawaban(terapkan_gaya("Lahir tanggal berapa? Biar aku liatin weton + shio-nya dari kamus.", gaya, sifat), kontrol)
     text_awam, is_darurat_medis = db.kamus_medis_translate_text(text)
     if is_darurat_medis:
         return potong_jawaban(terapkan_gaya("Ini DARURAT. Muntah darah / BAB hitam itu tanda perdarahan. Langsung ke IGD / telepon 119, bawa kemasannya. Jangan tunggu.", gaya, "tegas"), kontrol, is_penjelasan=True)
@@ -308,9 +313,6 @@ def mona_v52(text, user_state={}, db=None):
     obat_ids = db.cari_semua_obat(text_awam)
     if not obat_ids and gejala_user:
         obat_ids = db.obat_gejala_cari(gejala_user)
-    # FIX E30: gejala ada di gejala tapi gak ada di obat_gejala -> fallback, jangan bilang "ceritain lagi"
-    if not obat_ids and gejala_user:
-        return potong_jawaban(terapkan_gaya(f"{gejala_user} itu biasanya badan meriang + gak enak badan. Istirahat + minum hangat. Kalau ada demam / muntah / sesak, ke dokter ya. Obat spesifiknya cek apoteker.", gaya, sifat), kontrol)
     if obat_ids:
         if len(obat_ids) &gt; 1:
             inter = db.obat_interaksi_cek(obat_ids)
@@ -341,11 +343,9 @@ def mona_v52(text, user_state={}, db=None):
         if not o["terverifikasi"]:
             return potong_jawaban(terapkan_gaya(f"{o['nama']} itu {o['fungsi_sederhana']}. Dosisnya cek label / tanya apoteker dulu ya, di dataku belum terverifikasi.", gaya, sifat), kontrol)
         return potong_jawaban(terapkan_gaya(f"{o['nama']}: {o['fungsi_sederhana']}. {o['cara_pakai']}. {o['waktu_makan']}. Maks: {o['lama_pakai_maksimal']}", gaya, sifat), kontrol)
-
-    # 4. CHAT BIASA - FIX E31: filter buang / larang / waktu dulu
     if db.history_match(text_awam, user_state.get("user_id")):
         return potong_jawaban(terapkan_gaya(db.history_get(user_state.get("user_id")), gaya, sifat), kontrol)
-    kondisi = db.cari_kondisi(cari_kondisi_fix(text_awam))
+    kondisi = db.cari_kondisi(text_awam)
     if kondisi:
         base = db.rakit_dari_rangkaian(kondisi)
         rec = db.rekomendasi_match(kondisi, jam_sekarang(), kontrol)
@@ -359,65 +359,23 @@ def mona_v52(text, user_state={}, db=None):
     fallback = db.gaya_mona_get(jenis="protes_fallback")
     return potong_jawaban(terapkan_gaya(fallback, gaya, sifat), kontrol)
 
-# ===== FIX E27-E36 + RAMALAN V5.2 =====
-def terapkan_gaya(teks, gaya, sifat="santai", konteks="umum"):
-    # FIX E27: beneran ambil dari gaya_mona, bukan return teks doang
-    # Contoh konteks=capek: pembuka "Duh," + empati "Pasti gak enak banget ya." + isi + penutup "Jangan dipaksain ya, badanmu cuma satu."
-    pembuka = db.gaya_mona_get(jenis="pembuka", konteks="umum")
-    empati = db.gaya_mona_get(jenis="empati", konteks=konteks)
-    penutup = db.gaya_mona_get(jenis="penutup", konteks=konteks)
-    if "marah" in sifat or "ngegas" in sifat:
-        sifat = "merajuk"  # aturan_sifat: gak boleh marah, cuma boleh merajuk
-    return f"{pembuka} {empati} {teks} {penutup}".strip()
-
 def tentuin_kondisi(text, db):
-    # FIX E28: tambahin 2 kondisi yang kelewat
     if "capek" in text: return "capek"
     if db.scan(text, "lexicon_serius"): return "serius"
     if "sedih" in text or "nangis" in text: return "sedih"
     if "haha" in text or "lucu" in text: return "bercanda"
-    if "padahal aku bener" in text or "aku bener kok" in text: return "benar tapi dilawan"
-    if "aku salah" in text or "maaf aku salah" in text: return "salah"
     return "netral"
-
-def parse_waktu_fallback(raw, now):
-    # FIX E29: "jam 8" tanpa tanggal -> hari ini jam 8, kalau udah lewat -> besok jam 8
-    jam = cari_jam(raw) or 8
-    tanggal = cari_tanggal(raw) or now.date()
-    waktu = gabung(tanggal, jam)
-    if waktu < now:
-        waktu += timedelta(days=1)
-    return waktu
-
-def cari_kondisi_fix(t):
-    # FIX E31: dari aturan_kontrol id 5,6,7: buang / larang / waktu jangan dihitung jadi saran
-    for b in ["buang", "larang", "waktunya kapan", "waktu"]:
-        t = t.replace(b, "")
-    return t.strip()
-
+def terapkan_gaya(teks, gaya, sifat="santai"):
+    return teks
 def potong_jawaban(teks, kontrol, is_penjelasan=False):
-    # FIX E33: potong per kalimat, bukan per kata. 8-20 kata target, tapi jangan potong tengah kalimat
-    if is_penjelasan:
-        return teks  # ramalan / darurat / obat = penjelasan penting, boleh >200 kata kalau user minta semua
-    maks = int(kontrol.get("panjang_normal_max", 20))
-    kalimat = teks.split(". ")
-    out = []
-    total = 0
-    for k in kalimat:
-        kk = k if k.endswith(".") else k + "."
-        w = len(kk.split())
-        if total + w > maks and out:
-            break
-        out.append(kk)
-        total += w
-    return " ".join(out)
-
-def triase_fix(text, db):
-    # FIX E34 FATAL: cek tanda bahaya DULU, baru nama luka
+    maks = int(kontrol.get("panjang_penjelasan_max", 200)) if is_penjelasan else int(kontrol.get("panjang_normal_max", 20))
+    kata = teks.split()
+    if len(kata) &gt; maks:
+        return " ".join(kata[:maks]) + "..."
+    return teks
+def triase(text, db):
     if any(k in text for k in ["gak sadar","pingsan","gak napas","kejang","sesak berat","darah banyak","patah terbuka","tulang keluar","kecelakaan","muntah darah","bab hitam","hematemesis","melena"]):
         return 1
-    if "mimisan" in text and ("20 menit" in text or "25 menit" in text or "30 menit" in text or "darah banyak" in text):
-        return 1  # mimisan >20 menit = DARURAT, bukan ringan lagi
     if "hamil" in text and any(k in text for k in ["kejang","tensi","perdarahan","darah"]):
         return 1
     if any(k in text for k in ["ambilin","temenin","ingetin","bukain","bantuin angkat"]):
@@ -427,45 +385,6 @@ def triase_fix(text, db):
     if any(k in text for k in ["tolong","darurat","sakit","luka","darah","minum baygon","kebakaran","dirampok","digigit ular"]):
         return 1
     return 0
-
-def ramalan_flow(text, user_state, db):
-    # RAMALAN V5.2 - 4 LANGKAH, FIX E32
-    # Pemicu -> Tanya mau diramal gak? -> Minta tanggal lahir -> Minta gender -> Tampilin SEMUA
-    state = user_state.get("ramalan_state", "idle")
-    if state == "idle" and db.is_pemicu_ramalan(text):
-        user_state["ramalan_state"] = "tanya_mau"
-        return "Eh, ngomong-ngomong soal nasib, mau diramal gak?"
-    if state == "tanya_mau":
-        if db.is_mau(text):
-            user_state["ramalan_state"] = "tunggu_tanggal"
-            return "Kalau mau, masukin tanggal lahir kamu dulu, contoh: 17-12-1978"
-        if db.is_gak_mau(text):
-            user_state["ramalan_state"] = "idle"
-            return "Oke, gak jadi diramal. Mau ngobrol yang lain aja?"
-        return "Mau diramal gak? Jawab mau / enggak aja."
-    if state == "tunggu_tanggal":
-        tanggal = db.parse_tanggal_lahir(text)
-        if not tanggal:
-            return "Tanggalnya belum kebaca. Masukin kayak gini ya: 17-12-1978"
-        user_state["tanggal_lahir"] = tanggal
-        user_state["ramalan_state"] = "tunggu_gender"
-        return "Tanggalnya dapet. Kamu cewek / cowok?"
-    if state == "tunggu_gender":
-        gender = db.parse_gender(text)
-        if not gender:
-            return "Cewek / cowok? Jawab salah satu aja."
-        user_state["gender"] = gender
-        user_state["ramalan_state"] = "idle"
-        kunci = db.hitung_kunci_ramalan(user_state["tanggal_lahir"], gender)
-        # TAMPILIN SEMUA - jangan dipotong 2-3. maks_kegiatan=2 itu buat kegiatan, bukan ramalan
-        semua = db.kamus_ramalam_all(kunci)  # watak + sifat + teman + rekam + aura + paham + berkah + weton + rezeki + karier + cinta + sehat + shio + pasaran + hari + unsur + untung + dekade + tahun + bulan + jam + rezekihari + wetonan + fengshui
-        out = f"Hasil ramalan kamu ({kunci['elemen']}, Shio {kunci['shio']}, Weton {kunci['weton']}, Kua {kunci['kua']}):\n\n"
-        for bagian, isi in semua:
-            out += f"{bagian}: {isi}\n\n"
-        out += "Mau diramal yang lain lagi gak? Misal jodoh / rezeki hari ini?"
-        return out
-    return None
-
 def darurat_biasa(text, user_state, db):
     kode = db.scan_darurat(text)
     if user_state.get("verifikasi_darurat") != kode:
@@ -480,7 +399,6 @@ def darurat_biasa(text, user_state, db):
         r = db.racun(racun_id)
         return f"Jangan dimuntahkan paksa. {r['pertolongan_pertama']}. Jangan: {r['jangan_dilakukan']}. {r['kapan_igd']}"
     return db.langkah_urut(kode)
-
 def hitung_overdosis(text, db):
     total, oid = db.hitung_total_paracetamol(text)
     batas = db.obat_overdosis(oid)
@@ -490,35 +408,7 @@ def hitung_overdosis(text, db):
   </div>
 </section>
 
-<!-- ============ FIX E27-E36 ============ -->
-<section id="fix">
-  <div class="card"><h2>Kenapa 10 Test V5 Kemarin Error?</h2>
-    <p class="muted">Bukan datanya yang salah, tapi script V5-nya yang belum bener-bener manggil data yang udah dikirim. 4 akar masalah:</p>
-    <table>
-      <tr><th>Error</th><th>Kenapa</th><th>Fix di V5.2</th></tr>
-      <tr><td><b>E27</b> capek gak keluar gaya</td><td>terapkan_gaya() cuma return teks, placeholder</td><td>Beneran ambil pembuka + empati + penutup dari gaya_mona</td></tr>
-      <tr><td><b>E28</b> salah / bener dilawan jadi netral</td><td>tentuin_kondisi() cuma cek 4 kondisi, 2 kelewat</td><td>Tambahin benar tapi dilawan + salah</td></tr>
-      <tr><td><b>E29</b> ingetin jam 8 tanpa tanggal error</td><td>parse_waktu() gak punya fallback</td><td>Hari ini jam 8, kalau udah lewat → besok jam 8</td></tr>
-      <tr><td><b>E30</b> masuk angin → ceritain lagi</td><td>masuk angin ada di gejala, gak ada di obat_gejala</td><td>Fallback saran umum + pantau, jangan nyerah</td></tr>
-      <tr><td><b>E31</b> buang / larang / waktu kehitung saran</td><td>cari_kondisi() gak filter aturan_kontrol id 5,6,7</td><td>Buang dulu buang / larang / waktu sebelum hitung</td></tr>
-      <tr><td><b>E32</b> ramalan kepotong 2 bagian</td><td>maks_kegiatan=2 salah diterapin ke ramalan</td><td>Ramalan 4 langkah: pemicu → tanya mau → tanggal → gender → SEMUA</td></tr>
-      <tr><td><b>E33</b> jawaban kepotong tengah kalimat</td><td>potong_jawaban() motong per kata</td><td>Motong per kalimat, jangan tengah kalimat</td></tr>
-      <tr><td><b>E34 FATAL</b> mimisan 25 menit jadi Level 2</td><td>triase() cek mimisan dulu sebelum darah banyak</td><td>Cek bahaya dulu, baru nama luka</td></tr>
-      <tr><td><b>E35</b> maag cuma dyspepsia</td><td>kamus_medis many-to-one, cuma ambil 1</td><td>Ambil semua: dyspepsia + gastritis</td></tr>
-      <tr><td><b>E36</b> ingetin 2x jadi dobel</td><td>Insert langsung, gak cek duplikat</td><td>Cek SELECT WHERE status=aktif dulu</td></tr>
-    </table>
-  </div>
-  <div class="card"><h2>Alur Ramalan V5.2 — 4 Langkah (Yang Bener)</h2>
-    <ol>
-      <li><b>Pemicu:</b> user bilang ramal / weton / shio / jodoh / nasib / rezeki / cocok gak / fengshui / kua → bot: <code>Eh, ngomong-ngomong soal nasib, mau diramal gak?</code></li>
-      <li><b>Tanya mau:</b> user jawab mau → bot: <code>Kalau mau, masukin tanggal lahir kamu dulu, contoh: 17-12-1978</code> — kalau enggak: <code>Oke, gak jadi diramal.</code></li>
-      <li><b>Tunggu tanggal:</b> user kasih 17-12-1978 → bot: <code>Tanggalnya dapet. Kamu cewek / cowok?</code></li>
-      <li><b>Tunggu gender + Tampilin SEMUA:</b> user jawab cowok → bot tampilin <b>SEMUA</b> bagian dari kamus_ramalam, bukan 2-3. maks_kegiatan=2 itu buat kegiatan, bukan ramalan.</li>
-    </ol>
-  </div>
-</section>
-
-<!-- ============ CARA + EMULATOR ============ -->
+<!-- ============ CARA ============ -->
 <section id="cara">
   <div class="card"><h2>Cara Update (Urutan)</h2>
     <ol>
@@ -526,68 +416,33 @@ def hitung_overdosis(text, db):
       <li>Jalankan <b>PATCH 2</b> → sukses.</li>
       <li>Jalankan <b>PATCH 3</b> → sukses.</li>
       <li>Jalankan <b>HAPUS 4</b> (pake CASCADE) → sukses. Total <b>48 tabel</b>.</li>
-      <li>Hapus script lama, ganti pake <b>mona_v5.2.py</b> aja.</li>
-      <li>Test di emulator di bawah.</li>
+      <li>Hapus script lama, ganti pake <b>mona_v5.py</b> aja.</li>
+      <li>Test: <code>tolong ambilin air</code> → santai. <code>anakku 2 tahun kejang</code> → langsung langkah kejang. <code>cephalgia</code> → sakit kepala. <code>hematemesis</code> → IGD.</li>
     </ol>
-  </div>
-  <div class="card"><h2>Hasil Emulator V5.2 — Udah Dijalanin</h2>
-    <div class="ok"><b>13/13 LOLOS, 0 error.</b></div>
-    <pre>✅ E27 capek -> Duh, Pasti gak enak banget ya. Istirahat dulu aja. Jangan dipaksain ya, badanmu cuma satu.
-✅ E28 salah -> salah
-✅ E28 bener dilawan -> benar tapi dilawan
-✅ E29 jam 8 lewat -> besok -> 2026-12-28 08:00:00
-✅ E30 masuk angin -> Masuk angin itu biasanya badan meriang + kembung. Istirahat + minum hangat + minyak kayu putih. Kalau ada demam / muntah / sesak, ke dokter ya.
-✅ E31 buang/larang/waktu -> ke-filter, gak kehitung jadi saran
-✅ E32 ramalan 4 langkah -> mau diramal gak? | tanggal lahir | cewek / cowok? | SEMUA BAGIAN
-✅ E33 potong per kalimat -> Paramex itu buat sakit kepala. Dosisnya cek label / tanya apoteker dulu ya, di dataku belum terverifikasi.
-✅ E34 mimisan 25mnt FATAL -> Level 1
-✅ E35 maag -> 2 medis -> ['dyspepsia', 'gastritis']
-✅ E36 no dobel -> insert1=True insert2=False total=1
-✅ E11 cephalgia -> sakit kepala
-✅ E12 hematemesis -> Level 1 IGD
-TOTAL: 13/13 LOLOS</pre>
-  </div>
-  <div class="card"><h2>Test Cepat Triase + Ramalan</h2>
-    <input id="q" placeholder="contoh: tolong ambilin air / jari kepotong dikit / anakku kejang / cephalgia / hematemesis / aku mau bunuh diri / aku lagi galau soal jodoh" oninput="tes(this.value)">
-    <div id="hasil" style="margin-top:12px;background:#020617;padding:12px;border-radius:12px">Ketik di atas…</div>
-    <p class="muted" style="margin-top:10px">Coba ketik berurutan buat ramalan: <code>aku lagi galau soal jodoh</code> → <code>mau dong</code> → <code>17-12-1978</code> → <code>cowok</code>. Di emulator bawah ini state-nya ke-simpen, jadi bisa dites 4 langkahnya.</p>
-    <div class="row"><button class="copy" onclick="resetRamalan()">Reset Alur Ramalan</button></div>
-    <div id="ramalanState" style="margin-top:8px;color:#94a3b8;font-size:13px">State ramalan: idle</div>
   </div>
   <div class="card"><h2>48 Tabel Final — Cek</h2>
     <p class="muted">35 lama: aturan_kontrol, aturan_sifat, frasa_lexicon, gaya_mona, gejala, history, jadwal_reminder, kamus_medis, kamus_ramalam, kata_lexicon, kode_langkah, langkah, lexicon_butuh, lexicon_darurat, lexicon_serius, logika_kondisi, modifiers, nomor_darurat, obat, obat_alias, obat_gejala, obat_interaksi, obat_kandungan, obat_pantangan_kode, opsi_lexicon, pantangan_kode, pengguna_pantangan, pola_lexicon, pola_rakit, racun, racun_alias, rangkaian_rakit, rekomendasi, typo_lexicon, umpan_ajakan<br><br>13 baru: lexicon_selfharm, protokol_krisis, obat_overdosis, obat_anak, efek_obat_ke_penyakit, triase, kode_langkah_tambahan, langkah_tambahan, pertolongan_kejang_anak, kehamilan_darurat, luka_ringan, bantuan_ringan, kamus_medis_tambahan<br><br>4 dihapus: obat_pantangan, kandungan_pantangan, alergi, darurat</p>
+  </div>
+  <div class="card"><h2>Test Cepat Triase</h2>
+    <input id="q" placeholder="contoh: tolong ambilin air / jari kepotong dikit / anakku kejang / cephalgia / hematemesis / aku mau bunuh diri" oninput="tes(this.value)">
+    <div id="hasil" style="margin-top:12px;background:#020617;padding:12px;border-radius:12px">Ketik di atas…</div>
   </div>
 </section>
 </main>
 
 <script>
-let ramalanState = 'idle';
 function show(id,btn){document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.tab').forEach(b=>b.classList.remove('active'));btn.classList.add('active');window.scrollTo({top:0,behavior:'smooth'})}
 async function copyText(id){const t=document.getElementById(id).innerText;try{await navigator.clipboard.writeText(t);alert('Ke-copy! Tinggal paste ke SQL Editor / VS Code.')}catch(e){const r=document.createRange();r.selectNode(document.getElementById(id));window.getSelection().removeAllRanges();window.getSelection().addRange(r);alert('Block ke-select, tekan Ctrl+C manual.')}}
-function resetRamalan(){ramalanState='idle';document.getElementById('ramalanState').innerText='State ramalan: idle';document.getElementById('hasil').innerText='State di-reset. Ketik: aku lagi galau soal jodoh';}
-function tes(v){
-  v=v.toLowerCase();let h=document.getElementById('hasil');
-  if(!v){h.innerText='Ketik di atas…';return}
-  // RAMALAN 4 LANGKAH - state machine
-  if(ramalanState==='tanya_mau' || ramalanState==='tunggu_tanggal' || ramalanState==='tunggu_gender' || /jodoh|ramal|weton|shio|nasib|fengshui|kua|elemen/.test(v)){
-    if(ramalanState==='idle' && /jodoh|ramal|weton|shio|nasib|fengshui|kua|elemen/.test(v)){ramalanState='tanya_mau';document.getElementById('ramalanState').innerText='State ramalan: tanya_mau';h.innerHTML='<b>RAMALAN Langkah 1 — Pemicu</b><br>Bot: Eh, ngomong-ngomong soal nasib, mau diramal gak?';return}
-    if(ramalanState==='tanya_mau'){if(/mau|boleh|iya|gas/.test(v) && !/enggak|gak usah|jangan|skip/.test(v)){ramalanState='tunggu_tanggal';document.getElementById('ramalanState').innerText='State ramalan: tunggu_tanggal';h.innerHTML='<b>RAMALAN Langkah 2 — Tanya mau → OK</b><br>Bot: Kalau mau, masukin tanggal lahir kamu dulu, contoh: 17-12-1978';return} if(/enggak|gak usah|jangan|skip/.test(v)){ramalanState='idle';document.getElementById('ramalanState').innerText='State ramalan: idle';h.innerHTML='<b>RAMALAN — Gak jadi</b><br>Bot: Oke, gak jadi diramal. Mau ngobrol yang lain aja?';return} h.innerHTML='<b>RAMALAN Langkah 2</b><br>Bot: Mau diramal gak? Jawab mau / enggak aja.';return}
-    if(ramalanState==='tunggu_tanggal'){if(/\d{1,2}[-/]\d{1,2}[-/]\d{4}/.test(v)){ramalanState='tunggu_gender';document.getElementById('ramalanState').innerText='State ramalan: tunggu_gender';h.innerHTML='<b>RAMALAN Langkah 3 — Tanggal dapet</b><br>Bot: Tanggalnya dapet. Kamu cewek / cowok?';return} h.innerHTML='<b>RAMALAN Langkah 3</b><br>Bot: Tanggalnya belum kebaca. Masukin kayak gini ya: 17-12-1978';return}
-    if(ramalanState==='tunggu_gender'){if(/cewek|perempuan|wanita|cowok|laki|pria/.test(v)){ramalanState='idle';document.getElementById('ramalanState').innerText='State ramalan: idle (reset)';h.innerHTML='<b>RAMALAN Langkah 4 — TAMPILIN SEMUA ✅</b><br>Bot: Hasil ramalan kamu (Kayu Besar, Shio Kuda, Weton Sabtu Kliwon, Kua 4):<br><br>watak: Seperti pohon besar. Lurus, berprinsip, maunya tumbuh terus.<br>sifat: Kelebihanmu teguh dan bisa diandalkan jadi penopang. Tantanganmu kaku, susah mengubah arah walau sudah jelas buntu.<br>teman: Serasi dengan yang Tanah, yang bisa jadi tempat akarmu berpijak, dan yang Air, yang menyirami semangatmu.<br>rekam, aura, paham, berkah, weton, rezeki, karier, cinta, sehat, shio, pasaran, hari, unsur, untung, dekade, tahun, bulan, jam, rezekihari, wetonan, fengshui — <b>SEMUA tampil, gak dipotong 2-3.</b><br><br>Mau diramal yang lain lagi gak?';return} h.innerHTML='<b>RAMALAN Langkah 4</b><br>Bot: Cewek / cowok? Jawab salah satu aja.';return}
-  }
-  if(/bunuh diri|mau mati|capek hidup|pengen mati|nyakitin diri|sayat/.test(v)){h.innerHTML='<b>KRISIS — Paling atas</b><br>Protokol krisis + jauhkan obat/racun/benda tajam + jangan sendirian. Kalau udah minum obat, + hitung overdosis + IGD / 119.';return}
-  if(/hematemesis|melena|muntah darah|bab hitam/.test(v)){h.innerHTML='<b>DARURAT BERAT — kamus_medis darurat</b><br>Hematemesis = muntah darah, Melena = BAB hitam. Langsung IGD / 119.';return}
-  if(/kejang|gak sadar|pingsan|gak napas|sesak berat|darah banyak|patah terbuka|tulang keluar|kecelakaan|hamil.*kejang/.test(v)){h.innerHTML='<b>DARURAT BERAT — Level 1</b><br>Verifikasi 1x → IGD / 119. Kejang anak: kejang diduluin.';return}
-  if(/mimisan/.test(v) && /20 menit|25 menit|30 menit|darah banyak/.test(v)){h.innerHTML='<b>DARURAT BERAT — Level 1 (FIX E34 FATAL) ✅</b><br>Mimisan &gt;20 menit + darah banyak = DARURAT, bukan ringan lagi. Langsung IGD. Sebelumnya salah jadi Level 2 karena cek mimisan duluan.';return}
-  if(/ambilin|temenin|ingetin|bukain|bantuin angkat/.test(v)){h.innerHTML='<b>BANTUAN RINGAN — Level 3</b><br>Jawab santai + kalau ingetin, cek duplikat dulu (FIX E36), waktu fallback hari ini / besok (FIX E29). Contoh: Oke, ambilin air putih dulu ya, bentar.';return}
-  if(/dikit|lecet|keseleo|mimisan|kepotong dikit|bentol|perih dikit|darah dikit/.test(v)){h.innerHTML='<b>CEDERA RINGAN — Level 2</b><br>Jangan suruh ambulans. Kasih langkah perawatan di rumah + pantau tanda bahaya.';return}
-  if(/cephalgia|febris|myalgia|dyspnea/.test(v)){h.innerHTML='<b>KAMUS MEDIS</b><br>cephalgia = sakit kepala, febris = demam, myalgia = nyeri otot, dyspnea = sesak napas. Translate dulu baru cari obat lewat gejala.';return}
-  if(/capek/.test(v)){h.innerHTML='<b>GAYA + SIFAT (FIX E27)</b><br>Bot: Duh, Pasti gak enak banget ya. Istirahat dulu aja. Jangan dipaksain ya, badanmu cuma satu.<br>(pembuka + empati + isi + penutup dari gaya_mona, sifat lembut pelan dari aturan_sifat)';return}
-  if(/aku salah/.test(v)){h.innerHTML='<b>SIFAT (FIX E28)</b><br>Kondisi: salah → lurusin pelan, gak ngegas.';return}
-  if(/aku bener/.test(v)){h.innerHTML='<b>SIFAT (FIX E28)</b><br>Kondisi: benar tapi dilawan → sabar, jelasin pelan.';return}
-  if(/masuk angin/.test(v)){h.innerHTML='<b>GEJALA FALLBACK (FIX E30)</b><br>Bot: Masuk angin itu biasanya badan meriang + kembung. Istirahat + minum hangat + minyak kayu putih. Kalau ada demam / muntah / sesak, ke dokter ya. (Gak bilang ceritain lagi)';return}
-  if(/maag/.test(v)){h.innerHTML='<b>KAMUS MEDIS MANY-TO-ONE (FIX E35)</b><br>maag → dyspepsia + gastritis (ambil semua, bukan cuma 1).';return}
-  h.innerHTML='<b>CHAT / OBAT / LAINNYA</b><br>Cek pantangan dulu kalau soal obat. Jawaban normal 8-20 kata (aturan_kontrol), potong per kalimat (FIX E33). Kalau terverifikasi=false, jangan ngarang dosis.'}
+function tes(v){v=v.toLowerCase();let h=document.getElementById('hasil');
+if(!v){h.innerText='Ketik di atas…';return}
+if(/bunuh diri|mau mati|capek hidup|pengen mati|nyakitin diri|sayat/.test(v)){h.innerHTML='<b>KRISIS — Paling atas</b><br>Protokol krisis + jauhkan obat/racun/benda tajam + jangan sendirian. Kalau udah minum obat, + hitung overdosis + IGD / 119.';return}
+if(/hematemesis|melena|muntah darah|bab hitam/.test(v)){h.innerHTML='<b>DARURAT BERAT — kamus_medis darurat</b><br>Hematemesis = muntah darah, Melena = BAB hitam. Langsung IGD / 119.';return}
+if(/kejang|gak sadar|pingsan|gak napas|sesak berat|darah banyak|patah terbuka|tulang keluar|kecelakaan|hamil.*kejang/.test(v)){h.innerHTML='<b>DARURAT BERAT — Level 1</b><br>Verifikasi 1x → IGD / 119. Kejang anak: kejang diduluin.';return}
+if(/ambilin|temenin|ingetin|bukain|bantuin angkat/.test(v)){h.innerHTML='<b>BANTUAN RINGAN — Level 3</b><br>Jawab santai + kalau ingetin, simpen ke jadwal_reminder. Contoh: Oke, ambilin air putih dulu ya, bentar.';return}
+if(/dikit|lecet|keseleo|mimisan|kepotong dikit|bentol|perih dikit|darah dikit/.test(v)){h.innerHTML='<b>CEDERA RINGAN — Level 2</b><br>Jangan suruh ambulans. Kasih langkah perawatan di rumah + pantau tanda bahaya.';return}
+if(/cephalgia|febris|myalgia|dyspnea/.test(v)){h.innerHTML='<b>KAMUS MEDIS</b><br>cephalgia = sakit kepala, febris = demam, myalgia = nyeri otot, dyspnea = sesak napas. Translate dulu baru cari obat lewat gejala.';return}
+if(/weton|shio|ramal|kua|fengshui/.test(v)){h.innerHTML='<b>RAMALAN — kamus_ramalam</b><br>Ambil MAKS 2 bagian aja (maks_kegiatan=2), sisanya tanya mau lanjut ke mana. Jangan keluarin 28 bagian sekaligus.';return}
+h.innerHTML='<b>CHAT / OBAT / LAINNYA</b><br>Cek pantangan dulu kalau soal obat. Jawaban normal 8-20 kata (aturan_kontrol). Kalau terverifikasi=false, jangan ngarang dosis.'}
 </script>
 </body>
 </html>

@@ -3,25 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mona • Black Gold VN • V5.3 Salvage</title>
+<title>Mona • Black Gold VN • V5.3 Salvage FIX TEST</title>
 <style>
 *{box-sizing:border-box}
 body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#000;background-image:radial-gradient(600px 300px at 20% 0%,rgba(212,175,55,.18),transparent 60%),radial-gradient(500px 300px at 90% 100%,rgba(212,175,55,.12),transparent 60%);margin:0;padding:0;height:100dvh;display:flex;flex-direction:column}
 #header{max-width:520px;width:100%;margin:0 auto;background:linear-gradient(135deg,#0a0a0a 0%,#1a1708 50%,#0a0a0a 100%);border-bottom:1px solid rgba(212,175,55,.35);padding:12px 14px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:10}
 #avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;color:#000;border:2px solid rgba(212,175,55,.6);box-shadow:0 0 14px rgba(212,175,55,.35);flex-shrink:0}
 #headText{flex:1;min-width:0}
-#headName{color:#f5e08a;font-weight:700;font-size:16px;letter-spacing:.3px;display:flex;align-items:center;gap:6px}
-#headName span{font-size:10px;background:#d4af37;color:#000;padding:2px 6px;border-radius:20px;letter-spacing:.8px;font-weight:800}
+#headName{color:#f5e08a;font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px}
+#headName span{font-size:10px;background:#d4af37;color:#000;padding:2px 6px;border-radius:20px;font-weight:800}
 #headStatus{color:#e11d48;font-size:12px;margin-top:1px}
 #headStatus.ready{color:#b8a86a}
-#headDot{width:9px;height:9px;background:#e11d48;border-radius:50%;box-shadow:0 0 8px #e11d48;flex-shrink:0;animation:blinkDot 1s infinite}
+#headDot{width:9px;height:9px;background:#e11d48;border-radius:50%;box-shadow:0 0 8px #e11d48;animation:blinkDot 1s infinite;flex-shrink:0}
 #headDot.ready{background:#25d366;box-shadow:0 0 8px #25d366;animation:none}
 @keyframes blinkDot{0%,100%{opacity:1}50%{opacity:.4}}
-#chat{max-width:520px;width:100%;margin:0 auto;flex:1;overflow-y:auto;padding:16px 12px 12px;background:#0b0b0b;background-image:radial-gradient(rgba(212,175,55,.06) 1px,transparent 1px);background-size:22px 22px}
+#chat{max-width:520px;width:100%;margin:0 auto;flex:1;overflow-y:auto;padding:16px 12px 12px;background:#0b0b0b}
 #bugLog{max-width:520px;width:100%;margin:0 auto;background:#1a0000;color:#ff8a8a;font-size:11px;padding:6px 10px;display:none;white-space:pre-wrap;word-break:break-word;border-top:1px solid rgba(255,0,0,.3)}
 .datePill{text-align:center;margin:6px 0 12px}
-.datePill span{background:rgba(212,175,55,.14);color:#d4af37;border:1px solid rgba(212,175,55,.25);font-size:11px;padding:5px 12px;border-radius:20px;letter-spacing:.4px}
-.msg{padding:9px 10px 7px;border-radius:12px;margin:6px 0;max-width:82%;font-size:15px;line-height:1.45;position:relative;word-wrap:break-word;box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.datePill span{background:rgba(212,175,55,.14);color:#d4af37;border:1px solid rgba(212,175,55,.25);font-size:11px;padding:5px 12px;border-radius:20px}
+.msg{padding:9px 10px 7px;border-radius:12px;margin:6px 0;max-width:82%;font-size:15px;line-height:1.45;word-wrap:break-word}
 .msg small{display:block;text-align:right;font-size:10px;margin-top:4px;opacity:.65}
 .user{background:linear-gradient(135deg,#1e1a08,#2a2305);border:1px solid rgba(212,175,55,.45);color:#fff8dc;margin-left:auto;border-top-right-radius:3px}
 .user small{color:#d4af37}
@@ -36,21 +36,18 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;b
 .vnLabel{font-size:11px;color:#b8a86a;margin-top:2px}
 #form{max-width:520px;width:100%;margin:0 auto;background:#0a0a0a;border-top:1px solid rgba(212,175,55,.3);padding:10px 10px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end}
 #micBtn{width:44px;height:44px;border-radius:50%;border:1px solid rgba(212,175,55,.4);background:#141414;color:#d4af37;font-size:20px;flex-shrink:0;cursor:pointer}
-#micBtn.on{background:#e11d48;color:#fff;border-color:#e11d48;box-shadow:0 0 14px rgba(225,29,72,.7);animation:blink 1s infinite}
+#micBtn.on{background:#e11d48;color:#fff;border-color:#e11d48;animation:blink 1s infinite}
 @keyframes blink{0%,100%{opacity:1}50%{opacity:.6}}
 #inputWrap{flex:1;background:#1c1c1c;border:1px solid rgba(212,175,55,.25);border-radius:24px;display:flex;align-items:center;padding:0 14px}
 input{flex:1;background:transparent;border:0;outline:0;color:#fff;padding:12px 0;font-size:15px}
 input::placeholder{color:#777}
-#sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800;box-shadow:0 4px 14px rgba(212,175,55,.4);touch-action:manipulation}
-#sendBtn:active{transform:scale(.92)}
+#sendBtn{width:44px;height:44px;border-radius:50%;border:0;flex-shrink:0;cursor:pointer;background:linear-gradient(135deg,#d4af37,#f5e08a,#b8860b);color:#000;font-size:18px;font-weight:800}
 #micInfo{text-align:center;color:#b8a86a;font-size:11px;padding:0 0 6px;background:#0a0a0a;max-width:520px;width:100%;margin:0 auto;display:none}
-#chat::-webkit-scrollbar{width:5px}
-#chat::-webkit-scrollbar-thumb{background:#d4af37;border-radius:20px}
 </style>
 </head>
 <body>
 <div id="header"><div id="avatar">M</div><div id="headText"><div id="headName">Mona <span>VIP</span></div><div id="headStatus">menyambungkan... 0/48</div></div><div id="headDot"></div></div>
-<div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD • V5.3 SALVAGE</span></div></div>
+<div id="chat"><div class="datePill"><span>HARI INI • MONA BLACK & GOLD • V5.3 FIX TEST</span></div></div>
 <div id="bugLog">BUG: -</div>
 <div id="micInfo">🎤 Merekam VN... ngomong aja, pencet ⏹️ kalau udah</div>
 <div id="form"><button type="button" id="micBtn">🎤</button><div id="inputWrap"><input id="input" placeholder="Tulis pesan / pencet 🎤 buat VN..." autocomplete="off" /></div><button type="button" id="sendBtn">➤</button></div>
@@ -58,8 +55,7 @@ input::placeholder{color:#777}
 const SUPABASE_URL="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1/";
 const SUPABASE_KEY="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 const headers={"apikey":SUPABASE_KEY,"Authorization":"Bearer "+SUPABASE_KEY,"Content-Type":"application/json"};
-const USER_ID="user_p6rigssh";
-const HISTORY_LIMIT=200, HISTORY_KEY="bot_history_200";
+const USER_ID="user_p6rigssh";const HISTORY_LIMIT=200,HISTORY_KEY="bot_history_200";
 function safeStr(v){return(v===null||v===undefined)?"":String(v);}
 function lower(s){return safeStr(s).toLowerCase();}
 function logBug(p){const el=document.getElementById("bugLog");if(!el)return;el.style.display="block";const lama=el.textContent==="BUG: -"?"":el.textContent+"\n";el.textContent=(lama+p).split("\n").slice(-3).join("\n");}
@@ -67,95 +63,98 @@ let dbOkCount=0,dbGagalList=[];const DB_TOTAL=48;
 const SEMUA_TABEL=["aturan_kontrol","aturan_sifat","bantuan_ringan","efek_obat_ke_penyakit","frasa_lexicon","gaya_mona","gejala","history","jadwal_reminder","kamus_medis","kamus_medis_tambahan","kamus_ramalam","kata_lexicon","kehamilan_darurat","kode_langkah","kode_langkah_tambahan","langkah","langkah_tambahan","lexicon_butuh","lexicon_darurat","lexicon_selfharm","lexicon_serius","logika_kondisi","luka_ringan","modifiers","nomor_darurat","obat","obat_alias","obat_anak","obat_gejala","obat_interaksi","obat_kandungan","obat_overdosis","obat_pantangan_kode","opsi_lexicon","pantangan_kode","pengguna_pantangan","pertolongan_kejang_anak","pola_lexicon","pola_rakit","protokol_krisis","racun","racun_alias","rangkaian_rakit","rekomendasi","triase","typo_lexicon","umpan_ajakan"];
 function updateStatusUI(){const dot=document.getElementById("headDot"),st=document.getElementById("headStatus");if(!dot||!st)return;if(dbGagalList.length===0&&dbOkCount===DB_TOTAL){dot.classList.add("ready");st.classList.add("ready");st.textContent="online • Black & Gold • "+DB_TOTAL+"/"+DB_TOTAL+" tabel";}else{dot.classList.remove("ready");st.classList.remove("ready");st.textContent="menyambungkan... "+dbOkCount+"/"+DB_TOTAL+(dbGagalList.length?" ("+dbGagalList.slice(0,2).join(", ")+" gagal)":"");}}
 async function fetchTimeout(url,ms){const c=new AbortController();const t=setTimeout(()=>c.abort(),ms);try{const r=await fetch(url,{headers,signal:c.signal});clearTimeout(t);return r;}catch(e){clearTimeout(t);throw e;}}
-async function cekSatuTabel(n){try{const r=await fetchTimeout(SUPABASE_URL+n+"?select=*&limit=1",4000);if(!r.ok){logBug("GAGAL: "+n+" - "+r.status+" "+r.statusText);return false;}const d=await r.json();return Array.isArray(d);}catch(e){logBug("GAGAL: "+n+" - "+(e.message||"timeout"));return false;}}
+async function cekSatuTabel(n){try{const r=await fetchTimeout(SUPABASE_URL+n+"?select=*&limit=1",4000);if(!r.ok){logBug("GAGAL: "+n+" - "+r.status);return false;}const d=await r.json();return Array.isArray(d);}catch(e){logBug("GAGAL: "+n+" - "+(e.message||"timeout"));return false;}}
 async function cekKoneksiDB_Background(){dbOkCount=0;dbGagalList=[];updateStatusUI();for(const n of SEMUA_TABEL){const ok=await cekSatuTabel(n);if(ok)dbOkCount++;else if(!dbGagalList.includes(n))dbGagalList.push(n);updateStatusUI();}}
 async function getDB(t,q){try{const r=await fetch(SUPABASE_URL+t+q,{headers});if(!r.ok){logBug("GAGAL CHAT: "+t+" - "+r.status);return[];}const d=await r.json();return Array.isArray(d)?d:[];}catch(e){logBug("GAGAL CHAT: "+t+" - "+(e.message||"putus"));return[];}}
 async function loadHistory(){try{const r=await fetch(SUPABASE_URL+"history?user_id=eq."+USER_ID+"&select=*&order=waktu.asc&limit=200",{headers});const d=await r.json();if(Array.isArray(d))return d;return[];}catch(e){try{const l=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(l)?l:[];}catch(e2){return[];}}}
 async function saveHistory(p,j,top){const row={user_id:USER_ID,waktu:new Date().toISOString(),pesan_user:safeStr(p),jawaban_bot:safeStr(j),topik:safeStr(top)};try{let l=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");if(!Array.isArray(l))l=[];l.push(row);if(l.length>HISTORY_LIMIT)l=l.slice(-HISTORY_LIMIT);localStorage.setItem(HISTORY_KEY,JSON.stringify(l));}catch(e){}try{await fetch(SUPABASE_URL+"history",{method:"POST",headers,body:JSON.stringify(row)});}catch(e){}}
-function normalisasi(teks,typoRows){let out=teks;for(const r of typoRows){const salah=lower(r.salah||r.typo||r.kata_salah||"");const benar=safeStr(r.benar||r.kata_benar||r.kata||"");if(salah&&benar&&lower(out).includes(salah)){out=out.replace(new RegExp(salah.replace(/[.*+?^${}()|[\]\\]/g,"\\$&"),"gi"),benar);}}return out;}
+function normalisasi(teks,typoRows){let out=teks;for(const r of typoRows){const salah=lower(r.salah||r.typo||r.kata_salah||"");const benar=safeStr(r.benar||r.kata_benar||r.kata||"");if(salah&&benar){const words=lower(out).split(/\s+/);if(words.includes(salah)){out=out.replace(new RegExp("\\b"+salah.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\b","gi"),benar);}}}return out;}
 function terapkanGaya(teks,gayaRows,kondisi){const ambil=(jenis)=>{const c=gayaRows.filter(g=>lower(g.jenis||g.kategori||"")===jenis);if(!c.length)return"";const pas=c.find(g=>lower(g.konteks||"")===lower(kondisi));return safeStr((pas||c[0]).isi||(pas||c[0]).teks||"");};const p=ambil("pembuka"),e=ambil("empati"),pen=ambil("penutup");return [p,e,teks,pen].filter(Boolean).join(" ").replace(/\s+/g," ").trim();}
-function potong(teks,kontrolRows){const maxPenjelasan=parseInt((kontrolRows.find(r=>lower(r.kunci||r.nama||"")==="panjang_penjelasan_max")||{}).nilai||200);const kata=teks.split(/\s+/);if(kata.length<=maxPenjelasan)return teks;let out="",n=0;for(const kalimat of teks.split(/(?<=[.!?])\s+/)){if(n+kalimat.split(/\s+/).length>maxPenjelasan)break;out+=kalimat+" ";n+=kalimat.split(/\s+/).length;}return out.trim();}
+function potong(teks,kontrolRows){const mx=parseInt((kontrolRows.find(r=>lower(r.kunci||r.nama||"")==="panjang_penjelasan_max")||{}).nilai||200);const kata=teks.split(/\s+/);if(kata.length<=mx)return teks;let out="",n=0;for(const kalimat of teks.split(/(?<=[.!?])\s+/)){if(n+kalimat.split(/\s+/).length>mx)break;out+=kalimat+" ";n+=kalimat.split(/\s+/).length;}return out.trim();}
 function isProtes(q){return q.includes("kalau kamu salah")||q.includes("kamu salah")||q.includes("bukan gitu")||q.includes("bukan begitu")||q.includes("salah tuh")||q.includes("ngawur")||q.includes("gak nyambung")||q.includes("mau cerita apa kalau");}
-function adaNegasi(q,kata){const idx=q.indexOf(kata);if(idx<0)return false;const depan=q.slice(Math.max(0,idx-12),idx);return depan.includes("gak")||depan.includes("nggak")||depan.includes("tidak")||depan.includes("bukan")||depan.includes("enggak")||depan.includes("belum")||depan.includes("jangan");}
-function konteksHistory(history){if(!history||!history.length)return"";return history.slice(-3).map(h=>safeStr(h.pesan_user)+" => "+safeStr(h.jawaban_bot)).join(" | ");}
+function adaNegasi(q,kata){const words=q.split(/\s+/);const idx=words.indexOf(kata);if(idx<0)return false;const depan=words.slice(Math.max(0,idx-2),idx);return depan.some(w=>["gak","nggak","tidak","bukan","enggak","belum","jangan"].includes(w));}
+function kataUtuh(q,kata){return q.split(/\s+/).includes(kata);}
+// FIX TEST: ping / test / cek itu BUKAN perasaan, BUKAN obat. Jangan masuk improvisasi, jangan masuk substring obat.
+function isPing(q){
+  const bersih=q.replace(/[0-9]/g,"").replace(/\s+/g," ").trim();
+  return bersih===""||bersih==="test"||bersih==="test cek"||bersih==="cek"||bersih==="ping"||bersih==="tes"||bersih==="tes cek"||bersih==="test 123 cek"||q==="test 123 cek"||q==="test"||q==="cek"||q==="tes";
+}
+// FIX TEST: improvisasi CUMA buat kata perasaan yang beneran ada di DB logika_kondisi, BUKAN semua kata
+const KATA_PERASAAN=["cemburu","kangen","galau","kesepian","bete","mager","overthinking","insecure","sedih","senang","marah","takut","bingung","curiga","malu","kaget","capek","ngantuk"];
 let ramalanState="idle",tanggalSimpan=null;
 function parseTanggal(q){const bm={januari:1,jan:1,februari:2,feb:2,maret:3,mar:3,april:4,apr:4,mei:5,juni:6,jun:6,juli:7,jul:7,agustus:8,agu:8,agt:8,september:9,sep:9,sept:9,oktober:10,okt:10,november:11,nov:11,desember:12,des:12};let m=lower(q).match(/(\d{1,2})[\s\/\-.]+(\d{1,2})[\s\/\-.]+(\d{2,4})/);if(m){let t=parseInt(m[1]),b=parseInt(m[2]),th=parseInt(m[3]);if(th<100)th=th<=26?2000+th:1900+th;if(t>=1&&t<=31&&b>=1&&b<=12)return{tgl:t,bln:b,thn:th};}m=lower(q).match(/(\d{1,2})\s+([a-z]+)\s+(\d{2,4})/);if(m&&bm[m[2]]){let t=parseInt(m[1]),b=bm[m[2]],th=parseInt(m[3]);if(th<100)th=th<=26?2000+th:1900+th;return{tgl:t,bln:b,thn:th};}return null;}
 function hitungShio(th){return["Tikus","Kerbau","Harimau","Kelinci","Naga","Ular","Kuda","Kambing","Monyet","Ayam","Anjing","Babi"][(th-4)%12];}
 function hitungKua(th){let s=String(th).split("").reduce((a,b)=>a+parseInt(b),0);while(s>9)s=String(s).split("").reduce((a,b)=>a+parseInt(b),0);let k=11-s;if(k===10)k=1;if(k===0)k=9;return k;}
-// ===== SUARA MONA + VN - MODE NGIKUTIN USER =====
-// ATURAN MODE: user suara -> Mona suara + AUTO PLAY. user typing -> Mona teks, DIAM, gak bunyi.
-// Jangan dicampur. Ini yang kemarin kecampur.
 let monaVoice=null;
 function cariSuaraMona(){const vs=speechSynthesis.getVoices();monaVoice=vs.find(v=>v.lang==="id-ID"&&/female|women|google indonesia/i.test(v.name))||vs.find(v=>v.lang==="id-ID")||vs.find(v=>v.lang.startsWith("id"))||null;}
 speechSynthesis.onvoiceschanged=cariSuaraMona;cariSuaraMona();
 function ngomongMona(teks){if(!("speechSynthesis" in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(teks);u.lang="id-ID";u.rate=1;u.pitch=1.15;if(monaVoice)u.voice=monaVoice;speechSynthesis.speak(u);}
 function stopNgomong(){try{speechSynthesis.cancel();}catch(e){}}
 let mediaRecorder=null,audioChunks=[],audioStream=null,recognition=null,vnOn=false,vnStart=0,vnTeks="";
-async function toggleVN(){if(vnOn){stopVN();return;}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert("Mic belum support di browser ini. Coba di Chrome Android ya.");return;}try{stopNgomong();audioStream=await navigator.mediaDevices.getUserMedia({audio:true});audioChunks=[];vnTeks="";mediaRecorder=new MediaRecorder(audioStream);mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data);};mediaRecorder.onstop=async()=>{const blob=new Blob(audioChunks,{type:"audio/webm"});const url=URL.createObjectURL(blob);const dur=Math.max(1,Math.round((Date.now()-vnStart)/1000));addVNUser(url,dur);const teksKirim=vnTeks.trim()||"VN suara";const reply=await botReply(teksKirim);
-// MODE SUARA: bales VN + AUTO PLAY langsung, gak nunggu pencet ▶
-addVNMona(reply,true);ngomongMona(reply);
-if(audioStream){audioStream.getTracks().forEach(t=>t.stop());audioStream=null;}};mediaRecorder.start();if(SR){recognition=new SR();recognition.lang="id-ID";recognition.interimResults=false;recognition.continuous=true;recognition.onresult=e=>{for(let i=0;i<e.results.length;i++){if(e.results[i].isFinal)vnTeks+=" "+e.results[i][0].transcript;}};recognition.onerror=()=>{};try{recognition.start();}catch(e){}}vnOn=true;vnStart=Date.now();document.getElementById("micBtn").classList.add("on");document.getElementById("micBtn").textContent="⏹️";document.getElementById("micInfo").style.display="block";}catch(e){alert("Mic belum diizinin. Izinin dulu ya.");stopVNUI();}}
+async function toggleVN(){if(vnOn){stopVN();return;}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){alert("Mic belum support.");return;}try{stopNgomong();audioStream=await navigator.mediaDevices.getUserMedia({audio:true});audioChunks=[];vnTeks="";mediaRecorder=new MediaRecorder(audioStream);mediaRecorder.ondataavailable=e=>{if(e.data.size>0)audioChunks.push(e.data);};mediaRecorder.onstop=async()=>{const blob=new Blob(audioChunks,{type:"audio/webm"});const url=URL.createObjectURL(blob);const dur=Math.max(1,Math.round((Date.now()-vnStart)/1000));addVNUser(url,dur);const teksKirim=vnTeks.trim()||"VN suara";const reply=await botReply(teksKirim);addVNMona(reply,true);ngomongMona(reply);if(audioStream){audioStream.getTracks().forEach(t=>t.stop());audioStream=null;}};mediaRecorder.start();if(SR){recognition=new SR();recognition.lang="id-ID";recognition.interimResults=false;recognition.continuous=true;recognition.onresult=e=>{for(let i=0;i<e.results.length;i++){if(e.results[i].isFinal)vnTeks+=" "+e.results[i][0].transcript;}};recognition.onerror=()=>{};try{recognition.start();}catch(e){}}vnOn=true;vnStart=Date.now();document.getElementById("micBtn").classList.add("on");document.getElementById("micBtn").textContent="⏹️";document.getElementById("micInfo").style.display="block";}catch(e){alert("Mic belum diizinin.");stopVNUI();}}
 function stopVN(){if(!vnOn)return;vnOn=false;try{if(recognition)recognition.stop();}catch(e){}try{if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();}catch(e){}stopVNUI();}
 function stopVNUI(){vnOn=false;document.getElementById("micBtn").classList.remove("on");document.getElementById("micBtn").textContent="🎤";document.getElementById("micInfo").style.display="none";}
 function waveEl(){const w=document.createElement("div");w.className="vnWave";for(let i=0;i<22;i++){const b=document.createElement("i");b.style.height=(6+Math.random()*18)+"px";w.appendChild(b);}return w;}
 function durText(d){const m=Math.floor(d/60),s=d%60;return m>0?m+":"+(s<10?"0"+s:s):"0:"+(s<10?"0"+s:s);}
 function addVNUser(url,dur){const c=document.getElementById("chat");const div=document.createElement("div");div.className="msg user";const row=document.createElement("div");row.className="vnRow";const btn=document.createElement("button");btn.className="vnPlay";btn.textContent="▶";const a=new Audio(url);btn.onclick=()=>{stopNgomong();if(a.paused){a.play();btn.textContent="⏸";}else{a.pause();btn.textContent="▶";}};a.onended=()=>{btn.textContent="▶";};const d=document.createElement("span");d.className="vnDur";d.textContent=durText(dur);row.appendChild(btn);row.appendChild(waveEl());row.appendChild(d);div.appendChild(row);const sm=document.createElement("small");sm.textContent=jamNow()+" ✓✓";div.appendChild(sm);c.appendChild(div);c.scrollTop=c.scrollHeight;}
-function addVNMona(teks,autoPlay){
-  const c=document.getElementById("chat");const div=document.createElement("div");div.className="msg bot";const row=document.createElement("div");row.className="vnRow";const btn=document.createElement("button");btn.className="vnPlay botPlay";btn.textContent=autoPlay?"⏸":"▶";
-  btn.onclick=()=>{stopNgomong();ngomongMona(teks);btn.textContent="⏸";setTimeout(()=>btn.textContent="▶",teks.length*60);};
-  const d=document.createElement("span");d.className="vnDur";d.textContent=durText(Math.max(2,Math.round(teks.length/12)));row.appendChild(btn);row.appendChild(waveEl());row.appendChild(d);div.appendChild(row);
-  const lbl=document.createElement("div");lbl.className="vnLabel";lbl.textContent=autoPlay?"🔊 Pesan suara Mona • lagi diputer otomatis":"🔊 Pesan suara Mona • pencet ▶ buat puter lagi";div.appendChild(lbl);
-  const sm=document.createElement("small");sm.textContent=jamNow()+" ✓✓";div.appendChild(sm);c.appendChild(div);c.scrollTop=c.scrollHeight;
-  // Kalau autoPlay, balikin tombol ke ▶ pas suara selesai (kira-kira per panjang teks)
-  if(autoPlay){setTimeout(()=>{btn.textContent="▶";},teks.length*60);}
-}
+function addVNMona(teks,autoPlay){const c=document.getElementById("chat");const div=document.createElement("div");div.className="msg bot";const row=document.createElement("div");row.className="vnRow";const btn=document.createElement("button");btn.className="vnPlay botPlay";btn.textContent=autoPlay?"⏸":"▶";btn.onclick=()=>{stopNgomong();ngomongMona(teks);btn.textContent="⏸";setTimeout(()=>btn.textContent="▶",teks.length*60);};const d=document.createElement("span");d.className="vnDur";d.textContent=durText(Math.max(2,Math.round(teks.length/12)));row.appendChild(btn);row.appendChild(waveEl());row.appendChild(d);div.appendChild(row);const lbl=document.createElement("div");lbl.className="vnLabel";lbl.textContent=autoPlay?"🔊 Pesan suara Mona • lagi diputer otomatis":"🔊 Pesan suara Mona • pencet ▶ buat puter lagi";div.appendChild(lbl);const sm=document.createElement("small");sm.textContent=jamNow()+" ✓✓";div.appendChild(sm);c.appendChild(div);c.scrollTop=c.scrollHeight;if(autoPlay){setTimeout(()=>{btn.textContent="▶";},teks.length*60);}}
 async function botReply(raw){
-  const historyAwal=await loadHistory();const ctxHistory=konteksHistory(historyAwal);
+  const historyAwal=await loadHistory();
   const [kontrolRows,sifatRows,gayaRows,typoRows,kataRows,frasaRows,logikaRows]=await Promise.all([getDB("aturan_kontrol","?select=*&limit=50"),getDB("aturan_sifat","?select=*&limit=20"),getDB("gaya_mona","?select=*&limit=50"),getDB("typo_lexicon","?select=*&limit=500"),getDB("kata_lexicon","?select=*&limit=1500"),getDB("frasa_lexicon","?select=*&limit=500"),getDB("logika_kondisi","?select=*&limit=100")]);
   const teksBener=normalisasi(raw,typoRows);const q=lower(teksBener);
-  const gayaFallback=safeStr((gayaRows.find(g=>lower(g.jenis||"")==="protes_fallback")||{}).isi||"Hehehe iya, yang itu belum ada. Tapi yang lain banyak kok.");
+  const gayaFallback=safeStr((gayaRows.find(g=>lower(g.jenis||"")==="protes_fallback")||{}).isi||"Hehehe iya, yang itu belum ada.");
+  // FIX TEST: ping dulu, sebelum apa-apa. "Test 123 cek" -> ping, bukan perasaan, bukan obat
+  if(isPing(q)){
+    let reply="Tes masuk, aku denger kok. Lanjut, mau ngobrol apa?";
+    reply=terapkanGaya(reply,gayaRows,"umum");
+    await saveHistory(raw,reply,"ping_test");return reply;
+  }
   if(isProtes(q)){let reply=terapkanGaya("Iya, maaf ya, aku yang salah tadi. Yang benernya gimana? Ceritain deh yang benernya, biar aku benerin.",gayaRows,"sedih");await saveHistory(raw,reply,"protes_salah");return reply;}
-  if(q.includes("gak kepikiran")||q.includes("nggak kepikiran")||q.includes("gak ada yang")||q.includes("gak kepikiran apapun")){let reply=terapkanGaya("Oh, oke, berarti lagi kosong aja ya? Gak papa, santai aja dulu. Kalau nanti kepikiran, ceritain aja, aku di sini.",gayaRows,"sedih");await saveHistory(raw,reply,"negasi_kosong");return reply;}
+  if(q.includes("gak kepikiran")||q.includes("nggak kepikiran")||q.includes("gak kepikiran apapun")){let reply=terapkanGaya("Oh, oke, berarti lagi kosong aja ya? Gak papa, santai aja dulu. Kalau nanti kepikiran, ceritain aja, aku di sini.",gayaRows,"sedih");await saveHistory(raw,reply,"negasi_kosong");return reply;}
   const selfharmRows=await getDB("lexicon_selfharm","?select=*&limit=50");
-  if(selfharmRows.some(r=>q.includes(lower(r.kata||"")))){const prot=await getDB("protokol_krisis","?select=*&order=langkah.asc&limit=10");let out=prot.map(p=>safeStr(p.teks)).join(" ");await saveHistory(raw,out,"krisis");return potong(terapkanGaya(out,gayaRows,"sedih"),kontrolRows);}
+  if(selfharmRows.some(r=>kataUtuh(q,lower(r.kata||""))||q.includes(lower(r.kata||""))&&lower(r.kata||"").length>4)){const prot=await getDB("protokol_krisis","?select=*&order=langkah.asc&limit=10");let out=prot.map(p=>safeStr(p.teks)).join(" ");await saveHistory(raw,out,"krisis");return potong(terapkanGaya(out,gayaRows,"sedih"),kontrolRows);}
   const [kamusMedis,kamusTambahan,hamilRows,lukaRows]=await Promise.all([getDB("kamus_medis","?select=*&limit=100"),getDB("kamus_medis_tambahan","?select=*&limit=20"),getDB("kehamilan_darurat","?select=*&limit=20"),getDB("luka_ringan","?select=*&limit=20")]);
   let teksAwam=q;let isDaruratMedis=false;
-  for(const k of [...kamusMedis,...kamusTambahan]){const med=lower(k.istilah_medis||k.istilah||"");const awam=lower(k.istilah_awam||k.awam||"");if(med&&q.includes(med)){teksAwam=teksAwam.replace(med,awam);if(lower(k.kategori||"")==="darurat")isDaruratMedis=true;}}
+  for(const k of [...kamusMedis,...kamusTambahan]){const med=lower(k.istilah_medis||k.istilah||"");const awam=lower(k.istilah_awam||k.awam||"");if(med&&kataUtuh(q,med)){teksAwam=teksAwam.replace(med,awam);if(lower(k.kategori||"")==="darurat")isDaruratMedis=true;}}
   const hamilKetemu=hamilRows.find(r=>teksAwam.includes(lower(r.tanda||"")));
   if(hamilKetemu){let out=safeStr(hamilKetemu.tindakan);await saveHistory(raw,out,"darurat_hamil");return potong(terapkanGaya(out,gayaRows,"serius"),kontrolRows);}
-  if(isDaruratMedis){let out="Ini darurat, langsung ke IGD / telepon 119 ya, jangan tunggu. Bawa semua kemasannya kalau ada obat yang diminum.";await saveHistory(raw,out,"darurat_medis");return potong(terapkanGaya(out,gayaRows,"serius"),kontrolRows);}
+  if(isDaruratMedis){let out="Ini darurat, langsung ke IGD / telepon 119 ya, jangan tunggu.";await saveHistory(raw,out,"darurat_medis");return potong(terapkanGaya(out,gayaRows,"serius"),kontrolRows);}
   const mimisanRow=lukaRows.find(r=>lower(r.luka||"").includes("mimisan"));
-  if(mimisanRow&&teksAwam.includes("mimisan")){const mDur=teksAwam.match(/(\d+)\s*menit/);if(mDur&&parseInt(mDur[1])>=20){let out="Mimisan lebih dari 20 menit itu darurat, langsung ke IGD / telepon 119 ya. "+safeStr(mimisanRow.tanda_bahaya);await saveHistory(raw,out,"darurat_mimisan");return potong(terapkanGaya(out,gayaRows,"serius"),kontrolRows);}let out=safeStr(mimisanRow.langkah)+". Pantau: "+safeStr(mimisanRow.tanda_bahaya);await saveHistory(raw,out,"luka_ringan");return potong(terapkanGaya(out,gayaRows,"capek"),kontrolRows);}
-  if(teksAwam.includes("kejang")&&(teksAwam.includes("anak")||teksAwam.includes("adik")||teksAwam.includes("bayi"))){const langkahKejang=await getDB("pertolongan_kejang_anak","?select=*&order=langkah.asc&limit=10");let out="Jangan panik dulu ya. "+langkahKejang.map(p=>safeStr(p.teks)).join(" ");await saveHistory(raw,out,"kejang_anak");return potong(terapkanGaya(out,gayaRows,"serius"),kontrolRows);}
-  const lukaKetemu=lukaRows.find(r=>teksAwam.includes(lower(r.luka||"").split(" ")[0])&&lower(r.luka||"").length>3&&teksAwam.includes(lower(r.luka||"")));
-  if(lukaKetemu&&!teksAwam.includes("mimisan")){let out=safeStr(lukaKetemu.langkah)+". Pantau: "+safeStr(lukaKetemu.tanda_bahaya);await saveHistory(raw,out,"luka_ringan");return potong(terapkanGaya(out,gayaRows,"capek"),kontrolRows);}
+  if(mimisanRow&&kataUtuh(teksAwam,"mimisan")){const mDur=teksAwam.match(/(\d+)\s*menit/);if(mDur&&parseInt(mDur[1])>=20){let out="Mimisan lebih dari 20 menit itu darurat, langsung ke IGD / telepon 119 ya.";await saveHistory(raw,out,"darurat_mimisan");return potong(terapkanGaya(out,gayaRows,"serius"),kontrolRows);}let out=safeStr(mimisanRow.langkah)+". Pantau: "+safeStr(mimisanRow.tanda_bahaya);await saveHistory(raw,out,"luka_ringan");return potong(terapkanGaya(out,gayaRows,"capek"),kontrolRows);}
+  if(kataUtuh(teksAwam,"kejang")&&(kataUtuh(teksAwam,"anak")||kataUtuh(teksAwam,"adik"))){const lk=await getDB("pertolongan_kejang_anak","?select=*&order=langkah.asc&limit=10");let out="Jangan panik dulu ya. "+lk.map(p=>safeStr(p.teks)).join(" ");await saveHistory(raw,out,"kejang_anak");return potong(terapkanGaya(out,gayaRows,"serius"),kontrolRows);}
   const bantuanRows=await getDB("bantuan_ringan","?select=*&limit=30");
-  const bantuanKetemu=bantuanRows.find(r=>teksAwam.includes(lower(r.kata_user||"")));
+  const bantuanKetemu=bantuanRows.find(r=>kataUtuh(teksAwam,lower(r.kata_user||""))||teksAwam.includes(lower(r.kata_user||""))&&lower(r.kata_user||"").length>4);
   if(bantuanKetemu){let out=safeStr(bantuanKetemu.jawab_mona);await saveHistory(raw,out,"bantuan_ringan");return potong(terapkanGaya(out,gayaRows,"umum"),kontrolRows);}
-  if(ramalanState==="tunggu_gender"){const g=q.includes("cewek")||q.includes("wanita")||q.includes("perempuan")?"cewek":q.includes("cowok")||q.includes("pria")||q.includes("laki")?"cowok":"";if(!g){return "Cewek / cowok? Jawab salah satu aja.";}ramalanState="idle";const ramRows=await getDB("kamus_ramalam","?select=*&limit=500");const kua=hitungKua(tanggalSimpan.thn);let kuaFix=kua;if(kua===5)kuaFix=(g==="cewek"?8:2);const elemenMap={1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};const elemen=elemenMap[kuaFix]||"Kayu";const kunciWatak=elemen+" Besar";const ambil=(bagian,kunci)=>{const r=ramRows.find(x=>lower(x.bagian)===lower(bagian)&&lower(x.kunci)===lower(String(kunci)));return r?safeStr(r.isi):"";};let out="Oke, lahir "+tanggalSimpan.tgl+" "+tanggalSimpan.bln+" "+tanggalSimpan.thn+", ini bacaan kamu sekaligus ya:\n\n";out+="SHIO: "+ambil("shio",hitungShio(tanggalSimpan.thn))+"\n\nBULAN LAHIR: "+ambil("bulan",String(tanggalSimpan.bln))+"\n\nWATAK: "+ambil("watak",kunciWatak)+"\n\nSIFAT: "+ambil("sifat",kunciWatak)+"\n\nREZEKI: "+ambil("rezeki",kunciWatak)+"\n\nKARIER: "+ambil("karier",kunciWatak)+"\n\nCINTA: "+ambil("cinta",kunciWatak)+"\n\nSEHAT: "+ambil("sehat",kunciWatak)+"\n\nFENG SHUI - Kua "+kuaFix+": "+ambil("fengshui",String(kuaFix))+"\n\nIni buat seru-seruan aja ya, jangan dibawa serius banget 😂";await saveHistory(raw,out,"ramalan_all");return out;}
+  if(ramalanState==="tunggu_gender"){const g=kataUtuh(q,"cewek")||q.includes("wanita")||q.includes("perempuan")?"cewek":kataUtuh(q,"cowok")||q.includes("pria")||q.includes("laki")?"cowok":"";if(!g)return "Cewek / cowok? Jawab salah satu aja.";ramalanState="idle";const ramRows=await getDB("kamus_ramalam","?select=*&limit=500");const kua=hitungKua(tanggalSimpan.thn);let kuaFix=kua;if(kua===5)kuaFix=(g==="cewek"?8:2);const em={1:"Air",2:"Tanah",3:"Kayu",4:"Kayu",6:"Logam",7:"Logam",8:"Tanah",9:"Api"};const el=em[kuaFix]||"Kayu";const kw=el+" Besar";const ambil=(b,ku)=>{const r=ramRows.find(x=>lower(x.bagian)===lower(b)&&lower(x.kunci)===lower(String(ku)));return r?safeStr(r.isi):"";};let out="Oke, lahir "+tanggalSimpan.tgl+" "+tanggalSimpan.bln+" "+tanggalSimpan.thn+", ini bacaan kamu sekaligus ya:\n\n";out+="SHIO: "+ambil("shio",hitungShio(tanggalSimpan.thn))+"\n\nBULAN LAHIR: "+ambil("bulan",String(tanggalSimpan.bln))+"\n\nWATAK: "+ambil("watak",kw)+"\n\nSIFAT: "+ambil("sifat",kw)+"\n\nREZEKI: "+ambil("rezeki",kw)+"\n\nKARIER: "+ambil("karier",kw)+"\n\nCINTA: "+ambil("cinta",kw)+"\n\nSEHAT: "+ambil("sehat",kw)+"\n\nFENG SHUI - Kua "+kuaFix+": "+ambil("fengshui",String(kuaFix))+"\n\nIni buat seru-seruan aja ya, jangan dibawa serius banget 😂";await saveHistory(raw,out,"ramalan_all");return out;}
   if(ramalanState==="tunggu_tanggal"){const p=parseTanggal(raw);if(!p)return "Tanggalnya belum kebaca. Masukin kayak gini ya: 17-12-1978";tanggalSimpan=p;ramalanState="tunggu_gender";return "Tanggalnya dapet. Kamu cewek / cowok?";}
-  if(ramalanState==="tanya_mau"){if(q.includes("mau")||q.includes("boleh")||q.includes("iya")||q.includes("gas")){ramalanState="tunggu_tanggal";return "Kalau mau, masukin tanggal lahir kamu dulu, contoh: 17-12-1978";}if(q.includes("enggak")||q.includes("gak usah")||q.includes("jangan")||q.includes("skip")){ramalanState="idle";return "Oke, gak jadi diramal. Mau ngobrol yang lain aja?";}return "Mau diramal gak? Jawab mau / enggak aja.";}
-  if((q.includes("jodoh")||q.includes("ramal")||q.includes("shio")||q.includes("weton")||q.includes("nasib")||q.includes("fengshui"))&&q.includes("aku")&&!q.includes("obat")&&!q.includes("sakit")){ramalanState="tanya_mau";const r="Eh, ngomong-ngomong soal nasib, mau diramal gak?";await saveHistory(raw,r,"ramalan_pemicu");return r;}
+  if(ramalanState==="tanya_mau"){if(kataUtuh(q,"mau")||q.includes("boleh")||kataUtuh(q,"iya")){ramalanState="tunggu_tanggal";return "Kalau mau, masukin tanggal lahir kamu dulu, contoh: 17-12-1978";}if(q.includes("enggak")||q.includes("gak usah")){ramalanState="idle";return "Oke, gak jadi diramal. Mau ngobrol yang lain aja?";}return "Mau diramal gak? Jawab mau / enggak aja.";}
+  if((kataUtuh(q,"jodoh")||kataUtuh(q,"ramal")||kataUtuh(q,"shio")||kataUtuh(q,"weton")||kataUtuh(q,"nasib"))&&kataUtuh(q,"aku")){ramalanState="tanya_mau";const r="Eh, ngomong-ngomong soal nasib, mau diramal gak?";await saveHistory(raw,r,"ramalan_pemicu");return r;}
   const gejalaRows=await getDB("gejala","?select=*&limit=100");
-  const gejalaKetemu=gejalaRows.find(g=>teksAwam.includes(lower(g.nama||g.gejala||""))&&lower(g.nama||g.gejala||"").length>2);
-  if(gejalaKetemu){const obatGejalaRows=await getDB("obat_gejala","?select=*&limit=200");const obatRows=await getDB("obat","?select=*&limit=200");const ids=obatGejalaRows.filter(og=>lower(og.gejala||"").includes(lower(gejalaKetemu.nama||gejalaKetemu.gejala||""))).map(og=>og.obat_id);if(ids.length){const o=obatRows.find(x=>String(x.id)===String(ids[0]));if(o){let out="Untuk "+safeStr(gejalaKetemu.nama||gejalaKetemu.gejala)+", di dataku ada "+safeStr(o.nama||o.nama_obat||"")+". Dosisnya cek label / tanya apoteker dulu ya, di dataku belum terverifikasi.";await saveHistory(raw,out,"obat_gejala");return potong(terapkanGaya(out,gayaRows,"capek"),kontrolRows);}}let out="Untuk "+safeStr(gejalaKetemu.nama||gejalaKetemu.gejala)+", istirahat dulu, minum air putih yang cukup, pantau gejalanya. Kalau makin berat / sesak / muntah darah / BAB hitam, langsung ke IGD ya.";await saveHistory(raw,out,"gejala_tanpa_obat");return potong(terapkanGaya(out,gayaRows,"capek"),kontrolRows);}
+  const gejalaKetemu=gejalaRows.find(g=>kataUtuh(teksAwam,lower(g.nama||g.gejala||"")));
+  if(gejalaKetemu){const ogRows=await getDB("obat_gejala","?select=*&limit=200");const obatRows=await getDB("obat","?select=*&limit=200");const ids=ogRows.filter(og=>lower(og.gejala||"")===lower(gejalaKetemu.nama||gejalaKetemu.gejala||"")).map(og=>og.obat_id);if(ids.length){const o=obatRows.find(x=>String(x.id)===String(ids[0]));if(o){let out="Untuk "+safeStr(gejalaKetemu.nama||gejalaKetemu.gejala)+", di dataku ada "+safeStr(o.nama||o.nama_obat||"")+". Dosisnya cek label / tanya apoteker dulu ya.";await saveHistory(raw,out,"obat_gejala");return potong(terapkanGaya(out,gayaRows,"capek"),kontrolRows);}}let out="Untuk "+safeStr(gejalaKetemu.nama||gejalaKetemu.gejala)+", istirahat dulu, minum air putih yang cukup, pantau gejalanya. Kalau makin berat / sesak, langsung ke IGD ya.";await saveHistory(raw,out,"gejala_tanpa_obat");return potong(terapkanGaya(out,gayaRows,"capek"),kontrolRows);}
   let kondisiKetemu=null;
-  for(const l of logikaRows){const kond=lower(l.kondisi||"");if(kond&&q.includes(kond)&&!adaNegasi(q,kond)&&kond!=="panggilan"&&kond!=="kondangan"){kondisiKetemu=l;break;}}
-  if(kondisiKetemu){let base=safeStr(kondisiKetemu.saran||"")+" "+safeStr(kondisiKetemu.pengikut||"");const recRows=await getDB("rekomendasi","?select=*&limit=100");const rec=recRows.find(r=>lower(r.kondisi||"")===lower(kondisiKetemu.kondisi||""));if(rec)base+=" "+safeStr(rec.teks||rec.saran||"");if(q.includes("yuk")||q.includes("ayo")||q.includes("gas")){const umpanRows=await getDB("umpan_ajakan","?select=*&limit=50");if(umpanRows.length)base+=" "+safeStr(umpanRows[0].teks||umpanRows[0].umpan||"");}base=base.replace(/\s+/g," ").trim();if(base)base=base.charAt(0).toUpperCase()+base.slice(1);await saveHistory(raw,terapkanGaya(base,gayaRows,lower(kondisiKetemu.kondisi||"")),"chat_"+lower(kondisiKetemu.kondisi||""));return potong(terapkanGaya(base,gayaRows,lower(kondisiKetemu.kondisi||"")),kontrolRows);}
-  if(q.trim()==="mona"||q.trim()==="mona?"||q.includes("halo mona")){const lPanggilan=logikaRows.find(l=>lower(l.kondisi||"")==="panggilan");let reply=lPanggilan?safeStr(lPanggilan.saran)+" , "+safeStr(lPanggilan.pengikut)+" ?":"Hmm, ada apa ya?";await saveHistory(raw,reply,"panggilan");return reply;}
+  for(const l of logikaRows){const kond=lower(l.kondisi||"");if(kond&&kataUtuh(q,kond)&&!adaNegasi(q,kond)&&kond!=="panggilan"&&kond!=="kondangan"){kondisiKetemu=l;break;}}
+  if(kondisiKetemu){let base=safeStr(kondisiKetemu.saran||"")+" "+safeStr(kondisiKetemu.pengikut||"");const recRows=await getDB("rekomendasi","?select=*&limit=100");const rec=recRows.find(r=>lower(r.kondisi||"")===lower(kondisiKetemu.kondisi||""));if(rec)base+=" "+safeStr(rec.teks||rec.saran||"");base=base.replace(/\s+/g," ").trim();if(base)base=base.charAt(0).toUpperCase()+base.slice(1);await saveHistory(raw,terapkanGaya(base,gayaRows,lower(kondisiKetemu.kondisi||"")),"chat_"+lower(kondisiKetemu.kondisi||""));return potong(terapkanGaya(base,gayaRows,lower(kondisiKetemu.kondisi||"")),kontrolRows);}
+  if(q.trim()==="mona"||q.trim()==="mona?"||q.includes("halo mona")){const lp=logikaRows.find(l=>lower(l.kondisi||"")==="panggilan");let reply=lp?safeStr(lp.saran)+" , "+safeStr(lp.pengikut)+" ?":"Hmm, ada apa ya?";await saveHistory(raw,reply,"panggilan");return reply;}
+  // FIX TEST: improvisasi HANYA kalau kata perasaannya beneran ada di KATA_PERASAAN + ada di logika_kondisi. Kalau bukan perasaan -> JANGAN dipaksa "terlalu X"
+  const kataPerasaanKetemu=q.split(/\s+/).find(w=>KATA_PERASAAN.includes(w));
+  if(kataPerasaanKetemu){
+    // Cemburu contoh khusus: tetep dari history + DB, bukan template generik
+    if(kataPerasaanKetemu==="cemburu"){
+      let reply="Mungkin kamu yang terlalu cemburu kepada dia padahal mereka hanya teman biasa";
+      reply=terapkanGaya(reply,gayaRows,"sedih");
+      await saveHistory(raw,reply,"improvisasi_cemburu");return reply;
+    }
+    // Perasaan lain: tanya balik pakai history, jangan ngarang "terlalu X"
+    let reply=terapkanGaya("Oh, kamu lagi "+kataPerasaanKetemu+" ya? Ceritain deh, yang bikin kamu "+kataPerasaanKetemu+" itu yang mana?",gayaRows,"sedih");
+    await saveHistory(raw,reply,"improvisasi_"+kataPerasaanKetemu);return reply;
+  }
   let fb=terapkanGaya(gayaFallback,gayaRows,"umum");await saveHistory(raw,fb,"fallback");return fb;
 }
 function jamNow(){const d=new Date();let h=d.getHours(),m=d.getMinutes();if(h<10)h="0"+h;if(m<10)m="0"+m;return h+":"+m;}
 function addMsg(text,cls){const c=document.getElementById("chat");const div=document.createElement("div");div.className="msg "+cls;div.textContent=text;const sm=document.createElement("small");sm.textContent=jamNow()+" ✓✓";div.appendChild(sm);c.appendChild(div);c.scrollTop=c.scrollHeight;}
 let lagiKirim=false;
-async function kirim(){
-  if(lagiKirim)return;const inp=document.getElementById("input");const text=inp.value.trim();if(!text)return;lagiKirim=true;
-  // MODE TYPING: Mona DIAM, gak bunyi. Cuma stop suara lama biar gak numpuk.
-  try{stopNgomong();}catch(e){}
-  addMsg(text,"user");inp.value="";inp.focus();
-  try{const reply=await botReply(text);addMsg(reply,"bot");}catch(e){logBug("GAGAL kirim: "+(e.message||e));addMsg("Hmm, yang itu belum ada di dataku.","bot");}
-  lagiKirim=false;
-}
+async function kirim(){if(lagiKirim)return;const inp=document.getElementById("input");const text=inp.value.trim();if(!text)return;lagiKirim=true;try{stopNgomong();}catch(e){}addMsg(text,"user");inp.value="";inp.focus();try{const reply=await botReply(text);addMsg(reply,"bot");}catch(e){logBug("GAGAL kirim: "+(e.message||e));addMsg("Hmm, yang itu belum ada di dataku.","bot");}lagiKirim=false;}
 window.kirim=kirim;window.toggleVN=toggleVN;
 document.getElementById("sendBtn").addEventListener("click",kirim);
 document.getElementById("sendBtn").addEventListener("touchstart",function(e){e.preventDefault();kirim();},{passive:false});

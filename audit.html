@@ -28,7 +28,6 @@ button{border:0;border-radius:12px;font-weight:800;cursor:pointer}
 .saklar.off{border-color:#ef4444}
 .saklar.off .txt-status{color:#f87171}
 .saklar.off .lampu{background:#ef4444;box-shadow:0 0 10px 2px rgba(239,68,68,.9),0 0 3px #ef4444}
-/* BARIS CARI + TOMBOL */
 .cari-row{display:flex;gap:8px;margin-top:10px;align-items:stretch}
 .cari-row input{flex:1;margin-top:0}
 .btn-cari{padding:13px 18px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#1a1405;font-size:15px;white-space:nowrap}
@@ -59,7 +58,7 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
   <h2>DB MONA</h2><small id="status">100% dinamis: tabel, kolom, isi semua dari database</small>
   <div class="top-row">
     <button class="btn-run" id="btn">▶ RUN</button>
-    <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA</button>
+    <button class="btn-copyall" id="btnCopyAll">📋 COPY SEMUA (20 CONTOH/TABEL)</button>
   </div>
   <div class="saklar-row">
     <button class="saklar on" id="swGrant" onclick="toggleSaklar('grant')">
@@ -91,6 +90,8 @@ td{padding:9px 10px;border-bottom:1px solid #241b08;vertical-align:top;max-width
 <script>
 const URL_DB='https://msfzsebownnsrpyjusoc.supabase.co';
 const KEY='sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq';
+const MAX_BARIS=20000;        // batas ambil per tabel
+const CONTOH_COPY_SEMUA=20;   // copy semua: contoh per tabel
 let TABEL = [];
 let DB={}, AKTIF=null;
 let SAKLAR = { grant:true, anon:true, rls:true };
@@ -130,7 +131,7 @@ async function ambilDaftarTabel(){
 }
 
 async function ambilTabelPenuh(t){
-  let semua=[]; let offset=0; const BATCH=1000; const MAX=10000;
+  let semua=[]; let offset=0; const BATCH=1000; const MAX=MAX_BARIS;
   while(offset<MAX){
     const r=await fetch(`${URL_DB}/rest/v1/${t}?select=*&limit=${BATCH}&offset=${offset}`,{headers:headerAktif()});
     if(!r.ok) throw new Error('HTTP '+r.status);
@@ -156,7 +157,7 @@ async function run(){
     document.getElementById('btn').disabled=false;
     return;
   }
-  main.innerHTML=`<p>⏳ Ketemu ${TABEL.length} tabel: ${esc(TABEL.join(', '))}<br>Mengambil isi (maks 10.000 / tabel)...</p>`;
+  main.innerHTML=`<p>⏳ Ketemu ${TABEL.length} tabel: ${esc(TABEL.join(', '))}<br>Mengambil isi (maks 20.000 / tabel)...</p>`;
   for(const t of TABEL){
     try{ DB[t]=await ambilTabelPenuh(t); }
     catch(e){ gagal.push(t+': '+e.message); }
@@ -171,10 +172,15 @@ async function run(){
 function renderSidebar(){
   document.getElementById('sidebar').innerHTML=TABEL.filter(t=>t in DB).map(t=>`<button class="${t===AKTIF?'aktif':''}" onclick="pilihTabel('${t}')"><span>📦 ${esc(t)}</span><span class="jml">${DB[t].length}</span></button>`).join('');
 }
-function teksTabel(t){
+// batasContoh kosong = full. Diisi 20 = cuma 20 contoh baris pertama.
+function teksTabel(t,batasContoh){
   const rows=DB[t]||[], koloms=kolomDari(rows);
+  const contoh=batasContoh?rows.slice(0,batasContoh):rows;
   const bersih=v=>String(v??'').replace(/\|/g,'/').replace(/\r?\n/g,' ');
-  return `=== ${t} (${rows.length} row) ===\n`+koloms.map(k=>k+':'+tipeDari(rows,k)+(k==='id'?':PK':'')).join('|')+'\n'+rows.map(r=>koloms.map(k=>bersih(r[k])).join('|')).join('\n');
+  const judul=batasContoh&&rows.length>batasContoh
+    ? `=== ${t} (${rows.length} row, contoh ${contoh.length} baris pertama) ===`
+    : `=== ${t} (${rows.length} row) ===`;
+  return judul+'\n'+koloms.map(k=>k+':'+tipeDari(rows,k)+(k==='id'?':PK':'')).join('|')+'\n'+contoh.map(r=>koloms.map(k=>bersih(r[k])).join('|')).join('\n');
 }
 async function salin(teks,btn,label){
   try{ await navigator.clipboard.writeText(teks); }
@@ -205,22 +211,21 @@ function pilihTabel(t){
   AKTIF=t; renderSidebar();
   const rows=DB[t]||[], koloms=kolomDari(rows);
   document.getElementById('main').innerHTML=`
-    <button class="btn-copy" id="btnCopySatu">📋 COPY TABEL INI: ${esc(t)} (${rows.length} row)</button>
+    <button class="btn-copy" id="btnCopySatu">📋 COPY TABEL INI FULL: ${esc(t)} (${rows.length} row)</button>
     <div class="card"><h3>📦 ${esc(t)} <span class="ok">${rows.length} row · ${koloms.length} kolom</span></h3>${audit(rows,koloms)}</div>
     <div class="card"><h3>📄 Isi</h3><div class="grid-wrap"><table>
       <thead><tr>${koloms.map(k=>`<th>${esc(k)}${k==='id'?' 🔑':''}</th>`).join('')}</tr></thead>
       <tbody>${rows.map(r=>'<tr>'+koloms.map(k=>`<td>${esc(r[k])}</td>`).join('')+'</tr>').join('')||'<tr><td>(0 row)</td></tr>'}</tbody>
     </table></div></div>`;
-  document.getElementById('btnCopySatu').onclick=e=>salin(teksTabel(t),e.target,'Kesalin: '+t);
+  document.getElementById('btnCopySatu').onclick=e=>salin(teksTabel(t),e.target,'Kesalin full: '+t);
 }
 window.pilihTabel=pilihTabel;
 document.getElementById('btn').onclick=run;
 document.getElementById('btnCopyAll').onclick=e=>{
   if(!Object.keys(DB).length) return alert('RUN dulu');
-  salin(TABEL.filter(t=>t in DB).map(teksTabel).join('\n\n'),e.target,'Semua tabel kesalin');
+  salin(TABEL.filter(t=>t in DB).map(t=>teksTabel(t,CONTOH_COPY_SEMUA)).join('\n\n'),e.target,'Semua tabel kesalin, 20 contoh/tabel');
 };
 
-// === CARI GLOBAL: SEMUA TABEL + SEMUA KOLOM — VIA TOMBOL + ENTER + KETIK ===
 function cariGlobal(){
   const inputEl=document.getElementById('cari');
   const q=inputEl.value.toLowerCase().trim();

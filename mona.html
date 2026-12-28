@@ -63,10 +63,22 @@ function parse(q){
   let teks = q.toLowerCase().replace(/[?.!,]/g,"").trim();
   for(const t of typo_lexicon)
     teks = teks.replace(new RegExp(`\\b${t.salah}\\b`,"g"), t.benar);
-  const kataTeks = teks.split(/\s+/);
 
   const perKata={};
   for(const r of kata_lexicon) (perKata[r.kata] ??= []).push(r);
+
+  // normalkan: hujannya -> hujan, diluar -> di luar
+  // rasanya tetap, karena ada di Database
+  const kataTeks=[];
+  for(let k of teks.split(/\s+/)){
+    if(!perKata[k] && k.endsWith("nya") && perKata[k.slice(0,-3)])
+      k = k.slice(0,-3);
+    if(!perKata[k] && k.startsWith("di") && perKata[k.slice(2)]){
+      kataTeks.push("di", k.slice(2));
+    } else kataTeks.push(k);
+  }
+  teks = kataTeks.join(" ");
+
   const cariKata = (kata)=>{
     const k = perKata[kata]||[];
     return k.find(r=>r.konteks && kataTeks.includes(r.konteks))
@@ -113,7 +125,12 @@ function cariKondisi(p){
 // ===== JENIS TUTURAN =====
 function jenisTuturan(p){
   const fungsi = p.kataTeks.map(k=>p.cariKata(k)?.fungsi);
-  const pemisah = (pola_lexicon.find(x=>x.nama==="pemisah")?.pola || "tapi,bila,kalau,andai,umpama").split(",");
+  // pemisah dari pola_lexicon + kata_lexicon fungsi pemisah_tujuan
+  // jadi namun, tetapi, padahal, karena ikut ketangkep
+  const pemisah = [
+    ...(pola_lexicon.find(x=>x.nama==="pemisah")?.pola || "").split(","),
+    ...kata_lexicon.filter(k=>k.fungsi==="pemisah_tujuan").map(k=>k.kata),
+  ];
 
   if(p.frasa.some(f=>f.tujuan.startsWith("tanya")) || fungsi.includes("tanya_saran"))
     return "pertanyaan";
@@ -185,7 +202,7 @@ tampil("Lagi ngambil Database dulu bro...","bot");
 muatDatabase()
   .then(()=>{
     input.disabled=false;
-    tampil(`Udah nyambung, kata ${kata_lexicon.length} baris, frasa ${frasa_lexicon.length} baris. Coba lima kalimatnya.`,"bot");
+    tampil(`Udah nyambung, kata ${kata_lexicon.length} baris, frasa ${frasa_lexicon.length} baris. Coba kalimat yang tadi.`,"bot");
   })
   .catch(e=>tampil("Gagal ngambil Database: "+e.message,"bot"));
 </script>

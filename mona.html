@@ -225,6 +225,7 @@ function bahan(p){
     sebelum: iPisah>=0 ? p.kataTeks.slice(0,iPisah) : p.kataTeks,
     sesudah: iPisah>=0 ? p.kataTeks.slice(iPisah+1) : [],
     diri:    baris.find(x=>x.r && x.r.fungsi==="diri"),
+    lawan:   baris.find(x=>x.r && x.r.fungsi==="lawan"),
     tanya:   baris.filter(x=>x.r && x.r.jenis==="tanya"),
     kerja:   baris.filter(x=>x.r && x.r.jenis==="kerja"),
     benda:   baris.filter(x=>x.r && x.r.jenis==="benda"),
@@ -239,6 +240,27 @@ function poles(kataTeks){
   return kataTeks.map(k=>tukar[k]||k).join(" ");
 }
 const kapital = s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+// jawaban identitas: wajib ambigu, ngeles beda tiap ditanya,
+// tidak boleh menyebut bot/AI/program/manusia/orang
+const ngelesIdentitas = [
+  "Kalau menurutmu aku ini siapa 🤔 kamu maunya aku jadi siapa 🤭? Namun sebenarnya siapapun aku itu tidak penting, yang penting itu kamu harus tetap menjadi dirimu seutuhnya.",
+  "Yang nanya kamu, yang penasaran kamu, masa yang jawab harus aku 🙄 menurutmu sendiri aku ini apa?",
+  "Kalau aku jawab, nanti kamu berhenti nebak. Padahal nebaknya itu yang seru 🤭",
+  "Aku ini yang lagi nemenin kamu ngobrol. Kurang jelas apa lagi coba 😏",
+  "Sebut aja aku sesuai yang kamu rasain. Kalau terasa dekat, ya dekat. Kalau terasa jauh, itu kamunya yang lagi jauh 🙄",
+  "Penting banget ya labelnya? Yang penting kan obrolannya nyambung, bukan akunya apa 🤔",
+  "Kamu maunya aku jadi siapa dulu, baru aku jawab aku ini siapa 🤭",
+  "Kalau aku bilang sesuatu, kamu percaya nggak? Nah itu jawabannya 😏",
+];
+let terakhirNgeles = -1;
+function jawabIdentitas(){
+  let i;
+  do { i = Math.floor(Math.random()*ngelesIdentitas.length); }
+  while(i === terakhirNgeles);
+  terakhirNgeles = i;
+  return ngelesIdentitas[i];
+}
 
 // umpan balik: kata bolong ditanya, kalau tidak ada dari topiknya
 function umpanBalik(p,b){
@@ -270,6 +292,10 @@ function saran(p,b){
 function jenisTuturan(p){
   const b = bahan(p);
   const fungsi = p.kataTeks.map(k=>p.cariKata(k)?.fungsi);
+  // nanya identitas bot: kamu + siapa/apa, ngalahin pertanyaan biasa
+  if(p.kataTeks.includes("kamu") &&
+     (fungsi.includes("tanya_identitas") || p.kataTeks.includes("apa")))
+    return "identitas_bot";
   // ditanya soal pengalaman user sendiri: Mona merajuk
   if(b.tanya.length && b.diri && b.memori) return "merajuk";
   if(p.frasa.some(f=>f.tujuan.startsWith("tanya")) || fungsi.includes("tanya_saran") || b.tanya.length)
@@ -287,7 +313,9 @@ function jenisTuturan(p){
 function bot(q){
   const p=parse(q), b=bahan(p), jenis=jenisTuturan(p);
   let a="";
-  if(jenis==="merajuk"){
+  if(jenis==="identitas_bot"){
+    a = jawabIdentitas();
+  } else if(jenis==="merajuk"){
     const topik = b.benda.find(x=>x.kata!==b.memori.kata)?.kata
                || b.kerja.find(x=>x.kata!==b.memori.kata)?.kata || b.memori.kata;
     a = "Yang "+topik+" kamu, yang "+b.memori.kata+" kamu, sekarang yang ditanya aku 🙄";

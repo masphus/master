@@ -24,92 +24,218 @@
 </div>
 
 <script>
-// ===== DATABASE =====
-const kata = {
-  yuk:["penguat","ajak"], kita:["pronomina","subjek"], ngopi:["kerja","aktivitas"],
-  ke:["penyambung","tujuan_sambung"], warung:["benda","tempat"], apa:["tanya","tanya_benda"],
-  pernah:["penguat","kegiatan_lampau"], kamu:["pronomina","lawan"],
-  tapi:["penyambung","lawan_sambung"], selama:["penyambung","waktu_sambung"],
-  yang:["sapaan","sambung"], traktir:["kerja","aktivitas"], aku:["pronomina","diri"],
-  ikut:["kerja","ajak"], itu:["pronomina","penunjuk_tempat"], mah:["penguat","penegas_diri"],
-  hujan:["benda","cuaca"], kok:["penguat","penenang"], banget:["penguat","kuatkan"],
-  ya:["penguat","penegas"], kalau:["penyambung","syarat"], malam:["waktu","waktu"],
-  begini:["penunjuk","penunjuk_keadaan"], bagus:["sifat","rekomendasi"],
-  kemana:["tanya","tanya_tempat"], jam:["benda","waktu"],
-  berapa:["tanya","tanya_jumlah"], sekarang:["waktu","waktu"]
-};
-const frasa = {
-  "gas keun cuy":["ajakan","ajakan.penegas"],
-  "di ujung jalan":["tempat","penjelas_tempat"],
-  "nanti malam":["waktu","waktu"],
-  "pengen makan":["makan","kerja"]
-};
-const modifier = { deras:["sifat_cuaca",1] };
-const opsiMakan = [
-  ["pesan makanan online","kurir",false],
-  ["cari makanan di rumah","user",false],
-  ["keluar beli makan","user",true]
+// ===== DATABASE: struktur sama kayak tabel aslinya =====
+// kata_lexicon: kata, jenis, sifat, score, emosi, fungsi, konteks
+// duplikat dipertahankan, contoh perut ada konteks kenyang dan lapar
+const kata_lexicon = [
+  ["yuk","penguat","santai",2,"semangat","ajak",""],
+  ["kita","pronomina","lembut",2,"netral","subjek",""],
+  ["ngopi","kerja","santai",3,"netral","aktivitas","ngopi"],
+  ["ke","penyambung","lembut",1,"netral","tujuan_sambung",""],
+  ["warung","benda","santai",2,"netral","tempat","warung"],
+  ["di","penyambung","lembut",1,"netral","tempat_sambung",""],
+  ["ujung","benda","lembut",1,"netral","tempat",""],
+  ["jalan","kerja","santai",3,"semangat","ajak",""],
+  ["tapi","penghubung","tegas",0,"netral","pemisah_tujuan","tapi"],
+  ["hujan","benda","lembut",2,"netral","cuaca",""],
+  ["kok","penguat","lembut",1,"netral","penenang",""],
+  ["banget","penguat","semangat",2,"netral","kuatkan",""],
+  ["ya","penguat","santai",1,"netral","penegas",""],
+  ["malam","waktu","lembut",1,"tenang","bagian_hari",""],
+  ["begini","penyambung","santai",1,"netral","pembuka",""],
+  ["bagusnya","tanya","lembut",3,"netral","tanya_saran",""],
+  ["kemana","tanya","santai",2,"netral","tanya_tujuan",""],
+  ["jam","waktu","lembut",2,"netral","waktu",""],
+  ["berapa","tanya","lembut",2,"netral","tanya",""],
+  ["sekarang","waktu","tegas",3,"netral","waktu",""],
+  ["perut","benda","lembut",0,"netral","bagian","kenyang"],
+  ["perut","benda","lembut",0,"netral","bagian","lapar"],
+  ["perut","benda","lembut",2,"netral","tubuh",""],
+  ["terasa","kerja","lembut",2,"netral","penanda_rasa",""],
+  ["lapar","sifat","lembut",3,"netral","kondisi",""],
+  ["lapar","sifat","",1,"","kondisi","lapar"],
+  ["laper","sifat","santai",3,"netral","kondisi",""],
+  ["pengen","kerja","lembut",3,"semangat","keinginan",""],
+  ["makan","kerja","lembut",3,"netral","aksi","lapar"],
+  ["kalau","penghubung","tegas",0,"netral","pemisah_tujuan","kalau"],
+  ["nanti","waktu","lembut",2,"netral","waktu",""],
+  ["aku","pronomina","lembut",1,"netral","diri",""],
+  ["kamu","pronomina","lembut",1,"netral","lawan",""],
+  ["ikut","kerja","santai",4,"semangat","ajak",""],
+  ["traktir","kerja","santai",3,"senang","aktivitas","jalan"],
+  ["selama","penyambung","lembut",2,"netral","waktu_sambung",""],
+  ["yang","sapaan","lembut",2,"peduli","sambung",""],
+  ["mah","penguat","santai",1,"netral","penegas_diri",""],
+  ["itu","penunjuk","lembut",1,"netral","penunjuk",""],
+  ["apa","tanya","lembut",2,"netral","tanya_benda",""],
+  ["pernah","penguat","lembut",1,"netral","kegiatan_lampau",""],
+  ["deras","sifat","tegas",2,"netral","cuaca",""],
+].map(r => ({kata:r[0],jenis:r[1],sifat:r[2],score:r[3],emosi:r[4],fungsi:r[5],konteks:r[6]}));
+
+// frasa_lexicon: frasa, score, tujuan, keterangan, jenis, tanda, kondisi
+const frasa_lexicon = [
+  ["gas keun cuy",7,"ajakan.penegas","PENEGAS_AJAKAN","",".",""],
+  ["yuk ngopi",7,"ngopi","NGOPI","kerja",".","ngopi"],
+  ["pengen makan",6,"makan","MAKAN","kerja",".",""],
+  ["pesan online",6,"makan","MAKAN","kerja",".",""],
+  ["hujan deras",6,"cuaca","CUACA","sifat",".",""],
+  ["perut lapar",10,"lapar","MAKAN","sifat",".",""],
+  ["laper banget",5,"lapar","MAKAN","sifat",".",""],
+  ["malam malam",5,"waktu malam","WAKTU MALAM","waktu",".",""],
+  ["jam berapa",7,"tanya_jam","TANYA_JAM","",".",""],
+  ["ke mana",7,"tanya_tujuan","TANYA_TUJUAN","",".",""],
+  ["enaknya gimana",8,"tanya_biasa","TANYA_SARAN","",".",""],
+].map(r => ({frasa:r[0],score:r[1],tujuan:r[2],keterangan:r[3],jenis:r[4],tanda:r[5],kondisi:r[6]}));
+
+// logika_kondisi: kondisi, jenis, saran, pengikut, umpan, echo_tanya
+const logika_kondisi = [
+  {kondisi:"lapar",jenis:"kurang_fit",
+   saran:"cari dulu makanan yang ringan atau lunak, agar perutmu tidak kaget dan sakit saat mencerna makanan",
+   pengikut:"",umpan:"Mau makanan ringan apa buat mengganjal perut?",
+   echo_tanya:"Memangnya kamu kapan terakhir makan atau jajan? Kok bisa sampai kelaparan?"},
+  {kondisi:"laper",jenis:"kurang_fit",
+   saran:"cari dulu makanan yang ringan atau lunak, agar perutmu tidak kaget dan sakit saat mencerna makanan",
+   pengikut:"",umpan:"Mau makanan ringan apa buat mengganjal perut?",
+   echo_tanya:"Memangnya kamu kapan terakhir makan atau jajan? Kok bisa sampai kelaparan?"},
 ];
 
-// ===== PARSE: frasa dulu, baru kata, modifier, akhiran -nya =====
+// modifiers: kata, efek, jenis_efek
+const modifiers = [
+  {kata:"banget",efek:"+2",jenis_efek:"score"},
+  {kata:"malam malam",efek:"saran_jangan_telat",jenis_efek:"waktu_saran"},
+];
+
+// opsi_lexicon: nama, pelaku, butuh_keluar, keterangan
+// butuh_keluar = user butuh keluar, opsi ini penggantinya
+const opsi_lexicon = [
+  {nama:"pesan online",pelaku:"kurir",butuh_keluar:true,keterangan:"MAKAN"},
+  {nama:"cari makanan di rumah",pelaku:"",butuh_keluar:false,keterangan:"MAKAN"},
+];
+
+// umpan_ajakan: kegiatan, umpan
+const umpan_ajakan = [
+  {kegiatan:"ngopi",umpan:"Jam berapa, di mana?"},
+  {kegiatan:"jalan",umpan:"Berangkat jam berapa?"},
+  {kegiatan:"nongkrong",umpan:"Jam berapa, kumpul di mana?"},
+];
+
+// rekomendasi: kegiatan, waktu, tempat, alasan
+const rekomendasi = [
+  {kegiatan:"Jalan",waktu:"Malam",tempat:"sekitar rumah aja",alasan:"udah malam, jangan jauh-jauh"},
+  {kegiatan:"Makan",waktu:"Malam",tempat:"yang anget-anget",alasan:"malam enaknya yang anget"},
+];
+
+// pola_lexicon pemisah
+const pemisah = ["tapi","bila","kalau","andai","umpama"];
+
+// ===== PARSE =====
 function parse(q){
-  const t = q.toLowerCase().replace(/[?.!,]/g,"").split(/\s+/), hasil = [];
-  let i = 0;
-  while(i < t.length){
-    const tiga = t.slice(i,i+3).join(" "), dua = t.slice(i,i+2).join(" ");
-    if(frasa[tiga]){ hasil.push([tiga,frasa[tiga]]); i+=3; }
-    else if(frasa[dua]){ hasil.push([dua,frasa[dua]]); i+=2; }
-    else{
-      const w = t[i];
-      if(kata[w]) hasil.push([w,kata[w]]);
-      else if(modifier[w]) hasil.push([w,["modifier",modifier[w][0]]]);
-      else if(w.endsWith("nya") && kata[w.slice(0,-3)])
-        hasil.push([w,[kata[w.slice(0,-3)][1],"+ -nya"]]);
-      else hasil.push([w,["?","tidak_ada"]]);
-      i++;
+  const teks = q.toLowerCase().replace(/[?.!,]/g,"").trim();
+  const kataTeks = teks.split(/\s+/);
+
+  // kata duplikat dikumpulin, pilih yang konteksnya nyambung
+  const perKata = {};
+  for (const r of kata_lexicon) (perKata[r.kata] ??= []).push(r);
+  const cariKata = (kata) => {
+    const k = perKata[kata] || [];
+    return k.find(r => r.konteks && kataTeks.includes(r.konteks))
+        || k.find(r => r.fungsi === "kondisi") || k[0] || null;
+  };
+
+  // frasa berurutan, boleh selipan 1 kata: perut terasa lapar ~ perut lapar
+  const cocok = (frasa) => {
+    const kf = frasa.split(/\s+/); let i = 0, selipan = 0;
+    for (const k of kataTeks) {
+      if (k === kf[i]) i++;
+      else if (i > 0 && i < kf.length) selipan++;
+      if (selipan > 1) return false;
     }
+    return i === kf.length;
+  };
+  const frasa = frasa_lexicon.filter(f => cocok(f.frasa))
+    .sort((a,b) => b.score - a.score);
+
+  const modifier = modifiers.filter(m => teks.includes(m.kata));
+
+  // terasa = penanda rasa, sesudahnya kondisi yang lagi dirasakan
+  let dirasakan = false, kondisiRasa = null;
+  const i = kataTeks.indexOf("terasa");
+  if (i >= 0 && kataTeks[i+1]) {
+    const s = cariKata(kataTeks[i+1]);
+    if (s && s.fungsi === "kondisi") { dirasakan = true; kondisiRasa = s.kata; }
   }
-  return hasil;
+
+  const keCover = new Set([
+    ...frasa.flatMap(f => f.frasa.split(/\s+/)),
+    ...modifier.flatMap(m => m.kata.split(/\s+/)),
+  ]);
+  const bolong = kataTeks.filter(k => !perKata[k] && !keCover.has(k));
+
+  return {teks, kataTeks, frasa, utama: frasa[0], modifier,
+          dirasakan, kondisiRasa, cariKata, bolong};
 }
 
-// ===== JENIS TUTURAN DULU =====
+// ===== JENIS TUTURAN: dari data, bukan default pertanyaan =====
 function jenisTuturan(p){
-  const f = p.map(x=>x[1][1]), teks = p.map(x=>x[0]);
-  if(f.includes("ajak") && f.includes("subjek")) return "ajakan";
-  if(teks.includes("pengen makan") && f.includes("lawan_sambung")) return "keluhan_hambatan";
-  return "pertanyaan";
+  const fungsi = p.kataTeks.map(k => p.cariKata(k)?.fungsi);
+  const adaFrasa = (t) => p.frasa.some(f => f.tujuan === t);
+  const adaKeterangan = (t) => p.frasa.some(f => f.keterangan === t);
+
+  if (p.frasa.some(f => f.tujuan.startsWith("tanya")) || fungsi.includes("tanya_saran"))
+    return "pertanyaan";
+  if (fungsi.includes("ajak") && fungsi.includes("subjek")) return "ajakan";
+  if (adaKeterangan("MAKAN") && adaFrasa("cuaca")
+      && pemisah.some(x => p.kataTeks.includes(x)))
+    return "keluhan_hambatan";
+  const kondisi = cariKondisi(p);
+  if (kondisi) return kondisi.jenis;
+  if (p.utama) return p.utama.jenis || p.utama.tujuan;
+  return "tidak_paham";
+}
+
+function cariKondisi(p){
+  const nama = p.kondisiRasa
+    || (p.utama && logika_kondisi.some(k => k.kondisi === p.utama.tujuan) ? p.utama.tujuan : null)
+    || p.kataTeks.map(p.cariKata).find(r => r && r.fungsi === "kondisi")?.kata;
+  return logika_kondisi.find(k => k.kondisi === nama) || null;
 }
 
 // ===== CABANG LOGIKA =====
-function jawabAjakan(){
-  return "Gas keun cuy, kamu apa pernah ngopi di warung itu 🤔, tapi selama kamu yang traktir aku mah ikut.";
+function jawabAjakan(p){
+  const umpan = umpan_ajakan.find(u => p.teks.includes(u.kegiatan));
+  return umpan ? `Gas keun cuy, ikut. ${umpan.umpan}` : "Gas, ikut. Jam berapa?";
 }
 function jawabKeluhan(p){
-  const cuaca = p.some(x=>JSON.stringify(x[1]).includes("cuaca"));
-  const solusi = opsiMakan.filter(o=>!(cuaca && o[2]))[0][0];
-  return `Kalau lapar tapi hujan deras itu sih mudah. Kamu tinggal ${solusi} saja. Hujan deras gak baik buat kesehatan kamu. Sekarang kamu mau pesan makanan apa 😍`;
+  // user butuh keluar, kendala hujan: ambil opsi butuh_keluar yang pelakunya bukan user
+  const opsi = opsi_lexicon.find(o => o.butuh_keluar && o.pelaku);
+  return `Kalau lapar tapi hujan deras itu sih mudah. Kamu tinggal ${opsi.nama} saja, biar ${opsi.pelaku}nya yang jalan. Hujan deras gak baik buat kesehatan kamu. Sekarang kamu mau pesan makanan apa 😍`;
+}
+function jawabKondisi(p){
+  const k = cariKondisi(p);
+  const janganTelat = p.modifier.some(m => m.efek === "saran_jangan_telat");
+  let a = k.saran.charAt(0).toUpperCase() + k.saran.slice(1) + ".";
+  if (janganTelat) a = "Malam-malam begini jangan telat makan. " + a;
+  return a + " " + (p.dirasakan ? k.echo_tanya : k.umpan);
 }
 function jawabPertanyaan(p){
-  const f = p.map(x=>x[1][1]);
-  if(f.includes("tanya_tempat"))
-    return "Bagusnya ke warung kopi di ujung jalan. Malam begini enaknya yang dekat saja, gak perlu jauh-jauh. Kamu mau berangkat jam berapa?";
-  if(f.includes("tanya_jumlah")){
-    const d = new Date();
-    const jam = d.getHours(), menit = d.getMinutes();
-    const terangan = jam >= 18 ? "sudah masuk malam" : jam >= 15 ? "sudah sore" : jam >= 11 ? "sudah siang" : "masih pagi";
-    return `Saat ini jam ${jam}.${String(menit).padStart(2,"0")}, ${terangan}. Kamu rencananya mau apa?`;
-  }
-  return "Maksudmu gimana bro?";
+  const d = new Date(), jam = d.getHours();
+  const waktu = jam < 11 ? "Pagi" : jam < 15 ? "Siang" : jam < 18 ? "Sore" : "Malam";
+  if (p.frasa.some(f => f.tujuan === "tanya_jam"))
+    return `Saat ini jam ${jam}.${String(d.getMinutes()).padStart(2,"0")}, sudah masuk ${waktu.toLowerCase()}. Kamu rencananya mau apa?`;
+  const rek = rekomendasi.find(r => r.kegiatan === "Jalan" && r.waktu === waktu);
+  return rek ? `Bagusnya ${rek.tempat}, ${rek.alasan}. Kamu mau berangkat jam berapa?`
+             : "Bagusnya yang dekat saja. Kamu mau berangkat jam berapa?";
 }
 
 function bot(q){
   const p = parse(q), jenis = jenisTuturan(p);
-  const bolong = p.filter(x=>x[1][1]==="tidak_ada").map(x=>x[0]);
   let a;
-  if(jenis==="ajakan") a = jawabAjakan(p);
-  else if(jenis==="keluhan_hambatan") a = jawabKeluhan(p);
-  else a = jawabPertanyaan(p);
-  return {a, jenis, bolong};
+  if (jenis === "ajakan") a = jawabAjakan(p);
+  else if (jenis === "keluhan_hambatan") a = jawabKeluhan(p);
+  else if (jenis === "pertanyaan") a = jawabPertanyaan(p);
+  else if (cariKondisi(p)) a = jawabKondisi(p);
+  else a = "Hmm, ceritain lagi dong, maksudnya gimana?";
+  return {a, jenis, bolong: p.bolong};
 }
 
 // ===== UI CHAT =====
@@ -137,7 +263,7 @@ function kirim(){
 }
 input.addEventListener("keydown", e=>{ if(e.key==="Enter") kirim(); });
 
-tampil("Halo bro, coba ajak ngopi, keluhin hujan, atau tanya jam berapa.", "bot");
+tampil("Halo bro, coba ajak ngopi, keluhin hujan, tanya jam berapa, atau bilang perut terasa lapar.", "bot");
 </script>
 </body>
 </html>

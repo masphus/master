@@ -60,7 +60,6 @@ for(let x=2;x<k.length-1;x++){const a=k.slice(0,x),b=k.slice(x);
 if(a===b&&indeks.has(a))return{h:[a],u:k+" = "+a+" (kata ulang)"};
 if(indeks.has(a)&&indeks.has(b))return{h:[a,b],u:k+" = "+a+" + "+b}}return null}
 const normal=s=>s.replace(/(.)\1+/g,"$1");
-// typo HANYA bila panjang sama, huruf pertama sama, beda tepat 1 huruf di tempat yang sama
 const beda1=(a,b)=>a.length===b.length&&a[0]===b[0]&&[...a].filter((c,i)=>c!==b[i]).length===1;
 const mirip=(a,b)=>a===b||normal(a)===normal(b)||beda1(a,b);
 const FUNGSI_UMUM=new Set(["dari","yang","itu","ini","ke","di","dan","atau","untuk","dengan","pada","adalah","juga","sudah","akan","tidak","ada","saya","kamu"]);
@@ -143,7 +142,6 @@ if(k.frasaTanya||k.tanya.length)return"pertanyaan";
 if(k.ajak&&k.subjek)return"ajakan";
 if(k.pemisah)return"keluhan_hambatan";
 if(k.kondisi)return cariKondisi(p).jenis;
-if(bahan(p).kerja.some(x=>punya(x.r,"jalan")))return"cerita_kegiatan";
 if(bahan(p).kerja.length)return"cerita_kegiatan";
 return p.utama?(p.utama.jenis||p.utama.tujuan):"tidak_paham"}
 const slot=[];
@@ -158,14 +156,22 @@ const tukar=p=>p.kt.map(k=>{const r=p.cari(k);
 return r?.fungsi==="lawan"?ambilKata("diri"):r?.fungsi==="diri"?ambilKata("lawan","user"):k}).join(" ");
 const TUKAR={kami:"kalian",aku:"kamu",saya:"kamu",kita:"kita",dia:"dia",mereka:"mereka"};
 function umpan(p,b,k){const dikenal=p.kt.filter(w=>p.cari(w));
-const su=dikenal.find(w=>TUKAR[w]),subjek=su?TUKAR[su]:ambilKata("lawan","user");
+const su=dikenal.find(w=>TUKAR[w]);
+const subjekKalimat=b.baris.find(x=>x.r?.fungsi==="subjek");
+const pihakKetiga=!su&&!!subjekKalimat;
+const subjek=su?TUKAR[su]:subjekKalimat?(TUKAR[subjekKalimat.kata]||subjekKalimat.kata+"nya"):ambilKata("lawan","user");
 const waktu=dikenal.find(w=>p.cari(w)?.jenis==="waktu"),keg=b.kerja.map(x=>x.kata);
 const iB=dikenal.findIndex(w=>["bareng","dengan","sama"].includes(w)||p.cari(w)?.fungsi==="pendamping");
 const pend=iB>=0?dikenal[iB+1]:null;
 const kon=[...new Set(keg.flatMap(w=>konteks(p.cari(w))))],lanjut=ambilKata("penghubung_lanjut");
 if(kon.some(c=>["jalan","wisata","tamasya","nongkrong"].includes(c))){
+if(pihakKetiga){
+const objek=b.benda.filter(x=>x.kata!==subjekKalimat.kata).pop();
+const pot=[kal(susun(lanjut,subjek,ambilKata("kondisi","senang"),ambilKata("tanya_ya_tidak")),"?")];
+if(objek)pot.push(kal(susun(objek.kata+"nya","gimana"),"?"));
+return pot.filter(Boolean).join(" ")}
 const pot=[kal(susun(lanjut,subjek,waktu,pend?susun(ambilKata("pendamping"),pend):"",
-ambilKata("aksi","pulang"),ambilKata("waktu","jam"),ambilKata("tanya_waktu")),"?")];
+ambilKata("aksi","pulang"),ambilKata("waktu","jam"),ambilKata("tanya_jam")),"?")];
 if(!cariKondisi(p))pot.push(kal(susun(ambilKata("penghubung","syarat"),ambilKata("aksi","sampai"),
 ambilKata("tempat","rumah"),subjek,ambilKata("kondisi","capek"),ambilKata("tanya_ya_tidak")),"?"));
 return pot.filter(Boolean).join(" ")}

@@ -571,6 +571,61 @@ function ramalamBot(q){
   return null;
 }
 
+// ===== IMPROVISASI: kalau belum ada di database, mikir pakai logika =====
+function improvisasi(p,b,k,q){
+  const teks=q.toLowerCase();
+  const acak=arr=>arr[Math.floor(Math.random()*arr.length)];
+
+  if(/enak.*ngapain|ngapain|bosen|bosan|gabut|bingung mau/.test(teks)){
+    const rek=rekomendasi.length?acak(rekomendasi):null;
+    const opsi=opsi_lexicon.length?acak(opsi_lexicon):null;
+    let s="Hmm, enaknya yang santai aja yaa...";
+    if(rek) s+="\n\nGimana kalau "+(rek.kegiatan||"jalan")+" ke "+rek.tempat+"? "+(rek.alasan||"");
+    else if(opsi) s+="\n\nGimana kalau "+opsi.nama+"?";
+    s+="\n\nAtau mau aku ramalkan dulu, biar tahu hari ini lagi bagus buat apa?";
+    return s;
+  }
+
+  if(/ada apa|bisa apa|punya apa|menu|fitur|bisanya/.test(teks)){
+    return "Yang ada di aku sekarang ini yaa...\n\n"+
+      "• Ramalam lengkap, weton, shio, watak, feng shui, jodoh, tinggal kasih tanggal lahir\n"+
+      "• Rekomendasi tempat, kalau kamu mau makan, jalan, atau nongkrong\n"+
+      "• Ngobrol biasa, curhat juga boleh\n"+
+      "• Soal mimpi, aura, nasib, rezeki seret, itu aku bisa bacakan\n\n"+
+      "Kamu mau yang mana dulu?";
+  }
+
+  if(/be[kl]um ada|nggak ada|tidak ada|kosong|dungu|bodoh/.test(teks)){
+    return "Ihh jangan gitu dong 🤔 bukan semua belum ada, yang tadi itu aja aku belum nangkap maksudmu.\n\n"+
+      "Coba bilang pakai kata lain, atau langsung aja, mau diramal, mau rekomendasi tempat, atau mau curhat?";
+  }
+
+  if(k.tanya.length){
+    const topik=b.benda[0]?.kata||b.kerja[0]?.kata||p.bolong[0];
+    if(topik) return "Soal "+topik+" yaa... yang itu belum ada di dataku, "+
+      "tapi menurutmu sendiri gimana? Ceritain dulu, nanti aku sambungkan.";
+    return "Kamu nanya itu yaa... aku belum punya jawabannya, "+
+      "tapi ceritain konteksnya dong, biar aku nggak asal jawab.";
+  }
+
+  if(p.bolong.length){
+    const kata=p.bolong[0];
+    return kapital(kata)+" yaa... itu aku belum punya datanya, tapi ceritain dong, "+
+      kata+" itu apanya yang lagi kamu pikirin? Biar aku nyambung dari ceritamu.";
+  }
+
+  const topik=b.kerja[0]?.kata||b.benda[0]?.kata||p.utama?.frasa;
+  if(topik){
+    return "Oh soal "+topik+" yaa... terus gimana, lanjutannya apa? "+
+      "Aku dengerin, nanti aku sambungkan sama yang aku tahu.";
+  }
+
+  const rek=rekomendasi.length?acak(rekomendasi):null;
+  return "Hmm aku belum nangkap yang itu... tapi jangan diam dong 😁\n\n"+
+    "Mau aku ramalkan, mau rekomendasi"+(rek?" ke "+rek.tempat:" tempat")+
+    ", atau ceritain aja lagi apa kamu sekarang?";
+}
+
 function bot(q){
   slotKosong.length = 0;
   const jawabRamalam = ramalamBot(q);
@@ -621,7 +676,7 @@ function bot(q){
     if(f.frasa) a = susun(kalimat(susun(kapital(p.typoTerdeteksi[0].benar), f.frasa),
                       f.tanda||"?"), a);
   }
-  if(!a) a = "Hmm, yang itu belum ada di dataku.";
+  if(!a) a = improvisasi(p,b,k,q);
   const debug = [
     "arah: " + (p.arah ? (p.arah.topik||p.arah.kegiatan) : "-"),
     "konteks: subjekBot="+k.subjekBot+" subjekUser="+k.subjekUser

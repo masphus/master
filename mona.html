@@ -138,8 +138,9 @@ function bangunIndeks(){
 function bangunImbuhan(){
   const urut = (a,b)=>b.kata.length-a.kata.length;
   awalan = modifiers.filter(m=>m.jenis_efek==="awalan").sort(urut)
-    .map(m=>{ const [arti,luluh=""] = String(m.efek||"").split("|");
-              return [m.kata, arti, luluh]; });
+    // luluhan di database ditulis "melakukan/k", terima / dan |
+    .map(m=>{ const [arti,luluh=""] = String(m.efek||"").split(/[\/|]/);
+              return [m.kata, arti, luluh.trim()]; });
   akhiran = modifiers.filter(m=>m.jenis_efek==="akhiran").sort(urut)
     .map(m=>[m.kata, m.efek||""]);
 }
@@ -158,10 +159,11 @@ function uraiImbuhan(kata){
       if(!aw && !ak) continue;
       if(ak && !sisa.endsWith(ak)) continue;
       const dasar = ak ? sisa.slice(0,-ak.length) : sisa;
+      // coba tanpa luluhan, lalu dengan luluhan: meng+irim -> kirim
       for(const akar of [dasar, luluh+dasar]){
         if(akar.length>=3 && indeksKata.has(akar)){
           const potongan=[];
-          if(aw) potongan.push(aw+"- ("+artiAw+")");
+          if(aw) potongan.push(aw+"- ("+artiAw+(luluh?", luluh "+luluh:"")+")");
           potongan.push(akar+" ("+[...indeksKata.get(akar)].join("/")+")");
           if(ak) potongan.push("-"+ak+" ("+artiAk+")");
           return {akar, uraian:potongan.join(" + ")};
@@ -178,10 +180,82 @@ function pecahKata(kata){
   if(im) return {hasil:[im.akar], uraian:kata+" = "+im.uraian};
   for(let i=2;i<kata.length-1;i++){
     const a=kata.slice(0,i), b=kata.slice(i);
+    if(a===b && indeksKata.has(a))
+      return {hasil:[a], uraian:kata+" = "+a+" (kata ulang, satu token)"};
     if(indeksKata.has(a) && indeksKata.has(b))
       return {hasil:[a,b], uraian:kata+" = "+a+" + "+b};
   }
   return null;
+}
+
+// ===== PERBAIKAN TYPO: frasa mirip -> kata mirip -> improvisasi =====
+function normalKata(s){
+  return s.toLowerCase().replace(/(.)\1+/g,"$1");
+}
+function jarak(a,b){
+  const m=a.length,n=b.length;
+  if(Math.abs(m-n)>3) return 99;
+  const d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);
+  for(let j=0;j<=n;j++) d[0][j]=j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++)
+    d[i][j]=Math.min(d[i-1][j]+1, d[i][j-1]+1,
+      d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[m][n];
+}
+function mirip(a,b){
+  if(a===b) return true;
+  if(normalKata(a)===normalKata(b)) return true;
+  const batas = b.length<=4 ? 1 : 2;
+  return jarak(a,b)<=batas;
+}
+function perbaikiTypo(teks,terdeteksi){
+  let kata=teks.split(/\s+/).filter(Boolean);
+  for(const f of frasa_lexicon){
+    const kf=String(f.frasa||"").toLowerCase().split(/\s+/);
+    if(!kf.length || kf.length>kata.length) continue;
+    for(let i=0;i<=kata.length-kf.length;i++){
+      const potong=kata.slice(i,i+kf.length);
+      if(potong.join(" ")===kf.join(" ")) continue;
+      const cocokSemua=kf.every((k,j)=>mirip(potong[j],k));
+      const adaYangSalah=kf.some((k,j)=>potong[j]!==k);
+      if(cocokSemua && adaYangSalah){
+        terdeteksi.push({salah:potong.join(" "),benar:kf.join(" ")});
+        const hasil = kf.every(k=>k===kf[0]) ? [kf[0]] : kf;
+        kata.splice(i,kf.length,...hasil);
+        i+=hasil.length-1;
+      }
+    }
+  }
+  kata=kata.flatMap(k=>{
+    if(indeksKata.has(k)) return [k];
+    const nk=normalKata(k);
+    for(let i=3;i<nk.length-2;i++){
+      const a=nk.slice(0,i), b=nk.slice(i);
+      if(indeksKata.has(a) && indeksKata.has(b)){
+        if(a===b){
+          terdeteksi.push({salah:k,benar:a});
+          return [a];
+        }
+        terdeteksi.push({salah:k,benar:a+" "+b});
+        return [a,b];
+      }
+    }
+    let terbaik=null, skor=99;
+    for(const calon of indeksKata.keys()){
+      if(Math.abs(calon.length-k.length)>2) continue;
+      if(calon[0]!==k[0] && normalKata(calon)!==nk) continue;
+      const d=normalKata(calon)===nk ? 0 : jarak(k,calon);
+      if(d<skor){ skor=d; terbaik=calon; }
+    }
+    const batas=k.length<=4?1:2;
+    if(terbaik && skor<=batas){
+      terdeteksi.push({salah:k,benar:terbaik});
+      return [terbaik];
+    }
+    return [k];
+  });
+  kata = kata.filter((k,i)=>i===0 || k!==kata[i-1]);
+  return kata.join(" ");
 }
 
 function parse(q){
@@ -193,6 +267,7 @@ function parse(q){
       typoTerdeteksi.push({salah:t.salah, benar:t.benar});
     teks = teks.replace(new RegExp(`\\b${t.salah}\\b`,"g"), t.benar);
   }
+  teks = perbaikiTypo(teks, typoTerdeteksi);
   const perKata={};
   for(const r of kata_lexicon) (perKata[r.kata] ??= []).push(r);
   const kataTeks=[], pecahan=[];
@@ -239,6 +314,25 @@ function cariKondisi(p){
     || p.kataTeks.map(p.cariKata).find(r=>r && r.fungsi==="kondisi")?.kata
     || p.kataTeks.find(w=>logika_kondisi.some(k=>k.kondisi===w));
   return logika_kondisi.find(k=>k.kondisi===nama) || null;
+}
+
+// ===== NILAI KEADAAN =====
+// tanda kondisi di script, besarnya dari score modifiers di database
+const NILAI_KONDISI = {
+  lapar:-1, haus:-1, capek:-1, lelah:-1, ngantuk:-1, sakit:-1,
+  sedih:-1, kesal:-1, marah:-1, bosan:-1, bosen:-1, pusing:-1,
+  senang:1, bahagia:1, semangat:1, lega:1, bangga:1, seru:1,
+};
+function nilaiKeadaan(p){
+  let tanda = 0;
+  for(const k of p.kataTeks)
+    if(NILAI_KONDISI[k]) tanda += NILAI_KONDISI[k];
+  if(!tanda) return 0;
+  let score = 0;
+  for(const m of p.penegas)
+    if(m.jenis_efek==="score") score += parseInt(m.efek) || 0;
+  const besar = Math.max(0.5, 1 + score); // dikit -1 -> 0.5, banget +2 -> 3
+  return Math.sign(tanda) * besar;
 }
 
 function bahan(p){
@@ -571,11 +665,10 @@ function ramalamBot(q){
   return null;
 }
 
-// ===== IMPROVISASI: kalau belum ada di database, mikir pakai logika =====
+// ===== IMPROVISASI =====
 function improvisasi(p,b,k,q){
   const teks=q.toLowerCase();
   const acak=arr=>arr[Math.floor(Math.random()*arr.length)];
-
   if(/enak.*ngapain|ngapain|bosen|bosan|gabut|bingung mau/.test(teks)){
     const rek=rekomendasi.length?acak(rekomendasi):null;
     const opsi=opsi_lexicon.length?acak(opsi_lexicon):null;
@@ -585,7 +678,6 @@ function improvisasi(p,b,k,q){
     s+="\n\nAtau mau aku ramalkan dulu, biar tahu hari ini lagi bagus buat apa?";
     return s;
   }
-
   if(/ada apa|bisa apa|punya apa|menu|fitur|bisanya/.test(teks)){
     return "Yang ada di aku sekarang ini yaa...\n\n"+
       "• Ramalam lengkap, weton, shio, watak, feng shui, jodoh, tinggal kasih tanggal lahir\n"+
@@ -594,12 +686,10 @@ function improvisasi(p,b,k,q){
       "• Soal mimpi, aura, nasib, rezeki seret, itu aku bisa bacakan\n\n"+
       "Kamu mau yang mana dulu?";
   }
-
   if(/be[kl]um ada|nggak ada|tidak ada|kosong|dungu|bodoh/.test(teks)){
     return "Ihh jangan gitu dong 🤔 bukan semua belum ada, yang tadi itu aja aku belum nangkap maksudmu.\n\n"+
       "Coba bilang pakai kata lain, atau langsung aja, mau diramal, mau rekomendasi tempat, atau mau curhat?";
   }
-
   if(k.tanya.length){
     const topik=b.benda[0]?.kata||b.kerja[0]?.kata||p.bolong[0];
     if(topik) return "Soal "+topik+" yaa... yang itu belum ada di dataku, "+
@@ -607,19 +697,16 @@ function improvisasi(p,b,k,q){
     return "Kamu nanya itu yaa... aku belum punya jawabannya, "+
       "tapi ceritain konteksnya dong, biar aku nggak asal jawab.";
   }
-
   if(p.bolong.length){
     const kata=p.bolong[0];
     return kapital(kata)+" yaa... itu aku belum punya datanya, tapi ceritain dong, "+
       kata+" itu apanya yang lagi kamu pikirin? Biar aku nyambung dari ceritamu.";
   }
-
   const topik=b.kerja[0]?.kata||b.benda[0]?.kata||p.utama?.frasa;
   if(topik){
     return "Oh soal "+topik+" yaa... terus gimana, lanjutannya apa? "+
       "Aku dengerin, nanti aku sambungkan sama yang aku tahu.";
   }
-
   const rek=rekomendasi.length?acak(rekomendasi):null;
   return "Hmm aku belum nangkap yang itu... tapi jangan diam dong 😁\n\n"+
     "Mau aku ramalkan, mau rekomendasi"+(rek?" ke "+rek.tempat:" tempat")+
@@ -631,6 +718,7 @@ function bot(q){
   const jawabRamalam = ramalamBot(q);
   if(jawabRamalam) return {a:jawabRamalam, debug:"jenis: ramalam\ntahap: "+ramal.tahap};
   const p=parse(q), b=bahan(p), k=bacaKonteks(p), jenis=jenisTuturan(p);
+  const nilai = nilaiKeadaan(p);
   let a="";
   if(jenis==="identitas_bot" || jenis==="tanya_pendamping"){
     const tanyaBalik = kata_lexicon.find(r=>r.jenis==="tanya" &&
@@ -663,13 +751,25 @@ function bot(q){
     a = susun(
       sim.terpilih && f.frasa ? kalimat(susun(f.frasa, sim.terpilih.tempat+",",
                                    sim.terpilih.alasan), f.tanda||".") : saran(p,b),
-      sim.umpan || umpanBalik(p,b)
+      nilai <= -2 ? "" : (sim.umpan || umpanBalik(p,b))
     );
   } else if(cariKondisi(p)){
     const kd = cariKondisi(p);
-    a = susun(kd.saran ? kalimat(kd.saran) : "", kd.umpan || kd.echo_tanya);
+    if(nilai <= -2){
+      // minus berat: jangan kasih umpan, fokus ke dirinya sendiri
+      a = kd.saran ? kalimat(kd.saran) : saran(p,b);
+    } else if(nilai >= 2){
+      // positif kuat: dorongan + umpan, biar user semangat respon
+      const f = ambilFrasa("dorongan_positif");
+      a = susun(f.frasa ? kalimat(f.frasa, f.tanda||"!") : "",
+                kd.umpan || kd.echo_tanya || umpanBalik(p,b));
+    } else if(nilai < 0){
+      a = susun(kd.saran ? kalimat(kd.saran) : "", kd.umpan || "");
+    } else {
+      a = susun(kd.saran ? kalimat(kd.saran) : "", kd.umpan || kd.echo_tanya);
+    }
   } else {
-    a = susun(umpanBalik(p,b), saran(p,b));
+    a = susun(nilai <= -2 ? "" : umpanBalik(p,b), saran(p,b));
   }
   if(p.typoTerdeteksi.length){
     const f = ambilFrasa("konfirmasi_typo");
@@ -679,6 +779,7 @@ function bot(q){
   if(!a) a = improvisasi(p,b,k,q);
   const debug = [
     "arah: " + (p.arah ? (p.arah.topik||p.arah.kegiatan) : "-"),
+    "nilai keadaan: " + nilai,
     "konteks: subjekBot="+k.subjekBot+" subjekUser="+k.subjekUser
       +" predikat["+k.predikat.join(" ")+"] tanya["+k.tanya.join(" ")+"]"
       +" denganSiapa="+k.denganSiapa+" pemisah="+(k.pemisah||"-")
@@ -720,7 +821,6 @@ function sesuaikanInput(){
 }
 input.addEventListener("input",sesuaikanInput);
 
-/* Suara Mona: hanya kalau user kirim pakai suara */
 function suaraMona(teks){
   if(!("speechSynthesis" in window)) return;
   const bersih=teks.replace(/---BALON---/g," ")
@@ -740,7 +840,6 @@ function suaraMona(teks){
 }
 if("speechSynthesis" in window) speechSynthesis.onvoiceschanged=()=>{};
 
-/* User kirim suara */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
   const rec=new SR(); rec.lang="id-ID"; rec.interimResults=true;
@@ -764,7 +863,7 @@ if(SR){
 function kirim(pakaiSuara=false){
   const q=input.value.trim(); if(!q) return;
   tampil(q,"user"); input.value=""; sesuaikanInput();
-  const r=bot(q);              // r.debug hanya di dalam, tidak ditampilkan
+  const r=bot(q);
   console.log(r.debug);
   r.a.split("\n---BALON---\n").forEach((balon,i)=>{
     setTimeout(()=>tampil(balon,"bot"),300*(i+1));

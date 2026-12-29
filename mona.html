@@ -79,7 +79,6 @@ function bangunIndeks(){
   umpan_ajakan.forEach(r=>masuk(r.kegiatan,"umpan_ajakan"));
 }
 
-// kamus imbuhan dari database, kode peluluhannya tetap di sini
 function bangunImbuhan(){
   const urut = (a,b)=>b.kata.length-a.kata.length;
   awalan = modifiers.filter(m=>m.jenis_efek==="awalan").sort(urut)
@@ -206,7 +205,6 @@ function bahan(p){
   };
 }
 
-// baca seluruh kalimat dulu, baru mutusin jenis
 function bacaKonteks(p){
   const b = bahan(p);
   const fungsi = p.kataTeks.map(k=>p.cariKata(k)?.fungsi);
@@ -251,7 +249,6 @@ function jenisTuturan(p){
   return "tidak_paham";
 }
 
-// rakitan: pola dari kalimat user, peran ditukar, bahan dari database
 const slotKosong = [];
 function ambilKata(fungsi, konteks){
   const daftar = kata_lexicon.filter(r=>r.fungsi===fungsi &&
@@ -271,7 +268,6 @@ const kapital = s=>s ? s.charAt(0).toUpperCase()+s.slice(1) : s;
 function kalimat(teks, tanda="."){
   return teks ? kapital(teks)+tanda : "";
 }
-// tukar peran di susunan kalimat user: diri <-> lawan, sisanya tetap
 function tukarPeran(p){
   return p.kataTeks.map(k=>{
     const r = p.cariKata(k);
@@ -319,12 +315,54 @@ function saran(p,b){
   return "";
 }
 
+// ===== TAMBAHAN: lapisan simulator =====
+// kandidat dihitung semua, bot memilih sikap, umpan balik dari slot kosong
+function simulator(p,b,k){
+  const kegiatan = p.utama?.keterangan || p.arah?.kegiatan || "";
+  let kandidat = rekomendasi.filter(r =>
+    !kegiatan || (r.kegiatan||"").toLowerCase() === String(kegiatan).toLowerCase());
+  if(!kandidat.length) kandidat = rekomendasi;
+
+  const masalah = p.kataTeks.filter(w =>
+    ["jauh","mahal","capek","kepanasan","macet","hujan"].includes(w));
+
+  const nilai = kandidat.map(r=>{
+    let n = r.score || 2;
+    const alasan = (r.alasan||"").toLowerCase();
+    if(alasan.includes("murah")) n += 2;
+    if(alasan.includes("dekat") || alasan.includes("mudah")) n += 1;
+    masalah.forEach(m=>{ if(alasan.includes(m)) n -= 6; });
+    if(p.teks.includes((r.tempat||"").toLowerCase())) n += 1;
+    return {tempat:r.tempat, alasan:r.alasan, nilai:n};
+  }).sort((a,b2)=>b2.nilai-a.nilai);
+
+  const terpilih = nilai[0] || null;
+  const sikap = !terpilih ? "tidak_paham"
+    : p.teks.includes(terpilih.tempat.toLowerCase()) ? "setuju" : "menyarankan_lain";
+
+  const slotKosongUser = [];
+  if(p.kataTeks.includes("makan") && !b.benda.some(x=>x.r && x.r.konteks==="makanan"))
+    slotKosongUser.push("jenis_makanan");
+  if(k.ajak && !p.kataTeks.some(w=>
+      ["pagi","siang","sore","malam","nanti","besok","lusa"].includes(w)))
+    slotKosongUser.push("waktu");
+
+  let umpan = "";
+  if(slotKosongUser.includes("jenis_makanan")){
+    const f = ambilFrasa("tanya_jenis_makanan");
+    umpan = f ? kalimat(f.frasa, f.tanda||"?") : "";
+  } else if(slotKosongUser.includes("waktu")){
+    const f = ambilFrasa("tanya_waktu");
+    umpan = f ? kalimat(f.frasa, f.tanda||"?") : "";
+  }
+  return {nilai, terpilih, sikap, masalah, slotKosongUser, umpan};
+}
+
 function bot(q){
   slotKosong.length = 0;
   const p=parse(q), b=bahan(p), k=bacaKonteks(p), jenis=jenisTuturan(p);
   let a="";
   if(jenis==="identitas_bot" || jenis==="tanya_pendamping"){
-    // pola kalimat user dikembalikan, peran ditukar, tanya balik di depan
     const tanyaBalik = kata_lexicon.find(r=>r.jenis==="tanya" &&
                        r.fungsi==="tanya_balik")?.kata || ambilKata("tanya_balik");
     a = kalimat(susun(tanyaBalik, tukarPeran(p)), "?");
@@ -348,13 +386,16 @@ function bot(q){
     const umpan = umpan_ajakan.find(u=>p.teks.includes(u.kegiatan));
     a = susun(kalimat(f.frasa, f.tanda||"."),
               umpan ? kalimat(umpan.umpan, "?") : umpanBalik(p,b));
-  } else if(jenis==="keluhan_hambatan"){
-    const f = ambilFrasa("reaksi_keluhan");
-    a = susun(kalimat(susun(f.frasa, b.barang ? b.barang.kata+"nya" : "",
-                            tukarPeran({...p, kataTeks:b.sesudah})), f.tanda||"."),
-              saran(p,b), umpanBalik(p,b));
-  } else if(jenis==="pertanyaan"){
-    a = susun(saran(p,b), umpanBalik(p,b));
+  } else if(jenis==="keluhan_hambatan" || jenis==="pertanyaan"){
+    // TAMBAHAN: lewat simulator, bukan saran() ambil baris pertama
+    const sim = simulator(p,b,k);
+    p._sim = sim;
+    const f = ambilFrasa(sim.sikap==="setuju" ? "saran_tempat" : "saran_lain");
+    a = susun(
+      sim.terpilih ? kalimat(susun(f.frasa, sim.terpilih.tempat+",",
+                                   sim.terpilih.alasan), f.tanda||".") : saran(p,b),
+      sim.umpan || umpanBalik(p,b)
+    );
   } else if(cariKondisi(p)){
     const kd = cariKondisi(p);
     a = susun(kd.saran ? kalimat(kd.saran) : "", kd.umpan || kd.echo_tanya);
@@ -375,6 +416,10 @@ function bot(q){
       +" denganSiapa="+k.denganSiapa+" pemisah="+(k.pemisah||"-")
       +" kondisi="+(k.kondisi||"-"),
     "jenis: " + jenis,
+    ...(p._sim ? ["simulator: sikap="+p._sim.sikap
+      +" terpilih="+(p._sim.terpilih?.tempat||"-")
+      +" masalah["+p._sim.masalah.join(" ")+"]"
+      +" slot kosong user["+p._sim.slotKosongUser.join(" ")+"]"] : []),
     "slot kosong: " + ([...new Set(slotKosong)].join(", ") || "-"),
     "typo: " + (p.typoTerdeteksi.map(t=>t.salah+"->"+t.benar).join(", ") || "-"),
     "frasa: " + (p.frasa.map(f=>f.frasa+"->"+f.tujuan).join(", ") || "-"),

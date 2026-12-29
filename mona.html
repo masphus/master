@@ -6,25 +6,25 @@
 <title>Mona</title>
 <style>
 *{box-sizing:border-box;font-family:system-ui,Arial,sans-serif}
-body{margin:0;background:#ece5dd}
-.app{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#ece5dd}
-header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;box-shadow:0 1px 4px #0002}
-.avatar-wrap{position:relative;width:44px;height:44px;flex:0 0 44px}
-.avatar{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 25%;display:block}
-.avatar-fallback{width:100%;height:100%;border-radius:50%;background:#f9a8d4;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px}
-.dot{position:absolute;right:0;bottom:0;width:11px;height:11px;background:#22c55e;border:2px solid #fff;border-radius:50%}
-.name{font-weight:700}
+body{margin:0;background:#000}
+.app{max-width:480px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:radial-gradient(120% 60% at 50% 0%,#1c1808 0%,#050505 55%)}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#0a0a0a;border-bottom:1px solid #3a2f0e}
+.avatar-wrap{position:relative;width:46px;height:46px;flex:0 0 46px}
+.avatar{width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:center 25%;display:block;border:2px solid #d4af37}
+.avatar-fallback{width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#f6d365,#b8860b);color:#000;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;border:2px solid #d4af37}
+.dot{position:absolute;right:0;bottom:0;width:11px;height:11px;background:#22c55e;border:2px solid #0a0a0a;border-radius:50%}
+.name{font-weight:700;color:#f5d76e;font-size:17px}
 .status{font-size:12px;color:#22c55e}
-#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
-.bubble{max-width:84%;padding:9px 12px;border-radius:12px;line-height:1.5;white-space:pre-wrap;box-shadow:0 1px 1px #0002}
-.mona{align-self:flex-start;background:#fff;border-top-left-radius:2px}
-.me{align-self:flex-end;background:#dcf8c6;border-top-right-radius:2px}
-form{display:flex;gap:7px;padding:10px;background:#f0f0f0;align-items:center}
-input{flex:1;min-width:0;border:0;border-radius:24px;padding:12px 16px;font-size:16px;outline:none}
-button{border:0;border-radius:50%;width:46px;height:46px;flex:0 0 46px;background:#25d366;color:#fff;font-size:18px;cursor:pointer}
-#mic{background:#fff;color:#333}
-#mic.rec{background:#ef4444;color:#fff}
-#suara{background:#fff;color:#333;width:40px;height:40px;flex-basis:40px;font-size:16px}
+#chat{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:9px}
+.bubble{max-width:84%;padding:10px 13px;border-radius:16px;line-height:1.5;white-space:pre-wrap}
+.mona{align-self:flex-start;background:linear-gradient(135deg,#f6d365,#d4a017);color:#1a1400;border-bottom-left-radius:4px}
+.me{align-self:flex-end;background:#1e1e1e;color:#f5e7b8;border:1px solid #3a2f0e;border-bottom-right-radius:4px}
+form{display:flex;gap:8px;padding:10px;background:#0a0a0a;border-top:1px solid #3a2f0e;align-items:center}
+input{flex:1;min-width:0;background:#141414;border:1px solid #3a2f0e;border-radius:24px;padding:12px 16px;font-size:16px;color:#f5e7b8;outline:none}
+input::placeholder{color:#8a7a45}
+button{border:0;border-radius:50%;width:46px;height:46px;flex:0 0 46px;background:linear-gradient(135deg,#f6d365,#b8860b);color:#000;font-size:18px;cursor:pointer;font-weight:700}
+#mic{background:#1e1e1e;color:#f5d76e;border:1px solid #3a2f0e}
+#mic.rec{background:#ef4444;color:#fff;border-color:#ef4444}
 </style>
 </head>
 <body>
@@ -35,88 +35,61 @@ button{border:0;border-radius:50%;width:46px;height:46px;flex:0 0 46px;backgroun
         onerror="this.outerHTML='&lt;div class=&quot;avatar-fallback&quot;&gt;M&lt;/div&gt;'">
       <span class="dot"></span>
     </div>
-    <div style="flex:1">
+    <div>
       <div class="name">Mona</div>
       <div class="status" id="status">online</div>
     </div>
-    <button type="button" id="suara" title="Suara Mona on/off">🔊</button>
   </header>
 
   <main id="chat"></main>
 
   <form id="form">
     <button type="button" id="mic" title="Kirim suara">🎤</button>
-    <input id="input" placeholder="Ketik atau tekan mic..." autocomplete="off">
+    <input id="input" placeholder="Ketik pesan" autocomplete="off">
     <button type="submit">➤</button>
   </form>
 </div>
 
 <script>
-const chat=document.getElementById('chat');
-const form=document.getElementById('form');
-const input=document.getElementById('input');
-const statusEl=document.getElementById('status');
-const micBtn=document.getElementById('mic');
-const suaraBtn=document.getElementById('suara');
-
-let tahap='awal';
-let data={};
-let suaraOn=true;
+const chat=document.getElementById('chat'),form=document.getElementById('form'),
+input=document.getElementById('input'),statusEl=document.getElementById('status'),
+micBtn=document.getElementById('mic');
+let tahap='awal',data={};
 
 function tampil(teks,siapa='mona'){
-  const div=document.createElement('div');
-  div.className='bubble '+siapa;
-  div.textContent=teks;
-  chat.appendChild(div);
-  chat.scrollTop=chat.scrollHeight;
+  const d=document.createElement('div');d.className='bubble '+siapa;d.textContent=teks;
+  chat.appendChild(d);chat.scrollTop=chat.scrollHeight;
 }
 
-/* ===== SUARA MONA: manja, bukan robot berita ===== */
+/* Suara Mona: hanya dipanggil kalau user kirim pakai suara */
 function suaraMona(teks){
-  if(!suaraOn||!('speechSynthesis' in window))return;
+  if(!('speechSynthesis' in window))return;
   const bersih=teks.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu,'').replace(/\n+/g,'. ');
   const u=new SpeechSynthesisUtterance(bersih);
-  u.lang='id-ID'; u.pitch=1.35; u.rate=0.92; u.volume=1;
+  u.lang='id-ID';u.pitch=1.35;u.rate=0.92;
   const vs=speechSynthesis.getVoices();
   const v=vs.find(x=>x.lang.startsWith('id')&&/female|wanita|gadis|siti|zira/i.test(x.name))
         ||vs.find(x=>x.lang.startsWith('id'));
   if(v)u.voice=v;
-  speechSynthesis.cancel();
-  speechSynthesis.speak(u);
+  speechSynthesis.cancel();speechSynthesis.speak(u);
 }
 if('speechSynthesis' in window)speechSynthesis.onvoiceschanged=()=>{};
-suaraBtn.onclick=()=>{
-  suaraOn=!suaraOn;
-  suaraBtn.textContent=suaraOn?'🔊':'🔇';
-  if(!suaraOn)speechSynthesis.cancel();
-};
 
-/* ===== USER KIRIM SUARA, MONA MEMBACA ===== */
+/* User kirim suara -> Mona membaca, lalu balas pakai suara */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 if(SR){
-  const rec=new SR();
-  rec.lang='id-ID'; rec.interimResults=true; rec.continuous=false;
+  const rec=new SR();rec.lang='id-ID';rec.interimResults=true;
   let final='';
   rec.onstart=()=>{micBtn.classList.add('rec');micBtn.textContent='⏹';statusEl.textContent='Mona mendengarkan...';final='';};
-  rec.onresult=e=>{
-    let sementara='';
-    for(const r of e.results){
-      if(r.isFinal)final+=r[0].transcript; else sementara+=r[0].transcript;
-    }
-    input.value=(final+sementara).trim();
-  };
-  rec.onend=()=>{
-    micBtn.classList.remove('rec');micBtn.textContent='🎤';statusEl.textContent='online';
-    const pesan=input.value.trim();
-    if(pesan){input.value='';kirim(pesan);}
-  };
+  rec.onresult=e=>{let s='';for(const r of e.results){if(r.isFinal)final+=r[0].transcript;else s+=r[0].transcript;}input.value=(final+s).trim();};
+  rec.onend=()=>{micBtn.classList.remove('rec');micBtn.textContent='🎤';statusEl.textContent='online';
+    const p=input.value.trim();if(p){input.value='';kirim(p,true);}};
   rec.onerror=()=>{micBtn.classList.remove('rec');micBtn.textContent='🎤';statusEl.textContent='online';};
   micBtn.onclick=()=>{speechSynthesis.cancel();try{rec.start()}catch(e){rec.stop()}};
 }else{
   micBtn.onclick=()=>tampil('Browser kamu belum mendukung kirim suara bro, coba pakai Chrome yaa...');
 }
 
-/* ===== RAMALAN LENGKAP: weton + zodiak + shio ===== */
 const HARI=['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
 const NEPTU_HARI=[5,4,3,7,8,6,9];
 const PASARAN=['Legi','Pahing','Pon','Wage','Kliwon'];
@@ -136,8 +109,7 @@ function parseTanggal(s){
   return null;
 }
 function weton(tgl){
-  const patokan=new Date(1945,7,17); // Jumat Legi
-  const selisih=Math.round((tgl-patokan)/86400000);
+  const selisih=Math.round((tgl-new Date(1945,7,17))/86400000);
   const pi=((selisih%5)+5)%5;
   return{hari:HARI[tgl.getDay()],pasaran:PASARAN[pi],neptu:NEPTU_HARI[tgl.getDay()]+NEPTU_PASARAN[pi]};
 }
@@ -146,9 +118,7 @@ function zodiak(d,m){
   ['Cancer',22],['Leo',22],['Virgo',22],['Libra',22],['Scorpio',21],['Sagittarius',21],['Capricorn',31]];
   return d<=z[m-1][1]?z[m-1][0]:z[m][0];
 }
-function shio(y){
-  return ['Monyet','Ayam','Anjing','Babi','Tikus','Kerbau','Macan','Kelinci','Naga','Ular','Kuda','Kambing'][y%12];
-}
+function shio(y){return['Monyet','Ayam','Anjing','Babi','Tikus','Kerbau','Macan','Kelinci','Naga','Ular','Kuda','Kambing'][y%12];}
 function ramalan(tgl){
   const w=weton(tgl),z=zodiak(tgl.getDate(),tgl.getMonth()+1),s=shio(tgl.getFullYear());
   return 'Nahh... ketemu yaa 😊\n\n'+
@@ -160,14 +130,12 @@ function ramalan(tgl){
   'Mau Mona ramalkan soal apa lagi... rezeki, jodoh, atau kesehatan?';
 }
 
-/* ===== OTAK MONA ===== */
 function otakMona(pesan){
   const p=pesan.toLowerCase();
-
   if(tahap==='tanya_tanggal'){
     const tgl=parseTanggal(pesan);
     if(!tgl)return{jenis:'ramalam',tahap,teks:'Tanggalnya Mona belum kebaca sayang... tulis kayak gini yaa: 17 Agustus 1990, atau 17-08-1990'};
-    tahap='awal'; data.tanggalLahir=tgl;
+    tahap='awal';data.tanggalLahir=tgl;
     return{jenis:'ramalam',tahap,teks:ramalan(tgl)};
   }
   if(/ramal|nasib|weton|zodiak|shio/.test(p)){
@@ -177,7 +145,7 @@ function otakMona(pesan){
   }
   if(/rezeki|uang|kerja/.test(p)&&data.tanggalLahir){
     const w=weton(data.tanggalLahir);
-    return{jenis:'ramalam',tahap,teks:`Soal rezeki yaa... neptu ${w.neptu} itu ${w.neptu%2?'rezekinya dari kesabaran, jangan gampang pindah-pindah':'rezekinya dari keberanian ambil peluang'}. Hari kuatmu ${w.hari} ${w.pasaran}, pakai hari itu buat urusan uang.`};
+    return{jenis:'ramalam',tahap,teks:`Soal rezeki yaa... neptu ${w.neptu} itu ${w.neptu%2?'rezekinya dari kesabaran, jangan gampang pindah-pindah':'rezekinya dari keberanian ambil peluang'}. Hari kuatmu ${w.hari} ${w.pasaran}.`};
   }
   if(/jodoh|cinta|pasangan/.test(p)&&data.tanggalLahir){
     const w=weton(data.tanggalLahir);
@@ -189,26 +157,26 @@ function otakMona(pesan){
   return{jenis:'ngobrol',tahap,teks:'Hmm... ceritain lagi dong, Mona dengerin...'};
 }
 
-function kirim(pesan){
+function kirim(pesan,pakaiSuara=false){
   tampil(pesan,'me');
   statusEl.textContent='mengetik...';
   setTimeout(()=>{
     statusEl.textContent='online';
-    const jawaban=otakMona(pesan); // jenis & tahap hanya di dalam, tidak ditampilkan
-    tampil(jawaban.teks,'mona');
-    suaraMona(jawaban.teks);
+    const j=otakMona(pesan);
+    tampil(j.teks,'mona');
+    if(pakaiSuara)suaraMona(j.teks);
   },700);
 }
 
+/* User ngetik -> Mona balas tulisan saja */
 form.addEventListener('submit',e=>{
   e.preventDefault();
-  const pesan=input.value.trim();
-  if(!pesan)return;
+  const p=input.value.trim();
+  if(!p)return;
   input.value='';
-  kirim(pesan);
+  kirim(p,false);
 });
-
-tampil('Haii, aku Mona 😊 tekan mic kalau mau ngomong, atau ketik aja... mau diramal nggak?');
+/* polosan: tidak ada pesan pembuka */
 </script>
 </body>
 </html>

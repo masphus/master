@@ -43,8 +43,6 @@ button:disabled{opacity:.45;cursor:default}
 </div>
 <script>
 "use strict";
-
-/* URL dan key yang benar */
 const U="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1";
 const K="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 
@@ -83,8 +81,6 @@ ambil("relasi_logika",false)
 ]);
 kata=k;frasa=f;modif=m;relasi=rel;
 
-/* KEMUNDURAN DIPERBAIKI: gabung logika_kondisi + cadangan,
-   saran/pengikut/umpan/echo_tanya ada di cadangan */
 const peta=new Map();
 for(const b of kondCad)peta.set(b.kondisi,{...b});
 for(const b of kond){
@@ -102,7 +98,6 @@ if(!indeks.has(w))indeks.set(w,[]);
 indeks.get(w).push(r);
 });
 
-/* KEMAJUAN DIPERTAHANKAN: disiapkan sekali */
 daftarAwalan=modif.filter(m=>m.jenis_efek==="awalan")
 .sort((a,b)=>String(b.kata).length-String(a.kata).length);
 daftarAkhiran=modif.filter(m=>m.jenis_efek==="akhiran")
@@ -148,31 +143,35 @@ return calon.length===1
 :{kata:k,typo:null};
 }
 
+/* KUPAS BARU: hanya menerima hasil potongan yang ada di kamus.
+   kopi tetap kopi, kepalaku jadi kepala lewat -ku */
 function kupas(k){
 if(indeks.has(k))return{dasar:k,imbuhan:[]};
-let hasil=k;const imbuhan=[];
-for(let p=0;p<4&&!indeks.has(hasil);p++){
-let berubah=false;
+let terbaik=null;
+function coba(hasil,imbuhan,depth){
+if(indeks.has(hasil)){
+if(!terbaik||imbuhan.length<terbaik.imbuhan.length)
+terbaik={dasar:hasil,imbuhan};
+return;
+}
+if(depth>=4)return;
+for(const m of daftarAkhiran){
+const ak=String(m.kata||"");
+if(ak&&hasil.endsWith(ak)&&hasil.length>ak.length+2)
+coba(hasil.slice(0,-ak.length),[...imbuhan,"-"+ak],depth+1);
+}
 for(const m of daftarAwalan){
 const aw=String(m.kata||"");
 if(aw&&hasil.startsWith(aw)&&hasil.length>aw.length+2){
 const sisa=hasil.slice(aw.length);
 const luluh=String(m.efek||"").split("/")[1]?.trim();
-hasil=(luluh&&luluh.length===1&&indeks.has(luluh+sisa))?luluh+sisa:sisa;
-imbuhan.push(aw+"-");berubah=true;break;
+coba(luluh&&luluh.length===1?luluh+sisa:sisa,[...imbuhan,aw+"-"],depth+1);
+if(luluh&&luluh.length===1)coba(sisa,[...imbuhan,aw+"-"],depth+1);
 }
 }
-if(indeks.has(hasil))break;
-for(const m of daftarAkhiran){
-const ak=String(m.kata||"");
-if(ak&&hasil.endsWith(ak)&&hasil.length>ak.length+2){
-hasil=hasil.slice(0,-ak.length);
-imbuhan.push("-"+ak);berubah=true;break;
 }
-}
-if(!berubah)break;
-}
-return{dasar:hasil,imbuhan};
+coba(k,[],0);
+return terbaik||{dasar:k,imbuhan:[]};
 }
 
 const KATA_NEGASI=new Set(["tidak","tak","bukan","jangan","belum","tanpa","kurang","gak","nggak","enggak"]);
@@ -208,7 +207,6 @@ return mk?(mk.includes(" ")
 :kt.includes(mk)):false;
 });
 
-/* KEMAJUAN DIPERTAHANKAN: negasi lokal jendela 2 kata */
 let jendelaNegasi=0;
 const kataKena=kt.map((k,i)=>{
 const r=cariKata(k,kt);
@@ -222,8 +220,6 @@ if(jendelaNegasi>0)jendelaNegasi--;
 return{kata:mentah[i],dasar:k,posisi:i,r,terpakai:terpakai[i],negasi:kenaNegasi,penandaNegasi:false};
 });
 
-/* SPO DIPERBAIKI: predikat dibaca dari kolom jenis, bukan fungsi.
-   jenis: kerja/sifat = predikat, pronomina/benda = subjek atau objek */
 const spo={subjek:[],predikat:[],objek:[]};
 let sudahPredikat=false;
 for(const x of kataKena){
@@ -279,16 +275,12 @@ baris:kondisi.find(k=>k.kondisi===v.kondisi)}))
 .sort((a,b)=>b.skorAkhir-a.skorAkhir);
 }
 
-/* INFERENSI DIPERBAIKI: semua kolom terisi harus cocok,
-   kata yang kena negasi tidak memicu aturan,
-   kesimpulan berupa nama kondisi/fakta bisa berantai */
 function jalankanInferensi(u,kondisiAktif){
 if(!relasi.length)return[];
 const kataNegasi=new Set(u.kataKena.filter(x=>x.negasi).map(x=>x.dasar));
 const fakta=new Set(u.kt.filter(k=>!kataNegasi.has(k)));
 if(kondisiAktif)fakta.add(kondisiAktif);
 if(kondisiSebelumnya)fakta.add(kondisiSebelumnya);
-
 const hasil=[];
 const sudahDipakai=new Set();
 for(let putaran=0;putaran<3;putaran++){
@@ -312,7 +304,6 @@ if(!adaBaru)break;
 return hasil;
 }
 
-/* KEMUNDURAN DIPERBAIKI: lanjutan harus ada penanda DAN pendek */
 function pesanLanjutan(teks){
 const bersih=bersihkan(teks);
 const k=bersih.split(/\s+/).filter(Boolean);
@@ -359,16 +350,12 @@ if(!bersih)return;
 const tandaAsli=asli.match(/[.?!]+$/)?.[0];
 kalimat.push(kap(bersih)+(tandaAsli||tanda||"."));
 };
-
 if(pilihan.konflik){
 pakai(`Di satu sisi kamu tampak ${pilihan.utama.kondisi}, namun di sisi lain ada tanda ${pilihan.konflik.kondisi}`);
 }
-
 for(const r of inferensi){
 const kes=String(r.kesimpulan||"").trim();
 if(!kes)continue;
-/* kesimpulan nama kondisi: jangan diucapkan mentah,
-   biar dirakit dari logika_kondisi di bawah */
 if(!kes.includes(" ")&&kondisi.some(k=>k.kondisi===kes))continue;
 if(r.subjek&&r.predikat&&r.objek&&r.putaran===0){
 pakai(`Karena ${r.subjek} ${r.predikat} ${r.objek}, ${kes}`);
@@ -376,12 +363,10 @@ pakai(`Karena ${r.subjek} ${r.predikat} ${r.objek}, ${kes}`);
 pakai(kes);
 }
 }
-
 const namaKondisi=pilihan.utama?.kondisi
 ||inferensi.map(r=>bersihkan(r.kesimpulan))
 .find(k=>kondisi.some(x=>x.kondisi===k));
 const b=namaKondisi?kondisi.find(x=>x.kondisi===namaKondisi):null;
-
 if(b){
 const bahanKata=kata.filter(r=>(Number(r.score)||0)===0
 &&konteksList(r).includes(b.kondisi));

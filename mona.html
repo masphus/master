@@ -218,6 +218,18 @@ if(jendelaNegasi>0)jendelaNegasi--;
 return{kata:mentah[i],dasar:k,posisi:i,r,terpakai:terpakai[i],negasi:kenaNegasi,penandaNegasi:false};
 });
 
+/* KONTRAS: yang sesudah tapi/namun/padahal menang atas yang sebelum */
+const PENANDA_KONTRAS=new Set(["tapi","namun","padahal"]);
+const posisiKontras=kt.findIndex(k=>PENANDA_KONTRAS.has(k));
+const kontras=posisiKontras>0?{
+posisi:posisiKontras,
+kiri:kt.slice(0,posisiKontras),
+kanan:kt.slice(posisiKontras+1)
+}:null;
+kataKena.forEach((x,i)=>{
+x.klausa=!kontras?"tunggal":(i<posisiKontras?"kiri":"kanan");
+});
+
 /* SPO: keterangan dipisah, pasif ditukar, bolong ditangkap terbatas.
    Semua dari jenis/fungsi di database, tidak hanya di predikat. */
 const spo={subjek:[],predikat:[],objek:[],keterangan:[]};
@@ -228,6 +240,7 @@ for(let i=0;i<kataKena.length;i++){
 const x=kataKena[i];
 if(x.penandaNegasi)continue;
 if(x.dasar==="oleh")continue;
+if(kontras&&i===posisiKontras)continue;
 
 const jenis=String(x.r?.jenis||"").toLowerCase();
 const fungsi=String(x.r?.fungsi||"").toLowerCase();
@@ -240,7 +253,9 @@ continue;
 }
 
 if(["kerja","sifat"].includes(jenis)){
-spo.predikat.push((x.negasi?"tidak ":"")+x.dasar);
+const label=(x.negasi?"tidak ":"")+x.dasar;
+if(spo.predikat[spo.predikat.length-1]!==label)
+spo.predikat.push(label);
 sudahPredikat=true;
 if(punyaImbuhanDi)kalimatPasif=true;
 continue;
@@ -273,28 +288,35 @@ waktu:Date.now()
 const skorModifier=modifierKena.filter(m=>m.jenis_efek==="score")
 .reduce((a,m)=>a+(parseInt(m.efek,10)||0),0);
 const bolong=kataKena.filter(x=>!x.r&&!x.terpakai&&!x.penandaNegasi);
-return{mentah,kt,typo,imbuhan,frasaKena,modifierKena,skorModifier,kataKena,bolong,spo};
+return{mentah,kt,typo,imbuhan,frasaKena,modifierKena,skorModifier,kataKena,bolong,spo,kontras};
 }
 
 function nilaiKondisi(u){
 const nilai={};
-function tambah(nama,skor,sumber,negasi=false){
+function tambah(nama,skor,sumber,negasi=false,klausa="tunggal"){
 if(!nama||!kondisi.some(k=>k.kondisi===nama))return;
-nilai[nama]??={kondisi:nama,skor:0,sumber:[]};
-nilai[nama].skor+=negasi?-Math.abs(skor):(Number(skor)||0);
+nilai[nama]??={kondisi:nama,skor:0,skorKiri:0,skorKanan:0,sumber:[]};
+let bobot=Number(skor)||0;
+if(klausa==="kanan")bobot*=2;
+if(klausa==="kiri")bobot*=0.5;
+const nilaiAkhir=negasi?-Math.abs(bobot):bobot;
+nilai[nama].skor+=nilaiAkhir;
+if(klausa==="kiri")nilai[nama].skorKiri+=nilaiAkhir;
+if(klausa==="kanan")nilai[nama].skorKanan+=nilaiAkhir;
 nilai[nama].sumber.push((negasi?"!":"")+sumber);
 }
 for(const x of u.kataKena){
 if(!x.r||x.penandaNegasi)continue;
 const bobot=Math.max(Number(x.r.score)||0,1);
-for(const c of konteksList(x.r))tambah(c,bobot,"kata:"+x.dasar,x.negasi);
+for(const c of konteksList(x.r))tambah(c,bobot,"kata:"+x.dasar,x.negasi,x.klausa);
 if(String(x.r.fungsi||"").startsWith("kondisi"))
-tambah(x.dasar,bobot,"kondisi:"+x.dasar,x.negasi);
+tambah(x.dasar,bobot,"kondisi:"+x.dasar,x.negasi,x.klausa);
 }
 for(const f of u.frasaKena){
 const negasiFrasa=u.kataKena[f.posisi]?.negasi||false;
-tambah(f.kondisi,f.score,"frasa:"+f.frasa,negasiFrasa);
-tambah(f.tujuan,f.score,"frasa:"+f.frasa,negasiFrasa);
+const klausaFrasa=u.kataKena[f.posisi]?.klausa||"tunggal";
+tambah(f.kondisi,f.score,"frasa:"+f.frasa,negasiFrasa,klausaFrasa);
+tambah(f.tujuan,f.score,"frasa:"+f.frasa,negasiFrasa,klausaFrasa);
 }
 return Object.values(nilai)
 .filter(v=>v.skor>0)
@@ -355,7 +377,7 @@ hasil.sort((a,b)=>b.skorKonteks-a.skorKonteks);
 if(!hasil.length&&pesanLanjutan(u.mentah.join(" "))&&kondisiSebelumnya){
 const b=kondisi.find(x=>x.kondisi===kondisiSebelumnya);
 if(b)hasil.push({kondisi:b.kondisi,skor:1,skorAkhir:1,skorKonteks:1,
-sumber:["memori percakapan"],baris:b});
+skorKiri:0,skorKanan:0,sumber:["memori percakapan"],baris:b});
 }
 if(!hasil.length)return{utama:null,konflik:null};
 const utama=hasil[0];
@@ -378,6 +400,24 @@ if(!bersih)return;
 const tandaAsli=asli.match(/[.?!]+$/)?.[0];
 kalimat.push(kap(bersih)+(tandaAsli||tanda||"."));
 };
+const rapikanKlausa=arr=>{
+const hasil=[];
+for(const k of arr){
+if(hasil.length&&hasil[hasil.length-1]===k)
+hasil[hasil.length-1]=k+"-"+k;
+else hasil.push(k);
+}
+return hasil.join(" ");
+};
+const utamaDariKiri=!!(u.kontras&&pilihan.utama
+&&(pilihan.utama.skorKanan||0)<=0);
+if(u.kontras){
+pakai(`Kamu ${rapikanKlausa(u.kontras.kiri)}, tapi ${rapikanKlausa(u.kontras.kanan)}`);
+if(utamaDariKiri){
+pakai("Mau nunggu keadaan berubah, atau ganti rencana?","?");
+return kalimat.join(" ");
+}
+}
 if(pilihan.konflik){
 pakai(`Di satu sisi kamu tampak ${pilihan.utama.kondisi}, namun di sisi lain ada tanda ${pilihan.konflik.kondisi}`);
 }
@@ -434,6 +474,10 @@ return kalimat.join(" ");
 
 function improvisasiLogis(u){
 if(!u.kt.length)return"Ada yang ingin kamu ceritakan?";
+if(u.kontras){
+const rapikan=arr=>arr.join(" ");
+return `Kamu ${rapikan(u.kontras.kiri)}, tapi ${rapikan(u.kontras.kanan)}. Mau nunggu keadaan berubah, atau ganti rencana?`;
+}
 if(u.bolong.length){
 return kap(u.bolong[0].dasar)+" itu maksudnya apa? Kata itu belum ada di dataku, ceritain dikit dong biar aku ngerti.";
 }
@@ -461,6 +505,7 @@ baris.push("TYPO: "+(u.typo.length?u.typo.join(", "):"-")
 +" | IMBUHAN: "+(u.imbuhan.length?u.imbuhan.join(", "):"-"));
 const negasiKena=u.kataKena.filter(x=>x.negasi).map(x=>x.dasar);
 if(negasiKena.length)baris.push("NEGASI LOKAL: membalikkan -> "+negasiKena.join(", "));
+if(u.kontras)baris.push(`KONTRAS: [${u.kontras.kiri.join(" ")}] tapi [${u.kontras.kanan.join(" ")}]`);
 if(u.bolong.length)baris.push("BOLONG: "+u.bolong.map(x=>x.dasar).join(", "));
 baris.push("KONDISI: "+(daftar.length?
 daftar.map(v=>`${v.kondisi}=${v.skorAkhir} [${v.sumber.join(",")}]`).join(" | ")

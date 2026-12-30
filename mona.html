@@ -43,7 +43,6 @@ modif.forEach(m=>{if(!m.kata||m.kata.includes(" "))return;
 const konteks=r=>String(r?.konteks||"").split(/[,/]/).map(s=>s.trim()).filter(Boolean);
 const kap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 function cariKata(w,kt){
-  // kata asli didahulukan dari entri modifier (ke = tempat_sambung, bukan awalan)
   const l=(indeks.get(w)||[]).filter(r=>r.jenis!=="modifier");
   const pakai=l.length?l:(indeks.get(w)||[]);
   if(pakai.length<2)return pakai[0]||null;
@@ -53,11 +52,11 @@ function cariKata(w,kt){
 }
 const normal=s=>s.replace(/(.)\1+/g,"$1");
 const beda1=(a,b)=>a.length===b.length&&a[0]===b[0]&&[...a].filter((c,i)=>c!==b[i]).length===1;
-// LANGKAH typo: terakhir, dilindungi posisi, calon harus tepat satu
-function betulkanKata(k,sebelumnya){
+function betulkanKata(k,sebelumnya,hitungan){
   if(indeks.has(k))return{kata:k,typo:null};
+  if(hitungan[k]>1)return{kata:k,typo:null};
   if(["ke","di","dari","menuju"].includes(sebelumnya))
-    return{kata:k,typo:null}; // sesudah itu nama tempat
+    return{kata:k,typo:null};
   const calon=[...indeks.keys()]
     .filter(c=>beda1(k,c)||normal(c)===normal(k));
   return calon.length===1
@@ -88,8 +87,7 @@ function akar(k){
   if(indeks.has(k))return k;
   return cobaImbuhan(k)||k;
 }
-// LANGKAH 1: pisah klausa
-const PENANDA_KLAUSA=["lalu","karena","tapi","dan","terus","sehingga"];
+const PENANDA_KLAUSA=["lalu","karena","tapi","dan","terus","sehingga","sekarang","dulu"];
 function pisahKlausa(kt){
   const klausa=[[]];
   for(const k of kt){
@@ -99,10 +97,36 @@ function pisahKlausa(kt){
   }
   return klausa;
 }
+function inferensiBolong(kelompokKata,kt,hitungan){
+  const bolong=kelompokKata["bolong"]||[];
+  const sisa=[];
+  const fungsiTetangga=k=>{
+    const r=cariKata(k,kt);return r?(r.fungsi||r.jenis||""):"";
+  };
+  for(const x of bolong){
+    const sebelum=kt[x.posisi-1],sesudah=kt[x.posisi+1];
+    const fSebelum=sebelum?fungsiTetangga(sebelum):"";
+    const fSesudah=sesudah?fungsiTetangga(sesudah):"";
+    let peran=null;
+    if(hitungan[x.kata]>1)peran="topik";
+    else if(["perbandingan","sosial","sifat_tempat","penilaian"].includes(fSesudah))
+      peran="penguat_bolong";
+    else if(["tempat","benda","topik"].includes(fSebelum))
+      peran="sifat_bolong";
+    else if(fSebelum==="aktivitas")peran="objek_bolong";
+    else if(["subjek","bantuan","diri"].includes(fSesudah))
+      peran="topik";
+    if(peran)(kelompokKata[peran]??=[]).push(x);
+    else sisa.push(x);
+  }
+  if(sisa.length)kelompokKata["bolong"]=sisa;
+  else delete kelompokKata["bolong"];
+}
 function uraikan(q){
   const mentah=q.toLowerCase().replace(/[?.!,]/g,"").trim().split(/\s+/).filter(Boolean);
-  // LANGKAH 2-4: kata utuh, perlindungan nama, typo bersyarat, imbuhan
-  const hasil=mentah.map((k,i)=>betulkanKata(k,mentah[i-1]));
+  const hitungan={};
+  mentah.forEach(k=>hitungan[k]=(hitungan[k]||0)+1);
+  const hasil=mentah.map((k,i)=>betulkanKata(k,mentah[i-1],hitungan));
   const typo=hasil.map(h=>h.typo).filter(Boolean);
   const kt=hasil.map(h=>akar(h.kata));
   const klausa=pisahKlausa(kt);
@@ -118,7 +142,8 @@ function uraikan(q){
         i+=kf.length-1}}}
   kelompokFrasa.sort((a,b)=>b.score-a.score);
   const penegas=modif.filter(m=>!["awalan","akhiran"].includes(m.jenis_efek));
-  const penegasKalimat=penegas.filter(m=>kt.join(" ").includes(m.kata));
+  const penegasKalimat=penegas.filter(m=>
+    m.kata.includes(" ")?kt.join(" ").includes(m.kata):kt.includes(m.kata));
   const skorPenegas=penegasKalimat.filter(m=>m.jenis_efek==="score")
     .reduce((a,m)=>a+(parseInt(m.efek)||0),0);
   const sisa=kt.map((k,i)=>({kata:mentah[i],dasar:k,posisi:i,r:cariKata(k,kt)}))
@@ -134,6 +159,7 @@ function uraikan(q){
       :"bolong";
     else kelompok=x.r.fungsi||x.r.jenis||"lain";
     (kelompokKata[kelompok]??=[]).push(x)}
+  inferensiBolong(kelompokKata,kt,hitungan);
   return{mentah,kt,typo,klausa,kelompokFrasa,penegasKalimat,skorPenegas,kelompokKata};
 }
 function tujuanKalimat(u){
@@ -156,11 +182,14 @@ function tujuanKalimat(u){
   const adaAlasan=u.kt.includes("karena");
   const adaUrutan=u.kt.includes("lalu");
   const alasanKlausa=u.klausa.find(k=>k[0]==="karena")||null;
+  const adaPerbandingan=ada("perbandingan")||u.kt.includes("lebih")||u.kt.includes("beda");
+  const duaWaktu=ambil("waktu").length>=2;
   const rujukan=["mereka","dia"].includes(pelakuMentah)&&!!ingatan;
   const pelaku=rujukan?ingatan.pelaku:pelakuMentah;
   let tujuan,baris=null;
-  // LANGKAH 6: tujuan dari struktur, didahulukan dari frasa tunggal
-  if(adaAlasan&&(penilaian||ragu)&&rute.length)
+  if(adaPerbandingan&&duaWaktu)
+    tujuan="mengamati_perubahan";
+  else if(adaAlasan&&(penilaian||ragu)&&rute.length)
     tujuan="berpendapat_rencana";
   else if(adaUrutan&&rute.length>=2)
     tujuan="berpendapat_rencana";
@@ -178,7 +207,11 @@ function tujuanKalimat(u){
   }else tujuan="belum_jelas";
   if(!baris&&!rujukan)baris=kondisi.find(k=>k.kondisi===tujuan)||null;
   return{tujuan,pelaku,kegiatan,objek,waktu,ragu,bingkai,koreksi,kesan,
-    lanjutan:rujukan,rute,penilaian,
+    lanjutan:rujukan,rute,penilaian,adaPerbandingan,
+    topik:ambil("topik")[0]||null,
+    sifatBolong:ambil("sifat_bolong")[0]||ambil("sifat_tempat")[0]||null,
+    objekBolong:ambil("objek_bolong")[0]||null,
+    yangDibicarakan:ambil("bantuan")[0]||ambil("subjek")[0]||null,
     alasan:alasanKlausa?alasanKlausa.slice(1).join(" "):null,
     asal:ambil("asal_tempat")[0]||null,
     ke:rute[0]||(rujukan?ingatan.ke:null),
@@ -196,36 +229,85 @@ function kataBerhubungan(konteksCari,jumlah){
   }
   return hasil;
 }
-function pilihJawaban(memori,sebelumnya){
-  if(memori.tujuan==="berpendapat_rencana"){
-    const kalimat=[];
-    kalimat.push("Iya, masuk akal itu. "
-      +(memori.rute.length>=2
-        ?"Ke "+kap(memori.rute[0])+" dulu, lalu dilanjutkan ke "
-          +kap(memori.rute[1])+", sekali jalan dapat dua tempat."
-        :"Ke "+kap(memori.rute[0]||"")+" sekalian jalan."));
-    if(memori.penilaian)kalimat.push("Memang bakal terasa lebih "
-      +memori.penilaian
-      +(memori.alasan?", apalagi "+memori.alasan:"")+".");
+// PERAKIT POLESAN UMUM: cermin klausa + bolong apa adanya +
+// kata berhubungan + dugaan dari struktur + pertanyaan peran kosong
+function poles(memori,u,sebelumnya){
+  const kalimat=[];
+  const topik=(memori.topik?memori.topik+" ":"")
+    +(memori.yangDibicarakan||memori.pelaku||"");
+  // 1. pembuka: cermin topik/pelaku/rute
+  if(memori.rute.length>=2)
+    kalimat.push("Iya, masuk akal itu. Ke "+kap(memori.rute[0])
+      +" dulu, lalu dilanjutkan ke "+kap(memori.rute[1])
+      +", sekali jalan dapat dua tempat.");
+  else if(topik.trim())
+    kalimat.push("Iya ya, "+topik.trim()+"nya memang kelihatan"
+      +(memori.adaPerbandingan?" beda":"")+".");
+  else if(memori.pelaku)
+    kalimat.push("Oh, "+memori.pelaku+" itu ya.");
+  // 2. cermin bingkai: waktu, asal, tujuan
+  if(memori.asal&&memori.ke)
+    kalimat.push((memori.ragu?"Sepertinya memang":"Memang")
+      +" dari "+kap(memori.asal)+" ke "+kap(memori.ke)
+      +(memori.waktu?" "+memori.waktu:"")
+      +", kelihatan dari rombongannya yang ramai begitu.");
+  else if(memori.ke&&memori.waktu)
+    kalimat.push("Pas kamu ke "+kap(memori.ke)+" "+memori.waktu
+      +" itu kan keadaannya masih yang dulu, kelihatan jelas dari jauh.");
+  else if(memori.ke)
+    kalimat.push("Ke "+kap(memori.ke)+" itu memang sekalian jalan-jalan, "
+      +"lihat pemandangan di sana.");
+  // 3. kegiatan + tempat + sifat bolong apa adanya
+  if(memori.kegiatan.length)
+    kalimat.push("Tujuannya "+memori.kegiatan.join(" ")
+      +(memori.tempatTujuan?" di "+kap(memori.tempatTujuan):"")
+      +(memori.bolong.length?" ke daerah "+kap(memori.bolong[0]):"")
+      +", sekalian mampir-mampir di jalannya.");
+  if(memori.sifatBolong)
+    kalimat.push("Sekarang malah lebih ke tempat "+memori.sifatBolong
+      +", agak minggir begitu dari yang biasanya.");
+  if(memori.objek)
+    kalimat.push("Apalagi "+memori.objek
+      +(memori.bolong.length>1?" "+memori.bolong.slice(1).map(kap).join(" "):"")
+      +" itu memang yang paling dicari orang kalau ke daerah sana, udaranya juga beda.");
+  // 4. penilaian + alasan user
+  if(memori.penilaian)
+    kalimat.push("Memang bakal terasa lebih "+memori.penilaian
+      +(memori.alasan?", apalagi "+memori.alasan:"")
+      +", nggak bolak-balik di jalan yang sama.");
+  // 5. dugaan dari struktur
+  if(memori.tujuan==="mengamati_perubahan")
+    kalimat.push("Mungkin memang sengaja digeser begitu, atau aturannya "
+      +"yang berubah belakangan ini.");
+  else if(memori.kesan)
+    kalimat.push("Ternyata nggak seperti yang mereka ceritakan ya, "
+      +"kadang yang diceritakan orang memang dilebih-lebihkan.");
+  else if(memori.lanjutan&&sebelumnya)
+    kalimat.push("Berarti yang tadi cuma tempat mampirnya dong, "
+      +"bukan tujuan akhirnya.");
+  // 6. kata berhubungan dari kamus
+  const berhubungan=kataBerhubungan("jalan",3)
+    .filter(k=>!u.kt.includes(k));
+  if(berhubungan.length&&memori.rute.length)
+    kalimat.push("Di perjalanan begitu biasanya sekalian "+berhubungan[0]
+      +", jadi nggak kerasa jauhnya.");
+  // 7. pertanyaan dari peran yang belum terisi
+  if(memori.ke&&!memori.asal)
+    kalimat.push("Kamu lihatnya pas lewat mana, di dalam kotanya atau "
+      +"pas baru masuk "+kap(memori.ke)+"?");
+  else if(memori.rute.length>=2)
     kalimat.push("Kamu rencananya berangkat dari mana, naik apa ke sana?");
-    return kalimat.join(" ");
-  }
-  if(memori.lanjutan&&sebelumnya){
-    const kalimat=[];
-    kalimat.push("Oh, "+(memori.ragu?"mungkin ":"")
-      +memori.pelaku+"nya "
-      +(memori.kegiatan.length?"cuma "+memori.kegiatan.join(" "):"")
-      +(sebelumnya.ke?" di "+kap(sebelumnya.ke):"")
-      +", bukan tujuan akhirnya.");
-    if(memori.keBaru)kalimat.push("Habis itu dilanjutkan ke "
-      +kap(memori.keBaru)+" ya, berarti "
-      +(sebelumnya.bolong?.length?kap(sebelumnya.bolong[0]):kap(sebelumnya.ke||""))
-      +" cuma tempat mampirnya dong.");
-    kalimat.push("Kamu tahunya dari mana, lihat sendiri pas mereka lewat?");
-    return kalimat.join(" ");
-  }
+  else if(memori.pelaku)
+    kalimat.push((memori.waktu?kap(memori.waktu)+" pas kamu lihat, ":"")
+      +memori.pelaku+"nya seramai apa? Sampai bikin jalanan ikut ramai nggak?");
+  else
+    kalimat.push("Terus gimana lanjutannya? Ceritain aja pelan-pelan.");
+  return kalimat.join(" ");
+}
+function pilihJawaban(memori,u,sebelumnya){
   const b=memori.baris;
-  if(b){
+  if(b&&memori.tujuan!=="mengamati_perubahan"
+    &&memori.tujuan!=="berpendapat_rencana"){
     const kalimat=[];
     if(b.jenis==="negatif")kalimat.push("Duh, pantesan badanmu kerasa nggak enak begitu.");
     else if(b.jenis==="sosial")kalimat.push("Oh iya, aku dengerin ceritamu.");
@@ -239,42 +321,11 @@ function pilihJawaban(memori,sebelumnya){
     if(lanjut)kalimat.push(kap(lanjut.replace(/[.?!]$/,""))+"?");
     if(kalimat.length>1)return kalimat.join(" ");
   }
-  switch(memori.tujuan){
-    case "menceritakan_kejadian":{
-      const kalimat=[];
-      kalimat.push("Oh, "+memori.pelaku+" yang ke "+kap(memori.ke||"")
-        +(memori.waktu?" "+memori.waktu:"")+" itu ya.");
-      if(memori.asal)kalimat.push((memori.ragu?"Sepertinya memang":"Memang")
-        +" mereka dari "+kap(memori.asal)
-        +", kelihatan dari "+memori.pelaku+"nya yang ramai begitu.");
-      if(memori.kegiatan.length)kalimat.push("Tujuannya "+memori.kegiatan[0]
-        +(memori.bolong.length?" ke daerah "+kap(memori.bolong[0]):"")
-        +", sekalian jalan-jalan lihat pemandangan di sana.");
-      if(memori.objek)kalimat.push("Apalagi "+memori.objek
-        +(memori.bolong.length>1?" "+memori.bolong.slice(1).map(kap).join(" "):"")
-        +" itu memang yang paling dicari orang kalau ke daerah sana, udaranya juga beda.");
-      kalimat.push((memori.waktu?kap(memori.waktu)+" pas kamu lihat, ":"")
-        +memori.pelaku+"nya seramai apa? Sampai bikin jalanan ikut ramai nggak?");
-      return kalimat.join(" ");
-    }
-    case "cerita_diri":{
-      const kalimat=[];
-      kalimat.push("Oh, kamu "+(memori.kegiatan[0]||"")
-        +(memori.tempatTujuan?" di "+kap(memori.tempatTujuan):"")
-        +(memori.ke?" pas ke "+kap(memori.ke):"")
-        +(memori.waktu?" "+memori.waktu:"")+" ya.");
-      if(memori.kesan)kalimat.push("Ternyata nggak seperti yang mereka ceritakan ya, "
-        +"bedanya di mana? Lebih ramai, atau justru lebih sepi dari bayanganmu?");
-      else kalimat.push("Terus gimana di sana, seru nggak? Ceritain dong.");
-      return kalimat.join(" ");
-    }
-    case "bertanya":
-      return sebelumnya&&sebelumnya.pelaku
-        ?"Soal "+sebelumnya.pelaku+"nya tadi ya? Yang bagian mananya yang mau kamu tanyain?"
-        :"Yang mana maksudmu? Ceritain dulu dikit biar aku nyambung.";
-    default:
-      return "Terus, gimana lanjutannya? Ceritain aja pelan-pelan, aku dengerin.";
-  }
+  if(memori.tujuan==="bertanya")
+    return sebelumnya&&sebelumnya.pelaku
+      ?"Soal "+sebelumnya.pelaku+"nya tadi ya? Yang bagian mananya yang mau kamu tanyain?"
+      :"Yang mana maksudmu? Ceritain dulu dikit biar aku nyambung.";
+  return poles(memori,u,sebelumnya);
 }
 function tampilUraian(u,memori){
   const baris=[];
@@ -313,7 +364,7 @@ const sebelumnya=ingatan;
 const memori=tujuanKalimat(u);
 tampil(tampilUraian(u,memori),"uraian");
 ingatan=memori;
-setTimeout(()=>tampil(pilihJawaban(memori,sebelumnya),"bot"),300)}
+setTimeout(()=>tampil(pilihJawaban(memori,u,sebelumnya),"bot"),300)}
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();kirim()}});
 muat().then(()=>{input.disabled=false;
 document.getElementById("indikator").className="hijau";

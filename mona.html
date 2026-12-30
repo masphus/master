@@ -28,55 +28,39 @@ button{width:48px;height:48px;flex-shrink:0;border:0;border-radius:50%;backgroun
 <button onclick="kirim()">➤</button></div>
 <script>
 const U="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1",K="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
-let kata=[],frasa=[],modif=[],kondisi=[],indeks=new Map();
-let ingatan=null;
-let PENANDA_KLAUSA=new Set(),AKIBAT=new Set();
+let kata=[],frasa=[],modif=[],kondisi=[],indeks=new Map(),ingatan=null;
 async function ambil(n){const s=[];
 for(let d=0;;d+=1000){const r=await fetch(`${U}/${n}?select=*&order=id.asc`,
 {headers:{apikey:K,Authorization:"Bearer "+K,Range:`${d}-${d+999}`}});
 if(!r.ok)throw 0;const b=await r.json();s.push(...b);if(b.length<1000)break}return s}
 async function muat(){[kata,frasa,modif,kondisi]=await Promise.all(
 ["kata_lexicon","frasa_lexicon","modifiers","logika_kondisi"].map(ambil));
-kata.forEach(r=>{if(!indeks.has(r.kata))indeks.set(r.kata,[]);indeks.get(r.kata).push(r)});
-modif.forEach(m=>{if(!m.kata||m.kata.includes(" "))return;
-  if(!indeks.has(m.kata))indeks.set(m.kata,[]);
-  indeks.get(m.kata).push({kata:m.kata,jenis:"modifier",fungsi:m.jenis_efek,konteks:m.efek||"",score:0})});
-bangunPenanda()}
-function bangunPenanda(){
-  for(const r of kata){
-    const f=r.fungsi||"";
-    if(f.startsWith("sambung"))PENANDA_KLAUSA.add(r.kata);
-    if(f==="sambung_akibat")AKIBAT.add(r.kata);
-    if(f==="waktu"&&["sekarang","dulu"].includes(r.kata))
-      PENANDA_KLAUSA.add(r.kata);
-  }
-}
-const konteks=r=>String(r?.konteks||"").split(/[,/]/).map(s=>s.trim()).filter(Boolean);
+kata.forEach(r=>{if(!indeks.has(r.kata))indeks.set(r.kata,[]);indeks.get(r.kata).push(r)})}
 const kap=s=>s?s[0].toUpperCase()+s.slice(1):s;
+const konteksList=r=>String(r?.konteks||"").split(/[,/]/).map(s=>s.trim()).filter(Boolean);
+// kata sama banyak baris: pilih yang konteksnya nyambung kalimat,
+// bukan score tertinggi
 function cariKata(w,kt){
-  const l=(indeks.get(w)||[]).filter(r=>r.jenis!=="modifier");
-  const pakai=l.length?l:(indeks.get(w)||[]);
-  if(pakai.length<2)return pakai[0]||null;
+  const l=indeks.get(w)||[];
+  if(l.length<2)return l[0]||null;
   const lain=kt.filter(x=>x!==w);
-  return pakai.find(r=>konteks(r).some(c=>c!==w&&lain.includes(c)))
-    ||[...pakai].sort((a,b)=>(b.score||0)-(a.score||0))[0];
+  return l.find(r=>konteksList(r).some(c=>lain.includes(c)))
+    ||l.find(r=>(r.score||0)>0)||l[0];
 }
 const normal=s=>s.replace(/(.)\1+/g,"$1");
 const beda1=(a,b)=>a.length===b.length&&a[0]===b[0]&&[...a].filter((c,i)=>c!==b[i]).length===1;
 function betulkanKata(k,sebelumnya,hitungan){
   if(indeks.has(k))return{kata:k,typo:null};
   if(hitungan[k]>1)return{kata:k,typo:null};
-  if(["ke","di","dari","menuju"].includes(sebelumnya))
-    return{kata:k,typo:null};
-  const calon=[...indeks.keys()]
-    .filter(c=>beda1(k,c)||normal(c)===normal(k));
-  return calon.length===1
-    ?{kata:calon[0],typo:k+" -> "+calon[0]}
-    :{kata:k,typo:null};
+  if(["ke","di","dari","menuju"].includes(sebelumnya))return{kata:k,typo:null};
+  const calon=[...indeks.keys()].filter(c=>beda1(k,c)||normal(c)===normal(k));
+  return calon.length===1?{kata:calon[0],typo:k+" -> "+calon[0]}:{kata:k,typo:null};
 }
-function cobaImbuhan(k){
-  let hasil=k;
-  for(let putaran=0;putaran<3&&!indeks.has(hasil);putaran++){
+// kupas imbuhan: hanya kata nempel, kata depan pisah tidak dikupas
+function kupas(k){
+  if(indeks.has(k))return{dasar:k,imbuhan:[]};
+  let hasil=k;const imbuhan=[];
+  for(let p=0;p<3&&!indeks.has(hasil);p++){
     let berubah=false;
     for(const m of modif.filter(m=>m.jenis_efek==="awalan")
       .sort((a,b)=>b.kata.length-a.kata.length)){
@@ -84,266 +68,159 @@ function cobaImbuhan(k){
         const sisa=hasil.slice(m.kata.length);
         const luluh=String(m.efek||"").split("/")[1]?.trim();
         hasil=(luluh&&luluh.length===1&&indeks.has(luluh+sisa))?luluh+sisa:sisa;
-        berubah=true;break}}
+        imbuhan.push(m.kata+"-");berubah=true;break}}
     if(indeks.has(hasil))break;
     for(const m of modif.filter(m=>m.jenis_efek==="akhiran")
       .sort((a,b)=>b.kata.length-a.kata.length)){
       if(hasil.endsWith(m.kata)&&hasil.length>m.kata.length+2){
-        hasil=hasil.slice(0,-m.kata.length);berubah=true;break}}
+        hasil=hasil.slice(0,-m.kata.length);
+        imbuhan.push("-"+m.kata);berubah=true;break}}
     if(!berubah)break;
   }
-  return indeks.has(hasil)?hasil:null;
-}
-function akar(k){return indeks.has(k)?k:(cobaImbuhan(k)||k)}
-function inferensiBolong(kelompokKata,kt,hitungan){
-  const bolong=kelompokKata["bolong"]||[];
-  const sisa=[];
-  const fungsiTetangga=k=>{
-    const r=cariKata(k,kt);return r?(r.fungsi||r.jenis||""):"";
-  };
-  for(const x of bolong){
-    const sebelum=kt[x.posisi-1],sesudah=kt[x.posisi+1];
-    const fSebelum=sebelum?fungsiTetangga(sebelum):"";
-    const fSesudah=sesudah?fungsiTetangga(sesudah):"";
-    let peran=null;
-    if(hitungan[x.kata]>1)peran="topik";
-    else if(fSebelum==="kopula")peran="penyebab_bolong";
-    else if(fSebelum==="diri")peran="kegiatan_bolong";
-    else if(["perbandingan","sosial","sifat_tempat","penilaian"].includes(fSesudah))
-      peran="penguat_bolong";
-    else if(["tempat","benda","topik"].includes(fSebelum))
-      peran="sifat_bolong";
-    else if(fSebelum==="aktivitas")peran="objek_bolong";
-    else if(["subjek","bantuan","diri"].includes(fSesudah))
-      peran="topik";
-    if(peran)(kelompokKata[peran]??=[]).push(x);
-    else sisa.push(x);
-  }
-  if(sisa.length)kelompokKata["bolong"]=sisa;
-  else delete kelompokKata["bolong"];
-}
-// batas klausa: kata penanda ATAU peran inti yang berulang
-function pisahKlausa(kt,kelompokKata){
-  const peranDiPosisi={};
-  for(const[kelompok,isi]of Object.entries(kelompokKata))
-    for(const x of isi)peranDiPosisi[x.posisi]=kelompok;
-  const INTI=["waktu","tempat_tujuan","diri","topik"];
-  const klausa=[[]];
-  const terisi=new Set();
-  kt.forEach((k,i)=>{
-    const peran=peranDiPosisi[i]||"";
-    const penanda=PENANDA_KLAUSA.has(k);
-    const berulang=INTI.includes(peran)&&terisi.has(peran);
-    if(klausa[klausa.length-1].length&&(penanda||berulang)){
-      klausa.push([]);terisi.clear();
-    }
-    klausa[klausa.length-1].push(k);
-    if(INTI.includes(peran))terisi.add(peran);
-  });
-  return klausa.filter(k=>k.length);
+  return{dasar:hasil,imbuhan};
 }
 function uraikan(q){
   const mentah=q.toLowerCase().replace(/[?.!,]/g,"").trim().split(/\s+/).filter(Boolean);
-  const hitungan={};
-  mentah.forEach(k=>hitungan[k]=(hitungan[k]||0)+1);
+  const hitungan={};mentah.forEach(k=>hitungan[k]=(hitungan[k]||0)+1);
   const hasil=mentah.map((k,i)=>betulkanKata(k,mentah[i-1],hitungan));
   const typo=hasil.map(h=>h.typo).filter(Boolean);
-  const kt=hasil.map(h=>akar(h.kata));
-  const terpakai=new Array(kt.length).fill(false),kelompokFrasa=[];
-  const urutFrasa=frasa.filter(f=>(f.score||0)>0)
-    .sort((a,b)=>b.frasa.split(/\s+/).length-a.frasa.split(/\s+/).length||b.score-a.score);
-  for(const f of urutFrasa){const kf=f.frasa.toLowerCase().split(/\s+/);
-    for(let i=0;i<=kt.length-kf.length;i++){
+  const kupasan=hasil.map(h=>kupas(h.kata));
+  const kt=kupasan.map(x=>x.dasar);
+  const imbuhan=kupasan.flatMap((x,i)=>x.imbuhan.map(im=>mentah[i]+":"+im));
+  // frasa: topik + peran + tanda, score 0 = bahan jawaban
+  const terpakai=new Array(kt.length).fill(false),frasaKena=[];
+  for(const f of frasa.filter(f=>(f.score||0)>0)
+    .sort((a,b)=>b.frasa.split(/\s+/).length-a.frasa.split(/\s+/).length||b.score-a.score)){
+    const kf=f.frasa.toLowerCase().split(/\s+/);
+    for(let i=0;i<=kt.length-kf.length;i++)
       if(kf.every((k,j)=>kt[i+j]===k&&!terpakai[i+j])){
         kf.forEach((k,j)=>terpakai[i+j]=true);
-        kelompokFrasa.push({frasa:f.frasa,tujuan:f.tujuan,jenis:f.jenis||"",
-          kondisi:f.kondisi||"",score:f.score,posisi:i,kata:kf});
-        i+=kf.length-1}}}
-  kelompokFrasa.sort((a,b)=>b.score-a.score);
-  const penegas=modif.filter(m=>!["awalan","akhiran"].includes(m.jenis_efek));
-  const penegasKalimat=penegas.filter(m=>
-    m.kata.includes(" ")?kt.join(" ").includes(m.kata):kt.includes(m.kata));
-  const skorPenegas=penegasKalimat.filter(m=>m.jenis_efek==="score")
+        frasaKena.push({...f,posisi:i});i+=kf.length-1}}
+  // modifier: kata utuh saja
+  const modifierKena=modif.filter(m=>!["awalan","akhiran"].includes(m.jenis_efek)
+    &&(m.kata.includes(" ")?kt.join(" ").includes(m.kata):kt.includes(m.kata)));
+  const skorModifier=modifierKena.filter(m=>m.jenis_efek==="score")
     .reduce((a,m)=>a+(parseInt(m.efek)||0),0);
-  const sisa=kt.map((k,i)=>({kata:mentah[i],dasar:k,posisi:i,r:cariKata(k,kt)}))
-    .filter((x,i)=>!terpakai[i]);
-  const kelompokKata={};
-  for(const x of sisa){
-    const sebelum=kt[x.posisi-1];
-    let kelompok;
-    if(!x.r)kelompok=sebelum==="ke"||sebelum==="menuju"?"tujuan_tempat"
-      :sebelum==="dari"?"asal_tempat"
-      :sebelum==="di"?"tempat_tujuan"
-      :["hanya","cuma","sebatas","batas","sempat"].includes(sebelum)?"aktivitas"
-      :"bolong";
-    else kelompok=x.r.fungsi||x.r.jenis||"lain";
-    (kelompokKata[kelompok]??=[]).push(x)}
-  inferensiBolong(kelompokKata,kt,hitungan);
-  const klausa=pisahKlausa(kt,kelompokKata);
-  return{mentah,kt,typo,klausa,kelompokFrasa,penegasKalimat,skorPenegas,kelompokKata};
+  const kataKena=kt.map((k,i)=>({kata:mentah[i],dasar:k,posisi:i,
+    r:cariKata(k,kt),terpakai:terpakai[i]}));
+  const bolong=kataKena.filter(x=>!x.r&&!x.terpakai);
+  return{mentah,kt,typo,imbuhan,frasaKena,modifierKena,skorModifier,kataKena,bolong};
 }
-function tujuanKalimat(u){
-  const g=u.kelompokKata,ada=k=>!!g[k]?.length;
-  const ambil=k=>(g[k]||[]).map(x=>x.dasar);
-  const calonPelaku=[...(g["diri"]||[]).map(x=>({...x,diri:true})),
-    ...(g["subjek"]||[]).map(x=>({...x,diri:false}))]
-    .sort((a,b)=>a.posisi-b.posisi);
-  const utama=calonPelaku[0]||null;
-  const pelakuMentah=utama?utama.dasar:null;
-  const kegiatan=ambil("aktivitas");
-  const objek=ambil("tempat").pop()||null;
-  const waktu=ambil("waktu").find(w=>w!=="saat")||null;
-  const ragu=u.penegasKalimat.some(m=>m.jenis_efek==="ragu")||ada("ragu");
-  const bingkai=u.penegasKalimat.some(m=>m.jenis_efek==="bingkai");
-  const koreksi=ada("lawan_sambung")||ada("pemisah_tujuan");
-  const kesan=ada("penanda_kejutan")||ada("negasi");
-  const rute=ambil("tujuan_tempat");
-  const penilaian=ambil("penilaian")[0]||null;
-  const adaAlasan=u.kt.includes("karena");
-  const adaUrutan=u.kt.includes("lalu");
-  const alasanKlausa=u.klausa.find(k=>k[0]==="karena")||null;
-  const adaPerbandingan=ada("perbandingan")||u.kt.includes("lebih")||u.kt.includes("beda");
-  const duaWaktu=ambil("waktu").length>=2;
-  const adaAkibat=u.kt.some(k=>AKIBAT.has(k));
-  const duaTempat=ambil("tempat_tujuan").length>=2;
-  const rujukan=["mereka","dia"].includes(pelakuMentah)&&!!ingatan;
-  const pelaku=rujukan?ingatan.pelaku:pelakuMentah;
-  let tujuan,baris=null;
-  if(adaAkibat&&duaTempat&&duaWaktu)
-    tujuan="menjelaskan_posisi";
-  else if(adaPerbandingan&&duaWaktu)
-    tujuan="mengamati_perubahan";
-  else if(adaAlasan&&(penilaian||ragu)&&rute.length)
-    tujuan="berpendapat_rencana";
-  else if(adaUrutan&&rute.length>=2)
-    tujuan="berpendapat_rencana";
-  else if(u.kelompokFrasa.length){
-    const f=u.kelompokFrasa[0];
-    tujuan=f.kondisi||f.tujuan;
-    baris=kondisi.find(k=>k.kondisi===tujuan)||null;
-  }else if(rujukan)tujuan=ingatan.tujuan;
-  else if(utama&&utama.diri&&kegiatan.length)tujuan="cerita_diri";
-  else if(pelaku&&kegiatan.length)tujuan="menceritakan_kejadian";
-  else if(Object.keys(g).some(k=>k.startsWith("tanya")))tujuan="bertanya";
-  else if(ada("kondisi")){
-    tujuan=(g["kondisi"][0].r.konteks||g["kondisi"][0].dasar);
-    baris=kondisi.find(k=>k.kondisi===tujuan)||null;
-  }else tujuan="belum_jelas";
-  if(!baris&&!rujukan)baris=kondisi.find(k=>k.kondisi===tujuan)||null;
-  return{tujuan,pelaku,kegiatan,objek,waktu,ragu,bingkai,koreksi,kesan,
-    lanjutan:rujukan,rute,penilaian,adaPerbandingan,
-    topik:ambil("topik")[0]||null,
-    penyebab:ambil("penyebab_bolong")[0]||null,
-    sifatBolong:ambil("sifat_bolong")[0]||ambil("sifat_tempat")[0]||null,
-    yangDibicarakan:ambil("bantuan")[0]||ambil("subjek")[0]||null,
-    alasan:alasanKlausa?alasanKlausa.slice(1).join(" "):null,
-    asal:ambil("asal_tempat")[0]||null,
-    ke:rute[0]||(rujukan?ingatan.ke:null),
-    keBaru:rujukan?rute[0]||null:null,
-    tempatTujuan:ambil("tempat_tujuan").pop()||null,
-    tempatTujuanAwal:ambil("tempat_tujuan")[0]||null,
-    tempat:ambil("tempat"),bolong:ambil("bolong"),
-    skor:u.skorPenegas,baris};
-}
-function kataBerhubungan(konteksCari,jumlah){
-  const hasil=[];
-  for(const r of kata){
-    if(konteks(r).includes(konteksCari)&&(r.score||0)>0&&!hasil.includes(r.kata))
-      hasil.push(r.kata);
-    if(hasil.length>=jumlah)break;
+// kondisi: dari kata berkonteks kondisi, frasa berkondisi/tujuan,
+// score akhir = sinyal + modifier
+function nilaiKondisi(u){
+  const nilai={};
+  const tambah=(nama,skor,sumber)=>{
+    if(!kondisi.some(k=>k.kondisi===nama))return;
+    nilai[nama]??={kondisi:nama,skor:0,sumber:[]};
+    nilai[nama].skor+=skor;nilai[nama].sumber.push(sumber);
+  };
+  for(const x of u.kataKena){
+    if(!x.r)continue;
+    for(const c of konteksList(x.r))
+      tambah(c,Math.max(x.r.score||0,1),"kata:"+x.dasar);
+    if((x.r.fungsi||"").startsWith("kondisi"))
+      tambah(x.dasar,Math.max(x.r.score||0,1),"kondisi:"+x.dasar);
   }
-  return hasil;
-}
-function tukarSudut(kt){
-  const lawan=kata.find(x=>x.fungsi==="lawan_bicara");
-  return kt.map(k=>{
-    const r=cariKata(k,kt);
-    return (r&&r.fungsi==="diri"&&lawan)?lawan.kata:k;
-  });
-}
-function kataTanyaDariKamus(){
-  const r=kata.find(x=>(x.fungsi||"").startsWith("tanya")&&(x.score||0)>0);
-  return r?r.kata:null;
-}
-const URUTAN_PERAN=["waktu","tempat_sambung","tempat_tujuan","topik",
-  "bantuan","subjek","diri","kegiatan_bolong","aktivitas",
-  "kerja","penyebab_bolong","sifat_bolong","penguat_bolong",
-  "perbandingan","penilaian","tujuan_tempat","asal_tempat","tempat"];
-function susunKlausa(klausa,u){
-  const peran={};
-  for(const k of klausa){
-    let f=null;
-    for(const[kelompok,isi]of Object.entries(u.kelompokKata))
-      if(isi.some(x=>x.dasar===k)){f=kelompok;break}
-    if(!f){const r=cariKata(k,u.kt);f=r?(r.fungsi||"lain"):"bolong"}
-    if(["sambung","kopula","sambung_akibat"].includes(f))continue;
-    (peran[f]??=[]).push(k);
+  for(const f of u.frasaKena){
+    tambah(f.kondisi,f.score,"frasa:"+f.frasa);
+    tambah(f.tujuan,f.score,"frasa:"+f.frasa);
   }
-  const bagian=[];
-  for(const p of URUTAN_PERAN)
-    if(peran[p])bagian.push(...peran[p]);
-  for(const[p,isi]of Object.entries(peran))
-    if(!URUTAN_PERAN.includes(p))bagian.push(...isi);
-  return tukarSudut(bagian);
+  return Object.values(nilai)
+    .map(v=>({...v,skorAkhir:v.skor+u.skorModifier,
+      baris:kondisi.find(k=>k.kondisi===v.kondisi)}))
+    .sort((a,b)=>b.skorAkhir-a.skorAkhir);
 }
-function poles(memori,u,sebelumnya){
+// konflik: kelompok negatif lawan ajakan, yang skornya menang
+function pilihKondisi(daftar){
+  if(!daftar.length)return{utama:null,konflik:null};
+  const utama=daftar[0];
+  const lawan=daftar.find(v=>v!==utama
+    &&v.baris.kelompok_konflik
+    &&v.baris.kelompok_konflik===utama.baris.support);
+  return{utama,konflik:lawan||null};
+}
+// bahan polesan score 0: kata berkonteks kondisi, frasa berjenjang
+function bahanPolesan(namaKondisi){
+  const bahanKata=kata.filter(r=>(r.score||0)===0
+    &&konteksList(r).includes(namaKondisi));
+  const bahanFrasa=frasa.filter(f=>(f.score||0)===0
+    &&(f.tujuan===namaKondisi||String(f.tujuan).startsWith(namaKondisi+".")
+      ||f.tujuan==="jawaban_"+namaKondisi));
+  return{bahanKata,bahanFrasa};
+}
+function rakitPaket(pilihan,u){
+  const b=pilihan.utama.baris;
+  const {bahanKata,bahanFrasa}=bahanPolesan(b.kondisi);
   const kalimat=[];
-  for(const klausa of u.klausa){
-    const isi=susunKlausa(klausa,u);
-    if(isi.length<3)continue;
-    let teks=isi.join(" ");
-    teks=teks.replace(/^(\S+ di \S+) /,"$1, ");
-    const penanda=klausa.find(k=>AKIBAT.has(k));
-    if(penanda)teks=penanda+"nya "+teks;
-    kalimat.push(kap(teks)+".");
-  }
-  const tanya=kataTanyaDariKamus();
-  const berhubungan=memori.penyebab
-    ?kataBerhubungan(memori.penyebab,2).filter(k=>!u.kt.includes(k)):[];
-  if(tanya&&memori.penyebab&&memori.tempatTujuan)
-    kalimat.push(kap(memori.penyebab)+"nya di "+kap(memori.tempatTujuan)
-      +" "+tanya+(berhubungan.length?", "+berhubungan.join(" atau "):"")+"?");
-  else if(tanya&&memori.sifatBolong&&memori.ke)
-    kalimat.push(kap(tanya)+" di "+kap(memori.ke)+", "
-      +memori.sifatBolong+"nya?");
-  else if(tanya&&memori.tempatTujuan)
-    kalimat.push(kap(tanya)+" di "+kap(memori.tempatTujuan)+"?");
-  else if(tanya&&memori.ke)
-    kalimat.push(kap(tanya)+" di "+kap(memori.ke)+"?");
+  const pakaiTeks=(teks,tanda)=>{
+    if(!teks)return;
+    const bersih=teks.replace(/[.?!]$/,"");
+    kalimat.push(kap(bersih)+(tanda||(/[?]$/.test(teks)?"?":".")));
+  };
+  pakaiTeks(b.saran);
+  pakaiTeks(b.pengikut);
+  // bahan frasa berjenjang: saran/pengikut/penutup sesuai urutan tujuan
+  for(const f of bahanFrasa.sort((a,b2)=>String(a.tujuan).localeCompare(String(b2.tujuan))))
+    if(!kalimat.join(" ").toLowerCase().includes(f.frasa.toLowerCase()))
+      pakaiTeks(f.frasa,f.tanda);
+  // bahan kata: bagian + keadaan + dukungan dirakit jadi satu napas
+  const ambilPeran=peran=>bahanKata.find(r=>r.fungsi===peran)?.kata;
+  const bagian=ambilPeran("bagian"),keadaan=ambilPeran("keadaan"),
+    dukungan=ambilPeran("dukungan"),dorongan=ambilPeran("dorongan");
+  if(bagian&&keadaan)
+    kalimat.push(kap(bagian)+"nya "+keadaan
+      +(dukungan?", "+dukungan+" dulu":"")+".");
+  else if(dorongan)
+    kalimat.push(kap(dorongan)+".");
+  // penutup: echo kalau user singkat, umpan kalau user bercerita
+  const bercerita=u.kt.length>=8;
+  pakaiTeks(bercerita?(b.umpan||b.echo_tanya):(b.echo_tanya||b.umpan));
   return kalimat.join(" ");
 }
-function pilihJawaban(memori,u,sebelumnya){
-  const b=memori.baris;
-  if(b&&!["mengamati_perubahan","berpendapat_rencana","menjelaskan_posisi"]
-    .includes(memori.tujuan)){
-    const kalimat=[];
-    if(b.saran)kalimat.push(kap(b.saran.replace(/[.?!]$/,""))+".");
-    if(b.pengikut)kalimat.push(kap(b.pengikut.replace(/[.?!]$/,""))+".");
-    const berhubungan=kataBerhubungan(memori.tujuan,3);
-    if(berhubungan.length)kalimat.push(berhubungan.join(", ")+".");
-    const lanjut=memori.skor>=2?(b.echo_tanya||b.umpan):(b.umpan||b.echo_tanya);
-    if(lanjut)kalimat.push(kap(lanjut.replace(/[.?!]$/,""))+"?");
-    if(kalimat.length>1)return kalimat.join(" ");
-  }
-  return poles(memori,u,sebelumnya);
+// improvisasi bolong: tidak ada kondisi kena, cerminkan klausa user
+function improvisasi(u){
+  const lawan=kata.find(x=>x.fungsi==="lawan");
+  const tukar=u.kt.map(k=>{
+    const r=cariKata(k,u.kt);
+    return(r&&r.fungsi==="diri"&&lawan)?lawan.kata:k;
+  });
+  const tanya=kata.find(x=>x.fungsi==="tanya_cara");
+  const tempat=u.kataKena.filter(x=>{
+    const sebelum=u.kt[x.posisi-1];
+    return sebelum==="di"||sebelum==="ke";
+  }).pop();
+  const kalimat=[kap(tukar.join(" "))+"."];
+  if(tanya&&tempat)
+    kalimat.push(kap(tanya.kata)+" di "+kap(tempat.dasar)+"?");
+  return kalimat.join(" ");
 }
-function tampilUraian(u,memori){
+function tampilUraian(u,daftar,pilihan){
   const baris=[];
-  baris.push("INGATAN PENDEK SEBELUMNYA: "+(ingatan?ingatan.tujuan+" / "+(ingatan.pelaku||"-"):"-"));
-  baris.push("KLAUSA: "+u.klausa.map(k=>k.join(" ")).join(" | "));
-  baris.push("TYPO: "+(u.typo.length?u.typo.join(", "):"-"));
   baris.push("KATA DASAR: "+u.kt.join(" "));
-  baris.push("FRASA: "+(u.kelompokFrasa.length
-    ?u.kelompokFrasa.map(g=>'"'+g.frasa+'" -> '+g.tujuan+" ("+g.score+")").join(", ")
+  baris.push("TYPO: "+(u.typo.length?u.typo.join(", "):"-")
+    +" | IMBUHAN: "+(u.imbuhan.length?u.imbuhan.join(", "):"-"));
+  baris.push("FRASA: "+(u.frasaKena.length
+    ?u.frasaKena.map(f=>'"'+f.frasa+'" topik='+f.tujuan+" peran="+(f.jenis||"-")
+      +" tanda="+(f.tanda||"-")+" ("+f.score+")").join(", ")
     :"tidak ada yang cocok"));
-  baris.push("PENEGAS: "+(u.penegasKalimat.length
-    ?u.penegasKalimat.map(m=>m.kata+"="+m.jenis_efek).join(", "):"tidak ada")
-    +" | skor "+u.skorPenegas);
-  for(const[kelompok,isi]of Object.entries(u.kelompokKata))
-    baris.push(kelompok+": "+isi.map(x=>x.dasar).join(", "));
-  baris.push("TUJUAN: "+memori.tujuan+(memori.ragu?" (ada ragu)":"")
-    +(memori.bingkai?" (bingkai ingatan)":"")
-    +(memori.lanjutan?" (lanjutan, pelaku warisan: "+memori.pelaku+")":""));
+  baris.push("MODIFIER: "+(u.modifierKena.length
+    ?u.modifierKena.map(m=>m.kata+"="+m.jenis_efek+"/"+m.efek).join(", "):"tidak ada")
+    +" | skor modifier "+u.skorModifier);
+  const wilayah={};
+  for(const x of u.kataKena)if(x.r&&!x.terpakai)
+    (wilayah[x.r.fungsi||"-"]??=[]).push(x.dasar);
+  for(const[w,isi]of Object.entries(wilayah))
+    baris.push(w+": "+isi.join(", "));
+  if(u.bolong.length)
+    baris.push("bolong: "+u.bolong.map(x=>x.dasar).join(", "));
+  baris.push("KONDISI: "+(daftar.length
+    ?daftar.map(v=>v.kondisi+"="+v.skorAkhir+" ["+v.sumber.join(",")+"]").join(" | ")
+    :"tidak ada"));
+  if(pilihan.konflik)
+    baris.push("KONFLIK: "+pilihan.utama.kondisi+" menang atas "
+      +pilihan.konflik.kondisi);
+  baris.push("TUJUAN: "+(pilihan.utama?pilihan.utama.kondisi:"improvisasi_bolong"));
   return baris.join("\n");
 }
 const chat=document.getElementById("chat"),input=document.getElementById("input");
@@ -360,11 +237,11 @@ input.addEventListener("input",sesuaikan);
 function kirim(){const q=input.value.trim();if(!q)return;
 tampil(q,"user");input.value="";sesuaikan();
 const u=uraikan(q);
-const sebelumnya=ingatan;
-const memori=tujuanKalimat(u);
-tampil(tampilUraian(u,memori),"uraian");
-ingatan=memori;
-setTimeout(()=>tampil(pilihJawaban(memori,u,sebelumnya),"bot"),300)}
+const daftar=nilaiKondisi(u);
+const pilihan=pilihKondisi(daftar);
+tampil(tampilUraian(u,daftar,pilihan),"uraian");
+ingatan=pilihan.utama?pilihan.utama.kondisi:null;
+setTimeout(()=>tampil(pilihan.utama?rakitPaket(pilihan,u):improvisasi(u),"bot"),300)}
 input.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();kirim()}});
 muat().then(()=>{input.disabled=false;
 document.getElementById("indikator").className="hijau";

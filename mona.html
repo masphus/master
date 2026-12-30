@@ -53,8 +53,8 @@ function betulkanKata(k){
   const calon=[...indeks.keys()].filter(c=>beda1(k,c)||normal(c)===normal(k));
   return calon.length?{kata:calon[0],typo:k+" -> "+calon[0]}:{kata:k,typo:null};
 }
-// imbuhan diurai berulang: dilanjutkan -> lanjutkan -> lanjut
-function akar(k){
+// coba potong imbuhan berulang, kembalikan akar hanya kalau ketemu di kamus
+function cobaImbuhan(k){
   let hasil=k;
   for(let putaran=0;putaran<3&&!indeks.has(hasil);putaran++){
     let berubah=false;
@@ -72,7 +72,12 @@ function akar(k){
         hasil=hasil.slice(0,-m.kata.length);berubah=true;break}}
     if(!berubah)break;
   }
-  return hasil;
+  return indeks.has(hasil)?hasil:null;
+}
+function akar(k){
+  if(indeks.has(k))return k;               // 1. kata utuh dulu
+  const hasil=cobaImbuhan(k);              // 2. baru coba imbuhan
+  return hasil||k;                         // 3. gagal, kembalikan utuh
 }
 function uraikan(q){
   const mentah=q.toLowerCase().replace(/[?.!,]/g,"").trim().split(/\s+/).filter(Boolean);
@@ -103,7 +108,8 @@ function uraikan(q){
     // kata bolong dibaca dari posisinya
     if(!x.r)kelompok=sebelum==="ke"||sebelum==="menuju"?"tujuan_tempat"
       :sebelum==="dari"?"asal_tempat"
-      :["hanya","cuma","sebatas","batas"].includes(sebelum)?"aktivitas"
+      :sebelum==="di"?"tempat_tujuan"
+      :["hanya","cuma","sebatas","batas","sempat"].includes(sebelum)?"aktivitas"
       :"bolong";
     else kelompok=x.r.fungsi||x.r.jenis||"lain";
     (kelompokKata[kelompok]??=[]).push(x)}
@@ -112,14 +118,19 @@ function uraikan(q){
 function tujuanKalimat(u){
   const g=u.kelompokKata,ada=k=>!!g[k]?.length;
   const ambil=k=>(g[k]||[]).map(x=>x.dasar);
-  const pelakuMentah=ambil("subjek")[0]||null;
+  // pelaku utama: kata ganti pertama yang muncul
+  const calonPelaku=[...(g["diri"]||[]).map(x=>({...x,diri:true})),
+    ...(g["subjek"]||[]).map(x=>({...x,diri:false}))]
+    .sort((a,b)=>a.posisi-b.posisi);
+  const utama=calonPelaku[0]||null;
+  const pelakuMentah=utama?utama.dasar:null;
   const kegiatan=ambil("aktivitas");
   const objek=ambil("tempat").pop()||null;
-  const waktu=ambil("waktu")[0]||null;
+  const waktu=ambil("waktu").find(w=>w!=="saat")||null;
   const ragu=u.penegasKalimat.some(m=>m.jenis_efek==="ragu")||ada("ragu");
   const bingkai=u.penegasKalimat.some(m=>m.jenis_efek==="bingkai");
   const koreksi=ada("lawan_sambung")||ada("pemisah_tujuan");
-  // warisan ingatan: mereka/dia merujuk pelaku kalimat sebelumnya
+  const kesan=ada("penanda_kejutan")||ada("negasi");
   const rujukan=["mereka","dia"].includes(pelakuMentah)&&!!ingatan;
   const pelaku=rujukan?ingatan.pelaku:pelakuMentah;
   let tujuan,baris=null;
@@ -128,19 +139,20 @@ function tujuanKalimat(u){
     tujuan=f.kondisi||f.tujuan;
     baris=kondisi.find(k=>k.kondisi===tujuan)||null;
   }else if(rujukan)tujuan=ingatan.tujuan;
+  else if(utama&&utama.diri&&kegiatan.length)tujuan="cerita_diri";
   else if(pelaku&&kegiatan.length)tujuan="menceritakan_kejadian";
-  else if(ada("diri")&&kegiatan.length)tujuan="cerita_diri";
   else if(Object.keys(g).some(k=>k.startsWith("tanya")))tujuan="bertanya";
   else if(ada("kondisi")){
     tujuan=(g["kondisi"][0].r.konteks||g["kondisi"][0].dasar);
     baris=kondisi.find(k=>k.kondisi===tujuan)||null;
   }else tujuan="belum_jelas";
   if(!baris&&!rujukan)baris=kondisi.find(k=>k.kondisi===tujuan)||null;
-  return{tujuan,pelaku,kegiatan,objek,waktu,ragu,bingkai,koreksi,
+  return{tujuan,pelaku,kegiatan,objek,waktu,ragu,bingkai,koreksi,kesan,
     lanjutan:rujukan,
     asal:ambil("asal_tempat")[0]||null,
     ke:ambil("tujuan_tempat")[0]||(rujukan?ingatan.ke:null),
     keBaru:rujukan?ambil("tujuan_tempat")[0]||null:null,
+    tempatTujuan:ambil("tempat_tujuan")[0]||null,
     tempat:ambil("tempat"),bolong:ambil("bolong"),
     skor:u.skorPenegas,baris};
 }
@@ -154,7 +166,6 @@ function kataBerhubungan(konteksCari,jumlah){
   return hasil;
 }
 function pilihJawaban(memori,sebelumnya){
-  // kalimat lanjutan: rakit dari ingatan lama + peran baru
   if(memori.lanjutan&&sebelumnya){
     const kalimat=[];
     kalimat.push("Oh, "+(memori.ragu?"mungkin ":"")
@@ -202,10 +213,17 @@ function pilihJawaban(memori,sebelumnya){
         +memori.pelaku+"nya seramai apa? Sampai bikin jalanan ikut ramai nggak?");
       return kalimat.join(" ");
     }
-    case "cerita_diri":
-      return "Oh kamu "+(memori.kegiatan[0]||"")
-        +(memori.waktu?" "+memori.waktu:"")+" ya. Terus gimana, seru nggak? "
-        +"Ceritain dong dari awalnya gimana.";
+    case "cerita_diri":{
+      const kalimat=[];
+      kalimat.push("Oh, kamu "+(memori.kegiatan[0]||"")
+        +(memori.tempatTujuan?" di "+kap(memori.tempatTujuan):"")
+        +(memori.ke?" pas ke "+kap(memori.ke):"")
+        +(memori.waktu?" "+memori.waktu:"")+" ya.");
+      if(memori.kesan)kalimat.push("Ternyata nggak seperti yang mereka ceritakan ya, "
+        +"bedanya di mana? Lebih ramai, atau justru lebih sepi dari bayanganmu?");
+      else kalimat.push("Terus gimana di sana, seru nggak? Ceritain dong.");
+      return kalimat.join(" ");
+    }
     case "bertanya":
       return sebelumnya&&sebelumnya.pelaku
         ?"Soal "+sebelumnya.pelaku+"nya tadi ya? Yang bagian mananya yang mau kamu tanyain?"

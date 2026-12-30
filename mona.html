@@ -42,18 +42,28 @@ modif.forEach(m=>{if(!m.kata||m.kata.includes(" "))return;
   indeks.get(m.kata).push({kata:m.kata,jenis:"modifier",fungsi:m.jenis_efek,konteks:m.efek||"",score:0})})}
 const konteks=r=>String(r?.konteks||"").split(/[,/]/).map(s=>s.trim()).filter(Boolean);
 const kap=s=>s?s[0].toUpperCase()+s.slice(1):s;
-function cariKata(w,kt){const l=indeks.get(w)||[];if(l.length<2)return l[0]||null;
-const lain=kt.filter(x=>x!==w);
-return l.find(r=>konteks(r).some(c=>c!==w&&lain.includes(c)))
-||[...l].sort((a,b)=>(b.score||0)-(a.score||0))[0]}
+function cariKata(w,kt){
+  // kata asli didahulukan dari entri modifier (ke = tempat_sambung, bukan awalan)
+  const l=(indeks.get(w)||[]).filter(r=>r.jenis!=="modifier");
+  const pakai=l.length?l:(indeks.get(w)||[]);
+  if(pakai.length<2)return pakai[0]||null;
+  const lain=kt.filter(x=>x!==w);
+  return pakai.find(r=>konteks(r).some(c=>c!==w&&lain.includes(c)))
+    ||[...pakai].sort((a,b)=>(b.score||0)-(a.score||0))[0];
+}
 const normal=s=>s.replace(/(.)\1+/g,"$1");
 const beda1=(a,b)=>a.length===b.length&&a[0]===b[0]&&[...a].filter((c,i)=>c!==b[i]).length===1;
-function betulkanKata(k){
+// LANGKAH typo: terakhir, dilindungi posisi, calon harus tepat satu
+function betulkanKata(k,sebelumnya){
   if(indeks.has(k))return{kata:k,typo:null};
-  const calon=[...indeks.keys()].filter(c=>beda1(k,c)||normal(c)===normal(k));
-  return calon.length?{kata:calon[0],typo:k+" -> "+calon[0]}:{kata:k,typo:null};
+  if(["ke","di","dari","menuju"].includes(sebelumnya))
+    return{kata:k,typo:null}; // sesudah itu nama tempat
+  const calon=[...indeks.keys()]
+    .filter(c=>beda1(k,c)||normal(c)===normal(k));
+  return calon.length===1
+    ?{kata:calon[0],typo:k+" -> "+calon[0]}
+    :{kata:k,typo:null};
 }
-// coba potong imbuhan berulang, kembalikan akar hanya kalau ketemu di kamus
 function cobaImbuhan(k){
   let hasil=k;
   for(let putaran=0;putaran<3&&!indeks.has(hasil);putaran++){
@@ -75,15 +85,27 @@ function cobaImbuhan(k){
   return indeks.has(hasil)?hasil:null;
 }
 function akar(k){
-  if(indeks.has(k))return k;               // 1. kata utuh dulu
-  const hasil=cobaImbuhan(k);              // 2. baru coba imbuhan
-  return hasil||k;                         // 3. gagal, kembalikan utuh
+  if(indeks.has(k))return k;
+  return cobaImbuhan(k)||k;
+}
+// LANGKAH 1: pisah klausa
+const PENANDA_KLAUSA=["lalu","karena","tapi","dan","terus","sehingga"];
+function pisahKlausa(kt){
+  const klausa=[[]];
+  for(const k of kt){
+    if(PENANDA_KLAUSA.includes(k)&&klausa[klausa.length-1].length)
+      klausa.push([k]);
+    else klausa[klausa.length-1].push(k);
+  }
+  return klausa;
 }
 function uraikan(q){
   const mentah=q.toLowerCase().replace(/[?.!,]/g,"").trim().split(/\s+/).filter(Boolean);
-  const hasil=mentah.map(betulkanKata);
+  // LANGKAH 2-4: kata utuh, perlindungan nama, typo bersyarat, imbuhan
+  const hasil=mentah.map((k,i)=>betulkanKata(k,mentah[i-1]));
   const typo=hasil.map(h=>h.typo).filter(Boolean);
   const kt=hasil.map(h=>akar(h.kata));
+  const klausa=pisahKlausa(kt);
   const terpakai=new Array(kt.length).fill(false),kelompokFrasa=[];
   const urutFrasa=frasa.filter(f=>(f.score||0)>0)
     .sort((a,b)=>b.frasa.split(/\s+/).length-a.frasa.split(/\s+/).length||b.score-a.score);
@@ -105,7 +127,6 @@ function uraikan(q){
   for(const x of sisa){
     const sebelum=kt[x.posisi-1];
     let kelompok;
-    // kata bolong dibaca dari posisinya
     if(!x.r)kelompok=sebelum==="ke"||sebelum==="menuju"?"tujuan_tempat"
       :sebelum==="dari"?"asal_tempat"
       :sebelum==="di"?"tempat_tujuan"
@@ -113,12 +134,11 @@ function uraikan(q){
       :"bolong";
     else kelompok=x.r.fungsi||x.r.jenis||"lain";
     (kelompokKata[kelompok]??=[]).push(x)}
-  return{mentah,kt,typo,kelompokFrasa,penegasKalimat,skorPenegas,kelompokKata};
+  return{mentah,kt,typo,klausa,kelompokFrasa,penegasKalimat,skorPenegas,kelompokKata};
 }
 function tujuanKalimat(u){
   const g=u.kelompokKata,ada=k=>!!g[k]?.length;
   const ambil=k=>(g[k]||[]).map(x=>x.dasar);
-  // pelaku utama: kata ganti pertama yang muncul
   const calonPelaku=[...(g["diri"]||[]).map(x=>({...x,diri:true})),
     ...(g["subjek"]||[]).map(x=>({...x,diri:false}))]
     .sort((a,b)=>a.posisi-b.posisi);
@@ -131,10 +151,20 @@ function tujuanKalimat(u){
   const bingkai=u.penegasKalimat.some(m=>m.jenis_efek==="bingkai");
   const koreksi=ada("lawan_sambung")||ada("pemisah_tujuan");
   const kesan=ada("penanda_kejutan")||ada("negasi");
+  const rute=ambil("tujuan_tempat");
+  const penilaian=ambil("penilaian")[0]||null;
+  const adaAlasan=u.kt.includes("karena");
+  const adaUrutan=u.kt.includes("lalu");
+  const alasanKlausa=u.klausa.find(k=>k[0]==="karena")||null;
   const rujukan=["mereka","dia"].includes(pelakuMentah)&&!!ingatan;
   const pelaku=rujukan?ingatan.pelaku:pelakuMentah;
   let tujuan,baris=null;
-  if(u.kelompokFrasa.length){
+  // LANGKAH 6: tujuan dari struktur, didahulukan dari frasa tunggal
+  if(adaAlasan&&(penilaian||ragu)&&rute.length)
+    tujuan="berpendapat_rencana";
+  else if(adaUrutan&&rute.length>=2)
+    tujuan="berpendapat_rencana";
+  else if(u.kelompokFrasa.length){
     const f=u.kelompokFrasa[0];
     tujuan=f.kondisi||f.tujuan;
     baris=kondisi.find(k=>k.kondisi===tujuan)||null;
@@ -148,10 +178,11 @@ function tujuanKalimat(u){
   }else tujuan="belum_jelas";
   if(!baris&&!rujukan)baris=kondisi.find(k=>k.kondisi===tujuan)||null;
   return{tujuan,pelaku,kegiatan,objek,waktu,ragu,bingkai,koreksi,kesan,
-    lanjutan:rujukan,
+    lanjutan:rujukan,rute,penilaian,
+    alasan:alasanKlausa?alasanKlausa.slice(1).join(" "):null,
     asal:ambil("asal_tempat")[0]||null,
-    ke:ambil("tujuan_tempat")[0]||(rujukan?ingatan.ke:null),
-    keBaru:rujukan?ambil("tujuan_tempat")[0]||null:null,
+    ke:rute[0]||(rujukan?ingatan.ke:null),
+    keBaru:rujukan?rute[0]||null:null,
     tempatTujuan:ambil("tempat_tujuan")[0]||null,
     tempat:ambil("tempat"),bolong:ambil("bolong"),
     skor:u.skorPenegas,baris};
@@ -166,6 +197,19 @@ function kataBerhubungan(konteksCari,jumlah){
   return hasil;
 }
 function pilihJawaban(memori,sebelumnya){
+  if(memori.tujuan==="berpendapat_rencana"){
+    const kalimat=[];
+    kalimat.push("Iya, masuk akal itu. "
+      +(memori.rute.length>=2
+        ?"Ke "+kap(memori.rute[0])+" dulu, lalu dilanjutkan ke "
+          +kap(memori.rute[1])+", sekali jalan dapat dua tempat."
+        :"Ke "+kap(memori.rute[0]||"")+" sekalian jalan."));
+    if(memori.penilaian)kalimat.push("Memang bakal terasa lebih "
+      +memori.penilaian
+      +(memori.alasan?", apalagi "+memori.alasan:"")+".");
+    kalimat.push("Kamu rencananya berangkat dari mana, naik apa ke sana?");
+    return kalimat.join(" ");
+  }
   if(memori.lanjutan&&sebelumnya){
     const kalimat=[];
     kalimat.push("Oh, "+(memori.ragu?"mungkin ":"")
@@ -235,6 +279,7 @@ function pilihJawaban(memori,sebelumnya){
 function tampilUraian(u,memori){
   const baris=[];
   baris.push("INGATAN PENDEK SEBELUMNYA: "+(ingatan?ingatan.tujuan+" / "+(ingatan.pelaku||"-"):"-"));
+  baris.push("KLAUSA: "+u.klausa.map(k=>k.join(" ")).join(" | "));
   baris.push("TYPO: "+(u.typo.length?u.typo.join(", "):"-"));
   baris.push("KATA DASAR: "+u.kt.join(" "));
   baris.push("FRASA: "+(u.kelompokFrasa.length

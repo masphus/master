@@ -53,6 +53,14 @@ let riwayat=[],kondisiSebelumnya=null,sibuk=false;
 let memoriFakta=new Map();
 const BATAS_RIWAYAT=20;
 
+/* Identitas anonim: ID acak di browser ini, tanpa login, tanpa PIN.
+   Satu HP satu ingatan. Ganti perangkat, kenalan lagi, itu wajar. */
+let userId=localStorage.getItem("mona_user_id");
+if(!userId){
+userId="user_"+Math.random().toString(36).slice(2,12);
+localStorage.setItem("mona_user_id",userId);
+}
+
 async function ambil(n,wajib=true){
 const semua=[];
 for(let d=0;;d+=1000){
@@ -71,24 +79,14 @@ return semua;
 }
 
 async function muat(){
-const [k,f,m,kond,kondCad,rel]=await Promise.all([
+const [k,f,m,kond,rel]=await Promise.all([
 ambil("kata_lexicon"),
 ambil("frasa_lexicon"),
 ambil("modifiers"),
 ambil("logika_kondisi"),
-ambil("logika_kondisi_cadangan",false),
 ambil("relasi_logika",false)
 ]);
-kata=k;frasa=f;modif=m;relasi=rel;
-
-const peta=new Map();
-for(const b of kondCad)peta.set(b.kondisi,{...b});
-for(const b of kond){
-const lama=peta.get(b.kondisi)||{};
-peta.set(b.kondisi,{...lama,...Object.fromEntries(
-Object.entries(b).filter(([,v])=>v!==null&&v!==""))});
-}
-kondisi=[...peta.values()];
+kata=k;frasa=f;modif=m;kondisi=kond;relasi=rel;
 
 indeks.clear();
 kata.forEach(r=>{
@@ -105,6 +103,42 @@ daftarAkhiran=modif.filter(m=>m.jenis_efek==="akhiran")
 daftarFrasa=frasa.filter(f=>(Number(f.score)||0)>0)
 .sort((a,b)=>String(b.frasa).split(/\s+/).length-String(a.frasa).split(/\s+/).length
 ||(Number(b.score)||0)-(Number(a.score)||0));
+}
+
+/* HISTORY: panduan ingatan internal, bukan arsip untuk dikutip.
+   Dibaca 20 terakhir, pesan lama diputar ulang lewat uraikan
+   supaya memoriFakta dan kondisiSebelumnya terbangun sendiri. */
+async function muatHistory(){
+try{
+const r=await fetch(`${U}/history?select=*&user_id=eq.${encodeURIComponent(userId)}&order=id.desc&limit=20`,{
+headers:{apikey:K,Authorization:"Bearer "+K}
+});
+if(!r.ok)return 0;
+const baris=(await r.json()).reverse();
+for(const b of baris){
+if(b.pesan_user)uraikan(b.pesan_user);
+riwayat.push({pesan:b.pesan_user,jawaban:b.jawaban_bot,waktu:b.waktu});
+if(b.topik&&kondisi.some(k=>k.kondisi===b.topik))
+kondisiSebelumnya=b.topik;
+}
+return baris.length;
+}catch(e){console.warn("History tidak terbaca:",e);return 0;}
+}
+
+function simpanHistory(pesan,jawaban,topik,kegiatan){
+fetch(`${U}/history`,{
+method:"POST",
+headers:{apikey:K,Authorization:"Bearer "+K,
+"Content-Type":"application/json",Prefer:"return=minimal"},
+body:JSON.stringify({
+user_id:userId,
+waktu:new Date().toISOString(),
+pesan_user:pesan,
+jawaban_bot:jawaban,
+topik:topik||"umum",
+kegiatan_terakhir:kegiatan||topik||"umum"
+})
+}).catch(e=>console.warn("History tidak tersimpan:",e));
 }
 
 const kap=s=>s?s[0].toUpperCase()+s.slice(1):s;
@@ -230,6 +264,21 @@ kataKena.forEach((x,i)=>{
 x.klausa=!kontras?"tunggal":(i<posisiKontras?"kiri":"kanan");
 });
 
+/* SEBAB: gara-gara/karena/sebab, klausa kanan penyebab klausa kiri */
+let sebab=null;
+for(let i=1;i<kt.length;i++){
+if(kt[i]==="gara"&&kt[i+1]==="gara"){
+sebab={posisi:i,penanda:"gara-gara",
+kiri:kt.slice(0,i),kanan:kt.slice(i+2)};
+break;
+}
+if(["karena","sebab","gara-gara"].includes(kt[i])){
+sebab={posisi:i,penanda:kt[i],
+kiri:kt.slice(0,i),kanan:kt.slice(i+1)};
+break;
+}
+}
+
 /* SPO: keterangan dipisah, pasif ditukar, bolong ditangkap terbatas.
    Semua dari jenis/fungsi di database, tidak hanya di predikat. */
 const spo={subjek:[],predikat:[],objek:[],keterangan:[]};
@@ -241,6 +290,7 @@ const x=kataKena[i];
 if(x.penandaNegasi)continue;
 if(x.dasar==="oleh")continue;
 if(kontras&&i===posisiKontras)continue;
+if(sebab&&i>=sebab.posisi)continue;
 
 const jenis=String(x.r?.jenis||"").toLowerCase();
 const fungsi=String(x.r?.fungsi||"").toLowerCase();
@@ -287,8 +337,13 @@ waktu:Date.now()
 
 const skorModifier=modifierKena.filter(m=>m.jenis_efek==="score")
 .reduce((a,m)=>a+(parseInt(m.efek,10)||0),0);
-const bolong=kataKena.filter(x=>!x.r&&!x.terpakai&&!x.penandaNegasi);
-return{mentah,kt,typo,imbuhan,frasaKena,modifierKena,skorModifier,kataKena,bolong,spo,kontras};
+/* PENGUAT: jenis=penguat di kata_lexicon, contoh banget score=2 */
+const skorPenguat=kataKena
+.filter(x=>String(x.r?.jenis||"").toLowerCase()==="penguat")
+.reduce((a,x)=>a+(Number(x.r.score)||0),0);
+const bolong=kataKena.filter(x=>!x.r&&!x.terpakai&&!x.penandaNegasi
+&&!(sebab&&x.posisi>=sebab.posisi));
+return{mentah,kt,typo,imbuhan,frasaKena,modifierKena,skorModifier,skorPenguat,kataKena,bolong,spo,kontras,sebab};
 }
 
 function nilaiKondisi(u){
@@ -320,7 +375,7 @@ tambah(f.tujuan,f.score,"frasa:"+f.frasa,negasiFrasa,klausaFrasa);
 }
 return Object.values(nilai)
 .filter(v=>v.skor>0)
-.map(v=>({...v,skorAkhir:v.skor+u.skorModifier,
+.map(v=>({...v,skorAkhir:v.skor+u.skorModifier+(u.skorPenguat||0),
 baris:kondisi.find(k=>k.kondisi===v.kondisi)}))
 .sort((a,b)=>b.skorAkhir-a.skorAkhir);
 }
@@ -418,6 +473,9 @@ pakai("Mau nunggu keadaan berubah, atau ganti rencana?","?");
 return kalimat.join(" ");
 }
 }
+if(u.sebab&&u.sebab.kanan.length){
+pakai(`Berarti ${u.sebab.kanan.join(" ")} yang bikin begitu ya`);
+}
 if(pilihan.konflik){
 pakai(`Di satu sisi kamu tampak ${pilihan.utama.kondisi}, namun di sisi lain ada tanda ${pilihan.konflik.kondisi}`);
 }
@@ -474,9 +532,15 @@ return kalimat.join(" ");
 
 function improvisasiLogis(u){
 if(!u.kt.length)return"Ada yang ingin kamu ceritakan?";
+if(u.kt.includes("kemarin")&&(u.kt.includes("bilang")||u.kt.includes("ngomong")||u.kt.includes("cerita"))){
+return "Aku gak pernah ingat karena kamu gak nyuruh 🙄";
+}
 if(u.kontras){
 const rapikan=arr=>arr.join(" ");
 return `Kamu ${rapikan(u.kontras.kiri)}, tapi ${rapikan(u.kontras.kanan)}. Mau nunggu keadaan berubah, atau ganti rencana?`;
+}
+if(u.sebab&&u.sebab.kanan.length){
+return `Berarti ${u.sebab.kanan.join(" ")} yang bikin begitu ya. Terus sekarang gimana rasanya?`;
 }
 if(u.bolong.length){
 return kap(u.bolong[0].dasar)+" itu maksudnya apa? Kata itu belum ada di dataku, ceritain dikit dong biar aku ngerti.";
@@ -506,6 +570,8 @@ baris.push("TYPO: "+(u.typo.length?u.typo.join(", "):"-")
 const negasiKena=u.kataKena.filter(x=>x.negasi).map(x=>x.dasar);
 if(negasiKena.length)baris.push("NEGASI LOKAL: membalikkan -> "+negasiKena.join(", "));
 if(u.kontras)baris.push(`KONTRAS: [${u.kontras.kiri.join(" ")}] tapi [${u.kontras.kanan.join(" ")}]`);
+if(u.sebab)baris.push(`SEBAB: [${u.sebab.kiri.join(" ")}] ${u.sebab.penanda} [${u.sebab.kanan.join(" ")}]`);
+if(u.skorPenguat)baris.push("PENGUAT: +"+u.skorPenguat);
 if(u.bolong.length)baris.push("BOLONG: "+u.bolong.map(x=>x.dasar).join(", "));
 baris.push("KONDISI: "+(daftar.length?
 daftar.map(v=>`${v.kondisi}=${v.skorAkhir} [${v.sumber.join(",")}]`).join(" | ")
@@ -568,6 +634,7 @@ if(!jawaban)jawaban=improvisasiLogis(u);
 riwayat.push({pesan:q,jawaban,waktu:Date.now()});
 if(riwayat.length>BATAS_RIWAYAT)riwayat.shift();
 if(pilihan.utama)kondisiSebelumnya=pilihan.utama.kondisi;
+simpanHistory(q,jawaban,pilihan.utama?.kondisi,u.spo.predikat.join(" "));
 setTimeout(()=>{
 tampil(jawaban,"bot");
 sibuk=false;tombol.disabled=false;input.focus();
@@ -587,9 +654,10 @@ async function mulai(){
 try{
 document.getElementById("statusTeks").textContent="memuat tabel logika...";
 await muat();
+const jumlahHistory=await muatHistory();
 document.getElementById("indikator").className="hijau";
 document.getElementById("statusTeks").textContent=
-`online (${relasi.length} aturan logika)`;
+`online (${relasi.length} aturan logika, ${jumlahHistory} ingatan)`;
 input.disabled=false;tombol.disabled=false;
 tampil("Halo, aku Mona. Mesin logika siap digunakan.","bot");
 input.focus();

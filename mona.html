@@ -19,7 +19,6 @@ body{font-family:'Segoe UI',sans-serif;background:#000;color:#f7dc8f;margin:0;di
 .msg{max-width:82%;padding:8px 12px 6px;border-radius:10px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;box-shadow:0 1px 2px rgba(0,0,0,.6)}
 .user{align-self:flex-end;background:linear-gradient(160deg,#e8c766,#b8912a);color:#1a1405;border-top-right-radius:2px}
 .bot{align-self:flex-start;background:#171410;border:1px solid #4a3d1c;color:#f7dc8f;border-top-left-radius:2px}
-.uraian{align-self:flex-start;background:#0d0b07;border:1px dashed #4a3d1c;color:#c9a94e;border-radius:10px;font-family:monospace;font-size:12px;line-height:1.5;white-space:pre-wrap;max-width:96%;padding:8px 12px;overflow-wrap:anywhere}
 .jam{display:block;text-align:right;font-size:10px;margin-top:3px;opacity:.65}
 #bar{display:flex;align-items:flex-end;gap:8px;padding:8px 10px;background:#0d0d0d;border-top:1px solid #8a6d2f}
 #input{flex:1;padding:11px 16px;border-radius:24px;border:1px solid #4a3d1c;background:#171410;color:#f7dc8f;font-size:16px;resize:none;max-height:140px;outline:none;font-family:inherit}
@@ -561,41 +560,14 @@ return "Soal "+x.dasar+" ya. Ceritain lagi dong, bagian mana yang lagi kamu piki
 return "Aku belum memiliki aturan logika untuk hal ini. Bisa ceritakan sebab atau akibat yang sedang kamu alami?";
 }
 
-function tampilUraian(u,daftar,pilihan,inferensi){
-const baris=[];
-baris.push("KATA DASAR: "+u.kt.join(" "));
-baris.push(`SPO: S=[${u.spo.subjek.join(",")||"-"}] P=[${u.spo.predikat.join(",")||"-"}] O=[${u.spo.objek.join(",")||"-"}] KET=[${u.spo.keterangan.join(",")||"-"}]`);
-baris.push("TYPO: "+(u.typo.length?u.typo.join(", "):"-")
-+" | IMBUHAN: "+(u.imbuhan.length?u.imbuhan.join(", "):"-"));
-const negasiKena=u.kataKena.filter(x=>x.negasi).map(x=>x.dasar);
-if(negasiKena.length)baris.push("NEGASI LOKAL: membalikkan -> "+negasiKena.join(", "));
-if(u.kontras)baris.push(`KONTRAS: [${u.kontras.kiri.join(" ")}] tapi [${u.kontras.kanan.join(" ")}]`);
-if(u.sebab)baris.push(`SEBAB: [${u.sebab.kiri.join(" ")}] ${u.sebab.penanda} [${u.sebab.kanan.join(" ")}]`);
-if(u.skorPenguat)baris.push("PENGUAT: +"+u.skorPenguat);
-if(u.bolong.length)baris.push("BOLONG: "+u.bolong.map(x=>x.dasar).join(", "));
-baris.push("KONDISI: "+(daftar.length?
-daftar.map(v=>`${v.kondisi}=${v.skorAkhir} [${v.sumber.join(",")}]`).join(" | ")
-:"tidak ada"));
-baris.push("INFERENSI: "+(inferensi.length?
-inferensi.map(r=>`${r.subjek}->${r.predikat}->${r.objek} => "${r.kesimpulan}"`).join(" | ")
-:"tidak ada"));
-if(pilihan.konflik)baris.push("KONFLIK: "+pilihan.utama.kondisi+" vs "+pilihan.konflik.kondisi);
-baris.push("MEMORI: kondisi="+(kondisiSebelumnya||"-")
-+" fakta="+(memoriFakta.size?
-Array.from(memoriFakta.entries()).map(([k,v])=>`${k}:${v.predikat}`).join(", ")
-:"kosong"));
-return baris.join("\n");
-}
-
 const chat=document.getElementById("chat");
 const input=document.getElementById("input");
 const tombol=document.getElementById("tombol");
 
 function tampil(teks,kelas){
 const d=document.createElement("div");
-d.className=kelas==="uraian"?"uraian":"msg "+kelas;
+d.className="msg "+kelas;
 d.textContent=teks;
-if(kelas!=="uraian"){
 const j=document.createElement("span");
 j.className="jam";
 const kini=new Date();
@@ -603,7 +575,6 @@ j.textContent=String(kini.getHours()).padStart(2,"0")+":"
 +String(kini.getMinutes()).padStart(2,"0")
 +(kelas==="user"?" ✓✓":"");
 d.appendChild(j);
-}
 chat.appendChild(d);
 chat.scrollTop=chat.scrollHeight;
 }
@@ -627,7 +598,6 @@ const u=uraikan(q);
 const daftar=nilaiKondisi(u);
 const pilihan=pilihKondisi(daftar,u);
 const inferensi=jalankanInferensi(u,pilihan.utama?.kondisi);
-tampil(tampilUraian(u,daftar,pilihan,inferensi),"uraian");
 let jawaban=(pilihan.utama||inferensi.length)
 ?rakitJawabanLogis(pilihan,inferensi,u):"";
 if(!jawaban)jawaban=improvisasiLogis(u);

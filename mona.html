@@ -45,15 +45,13 @@ button:disabled{opacity:.45;cursor:default}
 const U="https://msfzsebownnsrpyjusoc.supabase.co/rest/v1";
 const K="sb_publishable_7VQcQXBLz4OYn_OJUzusSg_Zz1or9gq";
 
-let kata=[],frasa=[],modif=[],kondisi=[],relasi=[];
+let kata=[],frasa=[],modif=[],kondisi=[],relasi=[],respon=[];
 let daftarAwalan=[],daftarAkhiran=[],daftarFrasa=[];
 let indeks=new Map();
 let riwayat=[],kondisiSebelumnya=null,sibuk=false;
 let memoriFakta=new Map();
 const BATAS_RIWAYAT=20;
 
-/* Identitas anonim: ID acak di browser ini, tanpa login, tanpa PIN.
-   Satu HP satu ingatan. Ganti perangkat, kenalan lagi, itu wajar. */
 let userId=localStorage.getItem("mona_user_id");
 if(!userId){
 userId="user_"+Math.random().toString(36).slice(2,12);
@@ -78,14 +76,15 @@ return semua;
 }
 
 async function muat(){
-const [k,f,m,kond,rel]=await Promise.all([
+const [k,f,m,kond,rel,resp]=await Promise.all([
 ambil("kata_lexicon"),
 ambil("frasa_lexicon"),
 ambil("modifiers"),
 ambil("logika_kondisi"),
-ambil("relasi_logika",false)
+ambil("relasi_logika",false),
+ambil("response",false)
 ]);
-kata=k;frasa=f;modif=m;kondisi=kond;relasi=rel;
+kata=k;frasa=f;modif=m;kondisi=kond;relasi=rel;respon=resp;
 
 indeks.clear();
 kata.forEach(r=>{
@@ -104,9 +103,6 @@ daftarFrasa=frasa.filter(f=>(Number(f.score)||0)>0)
 ||(Number(b.score)||0)-(Number(a.score)||0));
 }
 
-/* HISTORY: panduan ingatan internal, bukan arsip untuk dikutip.
-   Dibaca 20 terakhir, pesan lama diputar ulang lewat uraikan
-   supaya memoriFakta dan kondisiSebelumnya terbangun sendiri. */
 async function muatHistory(){
 try{
 const r=await fetch(`${U}/history?select=*&user_id=eq.${encodeURIComponent(userId)}&order=id.desc&limit=20`,{
@@ -251,7 +247,6 @@ if(jendelaNegasi>0)jendelaNegasi--;
 return{kata:mentah[i],dasar:k,posisi:i,r,terpakai:terpakai[i],negasi:kenaNegasi,penandaNegasi:false};
 });
 
-/* KONTRAS: yang sesudah tapi/namun/padahal menang atas yang sebelum */
 const PENANDA_KONTRAS=new Set(["tapi","namun","padahal"]);
 const posisiKontras=kt.findIndex(k=>PENANDA_KONTRAS.has(k));
 const kontras=posisiKontras>0?{
@@ -263,7 +258,6 @@ kataKena.forEach((x,i)=>{
 x.klausa=!kontras?"tunggal":(i<posisiKontras?"kiri":"kanan");
 });
 
-/* SEBAB: gara-gara/karena/sebab, klausa kanan penyebab klausa kiri */
 let sebab=null;
 for(let i=1;i<kt.length;i++){
 if(kt[i]==="gara"&&kt[i+1]==="gara"){
@@ -278,8 +272,6 @@ break;
 }
 }
 
-/* SPO: keterangan dipisah, pasif ditukar, bolong ditangkap terbatas.
-   Semua dari jenis/fungsi di database, tidak hanya di predikat. */
 const spo={subjek:[],predikat:[],objek:[],keterangan:[]};
 let sudahPredikat=false;
 let kalimatPasif=false;
@@ -336,7 +328,6 @@ waktu:Date.now()
 
 const skorModifier=modifierKena.filter(m=>m.jenis_efek==="score")
 .reduce((a,m)=>a+(parseInt(m.efek,10)||0),0);
-/* PENGUAT: jenis=penguat di kata_lexicon, contoh banget score=2 */
 const skorPenguat=kataKena
 .filter(x=>String(x.r?.jenis||"").toLowerCase()==="penguat")
 .reduce((a,x)=>a+(Number(x.r.score)||0),0);
@@ -503,6 +494,11 @@ const namaKondisi=pilihan.utama?.kondisi
 .find(k=>kondisi.some(x=>x.kondisi===k));
 const b=namaKondisi?kondisi.find(x=>x.kondisi===namaKondisi):null;
 if(b){
+const bahanRespon=respon
+.filter(r=>r.kondisi===b.kondisi)
+.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
+for(const r of bahanRespon)pakai(r.respons,r.tanda);
+if(bahanRespon.length)return kalimat.join(" ");
 const bahanKata=kata.filter(r=>(Number(r.score)||0)===0
 &&konteksList(r).includes(b.kondisi));
 const bahanFrasa=frasa.filter(f=>(Number(f.score)||0)===0&&(
@@ -627,7 +623,7 @@ await muat();
 const jumlahHistory=await muatHistory();
 document.getElementById("indikator").className="hijau";
 document.getElementById("statusTeks").textContent=
-`online (${relasi.length} aturan logika, ${jumlahHistory} ingatan)`;
+`online (${relasi.length} aturan logika, ${respon.length} respon, ${jumlahHistory} ingatan)`;
 input.disabled=false;tombol.disabled=false;
 tampil("Halo, aku Mona. Mesin logika siap digunakan.","bot");
 input.focus();

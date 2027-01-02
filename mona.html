@@ -204,6 +204,7 @@ return terbaik||{dasar:k,imbuhan:[]};
 const KATA_NEGASI=new Set(["tidak","tak","bukan","jangan","belum","tanpa","kurang","gak","nggak","enggak"]);
 
 function uraikan(q){
+// 1. TYPO DULU - biar mudah dibaca mesin (perbaikan urutan)
 const mentah=bersihkan(q).split(/\s+/).filter(Boolean);
 const hitungan={};
 mentah.forEach(k=>hitungan[k]=(hitungan[k]||0)+1);
@@ -435,125 +436,108 @@ const lawan=hasil.find(v=>v!==utama&&(
 return{utama,konflik:lawan||null};
 }
 
-function rakitJawabanLogis(pilihan,inferensi,u){
-const kalimat=[];
-const pakai=(teks,tanda)=>{
-if(!teks)return;
-const asli=String(teks).trim();
-const bersih=asli.replace(/[.?!]+$/,"");
-if(!bersih)return;
-const tandaAsli=asli.match(/[.?!]+$/)?.[0];
-kalimat.push(kap(bersih)+(tandaAsli||tanda||"."));
-};
-const rapikanKlausa=arr=>{
-const hasil=[];
-for(const k of arr){
-if(hasil.length&&hasil[hasil.length-1]===k)
-hasil[hasil.length-1]=k+"-"+k;
-else hasil.push(k);
+// === FUNGSI BARU SESUAI RANCANGAN 0-9 ===
+
+// 0. KOMPAS HISTORY
+function bacaKompas(){
+  if(!riwayat.length) return {topik:null, nyambung:false};
+  const terakhir = riwayat.slice(-3);
+  return {
+    topik: kondisiSebelumnya,
+    chatTerakhir: terakhir.map(r=>r.pesan).join(" | "),
+    nyambung: true
+  };
 }
-return hasil.join(" ");
-};
-const utamaDariKiri=!!(u.kontras&&pilihan.utama
-&&(pilihan.utama.skorKanan||0)<=0);
-if(u.kontras){
-pakai(`Kamu ${rapikanKlausa(u.kontras.kiri)}, tapi ${rapikanKlausa(u.kontras.kanan)}`);
-if(utamaDariKiri){
-pakai("Mau nunggu keadaan berubah, atau ganti rencana?","?");
-return kalimat.join(" ");
+
+// 2 & 3. TENTUIN ARAH - minus / plus / tanya / curhat
+function tentukanArah(u, daftar){
+  const teks = u.mentah.join(" ");
+  const adaTanya = /^(apa|kenapa|mengapa|bagaimana|gimana|kapan|dimana|apakah|bisakah|boleh)/.test(u.kt[0]) || teks.includes("?");
+  const totalSkor = daftar.reduce((a,v)=>a+v.skorAkhir,0);
+  const adaNegasi = u.kataKena.some(x=>x.negasi);
+  const adaKataMinus = u.kt.some(k=>["sedih","capek","marah","kesal","takut","cemas","lelah","sakit","kecewa","bingung"].includes(k));
+  if(adaTanya) return {mode:"tanya", valensi:"netral", skor:totalSkor};
+  if(adaNegasi || adaKataMinus || totalSkor < 0) return {mode:"curhat", valensi:"minus", skor:totalSkor};
+  return {mode:"cerita", valensi:"positif", skor:totalSkor};
 }
+
+// 7. CEK Q&A MATCH
+function cekMatch(pilihan, u){
+  if(!pilihan.utama) return {cocok:false, alasan:"tidak ada kondisi"};
+  const sumberKuat = pilihan.utama.sumber.some(s=>s.startsWith("frasa:"));
+  const skorCukup = pilihan.utama.skorAkhir >= 2;
+  const adaSPO = u.spo.subjek.length && u.spo.predikat.length;
+  if(!sumberKuat && !skorCukup && !adaSPO){
+    return {cocok:false, alasan:"skor tipis, cuma 1 kata"};
+  }
+  return {cocok:true, alasan:"ok"};
 }
-if(u.sebab&&u.sebab.kanan.length){
-pakai(`Berarti ${u.sebab.kanan.join(" ")} yang bikin begitu ya`);
-}
-if(pilihan.konflik){
-pakai(`Di satu sisi kamu tampak ${pilihan.utama.kondisi}, namun di sisi lain ada tanda ${pilihan.konflik.kondisi}`);
-}
-for(const r of inferensi){
-const kes=String(r.kesimpulan||"").trim();
-if(!kes)continue;
-if(!kes.includes(" ")&&kondisi.some(k=>k.kondisi===kes))continue;
-if(r.putaran===0&&u.spo.subjek.length&&u.spo.predikat.length){
-const inti=[
-u.spo.subjek.join(" "),
-u.spo.predikat.join(" "),
-u.spo.objek.join(" "),
-u.spo.keterangan.join(" ")
-].filter(Boolean).join(" ");
-const disebut=new Set(u.spo.subjek.concat(
-u.spo.predikat,u.spo.objek,u.spo.keterangan));
-const sisa=[r.subjek,r.predikat,r.objek]
-.map(v=>bersihkan(v)).filter(v=>v&&!disebut.has(v));
-pakai(`Karena ${inti}${sisa.length?" "+sisa.join(" "):""}, ${kes}`);
-}else{
-pakai(kes);
-}
-}
-const namaKondisi=pilihan.utama?.kondisi
-||inferensi.map(r=>bersihkan(r.kesimpulan))
-.find(k=>kondisi.some(x=>x.kondisi===k));
-const b=namaKondisi?kondisi.find(x=>x.kondisi===namaKondisi):null;
-if(b){
-const bahanRespon=respon
-.filter(r=>r.kondisi===b.kondisi)
-.sort((a,b)=>(Number(b.score)||0)-(Number(a.score)||0));
-for(const r of bahanRespon)pakai(r.respons,r.tanda);
-if(bahanRespon.length)return kalimat.join(" ");
-const bahanKata=kata.filter(r=>(Number(r.score)||0)===0
-&&konteksList(r).includes(b.kondisi));
-const bahanFrasa=frasa.filter(f=>(Number(f.score)||0)===0&&(
-f.tujuan===b.kondisi
-||String(f.tujuan||"").startsWith(b.kondisi+".")
-||f.tujuan==="jawaban_"+b.kondisi));
-pakai(b.saran);
-pakai(b.pengikut);
-for(const f of bahanFrasa){
-if(!kalimat.join(" ").toLowerCase().includes(String(f.frasa).toLowerCase()))
-pakai(f.frasa,f.tanda);
-}
-const ambilPeran=peran=>bahanKata.find(r=>r.fungsi===peran)?.kata;
-const bagian=ambilPeran("bagian"),keadaan=ambilPeran("keadaan"),
-dukungan=ambilPeran("dukungan"),dorongan=ambilPeran("dorongan");
-if(bagian&&keadaan){
-pakai(`${bagian}nya ${keadaan}${dukungan?", "+dukungan+" dulu":""}`);
-}else if(dorongan){
-pakai(dorongan);
-}
-const bercerita=u.kt.length>=8;
-pakai(bercerita?(b.umpan||b.echo_tanya):(b.echo_tanya||b.umpan),"?");
-}
-return kalimat.join(" ");
+
+function rakitJawabanLogis(pilihan,inferensi,u,arah){
+  const kalimat=[];
+  const pakai=(teks,tanda)=>{
+    if(!teks)return;
+    const asli=String(teks).trim();
+    const bersih=asli.replace(/[.?!]+$/,"");
+    if(!bersih)return;
+    const tandaAsli=asli.match(/[.?!]+$/)?.[0];
+    kalimat.push(kap(bersih)+(tandaAsli||tanda||"."));
+  };
+  if(u.kontras){
+    pakai(`Kamu ${u.kontras.kiri.join(" ")}, tapi ${u.kontras.kanan.join(" ")}`);
+  }
+  if(u.sebab&&u.sebab.kanan.length){
+    pakai(`Berarti ${u.sebab.kanan.join(" ")} yang bikin begitu ya`);
+  }
+  if(pilihan.konflik){
+    pakai(`Di satu sisi kamu tampak ${pilihan.utama.kondisi}, namun di sisi lain ada tanda ${pilihan.konflik.kondisi}`);
+  }
+  for(const r of inferensi){
+    const kes=String(r.kesimpulan||"").trim();
+    if(kes && !kondisi.some(k=>k.kondisi===bersihkan(kes))) pakai(kes);
+  }
+  const b=pilihan.utama ? kondisi.find(x=>x.kondisi===pilihan.utama.kondisi) : null;
+  if(b){
+    const bahanRespon=respon.filter(r=>r.kondisi===b.kondisi)
+      .sort((a,b2)=>(Number(b2.score)||0)-(Number(a.score)||0));
+    for(const r of bahanRespon) pakai(r.respons,r.tanda);
+    // NO.6 - MINUS vs POSITIF
+    if(arah.valensi==="minus"){
+      pakai(b.saran);
+      pakai(b.pengikut);
+    } else if(arah.mode==="tanya"){
+      pakai(b.saran);
+    } else {
+      pakai(b.saran);
+      pakai(b.pengikut);
+      pakai(b.umpan||b.echo_tanya,"?");
+    }
+  }
+  return kalimat.join(" ");
 }
 
 function improvisasiLogis(u){
-if(!u.kt.length)return"Ada yang ingin kamu ceritakan?";
-if(u.kt.includes("kemarin")&&(u.kt.includes("bilang")||u.kt.includes("ngomong")||u.kt.includes("cerita"))){
-return "Aku gak pernah ingat karena kamu gak nyuruh 🙄";
-}
-if(u.kontras){
-const rapikan=arr=>arr.join(" ");
-return `Kamu ${rapikan(u.kontras.kiri)}, tapi ${rapikan(u.kontras.kanan)}. Mau nunggu keadaan berubah, atau ganti rencana?`;
-}
-if(u.sebab&&u.sebab.kanan.length){
-return `Berarti ${u.sebab.kanan.join(" ")} yang bikin begitu ya. Terus sekarang gimana rasanya?`;
-}
-if(u.bolong.length){
-return kap(u.bolong[0].dasar)+" itu maksudnya apa? Kata itu belum ada di dataku, ceritain dikit dong biar aku ngerti.";
-}
-if(u.spo.subjek.length&&u.spo.predikat.length){
-const s=u.spo.subjek.join(" "),p=u.spo.predikat.join(" "),
-o=u.spo.objek.join(" "),ket=u.spo.keterangan.join(" ");
-return `Aku menangkap bahwa ${s} ${p}${o?" "+o:""}${ket?" "+ket:""}. Apa dampaknya bagimu saat ini?`;
-}
-if(pesanLanjutan(u.mentah.join(" "))&&riwayat.length){
-return "Aku masih mengikuti alur pembicaraan kita. Bisa jelaskan hubungan hal ini dengan yang tadi?";
-}
-const dikenal=u.kataKena.filter(x=>x.r&&(Number(x.r.score)||0)>0);
-if(dikenal.length){
-const x=dikenal.sort((a,b)=>(Number(b.r.score)||0)-(Number(a.r.score)||0))[0];
-return "Soal "+x.dasar+" ya. Ceritain lagi dong, bagian mana yang lagi kamu pikirin?";
-}
-return "Aku belum memiliki aturan logika untuk hal ini. Bisa ceritakan sebab atau akibat yang sedang kamu alami?";
+  if(!u.kt.length) return "Ada yang ingin kamu ceritakan?";
+  if(u.kt.includes("kemarin")&&(u.kt.includes("bilang")||u.kt.includes("ngomong")||u.kt.includes("cerita"))){
+    return "Aku gak pernah ingat karena kamu gak nyuruh 🙄";
+  }
+  if(u.bolong.length){
+    return kap(u.bolong[0].dasar)+" itu maksudnya apa buat kamu? Ceritain dikit, biar aku bisa nyimpen kata itu.";
+  }
+  if(u.spo.subjek.length&&u.spo.predikat.length){
+    const s=u.spo.subjek.join(" "),p=u.spo.predikat.join(" "),
+          o=u.spo.objek.join(" "),ket=u.spo.keterangan.join(" ");
+    return `Kamu bilang ${s} ${p}${o?" "+o:""}${ket?" "+ket:""}. Itu bikin kamu ngerasa gimana sekarang?`;
+  }
+  if(pesanLanjutan(u.mentah.join(" "))&&riwayat.length){
+    return "Aku masih mengikuti alur pembicaraan kita. Bisa jelaskan hubungan hal ini dengan yang tadi?";
+  }
+  const dikenal=u.kataKena.filter(x=>x.r&&(Number(x.r.score)||0)>0);
+  if(dikenal.length){
+    const x=dikenal.sort((a,b)=>(Number(b.r.score)||0)-(Number(a.r.score)||0))[0];
+    return "Soal "+x.dasar+" ya. Ceritain lagi dong, bagian mana yang lagi kamu pikirin?";
+  }
+  return "Aku belum punya aturan untuk kalimat itu. Coba ceritain sebabnya, apa yang terjadi sebelum kamu ngerasain itu?";
 }
 
 const chat=document.getElementById("chat");
@@ -583,33 +567,52 @@ chat.scrollTop=chat.scrollHeight;
 input.addEventListener("input",sesuaikan);
 
 function kirim(){
-if(sibuk)return;
-const q=input.value.trim();
-if(!q)return;
-tampil(q,"user");
-input.value="";sesuaikan();
-sibuk=true;tombol.disabled=true;
-try{
-const u=uraikan(q);
-const daftar=nilaiKondisi(u);
-const pilihan=pilihKondisi(daftar,u);
-const inferensi=jalankanInferensi(u,pilihan.utama?.kondisi);
-let jawaban=(pilihan.utama||inferensi.length)
-?rakitJawabanLogis(pilihan,inferensi,u):"";
-if(!jawaban)jawaban=improvisasiLogis(u);
-riwayat.push({pesan:q,jawaban,waktu:Date.now()});
-if(riwayat.length>BATAS_RIWAYAT)riwayat.shift();
-if(pilihan.utama)kondisiSebelumnya=pilihan.utama.kondisi;
-simpanHistory(q,jawaban,pilihan.utama?.kondisi,u.spo.predikat.join(" "));
-setTimeout(()=>{
-tampil(jawaban,"bot");
-sibuk=false;tombol.disabled=false;input.focus();
-},250);
-}catch(error){
-console.error("Kesalahan Mona:",error);
-tampil("Maaf, terjadi kendala saat memproses logika pesanmu.","bot");
-sibuk=false;tombol.disabled=false;
-}
+  if(sibuk) return;
+  const q=input.value.trim();
+  if(!q) return;
+  tampil(q,"user");
+  input.value=""; sesuaikan();
+  sibuk=true; tombol.disabled=true;
+  try{
+    // 0. KOMPAS - baca history dulu
+    const kompas = bacaKompas();
+    // 1. TYPO DULU - baru baca niat (perbaikan urutan)
+    const u = uraikan(q);
+    // 2. FRASA +/- sudah dihitung di nilaiKondisi via negasi
+    // 3 & 4. TUJUAN + KATA SISA
+    const daftar = nilaiKondisi(u);
+    const arah = tentukanArah(u, daftar);
+    let pilihan = pilihKondisi(daftar, u);
+    if(!pilihan.utama && kompas.nyambung && pesanLanjutan(q) && kondisiSebelumnya){
+      const b = kondisi.find(x=>x.kondisi===kondisiSebelumnya);
+      if(b) pilihan = {utama:{kondisi:b.kondisi, skorAkhir:1, sumber:["kompas history"], baris:b}, konflik:null};
+    }
+    const inferensi = jalankanInferensi(u, pilihan.utama?.kondisi);
+    // 7. CEK MATCH
+    const cek = cekMatch(pilihan, u);
+    let jawaban = "";
+    if((pilihan.utama || inferensi.length) && cek.cocok){
+      jawaban = rakitJawabanLogis(pilihan, inferensi, u, arah);
+    }
+    // 8. IMPROVISASI
+    if(!jawaban){
+      jawaban = improvisasiLogis(u);
+      if(!jawaban) jawaban = "Aku belum paham maksudmu yang ini. Coba ceritain pakai kata lain, apa yang bikin kamu ngerasain itu?";
+    }
+    // 9. JAWABAN DIBERIKAN
+    riwayat.push({pesan:q, jawaban, waktu:Date.now()});
+    if(riwayat.length>BATAS_RIWAYAT) riwayat.shift();
+    if(pilihan.utama) kondisiSebelumnya = pilihan.utama.kondisi;
+    simpanHistory(q, jawaban, pilihan.utama?.kondisi, u.spo.predikat.join(" "));
+    setTimeout(()=>{
+      tampil(jawaban,"bot");
+      sibuk=false; tombol.disabled=false; input.focus();
+    },250);
+  }catch(error){
+    console.error("Kesalahan Mona:",error);
+    tampil("Maaf, terjadi kendala saat memproses logika pesanmu.","bot");
+    sibuk=false; tombol.disabled=false;
+  }
 }
 
 input.addEventListener("keydown",e=>{
